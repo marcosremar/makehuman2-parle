@@ -254,7 +254,8 @@ Best to use this format for Blender because e.g. glTF will always convert everyt
 
 `python toon_editor.py` opens an editor for cartoon characters: face, body, hair, clothes and a preview of movements. The same people can be made without a window by
 `tools/toon_pilot.py`; movements for shops, for daily life and for two people together are solved on a finished character by `tools/toon_all.py`, `tools/toon_shop.py`,
-`tools/toon_till.py` and `tools/toon_pair.py`. Blender 4.5 is needed (`TOON_BLENDER` names it). `python tools/toon_tests.py test_toon_ test_editor_` runs the tests.
+`tools/toon_till.py` and `tools/toon_pair.py`. For sign language a person can have hands 1.2 times as large ("Mãos grandes para Libras", under arms and hands);
+`core/toon/libras_hands.py` does the same to a finished GLB from elsewhere. Blender 4.5 is needed (`TOON_BLENDER` names it). `python tools/toon_tests.py test_toon_ test_editor_` runs the tests.
 
 ## Further information
 

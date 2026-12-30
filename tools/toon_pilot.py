@@ -103,9 +103,9 @@ BESIDE = {"toon_people", "toon_worn", "toon_jewels", "toon_towel"}
 # The steps that put something of ours in the place of what the file wore.
 INSTEAD = ("clothes", "hair")
 # What is said of somebody of Rio and a kept scene does not go by: who chooses another tone or another hair, here or in the editor, does not pay for the body once more. What comes
-# after a head (`shape` and `mix`, the editor's, are put on at the very end); what only the skin goes by (the name too: the freckles are sown by it); and what the eyes go by besides.
+# after a head (`shape`, `libras_hands` and `mix`, the editor's, are put on at the very end); what only the skin goes by (the name too: the freckles are sown by it); and what the eyes go by besides.
 # A word that is in none of them counts for all.
-NO_HEAD = {"look", "looks", "outfit", "worn", "job", "code", "begun", "shape", "mix", "years", "form", "start"}
+NO_HEAD = {"look", "looks", "outfit", "worn", "job", "code", "begun", "shape", "libras_hands", "mix", "years", "form", "start"}
 NO_FACE = NO_HEAD | {"name", "beard", "scalp", "hair", "wrinkles", "freckles", "blush", "makeup", "tattoos"}
 UNHEARD = {LONG: NO_FACE | {"tone", "eyes", "brows"}, FACE: NO_FACE, HEAD: NO_HEAD}
 IMPORTS = re.compile(rb"^[ \t]*(?:from[ \t]+(\w[\w.]*)[ \t]+import\b|import[ \t]+([^\n#;]+))", re.M)

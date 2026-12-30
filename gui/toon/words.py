@@ -50,6 +50,10 @@ WORDS = {
     "part_skin": ("pele", "skin"), "part_eyes": ("olhos", "eyes"), "part_brows": ("sobrancelhas", "brows"), "part_lashes": ("cílios", "lashes"), "part_mouth": ("boca", "mouth"),
     "part_beard": ("barba", "beard"), "part_hair": ("cabelo", "hair"), "part_top": ("parte de cima", "top"), "part_bottom": ("parte de baixo", "bottom"), "part_shoes": ("calçado", "shoes"),
     "part_worn": ("acessórios", "accessories"),
+    # the body
+    "libras_hands": ("Mãos grandes para Libras", "Big hands for sign language"),
+    "libras_hands_tip": ("As mãos ficam 20% maiores, para os sinais serem lidos de longe. Soma com o tamanho das mãos.",
+                         "The hands are 20% larger, so that signs can be read from afar. It goes on top of the hand size."),
     # the groups of the plain sliders
     "group_head": ("Cabeça", "Head"), "group_body": ("Corpo", "Body"), "group_eyes": ("Olhos", "Eyes"), "group_nose": ("Nariz", "Nose"), "group_mouth": ("Boca", "Mouth"),
     "group_ears": ("Orelhas", "Ears"), "group_brows": ("Sobrancelhas", "Brows"), "group_jaw": ("Queixo e mandíbula", "Chin and jaw"), "group_cheeks": ("Bochechas", "Cheeks"),

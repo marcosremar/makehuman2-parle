@@ -2,7 +2,7 @@
     License information: data/licenses/makehuman_license.txt
 
     The last step of the pilot (`toon_pilot`): the shape somebody gave a person with the sliders of the editor, put on the finished figure in Blender. The document of the person
-    has it as `shape`, {slider: value from -1 to 1}; without it the step does nothing.
+    has it as `shape`, {slider: value from -1 to 1}, and `libras_hands` if the hands are the larger ones for sign language; without either the step does nothing.
 
     It is the same thing the screen does, by the same rules (`core/toon/shape.py`): the same fields on the same points, with the marks read off the same figure. So the file has what
     the screen showed, and there is no second set of rules to keep in step.
@@ -41,12 +41,13 @@ def fields():
     return module
 
 
-def values_of(scene):
-    """{slider: value} of this person: the word `shape` of their entry, or of the document (JSON) that TOON_DOCUMENT names."""
+def values_of(scene, shape):
+    """{slider: value} of this person: the word `shape` of their entry, or of the document (JSON) that TOON_DOCUMENT names, with the larger hands if it says `libras_hands`."""
     who = getattr(scene, "who", None) or {}
-    if not who.get("shape") and os.environ.get("TOON_DOCUMENT"):
+    if not who.get("shape") and not who.get("libras_hands") and os.environ.get("TOON_DOCUMENT"):
         who = json.loads(Path(os.environ["TOON_DOCUMENT"]).read_text(encoding="utf-8"))
-    return {name: float(value) for name, value in (who.get("shape") or {}).items() if value}
+    values = {name: float(value) for name, value in (who.get("shape") or {}).items() if value}
+    return shape.for_libras(values) if who.get("libras_hands") else values
 
 
 def whole_of(scene, shape):
@@ -81,11 +82,11 @@ def map_of(scene, corners):
 
 
 def apply(scene):
-    values = values_of(scene)
+    shape = fields()
+    values = values_of(scene, shape)
     if not values:
         scene.say("no slider is set")
         return
-    shape = fields()
     unknown = [name for name in values if name not in shape.SLIDERS]
     if unknown:
         scene.say("nobody knows the sliders", ", ".join(unknown), "(left out)")

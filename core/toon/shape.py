@@ -728,13 +728,27 @@ def slider(name, tab, group, pt, en, least, most, low=-1.0, high=1.0, sides=Fals
 
 # ---- the body: metres. x is to the side the arm hangs on, y to the back, z up.
 
+# Hands for sign language (the word `libras_hands` of a person): so many times the size they would have. In Libras a handshape is a word, and on a figure drawn small on a screen the
+# fingers of life-sized hands run together: 1.2 is what the apps that sign with our people drew them at till now, and it looks natural on a cartoon.
+HANDS = 1.2
+# What the sliders `hands_big` and `tall` at 1 add to the size of a hand.
+HANDS_BIG, TALL = 0.32, 0.075
+
+
+def for_libras(values):
+    """The sliders {name: value} with the hands `HANDS` times as large as these would make them. A hand is 1 + HANDS_BIG * hands_big + TALL * tall times its size at rest, so the slider for the
+    hands, further out than a hand can drag it, says it: skin, joints, rings and gloves then go as with that slider, on the screen as in the file."""
+    more = (HANDS - 1) * (1 + TALL * values.get("tall", 0.0)) / HANDS_BIG
+    return {**values, **{name: HANDS * values[name] for name in ("hands_big_left", "hands_big_right") if name in values}, "hands_big": HANDS * values.get("hands_big", 0.0) + more}
+
+
 @slider("tall", "body", "whole", "Altura", "Height", "mais baixo/shorter", "mais alto/taller", grows=0.02)
 def tall(spot):
     """All of it larger, about the floor it stands on; the head only a little, as it is with tall people."""
     body, chin = spot.body, spot.marks.chin[2]
     ground, nape = np.array([0, body.ankle[1], body.floor]), np.array([0, body.head[1], chin])
-    head = (0.075 * (nape - ground) + 0.02 * (spot.at - nape))
-    return 0.075 * (spot.at - ground) * (1 - spot.of_head[:, None]) + head * spot.of_head[:, None]
+    head = (TALL * (nape - ground) + 0.02 * (spot.at - nape))
+    return TALL * (spot.at - ground) * (1 - spot.of_head[:, None]) + head * spot.of_head[:, None]
 
 
 @slider("legs_long", "body", "legs", "Comprimento das pernas", "Leg length", "curtas/short", "compridas/long", low=-0.65)
@@ -918,7 +932,7 @@ def arms_open(spot):
 
 @slider("hands_big", "body", "arms", "Tamanho das mãos", "Hand size", "pequenas/small", "grandes/large", low=-0.7, sides=True)
 def hands_big(spot):
-    return 0.32 * (spot.at - spot.body.wrist) * (rise(spot.on_arm[0], 1.86, 2.12) * spot.arm)[:, None]
+    return HANDS_BIG * (spot.at - spot.body.wrist) * (rise(spot.on_arm[0], 1.86, 2.12) * spot.arm)[:, None]
 
 
 @slider("thighs", "body", "legs", "Grossura das coxas", "Thighs", "finas/thin", "grossas/thick", low=-0.65, sides=True)

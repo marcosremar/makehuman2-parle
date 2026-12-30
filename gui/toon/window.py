@@ -82,7 +82,7 @@ class Editor(QObject):
         self.start = Person.start(person.get("base"))
         self.workshop, self.past, self.unheard, self.due = Workshop(figure, self.start), False, [], None
         self.view.show_figure(figure, self.sliders, self.view.last or "whole")
-        self.view.show_shape(person.shape())
+        self.view.show_shape(person.drawn())
         self._pieces(None, False)
         self.told["open"] = 1000 * (time.perf_counter() - began)
         self.opened.emit()
@@ -173,7 +173,7 @@ class Editor(QObject):
             return
         self.past = yes
         self.figure.as_it_was(yes)
-        self.view.show_pieces({} if yes else self.person.shape())
+        self.view.show_pieces({} if yes else self.person.drawn())
         if not yes:
             unheard, self.unheard = self.unheard, []
             for message in unheard:
@@ -182,8 +182,8 @@ class Editor(QObject):
     def _show(self, paths, going_on=False):
         began = time.perf_counter()
         self.before(False)
-        if any(path.split(".")[0] == "shape" for path in paths):
-            self.view.show_shape(self.person.shape())
+        if any(path.split(".")[0] in ("shape", "libras_hands") for path in paths):
+            self.view.show_shape(self.person.drawn())
         self._pieces(paths, going_on)
         self.changed.emit(self.person, paths, going_on)
         self.told["change"] = 1000 * (time.perf_counter() - began)
@@ -300,6 +300,8 @@ class PlainSliders(widgets.Page):
             slider = self.editor.sliders[name]
             ends = getattr(slider, "ends", None)
             into.slider(f"shape.{name}", slider.label, slider.low, slider.high, 0.0, ends=ends and [{word: pair[side] for word, pair in ends.items()} for side in (0, 1)])
+            if name == "hands_big":
+                into.switch("libras_hands", "libras_hands").setToolTip(say("libras_hands_tip"))
 
     def touched(self, hit):
         name = hit and self.editor.view.shaped.belongs(hit.place, self.of)

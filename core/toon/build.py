@@ -79,7 +79,7 @@ STEPS = {"place": ("Esperando vaga no computador", "Waiting for room on the comp
 TOUCHES = {"tone": ("skin",), "scalp": ("skin",), "wrinkles": ("skin",), "freckles": ("skin",), "blush": ("skin",), "makeup": ("skin",), "tattoos": ("skin",), "beard": ("beard", "skin"), "eyes": ("eyes",),
            "brows": ("brows",), "hair": ("hair",), "worn": ("worn",), "outfit.top": ("top",), "outfit.bottom": ("bottom",), "outfit.shoes": ("shoes",)}
 # And what changes nothing that a step in Blender or a piece would have to be made for; what is brought from outside (`bring_in.py`) is put on afterwards, straight.
-NOTHING = {"base", "name", "job", "shape", "mix", "kind", "version", "brought"}
+NOTHING = {"base", "name", "job", "shape", "libras_hands", "mix", "kind", "version", "brought"}
 OF_PART = {"skin": ("a pele", "the skin"), "beard": ("a barba", "the beard"), "eyes": ("os olhos", "the eyes"), "brows": ("as sobrancelhas", "the brows"), "hair": ("o cabelo", "the hair"),
            "worn": ("os acessórios", "the accessories"), "top": ("a roupa", "the clothes"), "bottom": ("a roupa", "the clothes"), "shoes": ("o calçado", "the shoes"), "whole": ("o tipo de corpo", "the kind of body")}
 # The steps in Blender in their order, and which of them one waits for as one ("whole", "body" and "marks" are the body). "own" would put the sliders on; here it has none to
@@ -605,7 +605,7 @@ def straight(document, result, on=None, groups=()):
             pieces = shop.makers[part].make(part, person, figure, False)
             figure.put(part, pieces)
     with step("write"):
-        seen = laid(figure, person.shape())
+        seen = laid(figure, person.drawn())
         wanted = written(result, figure, seen, source)
     with step("check"):
         told = report_of(result, base if on is None else on, bool(seen.values) or any(piece.lift for piece in figure.pieces))
@@ -722,7 +722,7 @@ def said(result, told):
 def with_words(start, person):
     """The person one started from, saying of all that the chain has made what the new one says."""
     out = person.copy()
-    out.words = {word: value for word, value in out.words.items() if word not in ("shape", "brought")}
+    out.words = {word: value for word, value in out.words.items() if word not in ("shape", "libras_hands", "brought")}
     return out
 
 
@@ -737,7 +737,7 @@ def in_blender(words):
     known = toon_pilot.somebody
 
     def somebody(name):
-        who = {word: value for word, value in known(name).items() if word not in ("shape", "mix", "brought")}
+        who = {word: value for word, value in known(name).items() if word not in ("shape", "libras_hands", "mix", "brought")}
         begun = toon_people.person(who.get("begun", "")) or {}
         # By the name the freckles are sown: who only calls somebody by another name keeps theirs.
         return {**who, "name": begun.get("name", who.get("name", ""))}
