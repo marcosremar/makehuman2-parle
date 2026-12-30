@@ -361,7 +361,7 @@ def test_nostrils_are_drawn():
     assert abs((roof[:, 2].min() - rim[:, 2].max()) - face.NOSTRIL_DEEP * long) < 0.03, "as deep as asked for"
     assert abs(rim[:, 0].mean() - face.NOSTRIL_AT[0] * 0.2) < 0.01 and abs(np.ptp(rim[:, 1]) - 2 * face.NOSTRIL_SIZE[1] * long) < 0.01 and abs(np.ptp(rim[:, 0]) - 2 * face.NOSTRIL_SIZE[0] * 0.2) < 0.012, rim.round(3)
     assert (far >= ends).sum() > 40 and np.abs(now - points)[far >= ends].max() < 1e-9
-    area = lambda some: np.cross(some[cut[:, 1], :2] - some[cut[:, 0], :2], some[cut[:, 2], :2] - some[cut[:, 0], :2])
+    area = lambda some: np.linalg.det(np.stack([some[cut[:, 1], :2] - some[cut[:, 0], :2], some[cut[:, 2], :2] - some[cut[:, 0], :2]], axis=1))
     skin = (far[cut].min(axis=1) > 0.99) & (np.abs(area(points)) > 1e-9)
     assert (area(points)[skin] * area(now)[skin] > 0).all(), "the skin round a nostril is not folded"
 
