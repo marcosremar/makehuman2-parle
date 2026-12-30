@@ -16,6 +16,7 @@ from scipy.spatial.transform import Rotation
 sys.path[:0] = [str(Path(__file__).resolve().parents[1]), str(Path(__file__).resolve().parent)]
 import toon_clear as clear  # noqa: E402
 import toon_daily as daily  # noqa: E402
+import toon_give as give  # noqa: E402
 import toon_grip as grip  # noqa: E402
 import toon_meet as meet  # noqa: E402
 import toon_shop as shop  # noqa: E402
@@ -195,8 +196,8 @@ def hug(A, B):
             above = np.array([mid - .13, high + .13, deep - .02]); beside = np.array([mid + wide + .09, high - .24, deep - .03]); fa, pa, fb, pb = [.25, -.1, 1], [.5, -.85, 0], [-.35, .1, 1], [-1, 0, -.3]  # over the shoulder, and round under the arm: the same way in and out
             right = [(0, None), (T["go"], None), (.72, S["Right"] + [-.12, .06, .24], [.1, .30, 1], [.7, -.5, -.2], P), (1.02, above, fa, pa, P), (T["in"] + .05, up_, f1, p1, P), (1.75, up_, f1, p1, P), (1.90, up_ + [0, .016, .016], f1, p1, P), (2.05, up_, f1, p1, P), (T["off"] - .1, up_, f1, p1, P), (2.88, above + [0, .01, 0], fa, pa, P), (3.2, S["Right"] + [-.13, -.02, .20], [.1, .1, 1], [.9, -.3, -.2], P), (T["back"], None), (end, None)]
             left = [(0, None), (T["go"], None), (.75, S["Left"] + [.14, -.26, .18], [-.1, .1, 1], [-1, 0, -.2], P), (1.05, beside, fb, pb, P), (T["in"] + .1, low_, f2, p2, P), (T["off"] - .1, low_, f2, p2, P), (2.88, beside, fb, pb, P), (3.2, S["Left"] + [.14, -.28, .12], [-.1, -.2, 1], [-1, 0, -.2], P), (T["back"], None), (end, None)]
-            shape = [(0, "loose"), (.5, "open"), (T["in"], "flat"), (T["off"], "flat"), (3.2, "loose"), (end, "loose")]
-            c = body(me, ahead, {"Right": Hand(right, shape, elbow=(1.0, -.15, .1), bulge=0), "Left": Hand(left, shape, elbow=(1.0, -.5, 0), bulge=0)}); c["marks"] = T; out.append(c)
+            shape = lambda lies: [(0, "loose"), (.5, "open"), (T["in"], lies), (T["off"], lies), (3.2, "loose"), (end, "loose")]  # noqa: E731
+            c = body(me, ahead, {"Right": Hand(right, shape("over"), elbow=(1.0, -.15, .1), bulge=0), "Left": Hand(left, shape("flat"), elbow=(1.0, -.5, 0), bulge=0)}); c["marks"] = T; out.append(c)
         worst = 0.0
         for k, (me, you) in enumerate(((A, B), (B, A))):
             m = len(out[k]["times"]); _, own, hips = clear.laid_out(me.body, out[k]); K = clear.walk(me.body, own, hips); them = sure_.person(you, out[1 - k], HUG, PI, m)
@@ -208,8 +209,23 @@ def hug(A, B):
     return settled(A, B, out, HUG, 2), HUG
 
 
-alike = lambda make, apart=meet.APART, aside=meet.PALMS[0]: lambda A, B: ([windows.solved(x, make(x.body))[0] for x in (A, B)], (float(2 * aside), apart))  # noqa: E731  both do the same, each for themselves
-PAIR = {"parleShake": shake, "parleTwoKisses": two_kisses, "parleFistBump": alike(meet.fist_bump, aside=meet.FISTS)}
+def air(A, B, clips, gap, cell=.005):
+    """How much air (m) is left between the two right hands along the line from one person to the other, at the moment they should touch."""
+    m = clips[0]["marks"]; i = int(round((m["touch"] + m["off"]) / 2 * FPS)); rows = [np.flatnonzero(np.char.startswith(w.strong.astype(str), "RightHand")) for w in (A, B)]
+    p, q = posed(A, clips[0], i, rows[0]), over(posed(B, clips[1], i, rows[1]), gap); front = {}
+    for x in p:
+        k = tuple(np.round(x[:2] / cell).astype(int)); front[k] = max(front.get(k, -9), x[2])
+    left = [x[2] - front[k] for x in q for k in [tuple(np.round(x[:2] / cell).astype(int))] if k in front]; return float(min(left, default=0.0))
+
+
+def alike(make, apart=meet.APART, aside=meet.PALMS[0], most=.04):
+    """Both do the same, each for themselves. No two hands are alike, so a little air stays between them: the two stand nearer by just that much."""
+    def both(A, B):
+        clips = [windows.solved(x, make(x.body))[0] for x in (A, B)]; at = (float(2 * aside), apart); return clips, (at[0], round(apart - float(np.clip(air(A, B, clips, at) - .0005, -most, most)), 4))
+    return both
+
+
+PAIR = {"parleShake": shake, "parleTwoKisses": two_kisses, "parleHug": hug, "parleFistBump": alike(meet.fist_bump, aside=meet.FISTS), "parleHighFive": alike(meet.high_five, *meet.FIVE), **give.GIVE}
 KEPT = ("times", "turns", "hips", "props", "partner", "marks", "met", "clasp", "told", "cheeks")
 
 
@@ -231,7 +247,7 @@ def legs(worn, clip):
     return round(most[0]), *most[1:], round(100 * float(hips[0, 1] - hips[:, 1].min()), 1)
 
 
-NEAR = {"fist to fist": 9, "fingers": 12, "palms": 14, "rims": 4, "thing in both hands": 3, "right hand on the other": 10, "left hand on the other": 10}  # mm: farther apart than this they do not meet (the points of a skin lie up to 8 mm apart). Faces have no number here: the heads stop where hair or hat touches, the cheeks stay 3-6 cm apart
+NEAR = {"fist to fist": 9, "fingers": 9, "palms": 6, "rims": 4, "thing in both hands": 3, "right hand on the other": 10, "left hand on the other": 10}  # mm: farther apart than this they do not meet (the points of a skin lie up to 8 mm apart). Faces have no number here: the heads stop where hair or hat touches, the cheeks stay 3-6 cm apart
 
 
 def meeting(A, B, clips, gap, name):

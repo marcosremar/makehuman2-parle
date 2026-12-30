@@ -321,9 +321,9 @@ def fist(body, side="Right", thumb="up"):
 FILMED = {"thumb": (49, 55, 86), "finger": (1.36, 1.57, .95)}
 
 
-def thumb_out(s, v, roll=-.95):
-    """Lays the thumb as in the film: up and away from the fingers, its nail to the forearm, the last joint bent backwards by as much as there."""
-    k = s.sign; a, b, c = np.radians(FILMED["thumb"]); up = (b + c) / 2; want = np.array([np.cos(up), 0, k * np.sin(up)]); v = v.copy(); v[15:17] = a - b, b - c; v[26] = roll; root, last = s.of("Thumb2"), s.of("Thumb3")
+def thumb_out(s, v, roll=-.5, back=.4):
+    """Lays the thumb as in the film: up and away from the fingers, its nail to the forearm. Rolled no farther than half a radian and the last joint bent backwards by only `back` of what the film has: beyond that the skin at its root folds hard."""
+    k = s.sign; a, b, c = np.radians(FILMED["thumb"]); up = (b + c) / 2; b, c = up - (up - b) * back, up + (c - up) * back; want = np.array([np.cos(up), 0, k * np.sin(up)]); v = v.copy(); v[15:17] = a - b, b - c; v[26] = roll; root, last = s.of("Thumb2"), s.of("Thumb3")
 
     def cost(x):  # by the skin, not by the bones: they do not lie alike in both hands
         v[12:15] = x; p = s.posed(v); m = p[root].mean(0); q = p[last]; return 1 - unit(q[np.argsort((q - m) @ want)[-12:]].mean(0) - m) @ want + .004 * (np.linalg.norm(x) - 1) ** 2

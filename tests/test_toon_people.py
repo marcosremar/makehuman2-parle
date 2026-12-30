@@ -290,6 +290,17 @@ def test_the_same_people_told_in_words():
             raise AssertionError(wrong)
 
 
+def test_nobody_told_in_words_wears_a_dress_or_a_borrowed_garment():
+    """A garment that lacks a colour its kind asks for was quietly taken from an older cast (the shorts of an old woman at home came out half as long as told)."""
+    import toon_stand_in
+    for who in toon_people.WORDS:
+        for look in toon_people.LOOKS:
+            said = toon_people.in_words(who, look); kinds = [garment["kind"] for garment in said["outfit"].values()]
+            assert "dress" not in kinds and "bottom" in said["outfit"], (who, look, kinds)
+            borrowed = [what for what in toon_stand_in.missing(said) if not what.startswith("hair ")]
+            assert not borrowed, (who, look, borrowed)
+
+
 if __name__ == "__main__":
     for name, test in list(globals().items()):
         if name.startswith("test_"):

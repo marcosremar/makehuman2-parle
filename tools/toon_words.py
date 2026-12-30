@@ -540,6 +540,24 @@ def swim_of(outfit):
     return out
 
 
+# A dress lies badly over the legs of who sits: at home its cloth is a T-shirt, over jeans shorts (light ones under a dark cloth, dark ones under a light one), and over plain ones to above the knee on who is old.
+JEANS_SHORTS = {"light": dict(cloth=(232, 230, 222), worn=(244, 243, 238), thread=(206, 202, 190)), "dark": dict(cloth=(62, 88, 128), worn=(104, 132, 170), thread=(196, 160, 104))}
+OLD_SHORTS = dict(over_knee=0.050)
+
+
+def home_of(outfit, years=30):
+    """An outfit with its dress told as a T-shirt of the same cloth and shorts."""
+    top = outfit.get("top") or {}
+    if top.get("kind") != "dress" or outfit.get("bottom"):
+        return outfit
+    cloth = top["colours"]["cloth"]; dark = sum(cloth) / 3 < 165
+    if years >= 50:
+        bottom = {"kind": "shorts", "pattern": "plain", "colours": dict(cloth=(232, 226, 212) if dark else (70, 84, 110), cord=(244, 242, 236)), "cut": dict(OLD_SHORTS)}
+    else:
+        bottom = {"kind": "denim_shorts", "pattern": "denim", "colours": dict(JEANS_SHORTS["light" if dark else "dark"])}
+    return {**outfit, "top": {**top, "kind": "tee", "colours": {**top["colours"], "trim": top["colours"].get("trim", cloth)}}, "bottom": bottom}
+
+
 def belly_of(line):
     """How much of a belly these words make (0 to 1.2)."""
     figure = summed([(WORDS[word], much) for word, much in told(line)])["figure"]

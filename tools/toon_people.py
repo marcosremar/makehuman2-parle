@@ -844,11 +844,11 @@ def in_words(who, look):
     import toon_words
 
     of_all, by_hand = toon_words.worn_by(one["sex"], form), CUTS.get(who, {}).get(look, {})
-    said["outfit"] = toon_words.swim_of(said["outfit"])
+    said["outfit"] = toon_words.home_of(toon_words.swim_of(said["outfit"]), years)
     for word, garment in said["outfit"].items():
         if garment.pop("swim", None):
             continue
-        cut = {**OURS.get(garment["kind"], {}), **toon_words.cut_of(one["sex"], garment["kind"], form), **by_hand.get(word, {})}
+        cut = {**OURS.get(garment["kind"], {}), **toon_words.cut_of(one["sex"], garment["kind"], form), **by_hand.get(word, {}), **(garment.get("cut", {}) if garment["kind"] == "shorts" else {})}
         said["outfit"] = {**said["outfit"], word: {**garment, "cut": {**garment.get("cut", {}), **cut}}} if cut else said["outfit"]
     line = (said.get("scalp") or {}).get("line")
     if line not in ("soft", "straight"):

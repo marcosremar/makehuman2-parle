@@ -40,6 +40,7 @@ SHAPES = {
     "open": ((.0, .05, .02), (.02, .06, .03), (.04, .08, .04), (.06, .1, .05), (.75, .62, .1), (.0, .0)),
     "flat": ((-.02, .03, .0), (-.02, .03, .0), (-.02, .04, .0), (-.02, .05, .0), (.42, .9, .02), (.0, .0)),
     "push": ((.16, .22, .12), (.18, .24, .12), (.20, .26, .13), (.24, .30, .15), (.30, .85, .10), (.05, .08), .8),
+    "over": ((.30, .34, .16), (.32, .36, .17), (.34, .38, .18), (.36, .40, .18), (.40, .85, .10), (.05, .08), .6),
     "slap": ((-.17, .0, .0), (-.17, .0, .0), (-.17, .0, .0), (-.17, .0, .0), (.42, .7, .02), (.0, .0)),
     "fist": ((1.35, 1.6, 1.0), (1.4, 1.65, 1.0), (1.42, 1.65, 1.0), (1.45, 1.6, 1.0), (.1, .75, .65), (.5, .6)),
     "thumb": ((1.4, 1.65, 1.05), (1.42, 1.68, 1.05), (1.45, 1.68, 1.05), (1.45, 1.65, 1.05), (.97, .2, .1), (-.05, -.12)),
@@ -460,7 +461,7 @@ def arm_out(b, side, upper, fore):
     k = SIDES[side]; u, f = (unit(np.array(v, float) * [k, 1, 1]) for v in (upper, fore)); return b.at(side + "Arm") + u * b.arm[side][0] + f * b.arm[side][1], f, u * [k, 1, 1]
 
 
-# The way of the wrist in three films of people giving a thumbs-up (Mixkit 31139, 43823, 43819; see the list of movements): seconds, then [outwards, up, ahead] from the shoulder in lengths of the arm, and where the elbow is while the hand is held.
+# The way of the wrist in three films of people giving a thumbs-up (Mixkit 31139, 43823, 43819, free licence): seconds, then [outwards, up, ahead] from the shoulder in lengths of the arm, and where the elbow is while the hand is held.
 # First out and ahead, only then up; a little too near the shoulder, then pushed to the other one: that is how they do it. The rise is played faster than the delivery person's (1.2 s), as in 43819.
 JOINHA = {"beside": {"way": [(.20, (.28, -.88, .33)), (.30, (.32, -.72, .53)), (.39, (.32, -.52, .65)), (.47, (.29, -.28, .69)), (.55, (.28, -.05, .66)), (.64, (.23, .13, .54)), (.74, (.21, .20, .50)), (.92, (.26, .20, .62)), (1.25, (.28, .22, .62)), (1.95, (.28, .20, .63))], "elbow": (.34, -.18, .37), "hand": (-.30, .42, .85)},
           "ahead": {"way": [(.20, (.22, -.86, .35)), (.32, (.27, -.62, .50)), (.44, (.29, -.28, .52)), (.56, (.27, -.02, .45)), (.66, (.25, .05, .43)), (.88, (.15, .00, .72)), (1.05, (.16, -.01, .70)), (1.95, (.16, -.02, .70))], "elbow": (.37, -.21, .25), "hand": (-.24, .16, 1)},
@@ -597,7 +598,7 @@ def wrist_watch(b, up=.030):
     lo, hi = ring[:, :2].min(0), ring[:, :2].max(0); return things.watch((hi[0] - lo[0]) / 2, (hi[1] - lo[1]) / 2, tuple((hi + lo) / 2)), c - z * up, T
 
 
-MOVES = {"parleHailBus": hail_bus, "parleTapToPay": tap_to_pay, "parleSoSo": so_so, "parleDrinkCoconut": drink_coconut, "parleDrinkCup": drink_cup, "parleCountMoney": count_money, "parleCheckWatch": watch_time}
+MOVES = {"parleHailBus": hail_bus, "parleTapToPay": tap_to_pay, "parleSoSo": so_so, "parleThumbUp": thumb_up, "parleThumbUpAhead": lambda b: thumb_up(b, "ahead"), "parleThumbUpBoth": lambda b: thumb_up(b, "both"), "parleDrinkCoconut": drink_coconut, "parleDrinkCup": drink_cup, "parleCountMoney": count_money, "parleCheckWatch": watch_time}
 
 
 def made(path, names=()):
@@ -616,6 +617,9 @@ TOLD = {  # hand, whether it goes round, when the hand is there, and what it is 
     "parleHailBus": ("right", False, 1.05, "Dar sinal para o ônibus ou o táxi: olha para a esquerda, estica o braço e bate a mão duas vezes"),
     "parleTapToPay": ("right", False, 1.6, "Pagar por aproximação: encosta o cartão na maquininha do balcão, espera e guarda"),
     "parleSoSo": ("right", False, .65, "«Mais ou menos»: a mão aberta balança na frente do peito"),
+    "parleThumbUp": ("right", False, .8, "Joinha ao lado do ombro, com um aceno de cabeça"),
+    "parleThumbUpAhead": ("right", False, .88, "Joinha esticado para a outra pessoa"),
+    "parleThumbUpBoth": ("both", False, .76, "Joinha com as duas mãos"),
     "parleDrinkCoconut": ("both", True, 1.75, "Beber água de coco de canudo, o coco nas duas mãos"),
     "parleDrinkCup": ("right", True, 1.85, "Beber em pé com o copo na mão direita"),
     "parleCountMoney": ("both", False, .85, "Contar notas: a esquerda segura o maço, a direita puxa cinco notas"),

@@ -89,7 +89,7 @@ def high_five(b):
     return knock(b, "slap", [.35, 1, -.10], [0, .10, 1], 1.52, .75, {"go": .30, "touch": 1.10, "off": 1.22, "back": 2.15, "end": 2.6}, *FIVE)
 
 
-MEET = {"parleShake": shake, "parleFistBump": fist_bump}
+MEET = {"parleShake": shake, "parleFistBump": fist_bump, "parleHighFive": high_five}
 
 if __name__ == "__main__":
     shop.SHOP = MEET; shop.main(sys.argv[1:])
