@@ -46,6 +46,8 @@ def values_of(scene, shape):
     who = getattr(scene, "who", None) or {}
     if not who.get("shape") and not who.get("libras_hands") and os.environ.get("TOON_DOCUMENT"):
         who = json.loads(Path(os.environ["TOON_DOCUMENT"]).read_text(encoding="utf-8"))
+    # `Scene.save` has the file say it.
+    scene.hands = shape.HANDS if who.get("libras_hands") else 1.0
     values = {name: float(value) for name, value in (who.get("shape") or {}).items() if value}
     return shape.for_libras(values) if who.get("libras_hands") else values
 

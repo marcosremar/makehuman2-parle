@@ -261,7 +261,8 @@ Best to use this format for Blender because e.g. glTF will always convert everyt
 
 `python tools/libras_vrm.py character.glb avatar.vrm --licence URL` writes a finished character as a VRM 1.0 avatar for the Brazilian sign language, with nothing left to convert when it is
 loaded: arms and fingers straight out and palms down, 15 finger bones a hand, larger hands (`--hands 1.2`), eyes, and the expressions the signs ask for. It takes a character of the cartoon editor
-as well as the glTF export of the program with the MakeHuman default rig, and refuses one that lacks a bone, naming it. `--person female avatar.vrm` in place of the character makes a plain person
+as well as the glTF export of the program with the MakeHuman default rig, and refuses one that lacks a bone, naming it. Hands that a file says are larger already (`asset.extras.libras.hands`) do
+not grow twice. `--person female avatar.vrm` in place of the character makes a plain person
 (no hair, no clothes) from the data of this repository alone, without Blender. `python tests/test_libras_vrm.py` runs its tests.
 
 ## Further information

@@ -55,6 +55,25 @@ def write(path, doc, binary):
     parle_close_normals.write_glb(path, doc, binary)
 
 
+def hands_told(doc):
+    """How many times as large as they were made the hands of a file are, by its own account (`asset.extras.libras.hands`); 1 if it says nothing. Who makes hands larger for sign language asks here
+    first, or they grow twice."""
+    more = doc["asset"].get("extras")
+    more = more.get("libras") if isinstance(more, dict) else None
+    times = more.get("hands", 1.0) if isinstance(more, dict) else 1.0
+    if isinstance(times, bool) or not isinstance(times, (int, float)) or not times > 0:
+        raise ValueError(f"the file says of its hands (asset.extras.libras.hands) {times!r}, not how many times as large they are")
+    return float(times)
+
+
+def tell_hands(doc, times):
+    """Has the file say that its hands were made `times` as large, on top of what it says already. All else its extras say stays."""
+    times = round(times * hands_told(doc), 6)
+    more = doc["asset"].get("extras")
+    more = dict(more) if isinstance(more, dict) else {} if more is None else {"said": more}
+    doc["asset"]["extras"] = {**more, "libras": {**(more["libras"] if isinstance(more.get("libras"), dict) else {}), "hands": times}}
+
+
 def view(doc, binary, index, offset, dtype, width, count):
     layout = doc["bufferViews"][index]
     step = layout.get("byteStride") or np.dtype(dtype).itemsize * width

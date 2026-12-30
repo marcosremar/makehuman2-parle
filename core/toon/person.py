@@ -215,6 +215,11 @@ class Person:
         from core.toon.shape import for_libras
         return for_libras(self.shape()) if self.get("libras_hands") else self.shape()
 
+    def hands(self):
+        """How many times as large as the sliders alone would make them the hands are drawn."""
+        from core.toon.shape import HANDS
+        return HANDS if self.get("libras_hands") else 1.0
+
     def says(self, words):
         """What it says at those places ("hair", "outfit.top"), as text: the same text for two people of whom the same is true. By it one knows whether a piece that
         was made for somebody still is theirs."""

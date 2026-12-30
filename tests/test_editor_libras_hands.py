@@ -169,12 +169,28 @@ def test_the_file_is_what_the_screen_shows():
     assert (FOLDER / "hands-again.glb").read_bytes() == files[None].read_bytes()
 
 
+def test_the_file_says_that_its_hands_are_larger():
+    """So that nobody enlarges them once more (`tools/libras_vrm.py`): what the source says of itself goes along, and its hands, if they were larger already, count."""
+    told = lambda path: toon_glb.read(str(path))[0]["asset"].get("extras")
+    for on, had, wanted in ((None, None, None), (True, None, {"libras": {"hands": 1.2}}), (None, {"mouth": 2}, {"mouth": 2}), (True, {"mouth": 2, "libras": {"by": "hand", "hands": 1.5}}, {"mouth": 2, "libras": {"by": "hand", "hands": 1.8}})):
+        doc = copy.deepcopy(PAIR[0])
+        if had:
+            doc["asset"]["extras"] = had
+        source, person = FOLDER / "source.glb", Person({"libras_hands": True} if on else {})
+        toon_glb.write(str(source), doc, PAIR[1])
+        person.set("base", str(source))
+        person.write(FOLDER / "said.json")
+        build.straight(FOLDER / "said.json", FOLDER / "said.glb")
+        assert told(FOLDER / "said.glb") == wanted, (on, had, told(FOLDER / "said.glb"))
+
+
 def test_the_chain_puts_it_on_as_well():
     """The last step in Blender (`tools/toon_own.py`), on the scene of numbers of its own test."""
     import test_editor_own as own
     plain, signing, before = own.Scene({"shape": {"hands_big": 0.5}}), own.Scene({"shape": {"hands_big": 0.5}, "libras_hands": True}), own.Scene(None)
     for scene in (plain, signing):
         own.toon_own.apply(scene)
+    assert (plain.hands, signing.hands) == (1, 1.2), "what `Scene.save` has the file say"
     for side in ("Left", "Right"):
         reach = [length(scene.places, f"{side}Hand", f"{side}HandMiddle1") for scene in (before, plain, signing)]
         assert abs(reach[1] / reach[0] - 1.16) < 1e-6 and abs(reach[2] / reach[1] - 1.2) < 1e-6, reach
@@ -227,6 +243,7 @@ def test_any_file():
         words, data = json.dumps(pair[0]), bytes(pair[1])
         result = enlarge(*pair)
         assert json.dumps(pair[0]) == words and bytes(pair[1]) == data, "what was given stays as it was"
+        assert result[0]["asset"]["extras"] == {"libras": {"hands": 1.2}} and "extras" not in pair[0]["asset"]
         assert len(result[1]) == len(data) and [node.get("scale") for node in result[0]["nodes"]] == [node.get("scale") for node in pair[0]["nodes"]], (kind, "a bone got a size of its own")
         toon_glb.write(str(FOLDER / f"{kind}.glb"), *result)
         result = toon_glb.read(str(FOLDER / f"{kind}.glb"))

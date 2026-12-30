@@ -211,6 +211,8 @@ class Scene:
         doc = toon_glb.read(source)[0]
         self.clip_names = [clip["name"] for clip in doc.get("animations", [])]
         self.fps = clip_rate(doc)
+        # How many times as large the hands came, by the account of the file, and what the last step (`toon_own`) made of them.
+        self.came, self.hands = toon_glb.hands_told(doc), 1.0
         self.kept = {step: kept_as(self.source, self.fps, self.kept_word(step)) for step in begun}
         self.begun = next((step for step in reversed(begun) if self.kept[step] and self.kept[step].exists()), "")
         if self.begun:
@@ -735,6 +737,8 @@ class Scene:
         toon_glb.add_clips(doc, binary, self.clips())
         # Blender takes the normals of `mouthClose` from that key alone, a crumpled chin; the player shows it under `jawOpen` only.
         parle_close_normals.patch(doc, binary)
+        if self.came * self.hands != 1:
+            toon_glb.tell_hands(doc, self.came * self.hands)
         toon_glb.write(path, doc, toon_glb.for_the_player(doc, binary))
         if getattr(self, "tucked", None) is not None:
             step_module("clothes").keep_bare(self, path)

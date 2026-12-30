@@ -1,15 +1,11 @@
 """A character as an avatar that signs Libras (`core/toon/libras_vrm.py`, `tools/libras_vrm.py`): what the tool promises of the file it writes, and whom it refuses. No Blender, no other file.
 
     python tests/test_libras_vrm.py
-
-The larger hands are the work of `core/toon/libras_hands.py`; where that is not there, only that it is asked for is looked at.
 """
 import copy
-import importlib.util
 import subprocess
 import sys
 import tempfile
-import types
 from pathlib import Path
 
 import numpy as np
@@ -17,11 +13,11 @@ import numpy as np
 import libras_small
 import toon_glb
 from core.toon import libras_vrm
+from core.toon.libras_hands import enlarge
 
 ROOT, FOLDER = Path(__file__).resolve().parent.parent, Path(tempfile.mkdtemp(prefix="libras-vrm-"))
 CC0 = "https://creativecommons.org/publicdomain/zero/1.0/"
 TOLD = {"name": "Ana", "licence": CC0, "authors": ["somebody"], "credit": "all of it by hand", "hands": 1}
-HANDS = importlib.util.find_spec("core.toon.libras_hands") is not None
 
 
 def avatar(*file, **more):
@@ -184,34 +180,35 @@ def test_the_file_that_is_given_stays_and_a_second_time_changes_nothing():
     assert np.abs(points[0] - points[1]).max() < 1e-5
 
 
-def test_the_hands_are_made_larger_by_their_own_module():
-    had, asked = sys.modules.get("core.toon.libras_hands"), []
-    sys.modules["core.toon.libras_hands"] = types.SimpleNamespace(enlarge=lambda doc, binary, factor=1.2: asked.append(round(factor, 6)) or (doc, binary))
+def test_the_hands_are_as_large_as_asked_and_never_twice():
+    lengths = lambda doc: [np.linalg.norm(libras_vrm.worlds(doc)[0][of(doc)[1][two], :3, 3] - libras_vrm.worlds(doc)[0][of(doc)[1][one], :3, 3])
+                           for one, two in (("leftIndexProximal", "leftIndexDistal"), ("leftHand", "leftMiddleProximal"), ("rightThumbMetacarpal", "rightThumbDistal"), ("leftLowerArm", "leftHand"))]
+    told = lambda doc: doc["asset"]["extras"]["libras"]["hands"]
+    plain, large = avatar(hands=1), avatar(hands=1.2)
+    assert np.allclose(np.divide(lengths(large[0]), lengths(plain[0])), (1.2, 1.2, 1.2, 1), atol=1e-4) and (told(plain[0]), told(large[0])) == (1, 1.2)
+    assert not libras_vrm.faults(*large[:2]) and not any("hands" in line for line in plain[2] + large[2])
+    # A file that says it has them, made by `enlarge` or by the editor: they stay, it is said once, and all else it says of itself goes along.
+    file = libras_small.small()
+    file[0]["asset"]["extras"] = {"mouth": 2, "libras": {"by": "hand"}}
+    marked = enlarge(*file, 1.2)
+    assert marked[0]["asset"]["extras"] == {"mouth": 2, "libras": {"by": "hand", "hands": 1.2}} and file[0]["asset"]["extras"] == {"mouth": 2, "libras": {"by": "hand"}}
+    assert enlarge(*marked, 1.5)[0]["asset"]["extras"]["libras"]["hands"] == 1.8
+    for hands, much in ((1.2, 1.2), (1, 1.2), (1.5, 1.5)):
+        doc, binary, said = avatar(*marked, hands=hands)
+        assert np.allclose(np.divide(lengths(doc), lengths(plain[0])), (much, much, much, 1), atol=1e-4) and told(doc) == much, (hands, lengths(doc))
+        assert doc["asset"]["extras"]["mouth"] == 2 and doc["asset"]["extras"]["libras"]["by"] == "hand" and [line for line in said if "hands" in line] == [line for line in said if "1.2 times as large already" in line] != []
+        assert avatar(doc, binary, hands=much)[0]["asset"]["extras"] == doc["asset"]["extras"], "nor when the avatar itself comes back"
+    marked[0]["asset"]["extras"]["libras"]["hands"] = "large"
     try:
-        doc, binary, _ = avatar(hands=1.2)
-        # A file that has large hands already does not get larger ones.
-        avatar(doc, binary, hands=1.2)
-        avatar(doc, binary, hands=1.5)
-        avatar(hands=1)
-    finally:
-        sys.modules.pop("core.toon.libras_hands")
-        if had:
-            sys.modules["core.toon.libras_hands"] = had
-    assert asked == [1.2, 1.25] and doc["asset"]["extras"]["libras"]["hands"] == 1.2, asked
-    if not HANDS:
-        refused(["libras_hands"], hands=1.2)
-        return print("    skipped: core/toon/libras_hands.py is not there, so no hand was made larger")
-    lengths = []
-    for hands in (1, 1.2):
-        doc, binary, _ = avatar(hands=hands)
-        world, bones = libras_vrm.worlds(doc)[0], of(doc)[1]
-        lengths.append([np.linalg.norm(world[bones[two], :3, 3] - world[bones[one], :3, 3]) for one, two in (("leftIndexProximal", "leftIndexDistal"), ("leftHand", "leftMiddleProximal"), ("leftLowerArm", "leftHand"))])
-    assert np.allclose(np.divide(lengths[1], lengths[0]), (1.2, 1.2, 1), atol=1e-4), lengths
+        avatar(*marked)
+        raise AssertionError("was not refused")
+    except ValueError as error:
+        assert "asset.extras.libras.hands" in str(error)
 
 
 def test_the_command_makes_a_whole_person_from_this_repository_alone():
     out = FOLDER / "mulher.vrm"
-    done = subprocess.run([sys.executable, str(ROOT / "tools" / "libras_vrm.py"), "--person", "female", str(out), "--licence", CC0, "--author", "somebody", *([] if HANDS else ["--hands", "1"])], capture_output=True, text=True)
+    done = subprocess.run([sys.executable, str(ROOT / "tools" / "libras_vrm.py"), "--person", "female", str(out), "--licence", CC0, "--author", "somebody"], capture_output=True, text=True)
     assert done.returncode == 0, done.stderr
     doc, binary = toon_glb.read(out)
     assert not libras_vrm.faults(doc, binary)

@@ -8,7 +8,8 @@
         toon_glb.write("avatar-libras.glb", doc, binary)
 
     In the cartoon editor nobody needs this: there the word `libras_hands` of a person does it with the rules of the sliders (`shape.for_libras`), for the screen and the file alike.
-    Do not put a file through this that was written with that word: its hands would grow twice.
+    Either way the file says how large they are (`asset.extras.libras.hands`, 1.2; what was there already times that), so whoever is about to enlarge them can see that they are
+    (`toon_glb.hands_told`): here they grow each time one asks.
 
     A hand is its bone and all that hangs on it, by the names of Mixamo (`mixamorig:LeftHand`) or of the rigs of MakeHuman (`wrist.L`, `hand.L`). It grows about its wrist, the joint of
     that bone: each point by as much as it follows the hand, so the skin goes over into the forearm as softly as it does when the wrist bends, and what follows the forearm alone stays
@@ -145,6 +146,7 @@ def enlarge(doc, binary, factor=HANDS):
             node["translation"] = [factor * one for one in node["translation"]]
         if index in things:
             node["scale"] = [factor * one for one in node.get("scale", (1, 1, 1))]
+    toon_glb.tell_hands(doc, factor)
     out = lists.binary + lists.more
     doc["buffers"][0]["byteLength"] = len(out)
     return doc, out

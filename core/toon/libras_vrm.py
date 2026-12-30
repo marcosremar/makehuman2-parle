@@ -17,7 +17,8 @@
       the skin     is written again as it lies in that rest, with its normals and its shape keys, with the soles at y = 0. There is one skeleton and everything hangs on it, a thing that
                    was no skin too; no node carries a scale, and at rest each bind matrix is the inverse of where its bone is, so a program that goes by the skin and one that goes by the
                    bones see the same pose (`reskinned`).
-      the hands    larger by `hands`, by `core/toon/libras_hands.py`: small hands are hard to read from far.
+      the hands    `hands` times as large, by `core/toon/libras_hands.py`: small hands are hard to read from far. A file that says its hands are larger already (`asset.extras.libras.hands`,
+                   as the cartoon editor writes it) gets only what is missing, and never smaller ones.
       the face     expressions by the names the signs ask for (`WANTED`) and those of the format, out of the shape keys that are there (`FACES`), or out of the bones of the face of the
                    MakeHuman default rig, for the program writes no shape keys (`with_units`). None holds back another.
 
@@ -72,7 +73,7 @@ FACES = {
     "browDown": [BOTH("browDown"), {"LeftBrowDown": 1, "RightBrowDown": 1}],
     "mouthSmile": [BOTH("mouthSmile"), {"MouthLeftPullVertical": 1, "MouthRightPullVertical": 1}], "mouthFrown": [BOTH("mouthFrown"), {"-MouthLeftPullVertical": 1, "-MouthRightPullVertical": 1}],
     "mouthPucker": [{"mouthPucker": 1}, {"LipsKiss": 1}],
-    "mouthPress": [{**BOTH("mouthPress", 0.35), "mouthRollLower": 0.3, "mouthRollUpper": 0.3}, {"mouthRollLower": 0.6, "mouthRollUpper": 0.6}, BOTH("mouthPress", 0.7), {"-lowerLipDepth": 1, "-UpperLipDepth": 1}],
+    "mouthPress": [{**BOTH("mouthPress", 0.35), "mouthRollLower": 0.3, "mouthRollUpper": 0.3}, {"mouthRollLower": 0.6, "mouthRollUpper": 0.6}, BOTH("mouthPress", 0.7), {"-lowerLipDepth": 0.4, "-UpperLipDepth": 0.4}],
     "cheekPuff": [{"cheekPuff": 1}, {"CheeksPump": 1}], "cheekSuck": [{"cheekSuck": 1}, {"CheeksSuck": 1}],
     "aa": [{"viseme_aa": 1}, {"jawOpen": 0.7}, {"JawDrop": 0.7}], "ih": [{"viseme_I": 1}, {"JawDrop": 0.2, "MouthLeftPullSide": 0.5, "MouthRightPullSide": 0.5}],
     "ou": [{"viseme_U": 1}, {"JawDrop": 0.05, "LipsKiss": 0.9}], "ee": [{"viseme_E": 1}, {"JawDrop": 0.35, "MouthLeftPullSide": 0.4, "MouthRightPullSide": 0.4}],
@@ -590,6 +591,7 @@ def readable(doc):
 def to_vrm(doc, binary, name, licence=None, authors=None, credit=None, hands=1.2, version="1"):
     """The character as an avatar for signs: (the JSON of the file, its bytes, what is to be said about it). The file that is given stays as it was. `credit`: whose work its parts are."""
     places.tools()
+    import toon_glb
     readable(doc)
     licence, said = licence or told_licence(doc), []
     if not licence:
@@ -601,16 +603,18 @@ def to_vrm(doc, binary, name, licence=None, authors=None, credit=None, hands=1.2
     if not credit:
         said.append("nobody said whose work its parts are (--credit)")
     extras = asset.get("extras") if isinstance(asset.get("extras"), dict) else {}
-    had = extras.get("libras", {}).get("hands", 1.0)
+    mine, had = extras["libras"] if isinstance(extras.get("libras"), dict) else {}, toon_glb.hands_told(doc)
     doc = json.loads(json.dumps(doc))
     named_once(doc)
     humanoid(doc)
-    if abs(hands / had - 1) > 1e-6:
+    if hands > had * (1 + 1e-6):
         try:
             from core.toon.libras_hands import enlarge
         except ImportError as error:
-            raise Refused(f"larger hands need core/toon/libras_hands.py, which is not here ({error}); --hands {had:g} leaves them as they are") from error
+            raise Refused(f"to make the hands larger, core/toon/libras_hands.py needs what is not here ({error}); --hands 1 leaves them as they are") from error
         doc, binary = enlarge(doc, binary, hands / had)
+    if had != 1:
+        said.append(f"its hands were {had:g} times as large already, and " + (f"were made {hands:g} times" if hands > had * (1 + 1e-6) else "were left so"))
     bones = humanoid(doc)
     hung(doc, bones)
     world, parent = worlds(doc)
@@ -647,7 +651,7 @@ def to_vrm(doc, binary, name, licence=None, authors=None, credit=None, hands=1.2
         vrm["lookAt"] = {"type": "bone", "offsetFromHeadBone": (np.linalg.inv(world[bones["head"]]) @ [*between, 1])[:3].tolist(), **ranges}
     doc["extensions"] = {**{word: value for word, value in doc.get("extensions", {}).items() if word not in ("VRM", "VRMC_vrm")}, "VRMC_vrm": vrm}
     doc["extensionsUsed"] = [*(word for word in doc.get("extensionsUsed", ()) if word not in ("VRM", "VRMC_vrm")), "VRMC_vrm"]
-    doc["asset"]["extras"] = {**extras, "libras": {"reach": round(reach, 4), "bodyScale": round(scale, 4), "hands": float(hands)}}
+    doc["asset"]["extras"] = {**extras, "libras": {**mine, "reach": round(reach, 4), "bodyScale": round(scale, 4), "hands": max(float(hands), had)}}
     binary = tidied(doc, binary)
     wrong = faults(doc, binary)
     if wrong:

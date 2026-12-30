@@ -9,7 +9,7 @@
 
     <in.glb>      with the names of Mixamo for its bones (the cartoon editor, the cast) or those of the MakeHuman default rig (the export of the program), its textures in the file
     --licence     the address of the licence of the avatar; may be left out if the file says it
-    --hands       how much larger the hands are made; 1 leaves them as they are (so for a person whose document already says `libras_hands`: else they grow twice)
+    --hands       how much larger the hands are made; 1 leaves them as they are. What the file says it has already (the editor writes it for `libras_hands`) counts
     --credit      whose work the parts of the avatar are, kept in the file as `copyrightInformation`
 
     What the avatar will do without is said on stderr, a line each. Who can not sign, for want of a bone, is refused with the name of what is missing (exit 1).
@@ -65,7 +65,7 @@ def main(words=None):
         print("warning:", line, file=sys.stderr)
     vrm, extras = doc["extensions"]["VRMC_vrm"], doc["asset"]["extras"]["libras"]
     names = [name for kind in ("preset", "custom") for name in vrm["expressions"].get(kind, ())]
-    print(f"{out}: {len(vrm['humanoid']['humanBones'])} bones, {len(names)} expressions ({', '.join(names)}), hands x{told.hands:g}, reach {extras['reach']}, body x{extras['bodyScale']}, "
+    print(f"{out}: {len(vrm['humanoid']['humanBones'])} bones, {len(names)} expressions ({', '.join(names)}), hands x{extras['hands']:g}, reach {extras['reach']}, body x{extras['bodyScale']}, "
           f"{out.stat().st_size / 1e6:.1f} MB")
     return 0
 

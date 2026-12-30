@@ -366,9 +366,9 @@ class Frame:
         os.replace(half, path)
 
 
-def written(path, figure, seen, source):
+def written(path, figure, seen, source, hands=1.0):
     """Writes the figure as it is `seen` (`laid`) as a GLB. `source` is the pair (JSON, bytes) it was read from: skeleton, clips, materials and images that did not change go
-    over as they are. Gives back what every mesh of the file should hold when it is read again, for `far_off`: [(name, points, {key: moves})]."""
+    over as they are, and what its `asset.extras` say; `hands`: how many times as large those are by the word `libras_hands`, which the file then says too. Gives back what every mesh of the file should hold when it is read again, for `far_off`: [(name, points, {key: moves})]."""
     frame, old, whole = Frame(source, figure, seen), source[0], figure.whole
     spans = {id(piece): (points, triangles) for piece, points, triangles in whole.spans}
     of = origins(source, figure)
@@ -394,6 +394,11 @@ def written(path, figure, seen, source):
             wanted.append((piece.name.split("+")[0], to_file(seen.points[points.start + used]).astype(np.float32), {key: (there, to_file(ways)) for key, (there, ways, _) in moves.items()}))
         if primitives:
             frame.mesh(pieces[0].name.split("+")[0], primitives, keys, origin)
+    if "extras" in old["asset"]:
+        frame.sheet.doc["asset"]["extras"] = copy.deepcopy(old["asset"]["extras"])
+    if hands != 1:
+        import toon_glb
+        toon_glb.tell_hands(frame.sheet.doc, hands)
     frame.write(path)
     return wanted
 
@@ -606,7 +611,7 @@ def straight(document, result, on=None, groups=()):
             figure.put(part, pieces)
     with step("write"):
         seen = laid(figure, person.drawn())
-        wanted = written(result, figure, seen, source)
+        wanted = written(result, figure, seen, source, person.hands())
     with step("check"):
         told = report_of(result, base if on is None else on, bool(seen.values) or any(piece.lift for piece in figure.pieces))
         some, told["before"] = as_it_was(base, first)
