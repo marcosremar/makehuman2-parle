@@ -1,0 +1,132 @@
+"""The figures of our own people (`toon_figure`), their beards (`toon_whiskers`) and the colour of their skin (`toon_tone`): numpy alone, MakeHuman's free data."""
+import sys
+from pathlib import Path
+
+import numpy as np
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
+import toon_figure  # noqa: E402
+import toon_heads  # noqa: E402
+import toon_start  # noqa: E402
+import toon_tone  # noqa: E402
+import toon_whiskers  # noqa: E402
+
+PEOPLE = {"larissa": "female", "gabriela": "female", "rafael": "male", "tiao": "male"}
+made = {name: toon_start.shaped(sex, True, name) for name, sex in PEOPLE.items()}
+
+
+def heads(name):
+    points = made[name]
+    at = toon_heads.marks_of(toon_start.to_blender(points))
+    chin = at.middle[2] + toon_heads.shape.known(at).foot[2] * at.unit
+    top = points[:toon_start.SKIN, 1].max()
+    return top / (top - chin)
+
+
+def test_they_are_drawn_figures():
+    """Between six and seven heads and a half tall, as the words want them, both sides alike and the feet on the floor."""
+    for name, points in made.items():
+        assert 5.0 < heads(name) < 7.6, (name, heads(name))
+        assert np.isfinite(points).all() and abs(points[:toon_start.SKIN, 1].min()) < 0.004, name
+        joints = toon_start.joints_of(points)
+        assert all(np.allclose(joints["Left" + bone] * (-1, 1, 1), joints["Right" + bone]) for bone in ("Arm", "Hand", "Leg", "Foot")), name
+
+
+def test_who_is_broad_where():
+    width = lambda name, bone: made[name] is not None and toon_start.joints_of(made[name])["Left" + bone][0]
+    assert width("rafael", "Arm") > width("tiao", "Arm") and width("rafael", "Arm") > width("larissa", "Arm")
+
+    def deep(name):
+        joints, points = toon_start.joints_of(made[name]), made[name][:toon_start.SKIN]
+        level = joints["LeftUpLeg"][1] + 0.35 * (joints["Neck"][1] - joints["LeftUpLeg"][1])
+        some = points[(np.abs(points[:, 1] - level) < 0.02) & (np.abs(points[:, 0]) < 0.08)]
+        return np.ptp(some[:, 2])
+    assert deep("tiao") > 1.5 * deep("rafael"), "the belly carries the shirt"
+
+
+def test_a_limb_tapers():
+    """The girth of a leg never grows from the hip to the knee, and the ankle is its slimmest place."""
+    for name, sex in PEOPLE.items():
+        table = np.array(toon_figure.told(sex, name)["leg"])
+        places = np.linspace(table[0, 0], 2, 60)
+        girth = toon_figure.curve_through(table[:, 0], table[:, 1], places)
+        assert (np.diff(girth[places < 1]) <= 1e-9).all() and girth.argmin() > 50, name
+
+
+def test_the_palms_look_at_the_thighs():
+    # The game takes the turn of a hand from the rest: with the thumb 20 degrees up every palm looked ahead.
+    for name, points in made.items():
+        joints = toon_start.joints_of(points)
+        assert all(abs(np.degrees(toon_figure.roll_of(joints, side)) - 5) < 2 for side in ("Left", "Right")), name
+
+
+def test_who_has_no_figure_stays_as_makehuman_has_them():
+    plain = toon_start.shaped("female", False)
+    assert np.array_equal(plain, toon_start.shaped("female", False, "redonda")) and toon_figure.scale_of("redonda") == 1.0
+
+
+def test_a_beard_lies_where_it_should():
+    at = toon_heads.marks_of(toon_start.to_blender(made["rafael"]))
+    known = toon_heads.shape.known(at)
+    chin, lip, brow = (np.array([[0.0, known.foot[1], known.foot[2] + 0.10]]), np.array([[0.0, -0.3, 0.6 * known.under + 0.4 * known.mouth]]), np.array([[0.2, -0.1, 0.3]]))
+    for kind in ("full", "goatee"):
+        beard = dict(kind=kind, strength=0.8)
+        much = [toon_whiskers.share(place, known, beard)[0] for place in (chin, lip, brow)]
+        assert much[0] > 0.5 and much[1] > 0.3 and much[2] == 0, (kind, much)
+    assert not toon_whiskers.share(chin, known, dict(kind="none")).any()
+
+
+def test_the_lids_reach_over_no_map():
+    """A face of the new lids lay across the whole map and showed what is painted there."""
+    skin = toon_start.made("female", "larissa").parts[0]
+    assert np.ptp(skin.flat[skin.faces], axis=1).max() < 0.25
+
+
+def test_skin_is_warm_at_the_knee_and_pale_in_the_palm():
+    found = {name: np.array([value]) for name, value in (("warm", 1.0), ("shade", 0.0), ("pale", 0.0))}
+    warm = toon_tone.factors(found)[0]
+    assert warm[0] > warm[1] > warm[2] and (toon_tone.factors({**found, "warm": np.zeros(1), "pale": np.ones(1)}) > 1).all()
+
+
+def test_a_bust_is_round_and_no_cone():
+    """From the side it came to a tip 3 cm high, which every tee hung from (2026-12-26)."""
+    def line(side):
+        kept = toon_figure.FIGURES["larissa"]
+        toon_figure.FIGURES["larissa"] = {**kept, "side": side}
+        try:
+            points = toon_start.shaped.__wrapped__("female", False, "larissa")  # (Not the one that is kept.)
+        finally:
+            toon_figure.FIGURES["larissa"] = kept
+        joints, skin = toon_start.joints_of(points), points[:toon_start.SKIN]
+        skin = skin[np.abs(skin[:, 0]) < 0.6 * joints["LeftArm"][0]]
+        hip, long = joints["LeftUpLeg"][1], joints["Neck"][1] - joints["LeftUpLeg"][1]
+        return np.array([skin[np.abs(skin[:, 1] - level) < 0.012, 2].max() for level in hip + long * np.arange(0.55, 0.84, 0.03)])
+
+    side = toon_figure.FIGURES["larissa"]["side"]
+    bend = lambda values: np.abs(np.diff(values, 2)).max()
+    cone, round_ = line({word: told for word, told in side.items() if word != "round"}), line(side)
+    assert bend(round_) < 0.75 * bend(cone), (bend(round_), bend(cone))
+    # (Rounded, and not flat: something of it is left.)
+    assert np.ptp(round_) > 0.5 * np.ptp(cone)
+
+
+def test_the_nails_lie_on_the_ends_of_fingers_and_toes():
+    import toon_skin
+
+    person = toon_start.made("female", "larissa")
+    skin, ends = person.parts[0], [place for name, place in person.joints.items() if name.endswith("4") and "Hand" in name or name.endswith("Toe_End")]
+    # As the file is opened in Blender: v from below.
+    middles = (skin.flat * (1, -1) + (0, 1))[skin.faces].mean(axis=1)
+    some = toon_skin.nail_share(middles) > 0.5
+    places = skin.points[skin.faces[some]].mean(axis=1)
+    far = np.min([np.linalg.norm(places - end, axis=1) for end in ends], axis=0)
+    assert some.sum() >= 20 and np.quantile(far, 0.9) < 0.055, (some.sum(), far.max())
+
+
+if __name__ == "__main__":
+    wanted = sys.argv[1:]
+    for name, test in list(globals().items()):
+        if name.startswith("test_") and (not wanted or any(word in name for word in wanted)):
+            test()
+            print("ok", name)
+    print("toon_figure: all passed")

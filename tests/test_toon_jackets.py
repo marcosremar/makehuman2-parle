@@ -1,0 +1,283 @@
+"""The jackets (`tools/toon_jackets.py`), on the made-up person of `toon_dressed.py`: run with `python tests/test_toon_jackets.py` (numpy only).
+
+A suit closes over a shirt, a blazer hangs open over a blouse. What a jacket has and no other top: a front cut open, whose left side lies over the right one of a man; lapels
+that lie on the chest and have a notch; a collar that stands behind the neck; and under it only what one sees of what is worn there."""
+import sys
+from pathlib import Path
+from types import SimpleNamespace
+
+import numpy as np
+
+sys.path[:0] = [str(Path(__file__).resolve().parent), str(Path(__file__).resolve().parent.parent / "tools")]
+import toon_clothes  # noqa: E402
+import toon_jackets  # noqa: E402
+import toon_legs  # noqa: E402
+import toon_outfits  # noqa: E402
+import toon_tailor  # noqa: E402
+import toon_tops  # noqa: E402
+from toon_dressed import JOINTS, person, run_all, standing_over  # noqa: E402
+from test_toon_tops_kinds import folded  # noqa: E402
+
+INNER = {"suit": dict(kind="shirt", pattern="stripes", colours=dict(cloth=(225, 60, 50), stripe=(238, 238, 238), button=(232, 214, 60)), cut=dict(order=(("cloth", 1), ("stripe", 1)), repeat=0.042, level=True)),
+         "blazer": dict(kind="blouse", pattern="plain", colours=dict(cloth=(232, 214, 60)))}
+SEX = {"suit": "male", "blazer": "female"}
+MADE = {}
+
+
+def worn(kind, whole=False):
+    """The made-up person, of whole skin or not, in this jacket: (look, the top as `cut_and_painted` gives it)."""
+    if (kind, whole) not in MADE:
+        look = person(SEX[kind], whole=whole)
+        look.collar, look.name = toon_clothes.neckline_of(look), "nobody"
+        toon_outfits.OUTFITS["nobody"] = {"top": dict(kind=kind, pattern="plain", colours=dict(cloth=(50, 80, 220)), under=INNER[kind])}
+        try:
+            MADE[kind, whole] = look, toon_clothes.cut_and_painted(look, 512)["top"]
+        finally:
+            del toon_outfits.OUTFITS["nobody"]
+    return MADE[kind, whole]
+
+
+def outside(cloth, *names):
+    """Some pieces of a cloth as a surface."""
+    triangles = cloth.triangles(*names)
+    return SimpleNamespace(points=cloth.at, triangles=triangles, normals=toon_tailor.normals_of(cloth.at, triangles))
+
+
+def test_a_jacket_can_be_sewn_and_painted():
+    for kind in toon_jackets.KINDS:
+        look, top = worn(kind)
+        cloth = top.cloth
+        used = np.unique(np.concatenate([piece.grid[piece.grid >= 0] for piece in cloth.pieces.values()]))
+        assert np.isfinite(cloth.at[used]).all() and np.isfinite(top.sheet.colour).all(), kind
+        turned = {name: folded(cloth.at, cloth.pieces[name].grid) for name in ("front", "back", "left", "right")}
+        assert max(turned.values()) < 90, (kind, turned)
+        assert len(cloth.triangles()) < 9000, (kind, len(cloth.triangles()))
+        seen = top.sheet.colour.reshape(-1, 3)
+        seen = seen[seen.max(axis=1) > 0.25]
+        for name, colour in {"cloth": (50, 80, 220), **INNER[kind]["colours"]}.items():
+            share = (toon_tailor.unit(seen) @ toon_tailor.unit(np.array(colour, float)) > 0.992).mean()
+            assert share > (0.0002 if name == "button" else 0.004), (kind, name, share)
+
+
+def test_no_skin_stands_over_a_jacket():
+    for kind in toon_jackets.KINDS:
+        look, top = worn(kind)
+        cover = toon_clothes.covering({"top": top})
+        skin = look.skin.points + toon_tailor.tucked(cover, look.skin, gives=toon_tops.under_the_neckline(look, top.cut, top.how))
+        for points, triangles, edge, *_ in cover:
+            over = np.nan_to_num(standing_over(skin, points, triangles))
+            inside = np.sqrt(((skin[:, None] - edge[None, ::3]) ** 2).sum(axis=2)).min(axis=1) > 0.025
+            bad = (over > 0.0005) & (over < 0.02) & inside
+            assert bad.sum() <= 0.005 * len(skin), (kind, int(bad.sum()))
+
+
+def test_a_suit_closes_and_a_blazer_does_not():
+    for kind in toon_jackets.KINDS:
+        look, top = worn(kind)
+        at, m, how = top.cloth.at, top.cut, top.how
+        left, right = at[m.left_edge], at[m.right_edge]
+        button = m.low + how["buttons"][0][0] * (m.hole[0][2] - m.low)
+        x = [float(np.interp(button, edge[:m.first, 2], edge[:m.first, 0])) for edge in (left, right)]
+        if kind == "suit":
+            assert x[0] < -0.004 and x[1] > 0.004, (x, "neither side goes over the middle")
+            both = [toon_jackets.met_from_the_front(outside(top.cloth, "front"), np.array([0.0]), np.array([button]))]
+            half = m.front.shape[1] // 2
+            sides = [np.unique(part[part >= 0]) for part in (m.front[:, half:], m.front[:, :half])]
+            behind = [toon_tailor.near(np.array([[0.0, -1.0, button]]), SimpleNamespace(points=at, triangles=np.array([row for row in top.cloth.triangles("front") if np.isin(row, side).all()])))[2][0, 1]
+                      for side in sides]
+            assert behind[0] < behind[1] - 0.003, (behind, both, "the left side of a man's jacket lies over the right one")
+        else:
+            assert x[0] - x[1] > 0.04, (x, "an open jacket shows what is under it")
+        # Down from the button both sides are the same but for that.
+        assert np.abs(left[:, 2] - right[:, 2]).max() < 0.002 and np.abs(left[:, 0] + right[:, 0]).max() < 0.004
+
+
+def test_the_corner_at_the_hem_is_round():
+    for kind in toon_jackets.KINDS:
+        _, top = worn(kind)
+        m = top.cut
+        line = np.concatenate([top.cloth.at[m.front[0, m.front.shape[1] // 2:][:6]][::-1], top.cloth.at[m.left_edge[1:6]]])[:, [0, 2]]
+        way = toon_tailor.unit(np.diff(line, axis=0))
+        turns = np.degrees(np.arccos(np.clip((way[1:] * way[:-1]).sum(axis=1), -1, 1)))
+        assert turns.max() < 40, (kind, turns.round(1), "a corner in the hem")
+
+
+def test_lapels_lie_on_the_chest():
+    for kind in toon_jackets.KINDS:
+        _, top = worn(kind)
+        cloth, m, how = top.cloth, top.cut, top.how
+        grid, long = m.lapel, len(m.left_edge) - m.first
+        body = outside(cloth, "front", "back", "left", "right")
+        for part in (np.s_[:, 3:long], np.s_[:, -long:-3]):
+            over = standing_over(cloth.at[grid[:-2][part].ravel()], body.points, body.triangles)
+            assert np.nanmin(over) > 0.0015 and np.nanmax(over) < 0.016, (kind, np.nanmin(over), np.nanmax(over))
+        # From the lower end it grows wider up to its tip; the notch is narrower than the tip and than the corner of the collar beside it.
+        wide = np.linalg.norm(cloth.at[grid[0]] - cloth.at[grid[-1]], axis=1)[:long]
+        tip = long - 6
+        assert (np.diff(wide[:tip + 1]) > -0.001).all(), (kind, wide.round(4))
+        assert wide[tip] > wide[tip + 1] + 0.010 and wide[tip + 2] > wide[tip + 1] + 0.004, (kind, wide.round(4))
+
+
+def test_a_collar_stands_behind_the_neck():
+    for kind in toon_jackets.KINDS:
+        _, top = worn(kind)
+        grid, how = top.cut.lapel, top.how
+        column = grid.shape[1] // 2
+        seam, high, low = top.cloth.at[grid[-1, column]], top.cloth.at[grid[-3, column]], top.cloth.at[grid[0, column]]
+        assert 0.7 * how["rise"] < high[2] - seam[2] < 1.3 * how["rise"], (kind, high - seam)
+        assert low[2] < seam[2] - 0.010, (kind, "the leaf of the collar hides the seam it is sewn on by")
+
+
+def test_what_is_worn_under_it_stays_under_it():
+    for kind in toon_jackets.KINDS:
+        look, top = worn(kind)
+        cloth = top.cloth
+        front = outside(cloth, "front", "back", "left", "right")
+        over = standing_over(cloth.at[np.unique(cloth.pieces["bib"].grid)], front.points, front.triangles)
+        assert np.nanmax(over) < -0.001, (kind, np.nanmax(over))
+        # And the skin under that.
+        skin = standing_over(cloth.at[np.unique(cloth.pieces["bib"].grid[:-1])], look.skin.points, look.skin.triangles)
+        assert np.nanmin(skin) > 0.0015, (kind, np.nanmin(skin))
+
+
+def test_beside_the_neck_it_stays_down():
+    """The front of what is worn under a jacket was met from in front beside the neck too: on the back of the shoulders, or under the chin. Two points stood up to the face."""
+    for kind in toon_jackets.KINDS:
+        look, top = worn(kind, True)
+        at = top.cloth.at[top.cloth.pieces["bib"].grid]
+        assert at[..., 2].max() < at[-1, :, 2].max() + 0.004, (kind, at[..., 2].max(), at[-1, :, 2].max())
+        long = max(np.linalg.norm(np.diff(at, axis=axis), axis=-1).max() for axis in (0, 1))
+        assert long < 0.095, (kind, long, "a face that reaches from the chest to the chin")
+
+
+def test_a_shirt_is_light_in_the_opening():
+    """The shade of the jacket lies on it, and yet a white shirt is white there."""
+    for kind in toon_jackets.KINDS:
+        _, top = worn(kind, True)
+        part = top.sheet.colour[top.sheet.part("bib").box].max(axis=-1)
+        assert np.median(part) > 0.86 * np.max(INNER[kind]["colours"]["cloth"]) / 255, (kind, np.median(part))
+
+
+def test_the_edge_of_a_lapel_runs_straight_up_to_its_tip():
+    for kind in toon_jackets.KINDS:
+        _, top = worn(kind)
+        grid, long = top.cut.lapel, len(top.cut.left_edge) - top.cut.first
+        line = top.cloth.at[grid[0, 1:long - 5]][:, [0, 2]]
+        way = line[-1] - line[0]
+        aside = (line - line[0]) @ np.array([-way[1], way[0]]) / np.linalg.norm(way)
+        assert np.linalg.norm(way) > 0.08 and np.abs(aside).max() < 0.007, (kind, np.linalg.norm(way), aside.round(4))
+        # And it begins as high as told.
+        low, high = top.cloth.at[top.cut.front[0]][:, 2].min(), top.cloth.at[top.cut.left_edge[top.cut.first], 2]
+        assert high > low + 0.10, (kind, low, high)
+
+
+def test_buttons_are_darker_than_their_cloth_and_on_white_hardly():
+    under = toon_clothes.inks(dict(colours=dict(cloth=(28, 40, 78)), under=dict(colours=dict(cloth=(200, 220, 240)))))
+    assert all(0.80 * light < button < 0.95 * light for button, light in zip(under["under button"], (200, 220, 240))), under
+    navy, white = (np.array(toon_clothes.inks(dict(colours=dict(cloth=cloth)))["button"]) / cloth for cloth in ((28, 40, 78), (240, 236, 226)))
+    assert np.allclose(navy, 0.80, atol=0.02) and np.allclose(white, 0.92, atol=0.02), (navy, white)
+    assert toon_clothes.inks(dict(colours=dict(cloth=(28, 40, 78), button=(1, 2, 3))))["button"] == (1, 2, 3)
+
+
+def test_whole_skin_goes_in_under_what_lies_on_it():
+    """The trunk under the trunk, each arm under its own sleeve, the neck under the stand of the collar; and of the head nothing."""
+    for kind in toon_jackets.KINDS:
+        look, top = worn(kind, True)
+        cover = toon_clothes.covering({"top": top})
+        pieces = {name: np.unique(piece.grid[piece.grid >= 0]) for name, piece in top.cloth.pieces.items()}
+        sleeves = [any(np.isin(faces, pieces[side]).any() for side in ("left", "right")) and not np.isin(faces, pieces["front"][len(pieces["front"]) // 3:]).all() for _, faces, *_ in cover]
+        assert len(cover) == (4 if kind == "suit" else 3) and sleeves[1] and sleeves[2], (kind, len(cover), sleeves)
+        step = np.linalg.norm(toon_clothes.drawn_in(look, {"top": top}), axis=1)
+        head = look.skin.weights[:, look.bones.index("Head")]
+        assert not step[head > 0.5].any() and (step > 0.004).mean() > 0.2, (kind, step[head > 0.5].max(), (step > 0.004).mean())
+
+
+def test_the_rim_of_a_collar_goes_as_the_neck_in_it():
+    look, top = worn("suit", True)
+    stand = top.cloth.clings
+    # (Column by column: a low collar is lower in front than its seam is behind.)
+    assert len(stand) == 3 and (top.cloth.at[stand[0], 2] > top.cloth.at[top.cloth.stand[-1], 2]).all(), "its rim, not all of it"
+    triangle, shares, _ = toon_tailor.near(top.cloth.at[stand.ravel()], look.skin)
+    own = (shares[:, :, None] * look.skin.weights[look.skin.triangles[triangle]]).sum(axis=1)
+    assert np.abs(top.follow[stand.ravel()] - own).max() < 0.12, np.abs(top.follow[stand.ravel()] - own).max()
+
+
+def test_the_points_of_the_shirts_collar_lie_over_the_lapels():
+    look, top = worn("suit", True)
+    cloth, how = top.cloth, top.how
+    leaf = cloth.pieces["collar"].grid[: how["leaf_rows"]]
+    fold = cloth.at[cloth.pieces["collar"].grid[how["leaf_rows"]]]
+    out = fold - top.cut.collar.origin
+    up = top.cut.collar.axes[2]
+    way = toon_tailor.unit(toon_tailor.unit(out - toon_tailor.dot(out, up)[:, None] * up) + 0.8 * up)
+    ahead = np.degrees(np.abs(top.cut.collar.angle(fold))) < 55
+    under = toon_jackets.first_met(outside(cloth, "front", "back", "lapel"), cloth.at[leaf[:3, ahead]].reshape(-1, 3), np.repeat(way[None, ahead], 3, axis=0).reshape(-1, 3))
+    assert np.nanmax(under) < 0.0005, np.nanmax(under)
+    # And its edge nowhere turns up over the leaf it belongs to.
+    down = toon_tailor.dot(cloth.at[leaf[1]] - cloth.at[leaf[0]], up)
+    assert down[1:-1].min() > -0.002, down.round(4)
+
+
+def test_the_first_button_holds_the_collar():
+    look, top = worn("suit", True)
+    height = [top.cloth.at[np.unique(top.cloth.pieces[f"button shirt {number}"].grid)][:, 2].mean() for number in range(2)]
+    seam = top.cloth.at[top.cut.throat[:-1]][:, 2].min()
+    assert height[0] > seam > height[1], (height, seam)
+
+
+def test_a_blouse_goes_down_into_the_trousers():
+    look, top = worn("blazer", True)
+    low = top.cloth.at[top.cloth.pieces["bib"].grid[0]][:, 2].min()
+    assert low < toon_legs.waist_of(look) - 0.014, (low, toon_legs.waist_of(look))
+
+
+def test_first_met_finds_the_outermost_layer():
+    square = np.array([(-1, 0, -1), (1, 0, -1), (1, 0, 1), (-1, 0, 1)], float)
+    two = SimpleNamespace(points=np.concatenate([square, square - (0, 0.01, 0)]), triangles=np.array([(0, 1, 2), (0, 2, 3), (4, 5, 6), (4, 6, 7)]))
+    out = np.array([(0.0, -1.0, 0.0)])
+    assert abs(toon_jackets.first_met(two, np.array([(0.2, 0.0, 0.1)]), out)[0] - 0.01) < 1e-9 and abs(toon_jackets.first_met(two, np.array([(0.2, -0.03, 0.1)]), out)[0] + 0.02) < 1e-9
+    assert np.isnan(toon_jackets.first_met(two, np.array([(3.0, 0.0, 0.0)]), out)[0])
+
+
+def test_the_cuffs_of_the_shirt_come_out_of_the_sleeves():
+    _, top = worn("suit")
+    cloth = top.cloth
+    for name, side in (("left", "Left"), ("right", "Right")):
+        arm = toon_tailor.unit(JOINTS[f"{side}Hand"] - JOINTS[f"{side}ForeArm"])
+        ends = [(cloth.at[cloth.pieces[piece].grid[0, :-1]] @ arm).mean() for piece in (f"{name} cuff", name)]
+        assert 0.008 < ends[0] - ends[1] < 0.022, (name, ends)
+        round_ = [np.linalg.norm(at - at.mean(axis=0), axis=1).mean() for at in (cloth.at[cloth.pieces[f"{name} cuff"].grid[1, :-1]], cloth.at[cloth.pieces[name].grid[0, :-1]])]
+        assert round_[0] < round_[1] - 0.003, (name, round_, "a cuff is inside of the sleeve")
+
+
+def test_a_lapel_moves_as_what_it_lies_on():
+    for kind in toon_jackets.KINDS:
+        look, top = worn(kind)
+        cloth, grid = top.cloth, top.cut.lapel
+        front = outside(cloth, "front", "back", "left", "right")
+        triangle, shares, _ = toon_tailor.near(cloth.at[grid[0]], front)
+        under = (shares[:, :, None] * top.follow[front.triangles[triangle]]).sum(axis=1)
+        apart = np.abs(top.follow[grid[0]] - under).max(axis=1)
+        assert apart.max() < 0.15, (kind, apart.max())
+        assert np.allclose(top.follow[grid].sum(axis=-1), 1, atol=1e-6)
+
+
+def test_a_shirts_collar_is_no_longer_than_down_to_where_it_goes_in():
+    look, top = worn("suit")
+    m, how = top.cut, top.how
+    fold = top.cloth.at[m.collar_grid[how["leaf_rows"]]]
+    front = np.degrees(np.abs(m.collar.angle(fold)))
+    assert np.allclose(m.leaf_short[front < how["leaf_side"][1]], 1), "in front all of it lies on the lapels"
+    assert m.leaf_short.min() > 0.1 and np.abs(np.diff(m.leaf_short)).max() < 0.35, (m.leaf_short.round(2), "and it ends in one line")
+
+
+def test_trousers_go_up_to_where_one_sees_them():
+    # Under an open jacket one sees where the blouse goes into what is on the legs: that has to go up to there, not to the hem of the jacket.
+    for kind in toon_jackets.KINDS:
+        look, top = worn(kind)
+        low = top.cloth.at[top.cut.front[0]][:, 2].mean()
+        assert top.cut.hem > low + 0.05, (kind, top.cut.hem, low)
+
+
+if __name__ == "__main__":
+    run_all(globals(), "toon_jackets")

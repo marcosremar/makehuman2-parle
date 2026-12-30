@@ -250,6 +250,12 @@ In Blender simply download the zip as a file. With key "n" it should appear on t
 
 Best to use this format for Blender because e.g. glTF will always convert everything to triangles.
 
+## Cartoon characters (this fork)
+
+`python toon_editor.py` opens an editor for cartoon characters: face, body, hair, clothes and a preview of movements. The same people can be made without a window by
+`tools/toon_pilot.py`; movements for shops, for daily life and for two people together are solved on a finished character by `tools/toon_all.py`, `tools/toon_shop.py`,
+`tools/toon_till.py` and `tools/toon_pair.py`. Blender 4.5 is needed (`TOON_BLENDER` names it). `python tools/toon_tests.py test_toon_ test_editor_` runs the tests.
+
 ## Further information
 
 Further information you will find on the MakeHuman Community pages soon. Be aware that each screen has a context help.

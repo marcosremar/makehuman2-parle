@@ -87,3 +87,9 @@ Thumbs.db
 # Python Packages #
 ###################
 .eggs/*
+
+# The mailbox of a cloud session, with its key
+/out/
+
+# Sheets of pictures the cartoon tools write
+/docs/cartoon/imagens/

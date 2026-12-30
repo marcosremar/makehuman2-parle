@@ -1,0 +1,510 @@
+{
+ "pt": {
+  "a": {
+   "all": {
+    "jawOpen": 0.55,
+    "mouthSmileLeft": 0.46,
+    "mouthSmileRight": 0.46
+   },
+   "clear": {
+    "jawOpen": 0.67,
+    "mouthSmileLeft": 0.57,
+    "mouthSmileRight": 0.57
+   }
+  },
+  "e": {
+   "all": {
+    "jawOpen": 0.4,
+    "mouthSmileLeft": 0.37,
+    "mouthSmileRight": 0.37
+   },
+   "clear": {
+    "jawOpen": 0.44,
+    "mouthSmileLeft": 0.45,
+    "mouthSmileRight": 0.45
+   }
+  },
+  "i": {
+   "all": {
+    "jawOpen": 0.33
+   },
+   "clear": {
+    "jawOpen": 0.38
+   }
+  },
+  "o": {
+   "all": {
+    "viseme_U": 0.297,
+    "viseme_O": 0.128
+   },
+   "clear": {
+    "viseme_U": 0.35,
+    "viseme_O": 0.15
+   }
+  },
+  "u": {
+   "all": {
+    "viseme_U": 0.383
+   },
+   "clear": {
+    "viseme_U": 0.45
+   }
+  },
+  "õ": {
+   "all": {
+    "viseme_U": 0.297,
+    "viseme_O": 0.128
+   },
+   "clear": {
+    "viseme_U": 0.35,
+    "viseme_O": 0.15
+   }
+  },
+  "ĩ": {
+   "all": {
+    "jawOpen": 0.35,
+    "mouthSmileLeft": 0.33,
+    "mouthSmileRight": 0.33
+   },
+   "clear": {
+    "jawOpen": 0.39,
+    "mouthSmileLeft": 0.39,
+    "mouthSmileRight": 0.39
+   }
+  },
+  "ũ": {
+   "all": {
+    "viseme_U": 0.383
+   },
+   "clear": {
+    "viseme_U": 0.45
+   }
+  },
+  "ɐ": {
+   "all": {
+    "jawOpen": 0.33
+   },
+   "clear": {
+    "jawOpen": 0.39,
+    "mouthSmileLeft": 0.34,
+    "mouthSmileRight": 0.34
+   }
+  },
+  "ɐ̃": {
+   "all": {
+    "jawOpen": 0.26
+   },
+   "clear": {
+    "jawOpen": 0.26
+   }
+  },
+  "ɔ": {
+   "all": {
+    "viseme_O": 0.34,
+    "jawOpen": 0.136
+   },
+   "clear": {
+    "viseme_O": 0.4,
+    "jawOpen": 0.16
+   }
+  },
+  "ɛ": {
+   "all": {
+    "jawOpen": 0.53,
+    "mouthSmileLeft": 0.54,
+    "mouthSmileRight": 0.54
+   },
+   "clear": {
+    "jawOpen": 0.6,
+    "mouthSmileLeft": 0.6,
+    "mouthSmileRight": 0.6
+   }
+  },
+  "ẽ": {
+   "all": {
+    "jawOpen": 0.42,
+    "mouthSmileLeft": 0.37,
+    "mouthSmileRight": 0.37
+   },
+   "clear": {
+    "jawOpen": 0.47,
+    "mouthSmileLeft": 0.42,
+    "mouthSmileRight": 0.42
+   }
+  }
+ },
+ "en": {
+  "aɪ": {
+   "all": {
+    "jawOpen": 0.56,
+    "mouthSmileLeft": 0.22,
+    "mouthSmileRight": 0.22
+   },
+   "clear": {
+    "jawOpen": 0.65,
+    "mouthSmileLeft": 0.31,
+    "mouthSmileRight": 0.31
+   },
+   "begin": {
+    "jawOpen": 0.51,
+    "mouthStretchLeft": 0.14,
+    "mouthStretchRight": 0.14
+   },
+   "end": {
+    "jawOpen": 0.51,
+    "mouthStretchLeft": 0.2,
+    "mouthStretchRight": 0.2
+   }
+  },
+  "aʊ": {
+   "all": {
+    "jawOpen": 0.54
+   },
+   "clear": {
+    "jawOpen": 0.61,
+    "mouthSmileLeft": 0.22,
+    "mouthSmileRight": 0.22
+   },
+   "begin": {
+    "jawOpen": 0.54,
+    "mouthStretchLeft": 0.16,
+    "mouthStretchRight": 0.16
+   },
+   "end": {
+    "jawOpen": 0.41
+   }
+  },
+  "eɪ": {
+   "all": {
+    "jawOpen": 0.49,
+    "mouthSmileLeft": 0.15,
+    "mouthSmileRight": 0.15
+   },
+   "clear": {
+    "jawOpen": 0.53,
+    "mouthSmileLeft": 0.19,
+    "mouthSmileRight": 0.19
+   },
+   "begin": {
+    "jawOpen": 0.42
+   },
+   "end": {
+    "jawOpen": 0.46,
+    "mouthStretchLeft": 0.16,
+    "mouthStretchRight": 0.16
+   }
+  },
+  "i": {
+   "all": {
+    "jawOpen": 0.39
+   },
+   "clear": {
+    "jawOpen": 0.41
+   }
+  },
+  "oʊ": {
+   "all": {
+    "viseme_U": 0.255,
+    "viseme_O": 0.212
+   },
+   "clear": {
+    "viseme_U": 0.3,
+    "viseme_O": 0.25
+   },
+   "begin": {
+    "viseme_U": 0.3,
+    "viseme_O": 0.25
+   },
+   "end": {
+    "viseme_U": 0.45,
+    "mouthFunnel": 0.15
+   }
+  },
+  "u": {
+   "all": {
+    "viseme_U": 0.383,
+    "mouthFunnel": 0.128
+   },
+   "clear": {
+    "viseme_U": 0.45,
+    "mouthFunnel": 0.15
+   }
+  },
+  "æ": {
+   "all": {
+    "jawOpen": 0.6,
+    "mouthSmileLeft": 0.29,
+    "mouthSmileRight": 0.29
+   },
+   "clear": {
+    "jawOpen": 0.68,
+    "mouthSmileLeft": 0.36,
+    "mouthSmileRight": 0.36
+   }
+  },
+  "ɑ": {
+   "all": {
+    "jawOpen": 0.58
+   },
+   "clear": {
+    "jawOpen": 0.62
+   }
+  },
+  "ɑɹ": {
+   "all": {
+    "jawOpen": 0.46,
+    "mouthPucker": 0.15
+   },
+   "clear": {
+    "jawOpen": 0.5
+   }
+  },
+  "ɔ": {
+   "all": {
+    "viseme_O": 0.34,
+    "jawOpen": 0.238
+   },
+   "clear": {
+    "viseme_O": 0.4,
+    "jawOpen": 0.28
+   }
+  },
+  "ɔɪ": {
+   "all": {
+    "jawOpen": 0.25,
+    "mouthPucker": 0.21
+   },
+   "clear": {
+    "jawOpen": 0.3,
+    "mouthPucker": 0.17
+   },
+   "begin": {
+    "jawOpen": 0.18,
+    "mouthPucker": 0.26
+   },
+   "end": {
+    "jawOpen": 0.35
+   }
+  },
+  "ɔɹ": {
+   "all": {
+    "viseme_U": 0.425,
+    "mouthFunnel": 0.17
+   },
+   "clear": {
+    "viseme_U": 0.5,
+    "mouthFunnel": 0.2
+   }
+  },
+  "ə": {
+   "all": {
+    "jawOpen": 0.37
+   },
+   "clear": {
+    "jawOpen": 0.42
+   }
+  },
+  "ɚ": {
+   "all": {
+    "jawOpen": 0.27,
+    "mouthPucker": 0.11
+   },
+   "clear": {
+    "jawOpen": 0.29,
+    "mouthPucker": 0.11
+   }
+  },
+  "ɛ": {
+   "all": {
+    "jawOpen": 0.45
+   },
+   "clear": {
+    "jawOpen": 0.54,
+    "mouthSmileLeft": 0.25,
+    "mouthSmileRight": 0.25
+   }
+  },
+  "ɝ": {
+   "all": {
+    "jawOpen": 0.27,
+    "mouthFunnel": 0.16
+   },
+   "clear": {
+    "jawOpen": 0.3,
+    "mouthFunnel": 0.14
+   }
+  },
+  "ɪ": {
+   "all": {
+    "jawOpen": 0.39
+   },
+   "clear": {
+    "jawOpen": 0.44,
+    "mouthSmileLeft": 0.16,
+    "mouthSmileRight": 0.16
+   }
+  },
+  "ʊ": {
+   "all": {
+    "viseme_U": 0.255,
+    "viseme_O": 0.17
+   },
+   "clear": {
+    "viseme_U": 0.3,
+    "viseme_O": 0.2
+   }
+  },
+  "ʌ": {
+   "all": {
+    "jawOpen": 0.41
+   },
+   "clear": {
+    "jawOpen": 0.47
+   }
+  }
+ },
+ "fr": {
+  "a": {
+   "all": {
+    "jawOpen": 0.38
+   },
+   "clear": {
+    "jawOpen": 0.42
+   }
+  },
+  "e": {
+   "all": {
+    "jawOpen": 0.37
+   },
+   "clear": {
+    "jawOpen": 0.39,
+    "mouthSmileLeft": 0.2,
+    "mouthSmileRight": 0.2
+   }
+  },
+  "i": {
+   "all": {
+    "jawOpen": 0.34
+   },
+   "clear": {
+    "jawOpen": 0.38
+   }
+  },
+  "o": {
+   "all": {
+    "viseme_U": 0.425,
+    "mouthFunnel": 0.297
+   },
+   "clear": {
+    "viseme_U": 0.5,
+    "mouthFunnel": 0.35
+   }
+  },
+  "u": {
+   "all": {
+    "viseme_U": 0.51,
+    "mouthFunnel": 0.17
+   },
+   "clear": {
+    "viseme_U": 0.6,
+    "mouthFunnel": 0.2
+   }
+  },
+  "y": {
+   "all": {
+    "viseme_U": 0.51
+   },
+   "clear": {
+    "viseme_U": 0.6
+   }
+  },
+  "ø": {
+   "all": {
+    "viseme_U": 0.425,
+    "mouthFunnel": 0.297
+   },
+   "clear": {
+    "viseme_U": 0.5,
+    "mouthFunnel": 0.35
+   }
+  },
+  "œ": {
+   "all": {
+    "viseme_U": 0.255,
+    "viseme_O": 0.255
+   },
+   "clear": {
+    "viseme_U": 0.3,
+    "viseme_O": 0.3
+   }
+  },
+  "ɑ": {
+   "all": {
+    "jawOpen": 0.4
+   },
+   "clear": {
+    "jawOpen": 0.41,
+    "mouthSmileLeft": 0.14,
+    "mouthSmileRight": 0.14
+   }
+  },
+  "ɑ̃": {
+   "all": {
+    "viseme_U": 0.17,
+    "viseme_O": 0.255
+   },
+   "clear": {
+    "viseme_U": 0.2,
+    "viseme_O": 0.3
+   }
+  },
+  "ɔ": {
+   "all": {
+    "viseme_U": 0.212,
+    "viseme_O": 0.255
+   },
+   "clear": {
+    "viseme_U": 0.25,
+    "viseme_O": 0.3
+   }
+  },
+  "ɔ̃": {
+   "all": {
+    "viseme_U": 0.425,
+    "mouthFunnel": 0.212
+   },
+   "clear": {
+    "viseme_U": 0.5,
+    "mouthFunnel": 0.25
+   }
+  },
+  "ə": {
+   "all": {
+    "viseme_U": 0.34,
+    "mouthFunnel": 0.212
+   },
+   "clear": {
+    "viseme_U": 0.4,
+    "mouthFunnel": 0.25
+   }
+  },
+  "ɛ": {
+   "all": {
+    "jawOpen": 0.37
+   },
+   "clear": {
+    "jawOpen": 0.43,
+    "mouthSmileLeft": 0.22,
+    "mouthSmileRight": 0.22
+   }
+  },
+  "ɛ̃": {
+   "all": {
+    "jawOpen": 0.35
+   },
+   "clear": {
+    "jawOpen": 0.38
+   }
+  }
+ }
+}
