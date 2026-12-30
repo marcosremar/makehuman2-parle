@@ -265,6 +265,16 @@ as well as the glTF export of the program with the MakeHuman default rig, and re
 not grow twice. `--person female avatar.vrm` in place of the character makes a plain person
 (no hair, no clothes) from the data of this repository alone, without Blender. `python tests/test_libras_vrm.py` runs its tests.
 
+`data/libras/ana.json` is a dressed person made for signing: hands 1.2 times as large, arms and shoulders nearer to those of a real person than the cartoon has them, hair braided close to the head
+with a bun, a plain light T-shirt. It opens in the editor; without it, in Blender 4.5 (or its `bpy` module):
+
+    python tools/toon_start.py start --only female --variant ana
+    blender -b --factory-startup -P tools/toon_pilot.py -- start/mulher.glb ana.glb --as data/libras/ana.json
+    python tools/libras_vrm.py ana.glb avatar.vrm --licence URL --name Ana --author NAME
+
+Its body and face shapes come from the CC0 data of MakeHuman, its hair, clothes and shoes are drawn by the code of this repository, some rules of which (marks of the face, folds of cloth, short
+hair) follow Humanoit (MIT, `data/licenses/humanoit_license.txt`). Who publishes the avatar says under which licence it goes.
+
 ## Further information
 
 Further information you will find on the MakeHuman Community pages soon. Be aware that each screen has a context help.

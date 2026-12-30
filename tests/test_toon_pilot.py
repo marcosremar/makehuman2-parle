@@ -369,6 +369,22 @@ def test_what_is_read_in_one_go_is_what_stands_there():
     assert parle_polish.arm_share(obj, "Left").max() > 0 and not parle_polish.arm_share(obj, "Right").any()
 
 
+def test_the_skin_of_a_joint_goes_with_the_arm():
+    """What hangs on the helpers of elbow and wrist was left where it was as the arm grew by 40 mm: a ledge at each joint of whoever has bare arms."""
+    mesh = bpy.data.meshes.new("arm")
+    mesh.from_pydata([(at, 0, 0) for at in range(6)], [], [])
+    obj = bpy.data.objects.new("arm", mesh)
+    for index, shares in enumerate(({"LeftArm": 0.4, "LeftElbowHelper": 0.6}, {"LeftWristHelper": 1.0}, {"LeftShoulderHelper": 1.0}, {"LeftShoulderHelper": 0.4, "LeftShoulder": 0.6},
+                                    {"LeftShoulder": 1.0}, {"RightElbowHelper": 1.0})):
+        for name, share in shares.items():
+            (obj.vertex_groups.get(name) or obj.vertex_groups.new(name=name)).add([index], share, "REPLACE")
+    import toon_body
+
+    left = parle_polish.arm_share(obj, "Left")
+    assert np.allclose(left, (1, 1, 1, 0.4, 0, 0)) and np.allclose(parle_polish.arm_share(obj, "Right"), (0, 0, 0, 0, 0, 1)), left
+    assert np.allclose(toon_body.followed_once()["arm_share"](obj, "Left"), left), "read in one go it is the same"
+
+
 def test_the_weights_of_a_mesh_that_comes():
     """A point has in each group what it was given, to four places; less than a ten-thousandth is no share, but where that rounds to a share somebody has."""
     scene, dice = opened(), np.random.default_rng(6)

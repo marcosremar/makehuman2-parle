@@ -295,6 +295,10 @@ ARM_FORE_SHARE = {"female": 0.142, "male": 0.148}
 ARM_SCALE_LIMITS = (0.94, 1.16)
 ARM_STILL_SHARE = 0.1
 ARM_BONES = ("Arm", "ForeArm", "Hand")
+# The skin of a joint hangs on a helper of its own where a body comes with them (`toon_start.HELPERS`): what is on that of the elbow or the wrist is all of the arm,
+# and of the shoulder's, which is the middle between the two, half. Left out, that skin stayed where it was as the arm under it was drawn up to 40 mm longer or
+# shorter: a ledge at the elbow and the wrist of everybody in short sleeves (2026-12-30).
+ARM_HELPERS = {"ElbowHelper": 1.0, "WristHelper": 1.0, "ShoulderHelper": 0.5}
 # The top hangs outside the bottom. The build of the kit moves the trunk one way and the legs another, and the two meet at the hip, where
 # the hem of a shirt is: after it the front of the hem of Carlos's shirt stood up to 11 mm inside his trousers, and the waistband showed
 # through the plaid in two slits beside the last button (2026-11-11).
@@ -815,8 +819,15 @@ def arm_shift(joint, elbow, wrist, upper, fore):
 
 def arm_share(obj, side):
     """How much of each vertex follows that arm, from its weights: the flank beside a hanging arm stays, the sleeve goes."""
-    groups = {group.index for group in obj.vertex_groups if group.name.startswith(side) and any(part in group.name for part in ARM_BONES)}
-    return np.clip(pull_of(obj, groups) * 2, 0, 1)
+    return arm_pull(lambda wanted: pull_of(obj, {group.index for group in obj.vertex_groups if wanted(group.name)}), side)
+
+
+def arm_pull(pull, side):
+    """`arm_share` off `pull`, which gives how much of each point hangs on the bones whose name it is asked for (name -> bool)."""
+    out = pull(lambda name: name.startswith(side) and any(part in name for part in ARM_BONES))
+    for helper, much in ARM_HELPERS.items():
+        out = out + much * pull(lambda name: name == side + helper)
+    return np.clip(out * 2, 0, 1)
 
 
 def chest_follows_spine(meshes, rig, kit):

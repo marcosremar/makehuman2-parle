@@ -59,6 +59,10 @@ def test_a_plain_look_and_a_word_about_it():
         here = scene("somebody", who={"hair": {"style": "bald"}})
         toon_hair.apply(here)
         assert seen[-1] == {"style": "bald"} and not here.said
+        # The skin step of somebody of a document, who is in no table, asks the same.
+        who = {"sex": "female", "hair": {"style": "cornrows", "colour": [51, 102, 0]}}
+        assert toon_hair.colour_of("rio-ana-somebody", who) == [0.2, 0.4, 0.0] and toon_hair.paint_left("rio-ana-somebody", who) == "none"
+        assert toon_hair.colour_of("rio-ana-somebody", {"sex": "female", "hair": None}) == [78 / 255, 50 / 255, 35 / 255]
     finally:
         del sys.modules["toon_hair_rio"]
 

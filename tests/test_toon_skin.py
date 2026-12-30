@@ -63,7 +63,7 @@ def head(sex="female", colour=LIGHT, rows=60, columns=90, open_all=True):
     nothing = np.zeros(len(points))
     uv, (low, bottom, wide, tall) = at[triangles.ravel()], skin.POCKET
     uv[-6:] = np.array([(0, 0), (1, 0), (1, 1), (0, 0), (1, 1), (0, 1)]) * (wide - 0.001, tall - 0.001) + (low + 0.0005, bottom + 0.0005)
-    return SimpleNamespace(sex=sex, points=points, normals=normals, triangles=triangles, loops=np.arange(3 * len(triangles)).reshape(-1, 3), uv=uv, at=at, place=place, first=first,
+    return SimpleNamespace(sex=sex, may_beard=sex != "female", points=points, normals=normals, triangles=triangles, loops=np.arange(3 * len(triangles)).reshape(-1, 3), uv=uv, at=at, place=place, first=first,
                            edges=edges, right=right, left=left, nose=np.array([0, -0.09, 1.58]), mouth=np.array([0, -0.085, 1.55]), chin=np.array([0, -0.06, 1.52]), lip_line=None, rims=rims, share_head=np.ones(len(points)), lining=nothing > 1, open=np.ones(len(points)), came=at[triangles.ravel()], old=False, nose_half=0.22, mouth_half=0.31, brow=None, old_hair="all", hair=None, lip_side=nothing, joint_blush=nothing, palm=nothing, map=image)
 
 
@@ -547,7 +547,7 @@ def test_a_beard_stands_off_the_skin():
 
 def test_the_hair_somebody_wears():
     maps = {"cap": np.full((8, 8, 4), 0.9), "curls": np.broadcast_to(np.array([0.30, 0.22, 0.15, 1.0]), (8, 8, 4))}
-    scene = SimpleNamespace(name="nobody", hair=["curls"], image=lambda obj: obj in maps, read_map=lambda obj: maps[obj])
+    scene = SimpleNamespace(name="nobody", who=None, hair=["curls"], image=lambda obj: obj in maps, read_map=lambda obj: maps[obj])
     own = skin.worn_hair(scene)
     assert np.allclose(own, skin.lch(np.array([0.30, 0.22, 0.15])), atol=0.5), ("the hair they came with", own)
     for name, light in (("tiao", (20, 32)), ("lucia", (22, 36)), ("seu-jorge", (45, 60))):
@@ -561,6 +561,15 @@ def test_the_hair_somebody_wears():
         if (Path(skin.toon_hair.__file__).parent / f"toon_hair_{style}.py").exists():
             colour = np.array(skin.toon_hair.colour_of(name))
             assert colour.shape == (3,) and colour.min() > 0.01 and colour.max() < 0.95, (name, style, colour)
+
+
+def test_a_woman_has_no_beard():
+    """The shade round the mouth of a woman drawn by `toon_start` was read as one, and came out in the colour of her hair: a moustache at the corners."""
+    look = bearded()
+    look.may_beard = False
+    image, _, tone = skin.painted(look)
+    seen = skin.lch(read(image, look.at[(np.abs(look.points[:, 2] - 1.527) < 0.004) & (look.points[:, 1] < -0.04)]))
+    assert not look.thick.any() and np.median(seen[:, 0]) > 0.85 * tone[0], ("skin where a man has his beard", seen[:, 0], tone)
 
 
 def test_a_shadow_is_no_beard():
@@ -771,6 +780,17 @@ def test_the_mouth_has_room_of_its_own():
     came = taken.uv.copy()
     assert "room" in skin.with_mouth(taken), "it says so if something lies there already"
     assert ((taken.uv == came).all(axis=1) | skin.in_pocket(taken.uv)[0]).all(), "and the lips stay on the face"
+
+
+def test_what_lies_where_the_pocket_would_be_is_no_lip():
+    """The cheek of the people of `toon_start` lies on that patch of the map: their mouth got no pocket, and a red streak beside it."""
+    look = a_mouth("female")
+    left, bottom, wide, tall = skin.POCKET
+    look.uv[-3:] = (left + 0.3 * wide, bottom + 0.3 * tall), (left + 0.6 * wide, bottom + 0.3 * tall), (left + 0.6 * wide, bottom + 0.6 * tall)
+    assert "inside of the lips" in skin.with_mouth(look) and look.has_pocket is False
+    assert skin.in_pocket(look.uv)[0].any() and not skin.in_pocket(look.uv, look)[0].any(), "it is skin like any other"
+    given = a_mouth("female")
+    assert skin.with_mouth(given) is None and np.array_equal(skin.in_pocket(given.uv, given)[0], skin.in_pocket(given.uv)[0]) and skin.in_pocket(given.uv, given)[0].any()
 
 
 for name, test in list(globals().items()):

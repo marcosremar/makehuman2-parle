@@ -2114,7 +2114,7 @@ def followed_once():
         return follows
 
     return {"group_share": lambda obj, names: np.clip(share(obj, lambda name: name in names), 0, 1),
-            "arm_share": lambda obj, side: np.clip(2 * share(obj, lambda name: name.startswith(side) and any(part in name for part in parle_polish.ARM_BONES)), 0, 1)}
+            "arm_share": lambda obj, side: parle_polish.arm_pull(lambda wanted: share(obj, wanted), side)}
 
 
 def mouth_inside(scene):

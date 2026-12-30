@@ -368,5 +368,16 @@ def test_the_switch():
     assert abs(reach() / before - 1) < 1e-6 and not row.knob.isChecked() and editor.person.get("libras_hands") is False
 
 
+def test_the_person_who_signs():
+    """`data/libras/ana.json`: the hands large, the hair off face and shoulders, one plain light cloth over a dark skin, nothing on the arms."""
+    path = places.ROOT / "data/libras/ana.json"
+    said, person = json.loads(path.read_text(encoding="utf-8")), Person.read(path)
+    assert person.check() == [] and person.get("libras_hands") is True, person.check()
+    hair, top = said["hair"], said["outfit"]["top"]
+    assert hair["style"] == "cornrows" and hair["bun"] and not hair["ends"], "no braid hangs where the hands go"
+    assert top["kind"] == "tee" and top["pattern"] == "plain" and "print" not in top and min(top["colours"]["cloth"]) > 140, "one plain light cloth behind dark hands"
+    assert "over" not in said["outfit"], "and no jacket over the arms"
+
+
 if __name__ == "__main__":
     editor_small.run(globals())

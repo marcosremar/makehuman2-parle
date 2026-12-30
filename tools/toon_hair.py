@@ -74,22 +74,23 @@ def kept_old():
     return "hair" in os.environ.get("TOON_KEEP_OLD", "").replace(",", " ").split()
 
 
-def paint_left(name):
+def paint_left(name, who=None):
     """How much of the hair painted on a person's old map the skin step leaves: "all" of it under the hair they came with, what lies
     "behind" under a style that hangs free of the neck, "none" under one that closes on the skin: there the old hairline would show.
-    Nothing is left to those of the table: their scalp is painted anew."""
-    if entry(name):
+    Nothing is left to those of the table or of a document (`who`, their entry): their scalp is painted anew."""
+    if who or entry(name):
         return "none"
     style = STYLE_OF.get(name)
     return "all" if style is None else "none" if style in CLOSED else "behind"
 
 
-def colour_of(name):
+def colour_of(name, who=None):
     """The colour (sRGB, 0..1) of the new hair a person wears, all of it as one: the mean of its palette from the root to the tip and of the tones of its
     strips. The skin step paints a beard in it, and the scalp under hanging locks. None for one who keeps the hair they came with, and
-    for one of the table of whose hair nothing is seen."""
-    who = entry(name)
+    for one of the table of whose hair nothing is seen. `who`: their entry, for a person of a document is not in the table."""
+    who = who or entry(name)
     if who:
+        who, _ = settled(who)
         colour = (who.get("scalp") or {}).get("colour") if who["hair"]["style"] in ("bald", "turban") else who["hair"]["colour"]
         return colour and [value / 255 for value in colour]
     style = written(name)

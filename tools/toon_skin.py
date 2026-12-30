@@ -665,7 +665,8 @@ def painted_hair(look, read, own, marks, bare):
     dark = light < HAIR_DARK * lch(own)[0]
     out, medians = [np.zeros((SIZE, SIZE)) for _ in range(4)], [None, None]
     chin = (up < -1.2) & (up > -2.95) & (back < 0.3) & ((across > 0.55) | (np.abs(up + 2) > 0.42))
-    bearded = chin.any() and dark[chin].mean() > BEARD_LEAST
+    # The shade round the mouth of a woman drawn from nothing (`toon_start`) is as dark as an old beard: in the colour of her hair it was two black rags beside her lips.
+    bearded = look.may_beard and chin.any() and dark[chin].mean() > BEARD_LEAST
     off = places - marks[2]
     jaw = off[:, 2] > (off[:, 1] - NECK_LINE[0]) * NECK_LINE[1]
     beard = dark & bearded & jaw & (up < 0.3) & (back < 1.15) & ((up < -0.75) | (back > 0.25))
@@ -814,13 +815,15 @@ def held(side, there, across, up):
     return there, across, np.where(side > 0.5, np.maximum(up, 0.5), np.where(side < -0.5, np.minimum(up, 0.5), up))
 
 
-def in_pocket(uv):
+def in_pocket(uv, look=None):
     """Which places of the map (n x 2) are on the patch of what a shut mouth hides, how far in each is (0..1), how far aside (times half the opening), and which
-    are of the upper lip."""
+    are of the upper lip. None are for a `look` whose map had something else there (`with_mouth`): that was the cheek of the people of `toon_start`, who got a
+    red streak beside the mouth."""
     (left, bottom, wide, tall), rim = POCKET, POCKET_RIM / SIZE
     upper, along = uv[:, 1] > bottom + tall / 2, np.minimum(uv[:, 1] - bottom, bottom + tall - uv[:, 1])
     x, y = (uv[:, 0] - left - rim) / (wide - 2 * rim), (along - rim) / (tall / 2 - rim)
-    return (uv[:, 0] > left) & (uv[:, 1] > bottom) & (uv[:, 1] < bottom + tall), np.clip(x, 0, 1), np.clip(y, 0, 1) * POCKET_HOLDS[0], upper
+    there = (uv[:, 0] > left) & (uv[:, 1] > bottom) & (uv[:, 1] < bottom + tall) & getattr(look, "has_pocket", True)
+    return there, np.clip(x, 0, 1), np.clip(y, 0, 1) * POCKET_HOLDS[0], upper
 
 
 def lip_pieces(look, middle, height, half):
@@ -913,7 +916,7 @@ def with_mouth(look):
     look.uv = look.uv if roomy is None else roomy
     pocket = mouth_pocket(look, deep, hidden)
     said += ["something lies where the inside of the lips would get its patch on the map: it stays as it was"] if pocket is None else []
-    look.uv = look.uv if pocket is None else pocket
+    look.uv, look.has_pocket = (look.uv, False) if pocket is None else (pocket, True)
     return "skin: " + "; ".join(said) if said else None
 
 
@@ -1017,7 +1020,7 @@ def painted(look):
             inside, behind = in_lips(look, look.points, unit)
             look.thick = look.thick * smooth(*LIPS_THIN, -inside) * ~behind
         of_beard = look.hair if look.hair is not None else hair_tone(of_beard)
-        pocket, _, aside, _ = in_pocket(where)
+        pocket, _, aside, _ = in_pocket(where, look)
         beard = np.where(pocket, smooth(0.95, 1.10, aside), beard)
     cover, over_it = np.maximum(beard, other), other * (1 - beard)
     hair = sum(much[:, None] * tone for much, tone in ((beard, of_beard), (over_it, of_other)) if tone is not None)
@@ -1027,7 +1030,7 @@ def painted(look):
     lip, across, up = np.zeros(len(here), bool), np.full(len(here), 0.5), np.zeros(len(here))
     if look.lip_line is not None:
         lip, across, up = held(of(look.lip_side), *lips_in_place(look.lip_line, here, unit))
-    pocket, inward, aside, upper = in_pocket(where)
+    pocket, inward, aside, upper = in_pocket(where, look)
     across[pocket], lip[pocket] = 0.5 + np.clip(aside[pocket], 0, 1) / 2, True
     up[pocket] = 0.5 + np.where(upper, 0.25, -0.25)[pocket] * (1 - np.clip(inward[pocket] / POCKET_LINE, 0, 1))
     under = np.clip((inward - POCKET_LINE) / (1 - POCKET_LINE), 0, 1)
@@ -1144,7 +1147,7 @@ def brow_colour(pixels):
 def worn_hair(scene):
     """The tone (lightness, strength, angle) of the hair a person will wear: of the palette of its style, or with none of the map of the hair they came with.
     None for a head without hair."""
-    colour = toon_hair.colour_of(scene.name)
+    colour = toon_hair.colour_of(scene.name, scene.who)
     if colour is None:
         maps = [brow_colour(scene.read_map(obj)) for obj in scene.hair if scene.image(obj)]
         colour = next((one for one in maps if one is not None), None)
@@ -1186,7 +1189,8 @@ def gathered(scene):
                            right=marks.right, left=marks.left, nose=marks.nose, mouth=mouth, chin=marks.chin, nose_half=half_nose(places, normals, sides, tip[0]), mouth_half=0.33,
                            lip_line=line, rims=openings(points, first, place, triangles, at, balls, marks.unit), share_head=scene.share(body, "Head"), lining=scene.lining(), open=seen,
                            joint_blush=blush, palm=palm, map=scene.read_map(body), brow=brow_colour(scene.read_map(scene.brows)) if scene.image(scene.brows) else None,
-                           old_hair=toon_hair.paint_left(scene.name), hair=worn_hair(scene))
+                           old_hair=toon_hair.paint_left(scene.name, scene.who), hair=worn_hair(scene),
+                           may_beard=scene.sex != "female" or bool((scene.who or {}).get("beard")))
     said = with_mouth(look)
     if said:
         scene.say(said)

@@ -1,0 +1,15 @@
+{
+ "kind": "toon-person",
+ "version": 1,
+ "base": "rio-ana-trabalho",
+ "name": "Ana",
+ "hair": {"style": "cornrows", "colour": [57, 39, 32], "bun": 2.8, "ends": 0},
+ "worn": {"studs": {"colour": [236, 184, 72]}},
+ "outfit": {
+  "top": {"kind": "tee", "pattern": "plain", "colours": {"cloth": [150, 200, 226]}},
+  "bottom": {"kind": "suit_trousers", "pattern": "plain", "colours": {"cloth": [36, 34, 40]}},
+  "shoes": {"kind": "heels", "colours": {"shoe": [36, 32, 34]}}
+ },
+ "shape": {"arms_long": 0.9, "shoulders_wide": 1.0, "head_big": -0.5},
+ "libras_hands": true
+}

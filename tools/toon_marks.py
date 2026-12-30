@@ -320,7 +320,7 @@ def toned(skin, look, made, much):
     change = change * (1 - 0.5 * fold) + much * fold * CREASE
     # Not on the lips, in the mouth, on hair that is painted, nor on the body.
     where = np.stack([(texel % skin.SIZE + 0.5) / skin.SIZE, (texel // skin.SIZE + 0.5) / skin.SIZE], axis=1)
-    free = (of(look.lining.astype(float)) < 0.5) & ~skin.in_pocket(where)[0]
+    free = (of(look.lining.astype(float)) < 0.5) & ~skin.in_pocket(where, look)[0]
     if look.lip_line is not None:
         lip, across, up = skin.held(of(look.lip_side), *skin.lips_in_place(look.lip_line, here, unit))
         free = free * (1 - skin.lip_tone(across, up, look.sex)[1] * lip)
