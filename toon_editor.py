@@ -188,7 +188,7 @@ def tiles(desk, path, look=None):
     for tile, value in row.tiles:
         editor.person.set(path, value)
         editor.make_now()
-        editor.view.show_shape(editor.person.shape())
+        editor.view.show_shape(editor.person.drawn())
         file = library.tile(path, value)
         file.parent.mkdir(parents=True, exist_ok=True)
         editor.view.picture(2 * tile.wide, 2 * tile.high, look or desk.page.look).save(str(file))

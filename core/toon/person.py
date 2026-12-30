@@ -5,11 +5,12 @@
     library, undo and many people at once all start from it, so none of them needs to know another.
 
     The words are those of `tools/toon_people.py` (sex, old, build, tone, eyes, brows, beard, scalp, wrinkles, freckles, blush, hair, worn, outfit: its docstring
-    tells what each may say), and six more:
+    tells what each may say), and seven more:
 
       base      whom one started from: a name of the library ("rio-ana-trabalho", "cast-lucia") or the path of a GLB. A document starts with all that is known of them. What
                 a file does not say is as it is there, also if that becomes known only later; so what was taken off is written down as nothing (`"worn": {}`).
       shape     {slider: value from -1 to 1}; 0 is the base as it is, and is not written
+      libras_hands  True: the hands 1.2 times the size they would have, for sign language (`shape.HANDS`)
       makeup    {kind: how it is}, tattoos [one after the other], mix {"of": [...]}: the lanes that make them say what is in them
       name      as it is shown
 
@@ -34,7 +35,8 @@ from core.toon import places
 KIND, VERSION = "toon-person", 1
 # What a person is of whom nobody said it, as in `toon_people.person`, and the words of the editor.
 SILENT = {"base": "", "name": "", "job": "", "sex": "female", "old": False, "build": "average", "tone": None, "eyes": None, "brows": None, "beard": None, "scalp": None,
-          "wrinkles": 0.0, "freckles": 0, "blush": 0.5, "hair": None, "worn": {}, "outfit": {}, "shape": {}, "makeup": {}, "tattoos": [], "mix": {}, "years": None, "form": "", "kept_old": []}
+          "wrinkles": 0.0, "freckles": 0, "blush": 0.5, "hair": None, "worn": {}, "outfit": {}, "shape": {}, "libras_hands": False, "makeup": {}, "tattoos": [], "mix": {},
+          "years": None, "form": "", "kept_old": []}
 # Of the old cast the file does not say it (`tools/toon_pilot.py` has the same lists, but that one runs in Blender alone). Nobody else is taken for a woman or a man by the
 # name of a file: who is in none of these lists has a document beside the GLB that says it, or nobody said it.
 WOMEN = {"dona-rosa", "dona-marta", "lucia", "helena", "bia", "ivone", "juliana", "claudia", "lia", "mariana", "renata", "sandra"}
@@ -208,6 +210,11 @@ class Person:
         """{slider: value} of those that are not at rest."""
         return self.get("shape") or {}
 
+    def drawn(self):
+        """The same as the figure is drawn by them, on the screen and in the file: with the larger hands for sign language, if they have these."""
+        from core.toon.shape import for_libras
+        return for_libras(self.shape()) if self.get("libras_hands") else self.shape()
+
     def says(self, words):
         """What it says at those places ("hair", "outfit.top"), as text: the same text for two people of whom the same is true. By it one knows whether a piece that
         was made for somebody still is theirs."""
@@ -224,7 +231,7 @@ class Person:
             silent = SILENT.get(word)
             if word not in SILENT and word not in ("kind", "version"):
                 wrong.append(f"nobody knows the word {word}")
-            elif isinstance(silent, (dict, list, str)) and not isinstance(value, type(silent)):
+            elif isinstance(silent, (dict, list, str, bool)) and not isinstance(value, type(silent)):
                 wrong.append(f"{word} is a {type(value).__name__}, not a {type(silent).__name__}")
         for name, value in (self.words.get("shape") or {}).items():
             if not isinstance(value, (int, float)) or not -1 <= value <= 1:
