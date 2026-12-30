@@ -16,12 +16,14 @@ from mathutils.kdtree import KDTree
 
 import parle_build
 import parle_bust
+import parle_even
 import parle_head
 import parle_lips
 import parle_paint
 import parle_style
 import parle_limbs
 import parle_rig
+import skin_islands
 
 CLOTHES = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), ".local/mhd/data/clothes/hm08")
 
@@ -66,6 +68,11 @@ HEM_LEAST_POINTS = 8
 HEM_UPRIGHT = 0.7
 HEM_MIDDLE_M = 0.02
 HEM_SKIRT_DEEP = 0.6
+# The band above the hems that is made even after they are levelled, whole up to the last HEM_BAND_FADE of it.
+HEM_BAND_M = 0.06
+HEM_BAND_FADE = 0.5
+# A top whose lowest point is this far below the hip joints is a dress (`even_dress_hems`).
+DRESS_BELOW_HIP_M = 0.2
 # A point of the globe that is not seen goes this far behind the skin, when the skin is no further behind it than the reach.
 EYE_BEHIND_M = 0.001
 EYE_BEHIND_REACH_M = 0.02
@@ -305,17 +312,34 @@ OVER_ROUNDS = 6
 OVER_SHARED = 2
 
 
+# A loose bit of skin under the clothes (`loose_skin_under_cloth`) goes when it lies on these bones and has cloth this near over it.
+LOOSE_TRUNK = ("Hips", "Spine", "Spine1", "Spine2", "Shoulder", "Arm", "UpLeg")
+# The loose bits of the cast's trunk lay up to 4.2 cm from the cloth where this runs (the gym man's, in his shorts).
+LOOSE_COVER_M = 0.06
+
+
 def smooth(t):
     t = np.clip(t, 0, 1)
     return t * t * (3 - 2 * t)
 
 
+def as_memory(block):
+    """What `foreach_get` and `foreach_set` copy at one stroke: of a shape key its `points`. Its `data` are the same points, gone through one by one."""
+    return block.points if hasattr(block, "relative_key") else block
+
+
 def read(block):
     """Points of a shape key, or of `mesh.vertices`."""
-    items = block.data if hasattr(block, "relative_key") else block
-    points = np.empty(len(items) * 3)
+    items = as_memory(block)
+    # In 32 bits, as Blender holds them: into any others it puts them one by one, and a step of the pilot reads and writes 74 shapes of a body.
+    points = np.empty(len(items) * 3, np.float32)
     items.foreach_get("co", points)
-    return points.reshape(-1, 3)
+    return points.astype(float).reshape(-1, 3)
+
+
+def write(block, points):
+    """Sets the points (n x 3, in the mesh's own axes) of a shape key, or of `mesh.vertices`, in 32 bits as `read`."""
+    as_memory(block).foreach_set("co", np.asarray(points, np.float32).ravel())
 
 
 def to_world(obj, points):
@@ -330,6 +354,45 @@ def to_local(obj, points):
 
 def rest_points(obj):
     return to_world(obj, read(obj.data.vertices))
+
+
+# What Blender hands out one by one, read in one go, with the same values. The steps of a body ask for the faces, the edges and the map of its skin dozens of
+# times, and a loop over 30000 faces in Python is a tenth of a second each time (a sixth of the step in all, 2026-12-23).
+
+def faces_of(mesh):
+    """The points of each polygon, as tuples: `tuple(polygon.vertices)` of them all."""
+    points, first, many = np.empty(len(mesh.loops), np.int32), *(np.empty(len(mesh.polygons), np.int32) for _ in range(2))
+    mesh.loops.foreach_get("vertex_index", points)
+    mesh.polygons.foreach_get("loop_start", first)
+    mesh.polygons.foreach_get("loop_total", many)
+    points = points.tolist()
+    return [tuple(points[start:start + count]) for start, count in zip(first.tolist(), many.tolist())]
+
+
+def edges_of(mesh):
+    """The two points of each edge (m x 2)."""
+    ends = np.empty(2 * len(mesh.edges), np.int32)
+    mesh.edges.foreach_get("vertices", ends)
+    return ends.astype(int).reshape(-1, 2)
+
+
+def map_of(mesh):
+    """Where on its map each point is (n x 2, the second number from the top down), by the last of its corners; a point without a face at 0, 0."""
+    count = len(mesh.loops)
+    point, places, last = np.empty(count, np.int32), np.empty(2 * count, np.float32), np.full(len(mesh.vertices), -1)
+    mesh.loops.foreach_get("vertex_index", point)
+    mesh.uv_layers.active.data.foreach_get("uv", places)
+    np.maximum.at(last, point, np.arange(count))
+    out, places = np.zeros((len(last), 2)), places.astype(float).reshape(-1, 2)
+    out[last >= 0] = places[last[last >= 0]] * (1, -1) + (0, 1)
+    return out
+
+
+def pull_of(obj, groups):
+    """The weights of each point in those groups (their numbers) together."""
+    if not groups:
+        return np.zeros(len(obj.data.vertices))
+    return np.array([sum([item.weight for item in vertex.groups if item.group in groups]) for vertex in obj.data.vertices], float)
 
 
 # What the moves of the head's skin leave alone: the skin itself, and the parts the steps above or below already place on it.
@@ -455,8 +518,8 @@ def warp(obj, field, kept=None):
     for block in blocks:
         points = to_world(obj, read(block))
         moved = placed + (points - rest) if kept is not None and kept(block.name) else field(points)
-        block.data.foreach_set("co", to_local(obj, moved).ravel())
-    obj.data.vertices.foreach_set("co", to_local(obj, placed).ravel())
+        write(block, to_local(obj, moved))
+    write(obj.data.vertices, to_local(obj, placed))
     obj.data.update()
 
 
@@ -526,7 +589,42 @@ def level_hems(meshes):
     for obj in pieces:
         if moves[obj.name].any():
             warp(obj, lambda world, move=moves[obj.name]: world + move)
+    # Level, the cloth above each hem still went in and out in teeth (the pharmacist's shorts, 2026-11-15, seen at rest from below): the
+    # band of HEM_BAND_M above the hems is made even (`even_band`), the levelled hem kept.
+    hems = np.array([clouds[name][index] + moves[name][index] for name, index in found])
+    for obj in pieces if levelled else ():
+        even_band(obj, hems, keep=[index for name, index in found if name == obj.name])
     return levelled
+
+
+def even_band(obj, hems, keep=()):
+    """The cloth of `obj` within HEM_BAND_M of the hem points `hems` made even, the hem along itself (`parle_even`); the points in
+    `keep` (a hem already levelled) stay where they are."""
+    rest = rest_points(obj)
+    near = np.min(np.linalg.norm(rest[:, None, :] - hems[None, :, :], axis=2), axis=1)
+    weight = smooth((HEM_BAND_M - near) / (HEM_BAND_FADE * HEM_BAND_M))
+    weight[list(keep)] = 0.0
+    if weight.any():
+        move = parle_even.evened(rest, faces_of(obj.data), weight) - rest
+        warp(obj, lambda world, move=move: world + move)
+
+
+def even_dress_hems(meshes, rig):
+    """A dress is a top that goes below the hips: the florist's camisole dress (2026-11-15), whose hem went round in spikes, torn-looking,
+    in every gesture and at rest. `level_hems` reads the bottoms alone; here the band above a dress's hem is made even the same way
+    (`even_band`), without levelling it, since a full skirt hangs in folds. Returns how many dresses."""
+    hip = min(float((rig.matrix_world @ rig.data.bones[name].head_local).z) for name in ("LeftUpLeg", "RightUpLeg"))
+    done = 0
+    for obj in [obj for obj in meshes if obj.name.startswith("Outfit_Top") and len(obj.data.vertices)]:
+        rest = rest_points(obj)
+        low, tall = rest[:, 2].min(), np.ptp(rest[:, 2])
+        if low > hip - DRESS_BELOW_HIP_M:
+            continue
+        found = hem_points(obj, rest, low, tall)
+        if len(found) >= HEM_LEAST_POINTS:
+            even_band(obj, rest[found])
+            done += 1
+    return done
 
 
 def under_the_lid(skin, at, centre, radius, front):
@@ -610,16 +708,16 @@ def globes_behind_skin(meshes):
     eye = next((obj for obj in meshes if "low-poly" in obj.name), None)
     if body is None or eye is None or not len(body.data.polygons):
         return 0
-    skin = BVHTree.FromPolygons([tuple(point) for point in rest_points(body)], [tuple(polygon.vertices) for polygon in body.data.polygons])
+    skin = BVHTree.FromPolygons(rest_points(body).tolist(), faces_of(body.data))
     front, back = Vector((0, -1, 0)), Vector((0, 1, 0))
     centres = [Vector(centre) for centre in eye_centres(eye)]
-    faces = [tuple(polygon.vertices) for polygon in eye.data.polygons]
+    faces = faces_of(eye.data)
     triangles = [(face[0], face[index], face[index + 1]) for face in faces for index in range(1, len(face) - 1)]
     grids = {count: [(a / count, b / count) for a in range(count + 1) for b in range(count + 1 - a)] for count in range(1, EYE_FACE_STEPS + 1)}
     gone = np.zeros(len(eye.data.vertices))
     for _ in range(EYE_BEHIND_ROUNDS):
         globe = rest_points(eye)
-        ball = BVHTree.FromPolygons([tuple(point) for point in globe], faces)
+        ball = BVHTree.FromPolygons(globe.tolist(), faces)
 
         def skin_first(x, z, y):
             """Whether a ray from the front meets skin before the globe at this place."""
@@ -718,10 +816,7 @@ def arm_shift(joint, elbow, wrist, upper, fore):
 def arm_share(obj, side):
     """How much of each vertex follows that arm, from its weights: the flank beside a hanging arm stays, the sleeve goes."""
     groups = {group.index for group in obj.vertex_groups if group.name.startswith(side) and any(part in group.name for part in ARM_BONES)}
-    share = np.zeros(len(obj.data.vertices))
-    for vertex in obj.data.vertices if groups else ():
-        share[vertex.index] = sum(item.weight for item in vertex.groups if item.group in groups)
-    return np.clip(share * 2, 0, 1)
+    return np.clip(pull_of(obj, groups) * 2, 0, 1)
 
 
 def chest_follows_spine(meshes, rig, kit):
@@ -791,11 +886,7 @@ def natural_arms(meshes, rig, height, sex):
 
 def group_share(obj, names):
     """How much of each vertex follows those bones, from its weights."""
-    groups = {group.index for group in obj.vertex_groups if group.name in names}
-    share = np.zeros(len(obj.data.vertices))
-    for vertex in obj.data.vertices if groups else ():
-        share[vertex.index] = sum(item.weight for item in vertex.groups if item.group in groups)
-    return np.clip(share, 0, 1)
+    return np.clip(pull_of(obj, {group.index for group in obj.vertex_groups if group.name in names}), 0, 1)
 
 
 def even_follow(obj, follow, rigid, loose):
@@ -817,7 +908,7 @@ def even_follow(obj, follow, rigid, loose):
     none = np.bincount(group, weights=np.asarray(rigid, float) + np.asarray(loose, float), minlength=len(place)) / count
     value[whole >= NECK_WHOLE] = 1.0
     free = (whole < NECK_WHOLE) & (none > NECK_NONE)
-    edges = np.unique(np.sort(group[np.array([tuple(edge.vertices) for edge in obj.data.edges], int).reshape(-1, 2)], axis=1), axis=0)
+    edges = np.unique(np.sort(group[edges_of(obj.data)], axis=1), axis=0)
     edges = edges[(edges[:, 0] != edges[:, 1]) & (free[edges[:, 0]] | free[edges[:, 1]])]
     near = np.bincount(edges.ravel(), minlength=len(place)).astype(float)
     for _ in range(NECK_EVEN_ROUNDS if free.any() and len(edges) else 0):
@@ -1266,6 +1357,87 @@ def seamless_normals(obj):
     return int((count > 1).sum())
 
 
+def drop_custom_normals(obj):
+    """Takes away the normals a mesh brought from its file, so its own are worked out from its faces again. Writing zero normals,
+    which the API documents as "back to the automatic ones", left the glTF's in place on Blender 4.5 (they live in the `custom_normal`
+    attribute there): on the gym man's shorts the normals stood 10 degrees off at the median and up to 144 off their faces."""
+    mesh = obj.data
+    if "custom_normal" in mesh.attributes:
+        mesh.attributes.remove(mesh.attributes["custom_normal"])
+    if mesh.has_custom_normals:
+        with bpy.context.temp_override(object=obj, active_object=obj):
+            bpy.ops.mesh.customdata_custom_splitnormals_clear()
+    mesh.update()
+
+
+GARMENT_PIECES = ("Outfit_Top", "Outfit_Bottom")
+
+
+def join_garment_pieces(meshes):
+    """Each garment back into one object with one material: one draw call for the top and one for the bottom. A suit is split into its
+    loose islands to tell the shirt from the trousers (`cast-assemble.split_suit`), and each island kept its own object and its own copy
+    of the material (`Roupa_top`, `Roupa_top.001`, ..., one colour): a shop clerk taken out of her bikini into a blouse and trousers
+    cost seven more draw calls than in the bikini (2026-11-21, the clothes of who serves inside a shop; a cost the phone pays, the game's
+    rule 27). The pieces share the armature and carry no shape keys, so the join changes nothing the game draws but the number of calls.
+    Returns the meshes left."""
+    left = list(meshes)
+    for prefix in GARMENT_PIECES:
+        parts = [obj for obj in left if obj.type == "MESH" and obj.name.startswith(prefix) and len(obj.data.polygons)]
+        if len(parts) < 2:
+            continue
+        keep, joined = parts[0], {id(part) for part in parts[1:]}
+        material = keep.material_slots[0].material if keep.material_slots else None
+        with bpy.context.temp_override(active_object=keep, object=keep, selected_objects=parts, selected_editable_objects=parts):
+            bpy.ops.object.join()
+        if material is not None:
+            keep.data.materials.clear()
+            keep.data.materials.append(material)
+            keep.data.polygons.foreach_set("material_index", [0] * len(keep.data.polygons))
+            keep.data.update()
+        keep.name = prefix
+        left = [obj for obj in left if id(obj) not in joined]
+    return left
+
+
+def garment_normals(meshes):
+    """The normals of the clothes worked out again on their final shape, the same at each place two points share (a seam of the
+    texture, or the seam of a sleeve to the body of a top, which is two pieces). The clothes come from a glTF with its normals, and
+    every step after (the fit, the build, the bust, the hems) moved the points and left those normals as they were: lit by them, the
+    pharmacist's T-shirt had a hollow on the back at rest and the gym man's shorts a lump in front and a hole behind, none of them in
+    the mesh (2026-11-15: gone with the file's normals taken away, `drop_custom_normals`). Run last, on the rest shape the game plays,
+    after the pieces of each garment are one object again (`join_garment_pieces`). Returns how many pieces."""
+    meshes = join_garment_pieces(meshes)
+    pieces = [obj for obj in meshes if obj.name.startswith(("Outfit_", "Footwear")) and len(obj.data.polygons)]
+    if not pieces:
+        return 0
+    corners, places = [], []
+    for obj in pieces:
+        mesh = obj.data
+        drop_custom_normals(obj)
+        for polygon in mesh.polygons:
+            polygon.use_smooth = True
+        mesh.update()
+        own = np.empty(len(mesh.loops) * 3)
+        mesh.corner_normals.foreach_get("vector", own)
+        point_of = np.empty(len(mesh.loops), dtype=np.int64)
+        mesh.loops.foreach_get("vertex_index", point_of)
+        corners.append(own.reshape(-1, 3) @ np.array(obj.matrix_world.to_3x3()).T)
+        places.append(np.round(rest_points(obj), 4)[point_of])
+    _, place = np.unique(np.concatenate(places), axis=0, return_inverse=True)
+    place = place.ravel()
+    total = np.zeros((int(place.max()) + 1, 3))
+    np.add.at(total, place, np.concatenate(corners))
+    total /= np.maximum(np.linalg.norm(total, axis=1, keepdims=True), 1e-9)
+    start = 0
+    for obj, own in zip(pieces, corners):
+        local = total[place[start:start + len(own)]] @ np.array(obj.matrix_world.to_3x3().inverted()).T
+        local /= np.maximum(np.linalg.norm(local, axis=1, keepdims=True), 1e-9)
+        obj.data.normals_split_custom_set(local.tolist())
+        obj.data.update()
+        start += len(own)
+    return len(pieces)
+
+
 def round_bust(meshes, rig):
     """Under a top each breast of a woman takes the shape of a cup, as in a bra (`parle_bust`): the pieces of the top, and the skin
     with them. Run at rest on the finished body. Returns how far each tip came back, in metres; nothing when no top covers the bust."""
@@ -1284,6 +1456,10 @@ def round_bust(meshes, rig):
             cups.append((tip, *found))
     for obj in [obj for obj in meshes if obj in tops or obj.name.split(".")[0] == "Body"] if cups else ():
         warp(obj, lambda points: points + sum(parle_bust.cupped(points, tip, axis, tall, reach) for tip, axis, tall in cups))
+    for obj in tops if cups else ():
+        rest = rest_points(obj)
+        move = parle_bust.evened(rest, faces_of(obj.data), [tip for tip, _, _ in cups], reach) - rest
+        warp(obj, lambda points, move=move: points + move)
     return [(1 - parle_bust.CUP) * tall for _, _, tall in cups]
 
 
@@ -1331,8 +1507,8 @@ def lids_over_globes(body, balls):
         return 0, 0.0
     local = move @ np.linalg.inv(turn).T
     for block in blocks or ():
-        block.data.foreach_set("co", (read(block) + local).ravel())
-    body.data.vertices.foreach_set("co", (read(body.data.vertices) + local).ravel())
+        write(block, read(block) + local)
+    write(body.data.vertices, read(body.data.vertices) + local)
     body.data.update()
     return int((went > 1e-7).sum()), float(went.max())
 
@@ -1433,8 +1609,8 @@ def lids_with_a_fold(body, balls, lip=LID_LIP_M, fold=LID_FOLD_M):
     for block in blocks or ():
         points = read(block)
         kept = 1 - smooth(np.linalg.norm(points - rest, axis=1) / BLINK_WHOLE_M)[:, None] if block.name in BLINKS else 1.0
-        block.data.foreach_set("co", (points + local * kept).ravel())
-    body.data.vertices.foreach_set("co", (read(body.data.vertices) + local).ravel())
+        write(block, points + local * kept)
+    write(body.data.vertices, read(body.data.vertices) + local)
     body.data.update()
     return int((went > 1e-7).sum()), float(went.max())
 
@@ -1448,8 +1624,8 @@ def blinks_shut(meshes):
     blocks = body.data.shape_keys.key_blocks if body is not None and body.data.shape_keys else None
     if eye is None or not blocks or not len(body.data.polygons) or not len(eye.data.polygons):
         return {}
-    faces = [tuple(polygon.vertices) for polygon in body.data.polygons]
-    globe = BVHTree.FromPolygons([tuple(point) for point in rest_points(eye)], [tuple(polygon.vertices) for polygon in eye.data.polygons])
+    faces = faces_of(body.data)
+    globe = BVHTree.FromPolygons(rest_points(eye).tolist(), faces_of(eye.data))
     balls = eye_balls(eye)
     rest = to_world(body, read(blocks[0]))
     back = Vector((0, 1, 0))
@@ -1480,7 +1656,7 @@ def blinks_shut(meshes):
         gone = np.zeros(len(shut))
         first = last = 0.0
         for turn in range(BLINK_SHUT_ROUNDS + 1):
-            skin = BVHTree.FromPolygons([tuple(point) for point in shut], faces)
+            skin = BVHTree.FromPolygons(shut.tolist(), faces)
             tall = np.zeros(len(across))
             for column, aside in enumerate(across):
                 for above in up:
@@ -1509,7 +1685,7 @@ def blinks_shut(meshes):
             gone += drop
             on_the_ball(shut)
         if lifted or gone.any():
-            blocks[name].data.foreach_set("co", to_local(body, shut).ravel())
+            write(blocks[name], to_local(body, shut))
         found[name] = (first, last)
     body.data.update()
     return found
@@ -1518,7 +1694,7 @@ def blinks_shut(meshes):
 def globe_shown(points, faces, globe, centre, radius, step=EYE_TALL_STEP_M):
     """What shows of a globe from the front between the lids of that skin: how wide and how tall, in metres. `points` are the
     skin's, in the world; the face looks at -y."""
-    skin = BVHTree.FromPolygons([tuple(point) for point in points], faces)
+    skin = BVHTree.FromPolygons(points.tolist(), faces)
     back = Vector((0, 1, 0))
     across = np.arange(-radius, radius, step)
     tall = np.zeros(len(across))
@@ -1565,8 +1741,8 @@ def eyes_no_rounder(meshes, most=EYE_TALL_MOST, least=0.0):
     blocks = body.data.shape_keys.key_blocks if body is not None and body.data.shape_keys else None
     if eye is None or not blocks or not len(body.data.polygons) or not len(eye.data.polygons):
         return {}
-    faces = [tuple(polygon.vertices) for polygon in body.data.polygons]
-    globe = BVHTree.FromPolygons([tuple(point) for point in rest_points(eye)], [tuple(polygon.vertices) for polygon in eye.data.polygons])
+    faces = faces_of(body.data)
+    globe = BVHTree.FromPolygons(rest_points(eye).tolist(), faces_of(eye.data))
     balls = eye_balls(eye)
     rest = read(blocks[0])
     moves = {}
@@ -1583,7 +1759,7 @@ def eyes_no_rounder(meshes, most=EYE_TALL_MOST, least=0.0):
         return {}
     whole = sum(move for move, _, _ in moves.values())
     world_rest = to_world(body, rest)
-    edges = np.array([edge.vertices[:] for edge in body.data.edges])
+    edges = edges_of(body.data)
     way = np.linalg.norm(whole, axis=1)
     rim = way > LIFT_SPREAD_RIM * way.max()
     about = np.zeros(len(rest), bool)
@@ -1629,8 +1805,8 @@ def eyes_no_rounder(meshes, most=EYE_TALL_MOST, least=0.0):
         for block in blocks:
             # A blink keeps where it ends: it takes only what the other eye's lid does.
             mine = np.linalg.norm(moves[block.name][0], axis=1) > 1e-7 if block.name in moves else np.zeros(len(rest), bool)
-            block.data.foreach_set("co", (read(block) + np.where(mine[:, None], 0.0, step)).ravel())
-        body.data.vertices.foreach_set("co", (read(body.data.vertices) + step).ravel())
+            write(block, read(block) + np.where(mine[:, None], 0.0, step))
+        write(body.data.vertices, read(body.data.vertices) + step)
         body.data.update()
     return {name: (before[name][0], before[name][1], after[name][1], share) for name in moves}
 
@@ -1674,7 +1850,7 @@ def fair_face(body, rig, rounds=FAIR_ROUNDS, balls=()):
             for index in np.flatnonzero(mine):
                 if across.find(world[index])[2] < FAIR_MEET_M:
                     weight[index] = 0.0
-    tree = BVHTree.FromPolygons(world.tolist(), [tuple(polygon.vertices) for polygon in body.data.polygons])
+    tree = BVHTree.FromPolygons(world.tolist(), faces_of(body.data))
     ahead = Vector((0, -1, 0))
     for index in np.flatnonzero(weight > 0):
         if tree.ray_cast(Vector(world[index]) + ahead * 0.0005, ahead, FAIR_INSIDE_M)[0] is not None:
@@ -1695,7 +1871,7 @@ def fair_face(body, rig, rounds=FAIR_ROUNDS, balls=()):
         held |= far < radius - FAIR_ON_BALL_M
         floors.append((np.asarray(centre, float), np.where(far < radius + FAIR_NEAR_BALL_M, np.minimum(far, radius + FAIR_OFF_BALL_M), 0.0)))
     free = np.where(held, 0.0, mean(weight))
-    edges = np.unique(np.sort(group[np.array([tuple(edge.vertices) for edge in body.data.edges], int).reshape(-1, 2)], axis=1), axis=0)
+    edges = np.unique(np.sort(group[edges_of(body.data)], axis=1), axis=0)
     edges = edges[(edges[:, 0] != edges[:, 1]) & ((free[edges[:, 0]] > 0) | (free[edges[:, 1]] > 0))]
     if not len(edges):
         return 0, 0.0
@@ -1722,8 +1898,8 @@ def fair_face(body, rig, rounds=FAIR_ROUNDS, balls=()):
     matrix = np.array(body.matrix_world.inverted())[:3, :3]
     move = ((points - start) @ matrix.T)[group]
     for block in blocks:
-        block.data.foreach_set("co", (read(block) + move).ravel())
-    body.data.vertices.foreach_set("co", (read(body.data.vertices) + move).ravel())
+        write(block, read(block) + move)
+    write(body.data.vertices, read(body.data.vertices) + move)
     body.data.update()
     far = np.linalg.norm(points - start, axis=1)
     return int((far > 1e-4).sum()), float(far.max())
@@ -1734,14 +1910,11 @@ def mouth_lining(body, meshes):
     smooth the skin of the jaw leave them where they are."""
     import parle_mouth
 
-    teeth = next((obj for obj in meshes if obj.type == "MESH" and "teeth" in obj.name), None)
+    # "Human.teeth_base" as they are made, "Base_Teeth" in a finished file.
+    teeth = next((obj for obj in meshes if obj.type == "MESH" and "teeth" in obj.name.lower()), None)
     if body is None or teeth is None or not body.data.uv_layers.active:
         return None
-    loops = body.data.uv_layers.active.data
-    uv = np.zeros((len(body.data.vertices), 2))
-    for loop in body.data.loops:
-        uv[loop.vertex_index] = loops[loop.index].uv[0], 1 - loops[loop.index].uv[1]
-    faces = [tuple(polygon.vertices) for polygon in body.data.polygons]
+    uv, faces = map_of(body.data), faces_of(body.data)
     triangles = np.array([(face[0], second, third) for face in faces for second, third in zip(face[1:], face[2:])])
     piece = parle_mouth.mouth_piece(rest_points(body), uv, rest_points(teeth), triangles)
     return piece if piece.any() else None
@@ -1762,15 +1935,11 @@ def lining_behind_skin(meshes):
     import parle_mouth
 
     body = next((obj for obj in meshes if obj.name == "Body"), None)
-    teeth = next((obj for obj in meshes if "teeth" in obj.name), None)
+    teeth = next((obj for obj in meshes if "teeth" in obj.name.lower()), None)
     blocks = body.data.shape_keys.key_blocks if body is not None and body.data.shape_keys else None
     if blocks is None or teeth is None or not body.data.uv_layers.active:
         return 0
-    loops = body.data.uv_layers.active.data
-    uv = np.zeros((len(body.data.vertices), 2))
-    for loop in body.data.loops:
-        uv[loop.vertex_index] = loops[loop.index].uv[0], 1 - loops[loop.index].uv[1]
-    faces = [tuple(polygon.vertices) for polygon in body.data.polygons]
+    uv, faces = map_of(body.data), faces_of(body.data)
     triangles = np.array([(face[0], second, third) for face in faces for second, third in zip(face[1:], face[2:])])
     piece = parle_mouth.mouth_piece(rest_points(body), uv, rest_points(teeth), triangles)
     if not piece.any():
@@ -1819,7 +1988,7 @@ def brows_on_skin(meshes):
     brows = [obj for obj in meshes if "eyebrow" in obj.name]
     if body is None or not brows or not len(body.data.polygons):
         return 0.0
-    skin = BVHTree.FromPolygons([tuple(point) for point in rest_points(body)], [tuple(polygon.vertices) for polygon in body.data.polygons])
+    skin = BVHTree.FromPolygons(rest_points(body).tolist(), faces_of(body.data))
     furthest = 0.0
     for brow in brows:
         points = rest_points(brow)
@@ -1834,12 +2003,57 @@ def brows_on_skin(meshes):
     return furthest
 
 
+def loose_skin_under_cloth(body, cloth, reach=LOOSE_COVER_M):
+    """Takes away the loose bits of skin the cut under the clothes left (`skin_islands`). A bit goes only when it lies on the
+    trunk (its points are mostly on the spine, hips, shoulders, upper arms or thighs) and every point of it has cloth
+    within `reach`, in or out: the ankle between the trouser hem and the shoe is a loose bit too, and it is seen. Run after the skin
+    under the clothes was cut, in the rest pose. Returns the faces taken away."""
+    points, faces = [], []
+    for obj in cloth:
+        offset = len(points)
+        points.extend(obj.matrix_world @ vertex.co for vertex in obj.data.vertices)
+        obj.data.calc_loop_triangles()
+        faces.extend(tuple(index + offset for index in triangle.vertices) for triangle in obj.data.loop_triangles)
+    if not faces:
+        return 0
+    tree = BVHTree.FromPolygons(points, faces)
+    world = body.matrix_world
+    rest = np.array([tuple(world @ vertex.co) for vertex in body.data.vertices])
+    # The edges of faces only: the cut takes faces away and leaves their bare edges, which still tie a loose bit to the body.
+    edges = np.array([pair for poly in body.data.polygons for pair in zip(poly.vertices, list(poly.vertices[1:]) + [poly.vertices[0]])],
+                     np.int64).reshape(-1, 2)
+    piece, size = skin_islands.pieces(rest, edges)
+    found = np.flatnonzero(size[piece] < skin_islands.LOOSE_MOST)
+    names = {group.index: group.name for group in body.vertex_groups}
+    gone = set()
+    for label in np.unique(piece[found]):
+        members = np.flatnonzero(piece == label)
+        bones = [names[max(body.data.vertices[i].groups, key=lambda entry: entry.weight).group] if body.data.vertices[i].groups else ""
+                 for i in members]
+        if np.mean([name.endswith(LOOSE_TRUNK) for name in bones]) < 0.5:
+            continue
+        # Near the cloth, in or out: a bit that already came out through it has no cloth along its normal, and neither has one under
+        # a fold of the cloth (rays missed the two bits in the gym man's shorts and the one on the pharmacist's back, 2026-11-15).
+        far = max(tree.find_nearest(world @ body.data.vertices[int(i)].co)[3] for i in members)
+        if far < reach:
+            gone.update(int(i) for i in members)
+    if not gone:
+        return 0
+    mesh = bmesh.new()
+    mesh.from_mesh(body.data)
+    doomed = [face for face in mesh.faces if all(vert.index in gone for vert in face.verts)]
+    bmesh.ops.delete(mesh, geom=doomed, context="FACES")
+    mesh.to_mesh(body.data)
+    mesh.free()
+    return len(doomed)
+
+
 def hair_edges_on_skin(meshes, body, balls):
     """The lower edge of each short hair laid on the skin (`parle_style.tucked_edge`), the hair round it following. How many edge
     points of each went, and how far the furthest stood off the skin before (mm)."""
     eye_z = float(np.mean([centre[2] for centre, _ in balls]))
     eye_y = float(np.mean([centre[1] for centre, _ in balls]))
-    skin = BVHTree.FromPolygons([tuple(point) for point in rest_points(body)], [tuple(polygon.vertices) for polygon in body.data.polygons])
+    skin = BVHTree.FromPolygons(rest_points(body).tolist(), faces_of(body.data))
     done = {}
     for obj in [item for item in meshes if item.type == "MESH" and "hair" in item.name.lower() and len(item.data.polygons)]:
         points = rest_points(obj)
@@ -1871,9 +2085,40 @@ def hair_edges_on_skin(meshes, body, balls):
 
 
 def arm_helpers(rig, meshes):
-    """The helper bones of the elbows and wrists (`parle_limbs.helpers`), keyed in every clip the skeleton carries. Run after the
-    clips are final, the last thing before the export."""
-    return parle_limbs.helpers(rig, meshes, clip_actions(rig))
+    """The helper bones of the shoulders, elbows and wrists (`parle_limbs.helpers`), keyed in every clip the skeleton carries, and
+    then the seams of the clothes held together (`seams_together`), which the helpers' evening of the weights, piece by piece, parts
+    again. Run after the clips are final, the last thing before the export."""
+    made = parle_limbs.helpers(rig, meshes, clip_actions(rig))
+    print("COSTURA", seams_together(meshes), "pontos da roupa com o mesmo peso dos dois lados")
+    return made
+
+
+def seams_together(meshes):
+    """The points of the clothes at one place, in two pieces (the sleeve and the body of a T-shirt) or twice in one (a seam of the
+    texture), take the mean of their weights: each piece's weights were worked out on its own, and in a gesture the seam opened, a
+    slit at the top of the pharmacist's sleeve when she stood still (2026-11-15). Returns how many points were given the mean."""
+    pieces = [obj for obj in meshes if obj.name.startswith(("Outfit_", "Footwear")) and len(obj.data.vertices) and obj.vertex_groups]
+    if not pieces:
+        return 0
+    groups = parle_even.shared_places([rest_points(obj) for obj in pieces])
+    done = 0
+    for group in groups:
+        total = {}
+        for number, index in group:
+            obj = pieces[number]
+            names = {item.index: item.name for item in obj.vertex_groups}
+            for item in obj.data.vertices[index].groups:
+                total[names[item.group]] = total.get(names[item.group], 0.0) + item.weight / len(group)
+        for number, index in group:
+            obj = pieces[number]
+            for name in {item.name for item in obj.vertex_groups} | set(total):
+                group_of = obj.vertex_groups.get(name) or obj.vertex_groups.new(name=name)
+                if total.get(name, 0.0) > 1e-6:
+                    group_of.add([index], total[name], "REPLACE")
+                else:
+                    group_of.remove([index])
+            done += 1
+    return done
 
 
 def natural_body(meshes, rig, height, sex, kit):
@@ -1910,6 +2155,9 @@ def natural_body(meshes, rig, height, sex, kit):
     hems = level_hems(meshes)
     if hems:
         print("BARRA nivelada em", hems, "aberturas de perna")
+    dresses = even_dress_hems(meshes, rig)
+    if dresses:
+        print("BARRA do vestido alisada em", dresses, "peças")
     body = next((obj for obj in meshes if obj.name == "Body"), None)
     globe = next((obj for obj in meshes if "low-poly" in obj.name), None)
     balls = eye_balls(globe) if globe is not None and body is not None else ()
@@ -1928,7 +2176,7 @@ def natural_body(meshes, rig, height, sex, kit):
         print("CABEÇA esculpida do tipo", kind)
         # Then smoothed into simple volumes; the same move goes to every key, so the lids and the speech move as they did.
         rest = rest_points(body)
-        edges = np.array([edge.vertices[:] for edge in body.data.edges])
+        edges = edges_of(body.data)
         # An open edge of the skin (the ring the neck's seam leaves, the lining's end) would be pulled out of the mesh: it stays.
         sides = np.zeros(len(edges), int)
         index = {tuple(sorted(edge)): number for number, edge in enumerate(edges.tolist())}
@@ -1955,7 +2203,7 @@ def natural_body(meshes, rig, height, sex, kit):
         print("CABEÇA: dobras da boca preenchidas, o ponto que mais veio para a frente,", round(float(-fill[:, 1].min()) * 1000, 1), "mm")
         # The lower face shorter (`parle_style.lower_face_field`), the teeth and the tongue with it.
         short = parle_style.lower_face_field(tip, balls, kind)
-        for obj in [body, *(item for item in meshes if item.type == "MESH" and ("teeth" in item.name or "tongue" in item.name))]:
+        for obj in [body, *(item for item in meshes if item.type == "MESH" and any(word in item.name.lower() for word in ("teeth", "tongue")))]:
             warp(obj, short)
         # The folds the shorter face left under the jaw opened (`parle_style.jaw_neck_weight`), every key with it.
         rest = rest_points(body)

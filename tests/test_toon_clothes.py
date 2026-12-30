@@ -1,0 +1,339 @@
+"""The clothes of a person together (`tools/toon_clothes.py`), on the made-up person of `toon_dressed.py`: run with `python tests/test_toon_clothes.py` (numpy only).
+
+The garments by themselves are tested in `test_toon_tops.py`, `test_toon_legs.py` and `test_toon_shoes.py`. Here is what must hold of all of them at once: a top goes in at
+the waist and its hem rests on what is worn on the hips, no skin stands over the cloth and none in sight is moved, the map has no face turned over, what hangs on what is
+sound, and who wears no top gets the rest."""
+import sys
+from pathlib import Path
+from types import SimpleNamespace
+
+import numpy as np
+
+sys.path[:0] = [str(Path(__file__).resolve().parent), str(Path(__file__).resolve().parent.parent / "tools")]
+import toon_clothes  # noqa: E402
+import toon_outfits  # noqa: E402
+import toon_shoes  # noqa: E402
+import toon_tailor  # noqa: E402
+import toon_tops  # noqa: E402
+from toon_dressed import dressed, made_up, person, reach, run_all, sewn, spun, widths  # noqa: E402
+
+
+def seen(cloth, name, but=()):
+    """The faces of a piece on its map: twice their area, with a sign that tells which way round they lie. Those within 4 cm of a place in `but` are left out."""
+    grid, uv = cloth.pieces[name].grid, cloth.pieces[name].uv
+    a, b, c, d = uv[:-1, :-1], uv[:-1, 1:], uv[1:, 1:], uv[1:, :-1]
+    area = lambda p, q, r: (q - p)[..., 0] * (r - p)[..., 1] - (q - p)[..., 1] * (r - p)[..., 0]
+    there = np.stack([grid[:-1, :-1], grid[:-1, 1:], grid[1:, 1:], grid[1:, :-1]]).min(axis=0) >= 0
+    for place in but:
+        there &= np.linalg.norm(cloth.at[grid[:-1, :-1]] - place, axis=-1) > 0.04
+    return np.concatenate([area(a, b, c)[there], area(a, c, d)[there]])
+
+
+def test_the_two_sides_differ_only_by_their_folds():
+    for sex in ("female", "male"):
+        for part in dressed(sex)[1].values():
+            cloth = part.cloth
+            used = np.unique(np.concatenate([piece.grid[piece.grid >= 0] for piece in cloth.pieces.values()]))
+            assert np.isfinite(cloth.at[used]).all()
+            # (The deepest fold of a man's shirt sinks 12 mm, on the one side only; and the leaves of a collar worn open do not fall alike.)
+            leaves = 0.022 if getattr(part, "how", {}).get("uneven") else 0.003
+            for names, most in ((("front", "back", "left", "right"), 0.012 if sex == "female" else 0.016), (("band",), 0.003), (("collar",), leaves)):
+                main = np.concatenate([cloth.pieces[name].grid[cloth.pieces[name].grid >= 0] for name in names if name in cloth.pieces] or [np.zeros(0, int)])
+                if len(main):
+                    assert np.abs(cloth.at[main] - cloth.at[cloth.twin[main]] * toon_tailor.FLIP).max() < most, (sex, names)
+
+
+def test_the_map_has_no_face_turned_over():
+    for sex in ("female", "male"):
+        for part in dressed(sex)[1].values():
+            # Deep under the arm the cloth is a crumple and a few faces may lie over each other; and one at either end of what is worn under a shirt, beside the neck.
+            hole = getattr(part.cut, "hole", None)
+            pit = [] if hole is None else [hole[hole[:, 2].argmin()] * (side, 1, 1) for side in (1, -1)]
+            for name, piece in part.cloth.pieces.items():
+                if name in part.cloth.hidden:
+                    continue
+                area = seen(part.cloth, name, pit)
+                assert (area <= 0).sum() <= max(2, 0.003 * len(area)), (sex, name, int((area <= 0).sum()), len(area))
+                at = part.sheet.uv(name)[piece.grid >= 0]
+                assert at.min() >= 0 and at.max() <= 1
+            assert part.sheet.colour.shape == (512, 512, 3) and np.isfinite(part.sheet.colour).all() and toon_tailor.SIZE == 1024
+            bump = part.sheet.normal_map()
+            assert np.isfinite(bump).all() and bump[..., 2].min() > 0.5
+
+
+def test_a_mans_top_falls_straight_from_the_chest():
+    look, made = dressed("male")
+    top, cut, legs = made["top"].cloth, made["top"].cut, made["bottom"].cloth
+    new, _ = widths(look, top, cut)
+    chest = new[len(new) // 2:].max()
+    # (Over hips that are wider than the chest, as those of the made-up man, the hem has to go out: how far is reckoned below.)
+    assert min(new.min(), new[0]) > 0.93 * chest, (new.min() / chest, new[0] / chest, "not drawn in at the waist like a skin")
+    assert np.abs(np.diff(new)).max() < 0.008, (np.abs(np.diff(new)).max(), "and no step on the way down")
+    assert max(np.ptp(top.at[grid[0]][:, 2]) for grid in (cut.front, cut.back)) < 0.006
+    step = reach(top.at, top.triangles("front", "back", "hem"), cut.hem + 0.004) - reach(legs.at, legs.triangles("left", "right"), cut.hem - 0.004)
+    assert -0.003 < step.min() and step.max() < 0.045, (step, "the hem hangs free of the hips, and nothing comes out under it")
+
+
+def test_a_womans_top_goes_in_at_the_waist_and_out_over_the_hips():
+    for sex, most in (("female", 1.065),):
+        look, made = dressed(sex)
+        top, cut, legs = made["top"].cloth, made["top"].cut, made["bottom"].cloth
+        new, old = widths(look, top, cut)
+        waist = int(new.argmin())
+        assert 0.94 < new.min() / old.min() < most, (sex, new.min() / old.min(), "as narrow as the body, and no corset")
+        assert new[waist] < 0.95 * new[0] and new[waist] < new[-1], (sex, "a waist, not a box")
+        back = [(line - np.minimum.accumulate(line)).max() for line in (new[:waist + 1], new[waist:][::-1])]
+        assert max(back) < 0.006, (sex, back, "one line from under the arm in to the waist and out to the hem, but for the start of a fold")
+        # The hem lies level on the hips: there is no step from it to what is worn there, and it does not stand off like a skirt.
+        assert max(np.ptp(top.at[grid[0]][:, 2]) for grid in (cut.front, cut.back)) < 0.006
+        step = reach(top.at, top.triangles("front", "back", "hem"), cut.hem + 0.004) - reach(legs.at, legs.triangles("left", "right"), cut.hem - 0.004)
+        # (The two rounds lie 8 mm apart on hips that grow wider; at one height the step is 3 to 4 mm.)
+        assert -0.003 < step.min() and step.max() < 0.007, (sex, step)
+
+
+def test_no_skin_stands_over_the_cloth():
+    for sex in ("female", "male"):
+        look, made = dressed(sex)
+        step = toon_tailor.tucked(toon_clothes.covering(made), look.skin, gives=toon_tops.under_the_neckline(look, made["top"].cut, made["top"].how))
+        skin = look.skin.points + step
+        for points, triangles, edge, *_ in toon_clothes.covering(made):
+            surface_ = SimpleNamespace(points=points, triangles=triangles)
+            normals = toon_tailor.normals_of(points, triangles)
+            triangle, shares, place = toon_tailor.near(skin, surface_, 12)
+            normal = toon_tailor.unit((shares[:, :, None] * normals[triangles[triangle]]).sum(axis=1))
+            gap = skin - place
+            over = toon_tailor.dot(gap, normal)
+            beside = np.linalg.norm(gap - over[:, None] * normal, axis=1)
+            inside = np.sqrt(((skin[:, None] - edge[None, ::3]) ** 2).sum(axis=2)).min(axis=1) > 0.025
+            bad = (over > 0.0005) & (over < 0.02) & (beside < 0.001) & inside
+            assert bad.sum() <= 0.01 * len(skin), (sex, int(bad.sum()))
+
+
+def test_covered_skin_goes_in_and_the_rest_stays():
+    look, made = dressed("female")
+    step = toon_tailor.tucked(toon_clothes.covering(made), look.skin)
+    moved = np.linalg.norm(step, axis=1) > 1e-6
+    assert moved.any() and np.linalg.norm(step, axis=1).max() < 0.0145
+    assert (toon_tailor.dot(step[moved], look.skin.normals[moved]) < 0).all()
+    face = look.skin.points[:, 2] > 1.49
+    knee = (look.skin.points[:, 2] < 0.5)
+    assert not moved[face | knee].any()
+
+
+def test_no_skin_in_sight_is_moved():
+    for sex in ("female", "male"):
+        look, made = dressed(sex)
+        cut, how = made["top"].cut, made["top"].how
+        step = toon_tailor.tucked(toon_clothes.covering(made), look.skin, gives=toon_tops.under_the_neckline(look, cut, how))
+        neck = (np.abs(look.skin.points[:, 0]) < 0.12) & (cut.collar.height(look.skin.points) > how["band_up"] + how["band"] + 0.001)
+        assert neck.sum() > 20 and np.linalg.norm(step[neck], axis=1).max() < 1e-4, sex
+
+
+def test_what_hangs_on_what():
+    for sex in ("female", "male"):
+        look, made = dressed(sex)
+        for kind, part in made.items():
+            follow = toon_tailor.follows(part.cloth, look, kind)
+            points, faces, uv, weights = toon_tailor.mesh_of(part.cloth, part.sheet, follow)
+            assert np.allclose(weights.sum(axis=1), 1) and (weights >= 0).all() and ((weights > 0).sum(axis=1) <= 4).all()
+            assert len(points) == len(uv) == len(weights) and max(map(max, faces)) == len(points) - 1 and {len(face) for face in faces} <= {3, 4}
+            left, right = look.bones.index("LeftUpLeg"), look.bones.index("RightUpLeg")
+            assert (weights[points[:, 0] > 0.06][:, right] < 0.2).all() and (weights[points[:, 0] < -0.06][:, left] < 0.2).all()
+            count = len(toon_tailor.in_triangles(faces))
+            assert count < (4300 if sex == "female" else 6200), (sex, kind, count)
+
+
+def test_trousers_keep_inside_of_a_shirt_on_both_sides():
+    look, made = sewn("male")
+    (top, cut), low = (made["top"].cloth, made["top"].cut), made["bottom"].cloth
+    shirt = SimpleNamespace(points=top.at, triangles=top.triangles("front", "back"), part=None)
+    waist = np.unique(np.concatenate([low.pieces[name].grid.ravel() for name in ("left", "right")]))
+    waist = low.at[waist[waist >= 0]]
+    waist = waist[waist[:, 2] > cut.hem + 0.006]
+    assert (waist[:, 0] < -0.02).sum() > 8 and (waist[:, 0] > 0.02).sum() > 8
+    around = toon_tailor.rounds(shirt, cut.body.origin, cut.body.axes, np.unique(waist[:, 2].round(3)))
+    far = np.linalg.norm((waist - cut.body.origin)[:, :2], axis=1)
+    room = toon_tailor.Rounds(cut.body.origin, cut.body.axes, np.unique(waist[:, 2].round(3)), toon_tailor.filled(around)).far(waist[:, 2], cut.body.angle(waist)) - far
+    assert room.min() > 0.0015, (room.min(), waist[room.argmin()], "the folds of a shirt are not the same on both sides, and the trousers came out through the deeper one")
+
+
+def test_a_hem_goes_as_the_trousers_under_it():
+    look, made = sewn("male")
+    ways = toon_clothes.goings(look, {word: (part.cloth, part.cut, part.how) for word, part in made.items()})
+    top, low = made["top"].cloth, made["bottom"].cloth
+    on = np.unique(np.concatenate([made["top"].cut.front[0], made["top"].cut.back[0]]))
+    triangles = low.triangles()
+    triangle, shares, place = toon_tailor.near(top.at[on], SimpleNamespace(points=low.at, triangles=triangles), 12)
+    close = np.linalg.norm(top.at[on] - place, axis=1) < 0.014
+    assert close.sum() > 20, (int(close.sum()), "the hem of a man's shirt hangs right over his trousers")
+    under = (shares[:, :, None] * ways["bottom"][triangles[triangle]]).sum(axis=1)
+    apart = np.abs(ways["top"][on] - under)[close].max()
+    assert apart < 0.06, (apart, "where the hips tip one of them comes through the other")
+    high = top.at[:, 2] > look.pit
+    assert np.allclose(ways["top"][high], toon_tailor.follows(top, look, "top")[high]), "the rest of the top keeps its own"
+
+
+def test_the_middle_of_some_turns():
+    # Whichever way round their quaternions are written.
+    half = lambda angle: np.array([np.cos(np.radians(angle / 2)), 0, np.sin(np.radians(angle / 2)), 0])
+    assert np.allclose(toon_clothes.mean_turn([half(10), -half(30)]), spun(20))
+
+
+def test_the_ring_of_an_old_collar():
+    around, neck = np.linspace(-np.pi, np.pi, 24, endpoint=False), np.array([0, -0.01, 1.35])
+    points = np.array([[far * np.sin(turn), -0.02 - far * np.cos(turn), z] for z, far in ((1.35, 0.07), (1.30, 0.12), (1.20, 0.16), (1.05, 0.16), (0.90, 0.17)) for turn in around])
+    number = np.arange(len(points)).reshape(5, 24)
+    corners = np.stack([number[:-1], np.roll(number, -1, 1)[:-1], np.roll(number, -1, 1)[1:], number[1:]], axis=-1)
+    top = lambda faces: SimpleNamespace(points=points, triangles=np.concatenate([faces[:, [0, 1, 2]], faces[:, [0, 2, 3]]]))
+    # A neck 11 cm wide, its middle 15 mm before its joint.
+    tube = np.array([[0.055 * np.sin(turn), -0.025 - 0.055 * np.cos(turn), z] for z in (1.25, 1.32, 1.38, 1.45) for turn in around])
+    skin = SimpleNamespace(points=tube, triangles=top(corners[:3].reshape(-1, 4)).triangles)
+    look = lambda faces: SimpleNamespace(joints={"Neck": neck}, top=top(faces), skin=skin)
+    whole = toon_clothes.collar_of(look(corners.reshape(-1, 4)))
+    assert len(whole) == 24 and np.allclose(whole[:, 2], 1.35), "a pullover has it"
+    # Open down the front it has one edge, that goes round the hem too; and here also a hole, nearer to the neck than the middle of that.
+    some = np.ones((4, 24), bool)
+    some[:, 12], some[1, 5] = False, False
+    assert toon_clothes.collar_of(look(corners[some])) is None
+    way = toon_clothes.neckline_of(look(corners[some])) - (0, -0.025, 1.35)
+    turn = np.sort(np.arctan2(way[:, 0], -way[:, 1]))
+    assert np.diff(turn).max() < 0.5 and np.abs(np.linalg.norm(way[:, :2], axis=1) - 0.063).max() < 0.002, "a ring on the skin of the neck, wherever its joint is"
+    ahead, behind = way[way[:, 1].argmin(), 2], way[way[:, 1].argmax(), 2]
+    assert -0.035 < ahead < -0.020 and 0 < behind < 0.012, "low in front, and behind no higher up the neck than a collar is sewn on"
+
+
+def test_a_chin_before_a_short_neck_is_no_neck():
+    around = np.linspace(-np.pi, np.pi, 24, endpoint=False)
+
+    def tube(far, ahead, low, high):
+        """An upright tube (n x 3, faces), `ahead` metres before the joint."""
+        rows = np.linspace(low, high, 6)
+        points = np.array([[far * np.sin(turn), -ahead - far * np.cos(turn), z] for z in rows for turn in around])
+        number = np.arange(len(points)).reshape(6, 24)
+        corners = np.stack([number[:-1], np.roll(number, -1, 1)[:-1], np.roll(number, -1, 1)[1:], number[1:]], axis=-1).reshape(-1, 4)
+        return points, np.concatenate([corners[:, [0, 1, 2]], corners[:, [0, 2, 3]]])
+
+    def look(chin):
+        (one, faces), (two, more) = tube(0.055, 0.0, 1.20, 1.50), tube(0.035, 0.085, chin, 1.50)
+        # Under the chin there is a neck all round; before it, where a ray goes into the chin, the skin is open as it is under a jaw.
+        gone, front = (one[faces][:, :, 2].mean(axis=1) > chin) & (one[faces][:, :, 1].mean(axis=1) < -0.036), two[more][:, :, 1].mean(axis=1) < -0.085
+        return SimpleNamespace(joints={"Neck": np.array([0, 0, 1.35])}, skin=SimpleNamespace(points=np.concatenate([one, two]), triangles=np.concatenate([faces[~gone], more[front] + len(one)])))
+
+    long, short = look(1.42), look(1.29)
+    rings = [toon_clothes.neckline_of(some) for some in (long, short)]
+    assert not hasattr(long, "low_chin") and short.low_chin, "only who has one so low is told to"
+    for ring in rings:
+        step = np.linalg.norm(ring - np.roll(ring, 1, axis=0), axis=1)
+        assert np.linalg.norm(ring[:, :2], axis=1).max() < 0.075 and step.max() < 1.8 * np.median(step), "and the ring goes round the neck all the same, in even steps"
+    middle = toon_tops.neck_rounds(short, rings[1]).origin
+    assert abs(middle[1]) < 0.012, "so does what stands on the neck"
+
+
+def test_who_goes_without_a_garment():
+    # A man on the beach, a woman in a dress would have no `bottom`: what the outfit does not name is not made, and nothing asks for it.
+    look = person("male")
+    look.top, look.name = None, "nobody"
+    look = toon_clothes.prepared(look)
+    toon_outfits.OUTFITS["nobody"] = {word: garment for word, garment in toon_outfits.OUTFITS["carlos"].items() if word != "top"}
+    try:
+        made = toon_clothes.cut_and_painted(look, 256)
+        assert list(made) == ["bottom"] and np.isfinite(made["bottom"].cloth.at).all() and np.isfinite(made["bottom"].sheet.colour).all()
+        assert len(toon_clothes.covering(made)) == 1 and toon_tailor.tucked(toon_clothes.covering(made), look.skin).shape == look.skin.points.shape
+        toon_outfits.OUTFITS["nobody"] = {"shoes": toon_outfits.OUTFITS["carlos"]["shoes"]}
+        look.bottom = None
+        assert toon_clothes.cut_and_painted(toon_clothes.prepared(look), 256) == {}
+        assert not toon_tailor.tucked(toon_clothes.covering({}), look.skin).any()
+        shoe = toon_shoes.shod(look, toon_outfits.OUTFITS["nobody"]["shoes"])
+        assert np.isfinite(shoe.cloth.at).all() and np.isfinite(shoe.sheet.colour).all()
+    finally:
+        del toon_outfits.OUTFITS["nobody"]
+
+
+def test_the_torn_edge_is_closed_and_the_mouth_is_not():
+    # The mouth is an open edge of the skin as well, and lies within reach of the joint of the neck: on the cast its corners were sewn up with the notches under the collar.
+    keep, toon_clothes.prepared = toon_clothes.prepared, lambda look: look
+    try:
+        look, whole = made_up("female"), made_up("female")
+    finally:
+        toon_clothes.prepared = keep
+    skin, lips = look.skin, np.array([0.0, -0.10, 1.53])
+    middle = skin.points[skin.triangles].mean(axis=1)
+    skin.triangles = skin.triangles[(np.abs(middle[:, 0]) > 0.030) | (np.abs(middle[:, 2] - lips[2]) > 0.014) | (middle[:, 1] > -0.03)]
+    around = np.linalg.norm(skin.points - look.joints["Neck"], axis=1) < 1.2 * np.linalg.norm(look.joints["LeftArm"] - look.joints["Neck"])
+    all_ = toon_tailor.notches_filled(skin, around)
+    assert (skin.points[all_].mean(axis=1)[:, 2] > 1.49).any(), "with no more asked than how near it is the mouth would be closed"
+    edge = lambda skin_: next(ring for ring in toon_tailor.open_rings(skin_) if np.linalg.norm(ring.mean(axis=0) - lips) < 0.04)
+    was = len(edge(skin))
+    look, whole = toon_clothes.prepared(look), toon_clothes.prepared(whole)
+    assert len(edge(look.skin)) == was
+    assert len(look.mend) and (np.sort(look.mend, axis=1) == np.sort(whole.mend, axis=1)).all(), "under the old top the same notches are closed as on who has no mouth"
+    assert (look.skin.points[look.mend][:, :, 2] < look.joints["Neck"][2] + 0.03).all()
+
+
+def test_an_old_top_without_sleeves():
+    # Nothing is sewn to its trunk, so nothing says there where the armpit is: it comes from the body, and is where that of a top with sleeves is.
+    look, sleeved = person("male", bare=True), person("male")
+    assert not (look.top.part > 0).any() and (sleeved.top.part > 0).any()
+    assert abs(look.pit - sleeved.pit) < 0.025, (look.pit, sleeved.pit)
+    assert np.linalg.norm(look.collar.mean(axis=0) - look.joints["Neck"]) < 0.05
+    # No skin there either, as under the old clothes, or no top beside it: the other says it, and if nothing does, the length of the arm.
+    skin, top = look.skin, look.top
+    for missing in ("skin", "top"):
+        surface_ = getattr(look, missing)
+        near_ = np.linalg.norm(surface_.points[surface_.triangles].mean(axis=1) * (1, 0, 1) - look.joints["LeftArm"] * (1, 0, 1), axis=1) < 0.13
+        setattr(look, missing, SimpleNamespace(**{**vars(surface_), "triangles": surface_.triangles[~near_]}))
+        assert look.joints["LeftArm"][2] - 0.13 < toon_clothes.armpit(look) < look.joints["LeftArm"][2] - 0.03, missing
+        look.skin, look.top = skin, top
+    # An outfit of shoes alone asks for nothing more.
+    look.name = "nobody"
+    toon_outfits.OUTFITS["nobody"] = {"shoes": toon_outfits.OUTFITS["carlos"]["shoes"]}
+    try:
+        assert toon_clothes.cut_and_painted(look, 256) == {}
+    finally:
+        del toon_outfits.OUTFITS["nobody"]
+
+
+def test_a_hem_between_the_legs_goes_with_both():
+    bones, across = ["Hips", "LeftUpLeg", "LeftLeg", "RightUpLeg", "RightLeg"], np.linspace(-0.15, 0.15, 61)
+    follow = np.zeros((61, 5))
+    follow[:, 0], follow[across >= 0, 1], follow[across < 0, 3] = 0.4, 0.6, 0.6
+    out = toon_clothes.on_both_legs(np.stack([across, 0 * across, 0 * across + 0.8], axis=1), follow, bones, 0.09)
+    assert np.allclose(out.sum(axis=1), 1) and np.allclose(out[:, 0], 0.4)
+    assert abs(out[30, 1] - 0.3) < 0.01 and np.abs(np.diff(out[:, 1])).max() < 0.06, "it broke in two there"
+    assert np.allclose(out[np.abs(across) > 0.09], follow[np.abs(across) > 0.09])
+
+
+def test_the_fork_lies_between_the_hips_and_the_knees():
+    for sex in ("female", "male"):
+        look = person(sex, whole=True)
+        assert look.joints["LeftLeg"][2] + 0.05 < toon_clothes.fork_of(look) < look.joints["LeftUpLeg"][2] + 0.04, (sex, toon_clothes.fork_of(look))
+
+
+def test_a_bare_chest_goes_with_the_trunk():
+    """The front between the arms leaves the shoulder and the arm; the arm itself, the back and the belly keep their weights, and every point still has a whole one."""
+    across, up = np.meshgrid(np.linspace(-0.3, 0.3, 41), np.linspace(0.9, 1.4, 31))
+    front = np.stack([across.ravel(), np.full(across.size, -0.12), up.ravel()], axis=1)
+    points, number = np.concatenate([front, front + (0, 0.25, 0)]), np.arange(across.size).reshape(across.shape)
+    quads = np.stack([number[:-1, :-1], number[:-1, 1:], number[1:, 1:], number[1:, :-1]], axis=-1).reshape(-1, 4)
+    triangles = np.concatenate([quads[:, :3], quads[:, [0, 2, 3]]])
+    triangles = np.concatenate([triangles, triangles + across.size])
+    bones = ["Spine1", "Spine2", "LeftShoulder", "LeftArm", "RightShoulder", "RightArm"]
+    arms = np.clip((np.abs(points[:, 0]) - 0.03) / 0.15, 0, 1) * (points[:, 2] > 1.05)
+    weights = np.zeros((len(points), 6))
+    weights[:, 0] = weights[:, 1] = (1 - arms) / 2
+    weights[points[:, 0] > 0, 3], weights[points[:, 0] <= 0, 5] = arms[points[:, 0] > 0], arms[points[:, 0] <= 0]
+    out = toon_clothes.calm_chest(points, triangles, weights, bones, {"LeftArm": (0.15, 0.03, 1.3), "RightArm": (-0.15, 0.03, 1.3)})
+    limbs, chest = lambda told: told[:, 2:].sum(axis=1), (np.abs(np.abs(points[:, 0]) - 0.08) < 0.01) & (np.abs(points[:, 2] - 1.2) < 0.05) & (points[:, 1] < 0)
+    assert np.allclose(out.sum(axis=1), 1) and (out > -1e-9).all()
+    assert limbs(weights)[chest].mean() > 0.3 and limbs(out)[chest].mean() < 0.12, limbs(out)[chest].mean()
+    same = (points[:, 1] > 0) | (np.abs(points[:, 0]) > 0.24) | (points[:, 2] < 0.95)
+    assert np.allclose(out[same], weights[same], atol=0.02), np.abs(out[same] - weights[same]).max()
+    # With every point there twice, as along a seam of the map, both of a pair go the same way.
+    count = len(points)
+    twice = toon_clothes.calm_chest(np.concatenate([points, points]), np.concatenate([triangles[::2], triangles[1::2] + count]), np.concatenate([weights, weights]), bones,
+                                    {"LeftArm": (0.15, 0.03, 1.3), "RightArm": (-0.15, 0.03, 1.3)})
+    assert np.allclose(twice[:count], twice[count:]) and np.allclose(twice[:count], out)
+
+
+if __name__ == "__main__":
+    run_all(globals(), "toon_clothes")

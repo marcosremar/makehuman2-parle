@@ -284,3 +284,30 @@ top, low = capped.max(axis=1), capped.min(axis=1)
 assert abs(np.median((top - low) / top) - parle_style.SKIN_SAT_MOST) < 0.03, "an orange skin is not brought down to the ceiling"
 pale = np.tile([[0.9, 0.75, 0.65]], (50, 1))
 assert np.allclose(parle_style.capped_saturation(pale), pale), "a pale skin changed"
+# The rules that go by rounds work out only the points that move and those beside them (2026-12-23: the web of a thumb is three hundred points of a body's twelve
+# thousand): the same to the last bit as the sums over the whole mesh, whose points at the edge, alone or left still do what they did.
+chance = np.random.default_rng(3)
+spots, order = chance.normal(size=(400, 3)), np.argsort(chance.random(399)) + 1
+web = np.concatenate([np.stack([order[:-far], order[far:]], axis=1) for far in (1, 7, 40)])
+
+
+def beside(values):
+    total, count = np.zeros_like(values), np.zeros(len(values))
+    for one, two in ((0, 1), (1, 0)):
+        np.add.at(total, web[:, one], values[web[:, two]])
+        np.add.at(count, web[:, one], 1)
+    return total / np.maximum(count, 1).reshape(-1, *[1] * (values.ndim - 1))
+
+
+for share in (1.0, 0.3, 0.02, 0.0):
+    much = np.where(chance.random(400) < share, chance.random(400), 0.0)
+    much[0] = share
+    soft, calm, deep, even = (spots.copy() for _ in range(4))
+    for _ in range(9):
+        soft = soft + 0.5 * much[:, None] * (beside(soft) - soft)
+        for way in (parle_style.SIMPLE_IN_STEP, parle_style.SIMPLE_OUT_STEP):
+            calm = calm + way * much[:, None] * (beside(calm) - calm)
+        deep[:, 1] += parle_style.ORBIT_STEP * much * np.minimum(beside(deep[:, 1]) - deep[:, 1], 0.0)
+        even[(much > 0) & (much < 0.8)] = beside(even)[(much > 0) & (much < 0.8)]
+    for name, known, words in (("relaxed", soft, (much, 9)), ("smoothed", calm, (much, 9)), ("hollows_filled", deep, (much, 9)), ("spread", even, (much >= 0.8, much > 0, 9))):
+        assert np.array_equal(getattr(parle_style, name)(spots, web, *words), known), f"{name} is not what it was with {share} of the points moving"

@@ -191,11 +191,11 @@ def steady_fit(x, y):
     return np.polyfit(x[near], y[near], SLIT_DEGREE) if near.sum() > SLIT_DEGREE + 2 else curve
 
 
-def lip_reach(x, half, low=LIP_LOW_M, up=LIP_UP_M):
+def lip_reach(x, half, low=LIP_LOW_M, up=LIP_UP_M, taper=LIP_TAPER):
     """How far the upper lip goes above the line where the lips meet (`up` at its tallest but for the bow) and the lower one under
     it (`low`), at `x` from the middle of the face: both narrow to nothing at the corners, and the upper one has the two peaks of
     the bow."""
-    high = np.sqrt(np.clip(1 - (x / half) ** 2, 0, 1)) ** LIP_TAPER
+    high = np.sqrt(np.clip(1 - (x / half) ** 2, 0, 1)) ** taper
     bow = 1 + BOW_PEAK * np.exp(-(((np.abs(x) - BOW_AT_M) / BOW_WIDE_M) ** 2)) - BOW_DIP * np.exp(-((x / BOW_DIP_WIDE_M) ** 2))
     return up * high * bow, low * high
 
@@ -208,7 +208,7 @@ def patch_places(wide, tall, edge):
     return across, up
 
 
-def lip_place(line, points, low=LIP_LOW_M, high=LIP_UP_M):
+def lip_place(line, points, low=LIP_LOW_M, high=LIP_UP_M, taper=LIP_TAPER):
     """Point by point of a mesh, with the line of its mouth (`mouth_line`): how far inside the lip the point is, in metres (nothing
     or less outside it: over the upper border, under the lower one, past a corner, or inside the mouth), and its place on the lips:
     across, from one corner of the mouth (0) to the other (1), and up, from the lower border (0) through the line where the lips
@@ -217,7 +217,7 @@ def lip_place(line, points, low=LIP_LOW_M, high=LIP_UP_M):
     centres, medians = line["centres"], line["medians"]
     height = points[:, 2] - np.polyval(line["curve"], np.clip(x, centres[0] - line["middle"], centres[-1] - line["middle"]))
     in_front = np.polyval(line["depth"], np.clip(x, centres[0] - line["middle"], centres[-1] - line["middle"])) + FRONT_M - points[:, 1]
-    over, under = lip_reach(x, line["half"], low, high)
+    over, under = lip_reach(x, line["half"], low, high, taper)
     inside = np.minimum(np.minimum(over - height, height + under), in_front)
     up = np.where(height >= 0, 0.5 + 0.5 * np.clip(height / np.maximum(over, 1e-9), 0, 1), 0.5 - 0.5 * np.clip(-height / np.maximum(under, 1e-9), 0, 1))
     return inside, np.clip(0.5 + x / (2 * line["half"]), 0, 1), up

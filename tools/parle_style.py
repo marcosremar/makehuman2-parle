@@ -450,40 +450,49 @@ def fold_weight(points, tip, eyes):
     return smooth((far - FOLD_IN) / 0.3) * smooth((FOLD_OUT - far) / 0.6) * front * (off[:, 2] < 0.45)
 
 
+class Beside:
+    """The mean of the neighbours of each point of a mesh by its `edges` (m x 2), for a rule that goes by rounds and leaves the points still that are not `moving`
+    (n, bool). Only those that move and the ones beside them take part (`who`, their numbers; `go`: which of these move): the skin between thumb and finger is three
+    hundred points of twelve thousand. What comes out is the same to the last bit as with a sum over the whole mesh: each point adds up its neighbours in the same order."""
+
+    def __init__(self, edges, moving):
+        edges, moving = np.asarray(edges, int).reshape(-1, 2), np.asarray(moving, bool)
+        edges, part = edges[moving[edges].any(axis=1)], moving.copy()
+        part[edges.ravel()] = True
+        self.who = np.flatnonzero(part)
+        self.go, edges = moving[self.who], (np.cumsum(part) - 1)[edges]
+        self._ends, self._others = np.concatenate([edges[:, 0], edges[:, 1]]), np.concatenate([edges[:, 1], edges[:, 0]])
+        self._count = np.maximum(np.bincount(self._ends, minlength=len(self.who)).astype(float), 1)
+
+    def mean(self, values):
+        """Of the values of `who` (n or n x k) the mean over the neighbours of each; with no neighbour nothing."""
+        total = lambda column: np.bincount(self._ends, column[self._others], len(self.who))
+        return total(values) / self._count if values.ndim == 1 else np.stack([total(column) for column in values.T], axis=1) / self._count[:, None]
+
+
 def hollows_filled(points, edges, weight, rounds=ORBIT_ROUNDS):
     """The points of a mesh by its `edges` (m x 2) brought forward (-y) towards the mean of their neighbours where they stand
     behind it, by `weight` of ORBIT_STEP each round: a hollow fills, a ridge stays."""
-    points = np.asarray(points, float).copy()
-    edges = np.asarray(edges, int)
-    count = np.zeros(len(points))
-    np.add.at(count, edges[:, 0], 1)
-    np.add.at(count, edges[:, 1], 1)
-    weight = np.asarray(weight, float)
+    points, weight = np.asarray(points, float).copy(), np.asarray(weight, float)
+    beside = Beside(edges, weight != 0)
+    deep, much = points[beside.who, 1], weight[beside.who]
     for _ in range(rounds):
-        total = np.zeros(len(points))
-        np.add.at(total, edges[:, 0], points[edges[:, 1], 1])
-        np.add.at(total, edges[:, 1], points[edges[:, 0], 1])
-        ahead = total / np.maximum(count, 1) - points[:, 1]
-        points[:, 1] += ORBIT_STEP * weight * np.minimum(ahead, 0.0)
+        ahead = beside.mean(deep) - deep
+        deep = deep + ORBIT_STEP * much * np.minimum(ahead, 0.0)
+    points[beside.who[beside.go], 1] = deep[beside.go]
     return points
 
 
 def smoothed(points, edges, weight, rounds=None):
     """Taubin smoothing (Taubin 1995, SIGGRAPH '95, DOI 10.1145/218380.218473: a step in and a step out, so the volume is kept)
     of the points by their `edges` (n x 2), each point taking `weight` of each step. Returns the new points."""
-    points = np.asarray(points, float).copy()
-    edges = np.asarray(edges, int)
-    count = np.zeros(len(points))
-    np.add.at(count, edges[:, 0], 1)
-    np.add.at(count, edges[:, 1], 1)
-    count = np.maximum(count, 1)[:, None]
-    weight = np.asarray(weight, float)[:, None]
+    points, weight = np.asarray(points, float).copy(), np.asarray(weight, float)
+    beside = Beside(edges, weight != 0)
+    some, much = points[beside.who], weight[beside.who][:, None]
     for _ in range(SIMPLE_ROUNDS if rounds is None else rounds):
         for step in (SIMPLE_IN_STEP, SIMPLE_OUT_STEP):
-            total = np.zeros_like(points)
-            np.add.at(total, edges[:, 0], points[edges[:, 1]])
-            np.add.at(total, edges[:, 1], points[edges[:, 0]])
-            points = points + step * weight * (total / count - points)
+            some = some + step * much * (beside.mean(some) - some)
+    points[beside.who[beside.go]] = some[beside.go]
     return points
 
 
@@ -491,18 +500,12 @@ def smoothed(points, edges, weight, rounds=None):
 def relaxed(points, edges, weight, rounds):
     """The points (n x 3) by their `edges` (m x 2), each going `weight` of half the way to the mean of its neighbours, `rounds`
     times: a fold becomes a curve (unlike `smoothed`, the volume is not kept, so it is for a narrow zone)."""
-    points = np.asarray(points, float).copy()
-    edges = np.asarray(edges, int)
-    count = np.zeros(len(points))
-    np.add.at(count, edges[:, 0], 1)
-    np.add.at(count, edges[:, 1], 1)
-    count = np.maximum(count, 1)[:, None]
-    weight = np.asarray(weight, float)[:, None]
+    points, weight = np.asarray(points, float).copy(), np.asarray(weight, float)
+    beside = Beside(edges, weight != 0)
+    some, much = points[beside.who], weight[beside.who][:, None]
     for _ in range(rounds):
-        total = np.zeros_like(points)
-        np.add.at(total, edges[:, 0], points[edges[:, 1]])
-        np.add.at(total, edges[:, 1], points[edges[:, 0]])
-        points = points + 0.5 * weight * (total / count - points)
+        some = some + 0.5 * much * (beside.mean(some) - some)
+    points[beside.who[beside.go]] = some[beside.go]
     return points
 
 
@@ -517,17 +520,11 @@ def spread(step, edges, pinned, free, rounds):
     """The move `step` (n x 3) of a mesh by its `edges` (m x 2) evened out over the points `free` (n, bool) by `rounds` of taking
     the mean of their neighbours' move, the `pinned` ones and the rest kept: an abrupt edge of a move becomes a slope."""
     step = np.asarray(step, float).copy()
-    edges = np.asarray(edges, int)
-    loose = np.asarray(free, bool) & ~np.asarray(pinned, bool)
-    count = np.zeros(len(step))
-    np.add.at(count, edges[:, 0], 1)
-    np.add.at(count, edges[:, 1], 1)
+    beside = Beside(edges, np.asarray(free, bool) & ~np.asarray(pinned, bool))
+    some = step[beside.who]
     for _ in range(rounds):
-        total = np.zeros_like(step)
-        np.add.at(total, edges[:, 0], step[edges[:, 1]])
-        np.add.at(total, edges[:, 1], step[edges[:, 0]])
-        mean = total / np.maximum(count, 1)[:, None]
-        step[loose] = mean[loose]
+        some[beside.go] = beside.mean(some)[beside.go]
+    step[beside.who] = some
     return step
 
 
@@ -741,10 +738,12 @@ def along_only(points, move, degree=BROW_FOLLOW_DEGREE):
     return out
 
 
-def follow_field(before, after):
+def follow_field(before, after, tree=False):
     """`field(points)`: each point moved as the skin nearest it moved from `before` to `after` (n x 3, the same points), the skin
     that stayed included: an eyebrow over a lid that came down stays with the skin under it (round 47: Dona Marta's eyebrow went
-    down onto her lid, the nearest skin that had moved)."""
+    down onto her lid, the nearest skin that had moved). Asked with `tree` (Blender only), the nearest points are looked up in a tree
+    and not by measuring to them all: a fiftieth of the time, the same points, but added up in another order, so the last bit of a
+    move may differ. The cast of before is made without it."""
     before, after = np.asarray(before, float), np.asarray(after, float)
     shift = after - before
     moved = np.linalg.norm(shift, axis=1) > 1e-5
@@ -755,6 +754,23 @@ def follow_field(before, after):
         low = high = None
         about = moved
     source, step = before[about].astype(np.float32), shift[about]
+    count, among = min(FOLLOW_NEAREST, len(source)), None
+    if tree and len(source):
+        from mathutils.kdtree import KDTree
+
+        among = KDTree(len(source))
+        for index, point in enumerate(source.tolist()):
+            among.insert(point, index)
+        among.balance()
+
+    def closest(some):
+        """The nearest points of the skin to each of `some` (32 bits), and how far they are."""
+        if among is not None:
+            nearest = np.array([[index for _, index, _ in among.find_n(point, count)] for point in some.tolist()])
+            return nearest, np.linalg.norm(some[:, None, :] - source[nearest], axis=2)
+        far = np.linalg.norm(some[:, None, :] - source[None, :, :], axis=2)
+        nearest = np.argpartition(far, count - 1, axis=1)[:, :count]
+        return nearest, np.take_along_axis(far, nearest, axis=1)
 
     def field(points):
         points = np.asarray(points, float)
@@ -764,10 +780,7 @@ def follow_field(before, after):
         near = np.flatnonzero(np.all((points > low) & (points < high), axis=1))
         for start in range(0, len(near), 128):
             chunk = near[start:start + 128]
-            far = np.linalg.norm(points[chunk, None, :].astype(np.float32) - source[None, :, :], axis=2)
-            count = min(FOLLOW_NEAREST, len(source))
-            nearest = np.argpartition(far, count - 1, axis=1)[:, :count]
-            distance = np.take_along_axis(far, nearest, axis=1)
+            nearest, distance = closest(points[chunk].astype(np.float32))
             weight = 1.0 / (distance + 1e-4)
             mean = (step[nearest] * weight[..., None]).sum(axis=1) / weight.sum(axis=1)[:, None]
             out[chunk] += mean * smooth((FOLLOW_FAR - distance.min(axis=1)) / (FOLLOW_FAR - FOLLOW_NEAR))[:, None]
