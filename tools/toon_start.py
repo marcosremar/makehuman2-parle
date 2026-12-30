@@ -137,6 +137,8 @@ KEYS = {
     **{f"eyeSquint{side}": {f"unit {side}LowerLidUp": 1.0} for side in ("Left", "Right")}, **{f"eyeWide{side}": {f"unit -{side}UpperLidClosed": 1.0} for side in ("Left", "Right")},
     "mouthSmileLeft": {"pack mouthSmileLeft": 1.0}, "mouthSmileRight": {"pack ~mouthSmileLeft": 1.0},
     **{f"mouthFrown{side}": {f"unit -Mouth{side}PullVertical": 1.0} for side in ("Left", "Right")}, **{f"cheekSquint{side}": {f"unit {side}CheekUp": 1.0} for side in ("Left", "Right")},
+    # (Both cheeks full of air, and drawn in: said with them in Libras. The first is a key of ARKit, the second is not.)
+    "cheekPuff": {"unit CheeksPump": 1.0}, "cheekSuck": {"unit CheeksSuck": 1.0},
     "faceJaw": IN("chin", {"chin-width-incr": 1.0}), "faceChin": IN("chin", {"chin-prominent-incr": 1.0}), "faceCheek": IN("cheek", BOTH("cheek-bones-incr")),
     "faceCheekVolume": IN("cheek", BOTH("cheek-volume-incr")), "faceEyeSize": IN("eyes", BOTH("eye-scale-incr")), "faceEyeOpen": IN("eyes", BOTH("eye-height2-incr")),
     "faceEyeSpacing": IN("eyes", BOTH("eye-trans-out")), "faceEyeTilt": IN("eyes", BOTH("eye-corner1-up")), "faceBrowAngle": IN("eyebrows", {"eyebrows-angle-up": 1.0}),
