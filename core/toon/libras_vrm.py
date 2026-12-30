@@ -13,7 +13,8 @@
                    a sign or the format needs is refused (`Refused`), with the names that were looked for. Only the eyes are made where the rig has none: the player measures the face
                    by how far apart they are, and without them no hand would touch it (`eyes_of`).
       the rest     every bone of the arms and fingers is turned, parents first, until it points as `RESTS` tells, and the hand about itself until the palm looks down (`rested`). Someone
-                   who looks to a side or to the back is turned to +z.
+                   who looks to a side or to the back is turned to +z. The legs come straight down (`stood`): no sign moves them, so whoever was modelled with the feet apart would
+                   stand so for good.
       the skin     is written again as it lies in that rest, with its normals and its shape keys, with the soles at y = 0. There is one skeleton and everything hangs on it, a thing that
                    was no skin too; no node carries a scale, and at rest each bind matrix is the inverse of where its bone is, so a program that goes by the skin and one that goes by the
                    bones see the same pose (`reskinned`).
@@ -23,6 +24,9 @@
                    MakeHuman default rig, for the program writes no shape keys (`with_units`). None holds back another.
 
     What came out is held against all of this once more before it is handed over (`faults`).
+
+      the light    the lamps of the player are strong, and set for a model whose colours are dark: `shade` is how much of the light the colours of this one give back (`shaded`). A light
+                   T-shirt went all white in them, and a brown skin lost its tone (2026-12-30).
 
     What the size of this body means for the player goes along in `asset.extras.libras` (`body_of`): `reach`, by how much a raised hand is to come nearer to its shoulder, and `bodyScale`,
     the size of the space the signs are made in. Both are 1 for the avatar the signs were made on. They can not be put into a rest: they change with every frame.
@@ -311,6 +315,31 @@ def rested(doc, world, parent, bones):
     return far
 
 
+def stood(world, parent, bones):
+    """Turns each leg until its ankle is under its hip as seen from the front, in place, the knee as bent as it was and the foot as it stood; gives how far it had to go (degrees)."""
+    far = {}
+    for side in SIDES:
+        hip, foot = bones[side + "UpperLeg"], bones[side + "Foot"]
+        down = (world[foot, :3, 3] - world[hip, :3, 3]) * (1, 1, 0)
+        if np.linalg.norm(down) < 1e-6:
+            continue
+        turn = shortest(down, (0, -1, 0))
+        turned(world, beneath(parent, hip), turn, world[hip, :3, 3].copy())
+        turned(world, beneath(parent, foot), turn.T, world[foot, :3, 3].copy())
+        far[side + "UpperLeg"] = float(np.degrees(np.arccos(np.clip(-unit(down)[1], -1, 1))))
+    return far
+
+
+def shaded(doc, much):
+    """Every colour gives back `much` of the light it gave, in place."""
+    if abs(much - 1) < 1e-6:
+        return
+    for material in doc.setdefault("materials", []):
+        look = material.setdefault("pbrMetallicRoughness", {})
+        red, green, blue, cover = look.get("baseColorFactor", (1, 1, 1, 1))
+        look["baseColorFactor"] = [min(red * much, 1.0), min(green * much, 1.0), min(blue * much, 1.0), cover]
+
+
 def body_of(world, bones):
     """What the size of a body means for the player: (reach, scale), as told above."""
     at = {bone: world[index, :3, 3] for bone, index in bones.items()}
@@ -588,7 +617,7 @@ def readable(doc):
         raise Refused(f"its pictures are {' and '.join(sorted(kinds))}, and not every player opens these: they have to be PNG or JPEG")
 
 
-def to_vrm(doc, binary, name, licence=None, authors=None, credit=None, hands=1.2, version="1"):
+def to_vrm(doc, binary, name, licence=None, authors=None, credit=None, hands=1.2, shade=1.0, version="1"):
     """The character as an avatar for signs: (the JSON of the file, its bytes, what is to be said about it). The file that is given stays as it was. `credit`: whose work its parts are."""
     places.tools()
     import toon_glb
@@ -633,6 +662,8 @@ def to_vrm(doc, binary, name, licence=None, authors=None, credit=None, hands=1.2
         named_once(doc)
     binary = with_units(doc, binary, world, parent) or binary
     rested(doc, world, parent, bones)
+    stood(world, parent, bones)
+    shaded(doc, shade / float(mine.get("shade", 1)))
     # (Before the skin: from then on the lists of the file are the new ones.)
     if doc.pop("animations", None):
         said.append("its clips were left out: they were made on another rest")
@@ -651,7 +682,7 @@ def to_vrm(doc, binary, name, licence=None, authors=None, credit=None, hands=1.2
         vrm["lookAt"] = {"type": "bone", "offsetFromHeadBone": (np.linalg.inv(world[bones["head"]]) @ [*between, 1])[:3].tolist(), **ranges}
     doc["extensions"] = {**{word: value for word, value in doc.get("extensions", {}).items() if word not in ("VRM", "VRMC_vrm")}, "VRMC_vrm": vrm}
     doc["extensionsUsed"] = [*(word for word in doc.get("extensionsUsed", ()) if word not in ("VRM", "VRMC_vrm")), "VRMC_vrm"]
-    doc["asset"]["extras"] = {**extras, "libras": {**mine, "reach": round(reach, 4), "bodyScale": round(scale, 4), "hands": max(float(hands), had)}}
+    doc["asset"]["extras"] = {**extras, "libras": {**mine, "reach": round(reach, 4), "bodyScale": round(scale, 4), "hands": max(float(hands), had), "shade": float(shade)}}
     binary = tidied(doc, binary)
     wrong = faults(doc, binary)
     if wrong:

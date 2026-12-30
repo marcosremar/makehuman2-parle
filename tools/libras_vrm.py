@@ -41,6 +41,7 @@ def main(words=None):
     ask.add_argument("--person", choices=PEOPLE, help="make the plain person of toon_start and take that")
     ask.add_argument("--licence", "--license", help="address of the licence of the avatar")
     ask.add_argument("--hands", type=float, default=1.2, help="how much larger the hands are made (1.2)")
+    ask.add_argument("--shade", type=float, default=1.0, help="how much of the light its colours give back (1; 0.5 for the lamps of ucast.me)")
     ask.add_argument("--name", help="name of the avatar (that of the file)")
     ask.add_argument("--author", action="append", help="who made it; may be given more than once")
     ask.add_argument("--credit", help="whose work its parts are")
@@ -49,6 +50,8 @@ def main(words=None):
         ask.error("wanted: <in.glb> <out.vrm>, or --person female|male <out.vrm>")
     if not 0.5 <= told.hands <= 2:
         ask.error("--hands is a factor between 0.5 and 2")
+    if not 0.2 <= told.shade <= 1:
+        ask.error("--shade is a share between 0.2 and 1")
     places.tools()
     import toon_glb
     out = Path(told.files[-1])
@@ -56,7 +59,7 @@ def main(words=None):
         try:
             source = person(told.person, folder) if told.person else Path(told.files[0])
             doc, binary, said = libras_vrm.to_vrm(*toon_glb.read(source), name=told.name or out.stem, licence=told.licence, authors=told.author, credit=told.credit or (CREDIT if told.person else None),
-                                                   hands=told.hands)
+                                                   hands=told.hands, shade=told.shade)
         except (ValueError, OSError) as error:
             print(f"{told.files[0]}: {error}", file=sys.stderr)
             return 1

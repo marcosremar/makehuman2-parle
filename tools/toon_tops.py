@@ -554,7 +554,10 @@ def level_hem(cloth, m, stood, tail=(0.0, 2), high=0.17, bell=False, mean=False)
     if bell:
         body, heights = m.body, np.arange(m.hem - 0.012, m.hem + high + 0.060, 0.004)
         trunk = SimpleNamespace(points=cloth.at, triangles=cloth.triangles("front", "back"))
-        own = Rounds(body.origin, body.axes, heights, filled(rounds(trunk, body.origin, body.axes, heights)))
+        own = rounds(trunk, body.origin, body.axes, heights)
+        # (A round right at the edge met the cloth of the back alone, and its holes were closed with how far off that lies: the edge in front was drawn in by 14 mm, and the fold came out in teeth.)
+        own[heights < body.height(cloth.at[ring]).max() + 0.0005] = np.nan
+        own = Rounds(body.origin, body.axes, heights, filled(own))
         turn, tall = body.angle(places), body.height(places)
         cloth.at[some] += (own.far(tall + up, turn) - own.far(tall, turn))[:, None] * unit((places - body.origin) * (1, 1, 0))
     cloth.at[some, 2] += up

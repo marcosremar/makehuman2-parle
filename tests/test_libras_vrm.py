@@ -73,6 +73,37 @@ def test_the_arms_lie_as_the_signs_want_them_and_the_skin_with_them():
     assert np.abs(normals - out / np.linalg.norm(out, axis=1, keepdims=True)).max() < 1e-4
 
 
+def test_the_legs_come_straight_down_and_the_feet_stay_as_they_stood():
+    file = libras_small.small()
+    bones = libras_vrm.humanoid(file[0])
+    # Someone modelled with the feet apart: the ankles 6 and 9 cm farther out than the hips.
+    straight, parent = libras_vrm.worlds(file[0])
+    for side, far in (("left", 0.06), ("right", -0.09)):
+        node, above = file[0]["nodes"][bones[side + "Foot"]], straight[parent[bones[side + "Foot"]], :3, :3]
+        node["translation"] = (node["translation"] + np.linalg.inv(above) @ (far, 0, 0)).tolist()
+    before, _ = libras_vrm.worlds(file[0])
+    world = before.copy()
+    far = libras_vrm.stood(world, parent, bones)
+    for side in ("left", "right"):
+        hip, foot = bones[side + "UpperLeg"], bones[side + "Foot"]
+        assert far[side + "UpperLeg"] > 2 and abs(world[foot, 0, 3] - world[hip, 0, 3]) < 1e-9 and np.allclose(world[hip, :3, 3], before[hip, :3, 3])
+        assert np.allclose(world[foot, :3, :3], before[foot, :3, :3]), "the foot stands as it stood"
+        assert abs(np.linalg.norm(world[foot, :3, 3] - world[hip, :3, 3]) - np.linalg.norm(before[foot, :3, 3] - before[hip, :3, 3])) < 1e-9
+    assert max(libras_vrm.stood(world, parent, bones).values()) < 1e-5
+    doc, binary, _ = avatar(*file)
+    assert not libras_vrm.faults(doc, binary)
+
+
+def test_the_colours_give_back_as_much_light_as_asked_and_never_twice():
+    colours = lambda doc: [one["pbrMetallicRoughness"].get("baseColorFactor", [1, 1, 1, 1]) for one in doc["materials"]]
+    file = libras_small.small()
+    file[0]["materials"] = [{"name": "cloth", "pbrMetallicRoughness": {"baseColorFactor": [1, 0.5, 0.2, 0.7]}}, {"name": "skin"}]
+    doc, binary, _ = avatar(*file, shade=0.5)
+    assert np.allclose(colours(doc), [[0.5, 0.25, 0.1, 0.7], [0.5, 0.5, 0.5, 1]]) and doc["asset"]["extras"]["libras"]["shade"] == 0.5
+    assert np.allclose(colours(avatar(doc, binary, shade=0.5)[0]), colours(doc)), "nor when the avatar itself comes back"
+    assert "pbrMetallicRoughness" not in avatar(*file)[0]["materials"][1], "nothing asked, nothing changed"
+
+
 def test_a_shape_key_turns_with_the_skin():
     file = libras_small.small()
     doc, binary, _ = avatar(*file)

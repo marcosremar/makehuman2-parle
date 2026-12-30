@@ -767,6 +767,23 @@ def test_a_hem_is_level_on_who_stands():
         assert np.abs(cloth.at[m.front[-1][m.front[-1] >= 0]] - far_up).max() < 1e-9, "the shoulders stay"
 
 
+def test_the_fold_of_a_bell_stays_behind_its_edge_when_the_hem_is_levelled():
+    look = person("female", whole=True)
+    look.collar = toon_clothes.collar_of(look)
+    cloth, m = toon_tops.tee(look, {**toon_tops.TOPS["tee"]["female"], "colours": {"cloth": (1, 2, 3)}})
+    # The edge is uneven by a tenth of a millimetre, as it comes out on most: higher behind, so a round right there meets the back alone.
+    ring = np.concatenate([m.front[0], m.back[0, 1:-1]])
+    behind = np.abs(m.body.angle(cloth.at[ring])) > np.radians(120)
+    cloth.at[ring, 2] = m.hem + np.where(behind, -0.00005, 0.00005)
+    grid = cloth.pieces["hem"].grid
+    far = lambda at: np.linalg.norm(((at - m.body.origin) * (1, 1, 0)), axis=-1)
+    before = far(cloth.at[grid])
+    # On who stands the edge is 2 mm lower than in front, but there.
+    toon_tops.level_hem(cloth, m, cloth.at - 0.002 * np.sin(m.body.angle(cloth.at))[:, None] ** 2 * (0, 0, 1), (0.014, 2), bell=True)
+    moved = far(cloth.at[grid]) - before
+    assert np.ptp(moved, axis=0).max() < 0.004, (np.ptp(moved, axis=0).max(), "the rows of the fold go together")
+
+
 def test_the_open_collar_of_a_shirt_leans_apart_in_front():
     aside = {}
     for slant in (0.0, 20.0):
