@@ -294,7 +294,7 @@ def test_a_face_in_a_notch_lies_in_one_island_of_the_map():
     place = toon_tailor.places_of(points)
     shared = [(mine, theirs) for mine in range(3) for theirs in range(3) if place[new[0][mine]] == place[faces[beside[0]][theirs]]]
     assert len(shared) == 2 and all(np.allclose(found[0][mine], spots[beside[0]][theirs]) for mine, theirs in shared)
-    turned = lambda flat: np.sign(np.cross(flat[1] - flat[0], flat[2] - flat[0]))
+    turned = lambda flat: np.sign(np.linalg.det([flat[1] - flat[0], flat[2] - flat[0]]))
     assert turned(found[0]) == turned(spots[beside[0]]), "the map is not mirrored on it"
 
 
