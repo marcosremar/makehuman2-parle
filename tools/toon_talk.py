@@ -68,7 +68,10 @@ def act(b, end, arms, look, hips=((0, (0, 0, 0)),), weight=((0, 0),), lifted=Non
     give = {s: np.zeros(n) for s in SIDES}; best, pace = None, 1.0
     for turn in range(rounds + 8):
         if turn >= rounds:  # an arm that does nothing hangs as far off, and one that does something has its elbow as far out, as the trunk asks for that comes to it
-            meets = [a.lies for a in arms.values() if isinstance(a.lies, Claps)][:1]; [m.now(b, c, "Right") for m in meets]; deep = {s: sunk(b, c, s, bool(meets)) for s in SIDES} if getattr(b, "worn", None) else {}; cost = max([3 * d[2] + d[3] for d in deep.values()] or [0]) + max([2 * m.off for m in meets if deep] or [0])
+            meets = [a.lies for a in arms.values() if isinstance(a.lies, Claps)][:1]; [m.now(b, c, "Right") for m in meets]; deep = {s: sunk(b, c, s, bool(meets)) for s in SIDES} if getattr(b, "worn", None) else {}
+            for m in meets:  # where the hands meet the arms go as it was found best for both: only the way there and back is seen to
+                away = lambda x: 1 - soft((x - m.a + .16) / .10) * (1 - soft((x - m.z - .05) / .10)); deep = {s: (d[0], d[1] * away(d[0]), .5 * float((d[1] * away(d[0])).max()), 0.0) for s, d in deep.items()}
+            cost = max([3 * d[2] + d[3] for d in deep.values()] or [0]) + max([2 * m.off for m in meets if deep] or [0])
             if best is None or cost < best[0]:
                 best = cost, c, give, deep
             else:
@@ -92,7 +95,7 @@ def act(b, end, arms, look, hips=((0, (0, 0, 0)),), weight=((0, 0),), lifted=Non
             F = handed(hand_f, turned(unit(of(3, a.late))), of(4, a.late), k); p = S + u * long[0] + f * long[1]
             if lies:
                 p, F = lies.kept(b, p, F, t, s)
-            up = free[:, 0]; told[s] = Hand([(t[i], p[i], F[i][:, 0], F[i][:, 1], np.zeros(3)) for i in range(n)], [(x[0] + 1.6 * a.late * (0 < x[0] < end), lies.shape if isinstance(x[1], str) and x[1] == "lies" else x[1]) for x in a.shape], elbow=u * m, bulge=0, lift=gaussian_filter1d(up, 2, mode=ends), down=np.ones(n))  # the elbow is where it is told
+            up = free[:, 0]; told[s] = Hand([(t[i], p[i], F[i][:, 0], F[i][:, 1], np.zeros(3)) for i in range(n)], [(x[0] + 1.6 * a.late * (0 < x[0] < end), lies.shape if isinstance(x[1], str) and x[1] == "lies" else x[1]) for x in a.shape], elbow=u * m, bulge=0, lift=gaussian_filter1d(up, 2, mode=ends), down=np.ones(n), sure=isinstance(lies, Claps))  # the elbow is where it is told
         told.update({s: Hand([(0, None)], [(0, "loose")], aside=give[s]) for s in SIDES if s not in arms}); c = solve(b, end, told, look=look, hips=[(x, (q[0] + aside * v, q[1] - .006 * v * v, q[2])) for x, q, v in zip(t, h, w)], tilt=line(lean + tip * w), seed=seed, loop=loop, after=0, **more)
         if lifted:
             raised(b, c, {s: track(v, t, .06)[:, 0] for s, v in lifted.items()})
@@ -109,9 +112,9 @@ def run(keys, t, late=0.0, even_=.055, round_=None):
 
 class Lies:
     """A hand laid on the body from `a` to `z` (seconds). `bone`: what it goes with; `spot`: b -> (place on it as the body stands, the way out of it there); `way`: where the fingers point, [outwards, up, ahead]; `press`: how the hand is
-    before its fingers close on what is there; `along`: which spot of the hand comes there (shares of the way to the knuckles, across towards the thumb, out of the palm); `pole`: where the elbow is; `facing`: the way of the palm, when it is not laid flat; `into`: the way it comes on to it then; `thumb`: ways of a thumb to be tried, the first that lies on it best is taken; `tip`: the index straightens till its end is on it."""
+    before its fingers close on what is there; `along`: which spot of the hand comes there (shares of the way to the knuckles, across towards the thumb, out of the palm); `pole`: where the elbow is; `facing`: the way of the palm, when it is not laid flat; `into`: the way it comes on to it then; `thumb`: ways of a thumb to be tried, the first that lies on it best is taken; `tip`: how far the straight index may be bent at its root: its very end comes to the spot then, from as straight ahead of it as wrist and root let it."""
 
-    def __init__(self, a, z, bone, spot, way, pole, press=SOFT, along=(.95, 0), facing=None, closes=True, tilts=(0, .12, .25, .40), rolls=(-.5, -.25, 0, .25, .5), wide=.055, into=None, thumb=None, tip=False):
+    def __init__(self, a, z, bone, spot, way, pole, press=SOFT, along=(.95, 0), facing=None, closes=True, tilts=(0, .12, .25, .40), rolls=(-.5, -.25, 0, .25, .5), wide=.055, into=None, thumb=None, tip=()):
         self.a, self.z, self.bone, self.spot, self.way, self.pole, self.press, self.along, self.facing, self.closes, self.tilts, self.rolls, self.wide = a, z, bone, spot, unit(way), np.array(pole, float), press, along, facing, closes, tilts, rolls, wide; self.into, self.thumb, self.tip = into, thumb, tip; self.p, self.taps, self.off = None, [], .055
 
     def ridden(self, b, c, i):
@@ -123,18 +126,22 @@ class Lies:
         c = c or solve(b, .2, {}); self.c = c = {**c, "bones": bones(b, c)}
         if not again:
             return self
-        n = len(c["times"]); i = min(n - 1, int((self.a + self.z) / 2 * FPS)); O, R = self.ridden(b, c, i); k = SIDES[s]; m = np.array([k, 1, 1]); base = b.at(self.bone); points, ways = dressed(b, c, i); far = skin_far(points, ways); sk = grip.skin(b, s); S = c["places"][s + "Arm"][i]; best = None; a = b.knuckle; chest = c["world"][CHEST][i] @ b.world[b.of[CHEST]].T; pole = unit(chest @ (self.pole * m)); aside = unit(chest @ m * [1, 0, 1]); along, thick = forearm(b, s)
+        n = len(c["times"]); i = min(n - 1, int((self.a + self.z) / 2 * FPS)); O, R = self.ridden(b, c, i); k = SIDES[s]; m = np.array([k, 1, 1]); base = b.at(self.bone); points, ways = dressed(b, c, i); far = skin_far(points, ways); sk = grip.skin(b, s); S = c["places"][s + "Arm"][i]; best = None; a = b.knuckle; chest = c["world"][CHEST][i] @ b.world[b.of[CHEST]].T; pole = unit(chest @ (self.pole * m)); aside = unit(chest @ m * [1, 0, 1]); along, thick = forearm(b, s); shown = []
+        for x in self.tip or (None,):  # where the end of the index is in the hand, which way it points, and the rest of the hand
+            w = grip.flat(self.press).copy(); w[0] = w[0] if x is None else x; q = sk.posed(w); one, end = sk.of("Index"), sk.of("Index3"); d = np.array([np.cos(w[:3].sum()), np.sin(w[:3].sum()), 0]); shown.append((w, q[end][np.argsort(-(q[end] @ d))[:6]].mean(0), d, q[~one & ~sk.of("Index2")][::7]) if self.tip else (w,))
         for number, (spot, out) in enumerate(self.spot(b)):  # the first is the one that is meant, the others are for an arm that does not come there well
             place = O + R @ (spot - base); near = np.linalg.norm(points - place, axis=1); j = np.argsort(near)[:400]; j = j[(near[j] < self.wide) & (ways[j] @ (R @ out) > .3)]; N0 = unit(ways[j].mean(0)) if len(j) > 5 and self.facing is None else unit(R @ (out if self.facing is None else -np.asarray(self.facing) * m))
             for roll in self.rolls:
                 f0 = R @ (self.way * m); f0 = unit(f0 - (f0 @ N0) * N0); f0 = turns(N0[None], [roll * k])[0] @ f0
                 for tilt in self.tilts:
-                    G = frame(f0, -N0); G = turns(np.cross(G[:, 0], G[:, 1])[None], [tilt])[0] @ G; q = place - G @ np.array([a * self.along[0], a * sum(self.along[2:]), -k * a * self.along[1]]) + N0 * (.012 + b.palm(s))  # the fingers lie on it, the heel of the hand stands off
-                    for x in (0, .5, 1.0, 1.7, 3.0):  # the elbow farther out where the forearm would lie in the clothes
-                        to = unit(pole + x * aside); e = elbow(b, s, S, q, to); fore = unit(q - e); bend = np.degrees(bends(G, fore, k)); heel = 0 if self.into is None else max(0, .058 - float(far((q - N0 * (.012 + b.palm(s)))[None])[0])); deep = max(0, float((thick + .005 - far(e + (q - e) * along[:, None])).max())); cost = max(0, np.hypot(bend[0] / 34, bend[1] / 19) - .55) ** 2 * 30 + (roll / .7) ** 2 + ((tilt - (0 if self.into is None else np.mean(self.tilts))) / .5) ** 2 + .25 * x + (deep / .006) ** 2 + .12 * number + (heel / .010) ** 2 + (max(0, .74 - (S[1] - e[1]) / b.arm[s][0]) / .10) ** 2  # an upper arm no farther from the trunk than 42 degrees
-                        if best is None or cost < best[0]:
-                            best = cost, G, q, tilt, chest.T @ to * m, N0 if self.into is None else unit(R @ (-np.asarray(self.into, float) * m)); self.way_of = dict(bend=bend.round(1).tolist(), roll=roll, tilt=tilt, out=x, deep=round(1000 * deep, 1), spot=number, cost=round(cost, 2))
-        _, F, p, tilt, self.at_elbow, N = best; v = grip.flat(self.press).copy(); seen = lambda w, h: far((sk.posed(w) + [0, 0, 0]) @ F.T + p + N * h); lay = sk.of("") | sk.of("1")
+                    for w, *way in shown:
+                        G = frame(f0, -N0); G = turns(np.cross(G[:, 0], G[:, 1])[None], [tilt])[0] @ G; q = place - G @ way[0] if way else place - G @ np.array([a * self.along[0], a * sum(self.along[2:]), -k * a * self.along[1]]) + N0 * (.012 + b.palm(s))  # the fingers lie on it, the heel of the hand stands off
+                        askew = (np.degrees(np.arccos(np.clip(-N0 @ G @ way[1], -1, 1))), max(0, .008 - float(far(way[2] @ G.T + q).min()))) if way else (0, 0); uneven = float(np.ptp(far(q + a * np.array([.45, .95, 1.4])[:, None] * G[:, 0]))) if self.closes else 0  # the palm lies there from heel to finger ends
+                        for x in (0, .5, 1.0, 1.7, 3.0):  # the elbow farther out where the forearm would lie in the clothes
+                            to = unit(pole + x * aside); e = elbow(b, s, S, q, to); fore = unit(q - e); bend = np.degrees(bends(G, fore, k)); heel = 0 if self.into is None or way else max(0, .058 - float(far((q - N0 * (.012 + b.palm(s)))[None])[0])); deep = max(0, float((thick + .005 - far(e + (q - e) * along[:, None])).max())); cost = max(0, np.hypot(bend[0] / 34, bend[1] / 19) - (.85 if way else .55)) ** 2 * (60 if way else 30) + (roll / .7) ** 2 + (0 if way else ((tilt - (0 if self.into is None else np.mean(self.tilts))) / .5) ** 2) + .25 * x + (deep / .006) ** 2 + .12 * number + (heel / .010) ** 2 + (max(0, (.55 if way else .74) - (S[1] - e[1]) / b.arm[s][0]) / .10) ** 2 + (uneven / .018) ** 2 + (askew[0] / 17) ** 2 + (askew[1] / .003) ** 2  # an upper arm no farther from the trunk than 42 degrees, or 57 for a finger that comes from ahead
+                            if best is None or cost < best[0]:
+                                best = cost, G, q, tilt, chest.T @ to * m, N0 if self.into is None else unit(R @ (-np.asarray(self.into, float) * m)); bent = w; self.way_of = dict(bend=bend.round(1).tolist(), roll=roll, tilt=tilt, out=x, deep=round(1000 * deep, 1), spot=number, cost=round(cost, 2), askew=round(float(askew[0]), 1), flex=round(float(w[0]), 2))
+        _, F, p, tilt, self.at_elbow, N = best; v = bent.copy(); seen = lambda w, h: far((sk.posed(w) + [0, 0, 0]) @ F.T + p + N * h); lay = sk.of("") | sk.of("1")
 
         def down(w, rows):  # how far it goes along the way in till it lies on it
             lo, hi = -.09, .06
@@ -145,8 +152,6 @@ class Lies:
             v[:12] = np.minimum(v[:12], .05); v[[0, 3, 6, 9]] = -tilt; h = down(v, lay | sk.of("Index2") | sk.of("Middle2") | sk.of("Ring2")); at = p + N * h; world = lambda q: far(q @ F.T + at); v = grip.close(sk, v, world, start=-tilt - .12, most=(.9, .8, .5), pace=(1, .7, .5)); v = thumbed(sk, v, world)
         else:
             at = p + N * down(v, ~sk.of("Thumb") if self.thumb else np.ones(len(sk.points), bool)); world = lambda q: far(q @ F.T + at)
-            if self.tip:
-                ends = [(abs(world(sk.posed(w))[sk.of("Index")].min() - .0008) + .0004 * x, w) for x in np.arange(0, 1.01, .05) for z in (0, -.12, -.24) for w in [np.concatenate([[v[0] + z], v[1:3] * (1 - x), v[3:]])] if world(sk.posed(w))[sk.of("Index")].min() > .0004]; v = min(ends, key=lambda x: x[0])[1] if ends else v
             if self.thumb:
                 v = beside(sk, v, world, self.thumb)
         if getattr(b, "worn", None):  # the clothes as they are, not told by their points: once more, first the hand, then each finger
@@ -166,7 +171,7 @@ class Lies:
                 at = at + N * hi
             world = lambda q: sheer(q @ F.T + at); found = None; b0, b1 = b.at(s + "ForeArm"), b.at(s + "Hand"); mine = b.points[np.isin(b.strong, (s + "ForeArm", s + "ElbowHelper")) & (b.part == "skin")][::3] - b0
             for x in (0, .3, .6, 1.0, 1.5, 2.2, 3.0, 4.5):  # the elbow as low as leaves the forearm outside
-                to = unit(pole + x * aside); e = elbow(b, s, S, at, to); fore = unit(at - e); bend = np.degrees(bends(F, fore, k)); deep = max(0, .001 - float(sheer(mine @ (frame(fore, F[:, 1]) @ frame(b1 - b0, b.hand[s][:, 1]).T).T + e).min())); cost = deep / .001 + .4 * x + 20 * max(0, np.hypot(bend[0] / 34, bend[1] / 19) - .95)
+                to = unit(pole + x * aside); e = elbow(b, s, S, at, to); fore = unit(at - e); bend = np.degrees(bends(F, fore, k)); deep = max(0, .001 - float(sheer(mine @ (frame(fore, F[:, 1]) @ frame(b1 - b0, b.hand[s][:, 1]).T).T + e).min())); cost = deep / .003 + .6 * x + 20 * max(0, np.hypot(bend[0] / 34, bend[1] / 19) - .95)
                 if found is None or cost < found[0]:
                     found = cost, chest.T @ to * m; self.way_of.update(out=x, deep=round(1000 * deep, 1), bend=bend.round(1).tolist())
             self.at_elbow = found[1]
@@ -409,11 +414,18 @@ def flattened(b, side, shape):
     return v
 
 
-V, MEET = .13, 1.0  # the heels of two clapping hands stay a little apart (radians, each), the fingers laid back so far: what meets first is the roots of the fingers (shares of the way to the knuckles)
+V, MEET = .0, .7  # the heels of two clapping hands stay a little apart (radians, each); what meets first is the palms (shares of the way to the knuckles), the fingers laid back so far
+BACK = .18
 
 
 def laid_back(v, much):
     v = v.copy(); v[[0, 3, 6, 9]] -= much; return v
+
+
+def thumb_back(b, side, v):
+    """The thumb of an open hand laid beside it, where it stands out no farther than the palm."""
+    sk = grip.skin(b, side); palm = sk.posed(v)[sk.of("")][:, 1].max(); rows = sk.of("Thumb"); ways = [np.concatenate([v[:12], [v[12] + x, v[13] + y, v[14] + z], v[15:]]) for x in (0, .2, .4) for y in (-.3, -.15, 0) for z in (-.4, -.2, 0, .2)]
+    return min(ways, key=lambda w: max(0, sk.posed(w)[rows][:, 1].max() - palm + .004) / .002 + np.abs(w[12:15] - v[12:15]).sum())
 
 
 class Claps:
@@ -421,10 +433,10 @@ class Claps:
 
     def __init__(self, b, middle, axis, ways, gap, a, z, shape, poles, beats, stay=0.0):
         self.stay, self.off = stay, 0.0; self.beats, self.more, self.trim = beats, np.zeros(len(beats)), np.zeros(len(beats))
-        self.middle, self.ways, self.gap, self.a, self.z, self.shape, self.poles, self.c = np.asarray(middle, float), ways, gap, a, z, {h: laid_back(flattened(b, h, shape), V) for h in SIDES}, poles, None; s, l = grip.skin(b, "Right"), grip.skin(b, "Left"); self.hold = {}
+        self.middle, self.ways, self.gap, self.a, self.z, self.shape, self.poles, self.c = np.asarray(middle, float), ways, gap, a, z, {h: thumb_back(b, h, laid_back(flattened(b, h, shape), BACK)) for h in SIDES}, poles, None; s, l = grip.skin(b, "Right"), grip.skin(b, "Left"); self.hold = {}
         for side, k in SIDES.items():
             F = frame(*ways[side]); self.hold[side] = F, -F @ np.array([b.knuckle * MEET, 0, 0])
-        (p, n), (q, _) = ((y[0] @ self.hold[h][0].T + self.hold[h][1], y[1] @ self.hold[h][0].T) for x, h in ((s, "Right"), (l, "Left")) for y in [x.posed(self.shape[h], True)]); self.axis = unit(axis); far = skin_far(p, n); apart = lambda m: far(q + self.axis * m).min(); m = .12
+        (p, n), (q, _) = ((y[0] @ self.hold[h][0].T + self.hold[h][1], y[1] @ self.hold[h][0].T) for x, h in ((s, "Right"), (l, "Left")) for y in [x.posed(self.shape[h], True)]); self.axis = unit(axis); self.away = unit(self.axis * [1, .3, 1]); far = skin_far(p, n); apart = lambda m: far(q + self.axis * m).min(); m = .12
         while m > 0 and apart(m) > .0003:  # brought together until the skins just touch
             m -= .004
         lo, hi = m, m + .004
@@ -452,7 +464,7 @@ class Claps:
         self.c = c; return self
 
     def put(self, b, s, t, chest, O):
-        F, at = self.hold[s]; k = SIDES[s]; g = np.asarray(self.gap(t), float); g = g + (g - gaussian_filter1d(g, .05 * FPS, mode="nearest")) * (1 - soft((t - self.beats[-1] - .03) / .07)) if len(g) > 1 else g; g = g - sum(m * np.exp(-.5 * ((t - np.clip(t, x - .06, x + stay + .06)) / .07) ** 2) for x, m, stay in zip(self.beats, self.more, (*[0] * (len(self.beats) - 1), self.stay))); far = self.touch / 2 + g * .5; p = self.middle - b.at(CHEST) + at + k * far[:, None] * self.axis  # what `solve` evens out is put on before
+        F, at = self.hold[s]; k = SIDES[s]; g = np.asarray(self.gap(t), float); g = g + (g - gaussian_filter1d(g, .05 * FPS, mode="nearest")) * (1 - soft((t - self.beats[-1] - .03) / .07)) if len(g) > 1 else g; more = sum(m * np.exp(-.5 * ((t - np.clip(t, x - .06, x + stay + .06)) / .07) ** 2) for x, m, stay in zip(self.beats, self.more, (*[0] * (len(self.beats) - 1), self.stay))); p = self.middle - b.at(CHEST) + at + k * .5 * ((self.touch - more)[:, None] * self.axis + g[:, None] * self.away)  # apart from each other they go to the sides, whichever way the palms look; what `solve` evens out is put on before
         return O + np.einsum("tij,tj->ti", chest, p), chest @ F
 
     def key(self, b, c, s, word, when):
@@ -504,7 +516,8 @@ def no(b):
 def thanks(b):
     """Thanks: the hand comes up along the body to the heart and stays there while the head bows, presses a little, the eyes come back up, the hand goes."""
     end = 3.9; who = asker(b); y = b.high - .20 * b.reach / .46; flat_ = (*OPEN[:6], .95)
-    heart = Lies(.95, 2.75, CHEST, lambda b: [spot_on(b, x, h) for h in (y, y + .03, y - .03, y + .06) for x in (.025, .0, -.025, -.05)], [-.84, .50, .1], [.30, -.94, .05], press=flat_)
+    heart = Lies(.95, 2.75, CHEST, lambda b: [spot_on(b, x, h) for h in (y, y + .03, y - .03, y + .06, y + .09) for x in (.025, .0, -.025, -.05)], [-.84, .50, .1], [.30, -.94, .05], press=flat_, rolls=(-.25, 0, .25, .5, .75))
+    heart.taps = [(1.0, 1.95, .002)]  # the cloth swells under the hand in the bow
     arm = Arm([(0, HANGS), (.12, HANGS), (.40, *beside_it(b)), (.60, *before_it(b, 1.35, .68)), (.77, "lies", .05), (.95, "lies"), (2.75, "lies"), (2.97, "lies", .045), (3.18, *before_it(b, 1.25, .66)), (3.38, *beside_it(b)), (3.72, HANGS), (end, HANGS)], [(0, "loose"), (.40, SOFT), (.70, EASY), (.88, "lies"), (2.75, "lies"), (3.0, EASY), (3.45, "loose"), (end, "loose")], lies=heart)
     c = act(b, end, {"Right": arm, "Left": living(b, "Left", end, [(.4, 0, 0), (.95, -.05, .05), (1.55, .12, .10), (2.4, .02, .08), (3.1, -.02, .02)])}, [(0, (0, 0, 0)), (.25, ("at", who, 0)), (.90, ("at", who, .05)), (1.45, (.02, .36, .08)), (1.75, (.02, .34, .09)), (2.30, ("at", who, .10)), (2.75, ("at", who, .03)), (3.2, (0, .02, .01)), (end, (0, 0, 0))], bend=[(0, 0), (.6, -.02), (1.45, .16), (1.75, .15), (2.4, .00), (3.2, 0), (end, 0)], twist=[(0, 0), (.9, .05), (2.2, .02), (3.2, 0), (end, 0)], weight=[(0, 0), (1.0, .5), (2.5, .2), (3.4, 0), (end, 0)], lifted={"Right": [(0, 0), (.9, 0), (1.45, .07), (2.1, .0), (end, 0)], "Left": [(0, 0), (.9, 0), (1.45, .07), (2.1, .0), (end, 0)]}, seed=211); c["lies"] = heart.told
     return feel(c, mouthSmile=[(0, 0), (.4, .05), (.95, .50), (1.7, .40), (2.3, .65), (3.1, .3), (end, 0)], cheekSquint=[(0, 0), (.6, 0), (1.2, .35), (2.6, .35), (3.2, 0), (end, 0)], browInnerUp=[(0, 0), (.3, 0), (.85, .65), (2.6, .55), (3.3, 0), (end, 0)], eyeBlink=[(0, 0), (1.10, 0), (1.45, .75), (1.70, .75), (2.0, 0), (end, 0)])
@@ -540,37 +553,54 @@ def think(b):
     return feel(c, browDown=[(0, 0), (.5, 0), (1.1, .35), (2.4, .45), (3.1, .15), (3.5, 0), (end, 0)], browInnerUp=[(0, 0), (3.1, 0), (3.5, .7), (4.1, .3), (4.6, 0), (end, 0)], browOuterUp=[(0, 0), (3.1, 0), (3.5, .6), (4.1, .2), (4.6, 0), (end, 0)], eyeSquint=[(0, 0), (.8, 0), (1.4, .4), (2.9, .35), (3.3, 0), (end, 0)], mouthPucker=[(0, 0), (1.2, 0), (1.7, .30), (2.2, .10), (2.7, .30), (3.1, 0), (end, 0)], mouthSmile=[(0, 0), (3.2, 0), (3.6, .55), (4.3, .3), (end, 0)])
 
 
-def palms_met(b):
-    """Where two palms meet best before the chest of this body, and how: (the middle between them, the way from the right hand to the left, {side: ways of fingers and palm}, {side: way of the elbow}). Weighed: wrists bent no more than wrists like, elbows low and out of the clothes,
-    a pair: the palms upright rather than one over the other, the fingers of both alike, up and ahead, all of it near the middle."""
-    r = b.reach; S2 = b.at("RightArm")[2]; best = None; lift = np.radians(np.arange(-10, 91, 5)); out = np.radians(np.arange(-20, 91, 10)); share, room = np.array([.6, .8, 1, .25, .5, .75, 1]), np.array([.024, .026, .030, .038, .038, .032, .034]); r_ = covers(b); worn, ways = b.points[r_], b.normals[r_]; tree = cKDTree(worn)
+def girth(b):
+    """How far the clothes of the trunk reach from the line up through it, all the way round and at every height: (heights, metres (height, angle from ahead by 6 degrees)); a loose shirt told by its outside, whatever lies under it."""
+    if "girth" not in b.__dict__:
+        r = covers(b); p = b.points[r][b.strong[r] != "Head"]; y = np.arange(b.at("Hips")[1] - .06, b.high + .05, .012); angle, far = np.degrees(np.arctan2(p[:, 0], p[:, 2])) % 360, np.hypot(p[:, 0], p[:, 2]); out = np.zeros((len(y), 60))
+        for i, h in enumerate(y):
+            near = abs(p[:, 1] - h) < .014; np.maximum.at(out[i], (np.round(angle[near] / 6).astype(int)) % 60, far[near])
+        out = maximum_filter1d(np.maximum(out, out[:, ::-1][:, np.arange(-1, 59)]), 3, axis=1, mode="wrap"); b.girth = y, gaussian_filter1d(gaussian_filter1d(maximum_filter1d(out, 3, axis=0), 1, axis=1, mode="wrap"), 1, axis=0)
+    return b.girth
 
-    def within(q):  # how deep places are in what is worn, by the nearest of its points
-        d, i = tree.query(q); up = ((q - worn[i]) * ways[i]).sum(-1); return np.where(up < 0, d, -d)
+
+def in_girth(b, q):
+    """How deep places are within that (metres, below nought: outside)."""
+    y, out = girth(b); i = np.clip((q[..., 1] - y[0]) / (y[1] - y[0]), 0, len(y) - 1.001); a = (np.degrees(np.arctan2(q[..., 0], q[..., 2])) / 6) % 60; i0, a0 = i.astype(int), a.astype(int); u, v = i - i0, a - a0; at = lambda m, n: out[m, n % 60]
+    return (1 - u) * ((1 - v) * at(i0, a0) + v * at(i0, a0 + 1)) + u * ((1 - v) * at(i0 + 1, a0) + v * at(i0 + 1, a0 + 1)) - np.hypot(q[..., 0], q[..., 2])
+
+
+BENT, SIDEWAYS, OPENS = 42, 16.0, 40.0  # how far the wrists of two clapping hands bend back and sideways, and from where on the game presses two lifted upper arms down again (degrees)
+
+
+def palms_met(b):
+    """Where two palms meet best before the chest of this body, and how: (the middle between them, the way from the right hand to the left, {side: ways of fingers and palm}, {side: way of the elbow}). Weighed: wrists bent no more than wrists like, elbows low and out of the clothes, the palms upright rather than
+    one over the other, all of it near the middle. Short arms that go round a broad chest come in from the sides: there the one hand turns a little down and the other up, and their fingers cross."""
+    S2 = b.at("RightArm")[2]; best = None; lift = np.radians(np.arange(-40, 81, 5)); out = np.radians(np.arange(-20, 91, 5)); up_, low_ = np.array([.5, .75, 1]), np.array([.2, .4, .6, .8, 1]); size = b.reach / .46
 
     def one(s, middle, axis):
-        k = SIDES[s]; S = b.at(s + "Arm"); up, fore = b.arm[s]; u = unit(UP - axis[1] * axis); v = np.cross(u, axis); v = v * np.sign(v[2]); d0 = np.sin(lift)[:, None] * u + np.cos(lift)[:, None] * v; d, P = np.cos(V) * d0 - k * np.sin(V) * axis, -k * np.cos(V) * axis - np.sin(V) * d0; w = middle - d * b.knuckle * MEET + k * .025 * axis; D = w - S; far = np.linalg.norm(D, axis=1); D = unit(D); x = (up ** 2 + far ** 2 - fore ** 2) / (2 * up * far); ok = (far < .97 * r) & (abs(x) < 1); x = np.clip(x, -1, 1)
+        k = SIDES[s]; S = b.at(s + "Arm"); up, fore = b.arm[s]; u = unit(UP - axis[1] * axis); v = np.cross(u, axis); v = v * np.sign(v[2]); d0 = np.sin(lift)[:, None] * u + np.cos(lift)[:, None] * v; d, P = np.cos(V) * d0 - k * np.sin(V) * axis, -k * np.cos(V) * axis - np.sin(V) * d0; w = middle - d * b.knuckle * MEET + k * .012 * axis; D = w - S; far = np.linalg.norm(D, axis=1); D = unit(D); x = (up ** 2 + far ** 2 - fore ** 2) / (2 * up * far); ok = (far < .97 * b.reach) & (abs(x) < 1); x = np.clip(x, -1, 1)
         low = unit([0, -1.0, 0] + D[:, 1:2] * D); side = np.cross(low, D); side = side * np.where(side[:, :1] * k < 0, -1, 1); pole = np.cos(out)[:, None, None] * low + np.sin(out)[:, None, None] * side; e = S + D * (up * x)[:, None] + pole * (up * np.sqrt(1 - x ** 2))[:, None]; f, a = unit(w - e), unit(e - S)
-        bent, aside = np.degrees(np.arctan2(-(f * P).sum(-1), (f * d).sum(-1))), np.degrees(np.arctan2((f * np.cross(d, P)).sum(-1), (f * d).sum(-1))); open_ = np.degrees(np.arccos(np.clip(-a[..., 1], -1, 1))); spots = np.stack([S + (e - S) * q for q in share[:3]] + [e + (w - e) * q for q in share[3:]], -2); deep = np.maximum(0, within(spots) + room).max(-1)
-        cost = (np.maximum(0, np.hypot(bent / np.degrees(grip.FLEX), aside / np.degrees(grip.ASIDE)) - 1.05) / .10) ** 2 + (np.maximum(0, open_ - 40) / 7) ** 2 + (deep / .0037) ** 2 + ((np.degrees(lift) - 45) / 16) ** 2 + np.where(ok, 0, 1e6); i = np.unravel_index(cost.argmin(), cost.shape); return cost[i], d[i[1]], P[i[1]], pole[i], open_[i], np.degrees(lift[i[1]]), bent[i], deep[i]
-    for x in (0, .035, .07):
-        for y in (.0, -.04, -.08, -.12, -.16):
-            for z in (.58, .66, .74, .82, .90, .98):
-                m = np.array([x * r / .46, b.high + y * r / .46, S2 + z * r]); near = (max(0, b.front(m[1]) + .06 - m[2]) / .02) ** 2 + (x / .09) ** 2 + (y / .10 + .6) ** 2
-                for tip in np.radians([0, 10, 20, 28]) if near < 9 else ():
-                    for yaw in np.radians([0, 15]):
-                        axis = np.array([np.cos(tip) * np.cos(yaw), -np.sin(tip), np.cos(tip) * np.sin(yaw)]); right, left = one("Right", m, axis), one("Left", m, axis); cost = near + right[0] + left[0] + (np.degrees(tip) / 7) ** 2 + (np.degrees(yaw) / 20) ** 2 + ((right[5] - left[5]) / 9) ** 2 + (max(0, min(right[4], left[4]) - 39) / 4) ** 2
+        bent, aside = np.degrees(np.arctan2(-(f * P).sum(-1), (f * d).sum(-1))), np.degrees(np.arctan2((f * np.cross(d, P)).sum(-1), (f * d).sum(-1))); open_ = np.degrees(np.arccos(np.clip(-a[..., 1], -1, 1))); at, thick = forearm(b, s); hangs = S + unit(hung(b)[s][0] * [k, 1, 1]) * up * up_[:, None]
+        deep = np.concatenate([in_girth(b, np.stack([S + (e - S) * q for q in up_], -2)) - np.maximum(-.026, in_girth(b, hangs)), in_girth(b, np.stack([e + (w - e) * q for q in low_], -2)) + np.interp(low_, at, thick) * .9], -1); deep = np.maximum(0, deep).max(-1)  # an arm lies on a loose shirt, and presses it a little
+        cost = (np.maximum(0, np.hypot(bent / BENT, aside / SIDEWAYS) - .9) / .07) ** 2 + (np.maximum(0, open_ - OPENS) / 6) ** 2 + (np.maximum(0, deep - .008) / .006) ** 2 + ((d[:, 1] - .35) / .30) ** 2 + (np.minimum(0, f[..., 1] + .05) / .15) ** 2 + np.where(ok, 0, 1e6); i = np.unravel_index(cost.argmin(), cost.shape); return cost[i], d[i[1]], P[i[1]], pole[i], open_[i], np.degrees(lift[i[1]]), bent[i], aside[i], deep[i]
+    for x in (0, .035):
+        for y in (.0, -.03, -.06, -.09, -.12, -.15, -.18, -.21):
+            for z in (.42, .50, .58, .66, .74, .82, .90, .98):
+                m = np.array([x, y + 0, 0]) * size + [0, b.high, S2 + z * b.reach]; near = (max(0, b.front(m[1]) + .035 - m[2]) / .01) ** 2 + (x / .06) ** 2 + ((y + .12) / .10) ** 2
+                for tip in np.radians([0, 15, 30, 40, 50, 60]) if near < 9 else ():
+                    for yaw in np.radians([-15, 0, 15]):
+                        axis = np.array([np.cos(tip) * np.cos(yaw), -np.sin(tip), np.cos(tip) * np.sin(yaw)]); right, left = one("Right", m, axis), one("Left", m, axis); cost = near + right[0] + left[0] + (np.degrees(tip) / 13) ** 2 + (np.degrees(yaw) / 15) ** 2 + (max(0, abs(right[5] - left[5]) - 20) / 20) ** 2
                         if best is None or cost < best[0]:
-                            best = cost, m, axis, {"Right": (right[1], right[2]), "Left": (left[1], left[2])}, {"Right": right[3] * [-1, 1, 1], "Left": left[3]}; b.met = [round(float(q), 3) for x_ in (right, left) for q in x_[4:]] + [round(float(np.degrees(tip))), round(float(np.degrees(yaw)))]
+                            best = cost, m, axis, {"Right": (right[1], right[2]), "Left": (left[1], left[2])}, {"Right": right[3] * [-1, 1, 1], "Left": left[3]}; b.met = [round(float(q), 3) for x_ in (right, left) for q in x_[4:]] + [round(float(np.degrees(tip))), round(float(np.degrees(yaw)))], round(float(cost), 1)
     return best[1:]
 
 
 def clap(b):
     """Applause: the hands come up before the chest, a pair, clap six times, palm on palm, both going and coming, head and chest with the beat, and part well between; the last time they stay together a moment, and go down."""
-    flat_ = ((.06, .10, .06), (.06, .10, .06), (.07, .11, .07), (.09, .13, .08), (.75, .62, -.22), (.0, .02), .95); beat, first, many = .42, .92, 6; last = first + (many - 1) * beat; end = last + 2.0; who = asker(b); middle, axis, ways, poles = palms_met(b); size = b.reach / .46
+    flat_ = ((.06, .10, .06), (.06, .10, .06), (.07, .11, .07), (.09, .13, .08), (.75, .62, -.22), (.0, .02), .95); beat, first, many = .46, .96, 6; last = first + (many - 1) * beat; end = last + 2.0; who = asker(b); middle, axis, ways, poles = palms_met(b); size = b.reach / .46
 
     def gap(t):
-        u = (np.asarray(t, float) - first) / beat; r = np.abs(u - np.clip(np.round(u), 0, many - 1)) * 2; r = np.where(u > many - 1, np.maximum(0, r - 1.1), r); wide = size * np.interp(u, [-1, 0, many - 2.5, many - 1, many], [.24, .22, .20, .16, .15]); r = np.clip((r - .12) / .88, 0, 1); return wide * (1 - (1 - r) ** 2) ** .9
+        u = (np.asarray(t, float) - first) / beat; r = np.abs(u - np.clip(np.round(u), 0, many - 1)) * 2; r = np.where(u > many - 1, np.maximum(0, r - 1.1), r); wide = size * np.interp(u, [-1, 0, many - 2.5, many - 1, many], [.24, .22, .20, .16, .15]); r = np.clip((r - .20) / .80, 0, 1); return wide * (1 - (1 - r) ** 2) ** .9
     off = last + .50; meet = Claps(b, middle, axis, ways, gap, first - .17, off, flat_, poles, [first + beat * j for j in range(many)], .22); arms = {}
     for s in ("Right", "Left"):
         arms[s] = Arm([(0, HANGS), (.12, HANGS), (.40, *beside_it(b)), (first - .17, "lies", first - .17), (off, "lies", off), (off + .30, *before_it(b, 1.1, .60)), (off + .54, *beside_it(b)), (off + 1.12, HANGS), (end, HANGS)], [(0, "loose"), (.30, SOFT), (first - .20, meet.shape[s]), (off, meet.shape[s]), (off + .4, SOFT), (off + .95, "loose"), (end, "loose")], lies=meet, late=0.0)
@@ -581,8 +611,8 @@ def clap(b):
 
 def hold_belly(b):
     """The stomach aches: both hands go to the belly, one after the other, the trunk bends well over them, a cramp, it lets go a little, another to the other side, a look up for help, and lets go."""
-    end = 5.2; who = asker(b); low, high = b.at("Hips")[1], b.high; y = lambda x: low + x * (high - low); close_ = (*SOFT[:6], .95)
-    one = Lies(1.00, 3.85, "Spine", lambda b: [spot_on(b, x, y(h)) for h in (.42, .46, .38) for x in (-.075, -.09, -.06)], [-.93, -.10, .1], [.25, -.80, -.55], press=close_, rolls=(-.5, -.25, 0, .25)); two = Lies(1.16, 3.72, "Spine", lambda b: [spot_on(b, x, y(h)) for h in (.30, .26, .34) for x in (.075, .09, .06)], [-.93, -.12, .1], [.25, -.80, -.55], press=close_, rolls=(-.5, -.25, 0, .25)); one.taps = [(1.02, 1.75, .004), (1.75, 2.70, .004)]; arms = {}  # the cloth comes out a little under the upper hand in a cramp
+    end = 5.2; who = asker(b); low, high = b.at("Hips")[1], b.high; y = lambda x: low + x * (high - low); round_ = np.arange(.14, .37, .02); belly = float(round_[np.argmax([spot_on(b, 0, y(h))[0][2] - .02 * h for h in round_])]); close_ = (*SOFT[:6], .95)
+    one = Lies(1.00, 3.85, "Spine", lambda b: [spot_on(b, x, y(h)) for h in (belly + .06, belly + .10, belly + .02) for x in (-.075, -.09, -.06)], [-.93, -.10, .1], [.25, -.80, -.55], press=close_, rolls=(-.25, 0, .25, .5, .75)); two = Lies(1.16, 3.72, "Spine", lambda b: [spot_on(b, x, y(h)) for h in (belly - .06, belly - .10, belly - .02) for x in (.075, .09, .06)], [-.93, -.12, .1], [.25, -.80, -.55], press=close_, rolls=(-.25, 0, .25, .5, .75)); one.taps = [(1.02, 1.75, .004), (1.75, 2.70, .004)]; arms = {}  # the cloth comes out a little under the upper hand in a cramp
     for s, lies in (("Right", one), ("Left", two)):
         a, z = lies.a, lies.z; arms[s] = Arm([(0, HANGS), (a - .88, HANGS), (a - .48, *beside_it(b)), (a - .20, "lies", .04), (a, "lies"), (z, "lies"), (z + .24, "lies", .06), (z + .42, "lies", .09), (z + .68, *beside_it(b)), (z + 1.12, HANGS), (end, HANGS)], [(0, "loose"), (.40, SOFT), (a - .05, "lies"), (z, "lies"), (z + .4, SOFT), (z + .9, "loose"), (end, "loose")], lies=lies)
     cramp = [(0, 0), (1.0, 0), (1.35, .45), (1.75, .12), (2.15, .50), (2.7, .15), (3.6, .05), (4.3, 0), (end, 0)]
@@ -615,8 +645,8 @@ def head_on(b, angle, y, side=-1.0):
 
 def point_self(b):
     """«Eu?»: the hand comes up along the body, the index, straight, to the own breastbone and taps it twice, the chin goes up a little to the other, the brows with it."""
-    end = 3.2; who = asker(b); y = b.high - .12 * b.reach / .46; aim = fingers(b, 1).copy(); aim[:3] = .60, .10, .04; aim[17] = .8
-    me = Lies(.85, 1.95, CHEST, lambda b: [spot_on(b, x, h) for h in (y, y + .025, y - .025, y + .05) for x in (.0, -.02)], [-.50, .85, .08], [.35, -.92, .05], press=aim, along=(1.65, .28, .50), into=[0, 0, -1.0], closes=False, tip=True, tilts=(.15, .3, .45, .6), rolls=(-.6, -.3, 0, .3, .6))
+    end = 3.2; who = asker(b); y = b.high - .085 * b.reach / .46; aim = fingers(b, 1).copy(); aim[:3] = .60, .05, .02; aim[17] = .8
+    me = Lies(.85, 1.95, CHEST, lambda b: [spot_on(b, x, h) for h in (y, y + .02, y - .02, y - .04) for x in (-.020, -.005)], [-.90, .43, .0], [.35, -.92, .05], press=aim, into=[0, 0, -1.0], closes=False, tip=(1.0, 1.2, 1.4), tilts=(-.4, -.2, 0, .2), rolls=(-.6, -.3, 0, .3, .6, .9))
     arm = Arm([(0, HANGS), (.08, HANGS), (.34, *beside_it(b)), (.54, *before_it(b, 1.0, .64)), (.68, "lies", .04), (.85, "lies"), (1.04, "lies"), (1.23, "lies", .035), (1.42, "lies"), (1.95, "lies"), (2.16, "lies", .045), (2.35, *before_it(b, 1.25, .64)), (2.54, *beside_it(b)), (2.92, HANGS), (end, HANGS)], [(0, "loose"), (.20, "loose"), (.52, aim), (.74, "lies"), (2.05, "lies"), (2.45, SOFT), (2.85, "loose"), (end, "loose")], lies=me); me.taps = [(1.04, 1.42, .035)]
     c = act(b, end, {"Right": arm, "Left": living(b, "Left", end, [(.4, 0, 0), (.85, -.08, .06), (1.4, .08, .14), (2.0, .0, .08), (2.6, .02, .02)])}, [(0, (0, 0, 0)), (.20, ("at", who, 0)), (.80, ("at", who, -.12)), (1.2, (.04, -.10, -.14)), (1.45, (-.05, .05, -.10)), (2.0, ("at", who, -.10)), (2.6, (0, .02, 0)), (end, (0, 0, 0))], bend=[(0, 0), (.7, -.03), (1.45, .04), (2.0, .0), (2.5, 0), (end, 0)], twist=[(0, 0), (.8, .06), (1.5, .0), (2.5, 0), (end, 0)], weight=[(0, 0), (.9, .6), (1.9, .25), (2.7, 0), (end, 0)], seed=223); c["lies"] = me.told
     return feel(c, browInnerUp=[(0, 0), (.25, .05), (.75, .75), (1.9, .55), (2.6, 0), (end, 0)], browOuterUp=[(0, 0), (.25, 0), (.75, .75), (1.9, .5), (2.6, 0), (end, 0)], mouthSmile=[(0, 0), (1.0, .1), (1.6, .45), (2.2, .35), (end, 0)])
@@ -624,20 +654,20 @@ def point_self(b):
 
 def come_here(b):
     """Come: the arm goes out with the palm up, the hand opens and all its fingers close together, three times, drawing the other near, forearm, head and chest with them, a smile."""
-    end = 4.2; who = asker(b); far, near = ([.30, -.80, .52], [.14, .28, .95], [-.22, .90, -.30], (-.16, 0)), ([.32, -.90, .28], [.06, .78, .62], [-.15, .55, -.80], (.38, 0)); bent = ((1.02, 1.18, .66), (1.07, 1.22, .68), (1.11, 1.24, .70), (1.15, 1.22, .70), (.85, .62, .15), (.08, .15), .9); open_ = (*EASY[:6], .55); keys, shapes, look, bow = [(0, HANGS), (.12, HANGS), (.40, *beside_it(b)), (.80, *far)], [(0, "loose"), (.40, SOFT), (.75, open_)], [(0, (0, 0, 0)), (.22, ("at", who, 0)), (.8, ("at", who, .08))], [(0, 0), (.8, .07)]
+    end = 4.2; who = asker(b); far, near = ([.30, -.80, .52], [.14, .28, .95], [-.22, .90, -.30], (-.16, 0)), ([.32, -.90, .28], [.06, .78, .62], [-.15, .55, -.80], (.26, 0)); on_its_way = [.34, -.86, .38], [.16, -.05, .98], [-.95, .15, -.10], (.05, 0); bent = ((1.02, 1.18, .66), (1.07, 1.22, .68), (1.11, 1.24, .70), (1.15, 1.22, .70), (.85, .62, .15), (.08, .15), .9); open_ = (*EASY[:6], .55); keys, shapes, look, bow = [(0, HANGS), (.12, HANGS), (.36, *beside_it(b)), (.58, *on_its_way), (.84, *far)], [(0, "loose"), (.40, SOFT), (.75, open_)], [(0, (0, 0, 0)), (.22, ("at", who, 0)), (.8, ("at", who, .08))], [(0, 0), (.8, .07)]
     for j in range(3):
         t = .92 + .66 * j; keys += [(t, *far), (t + .30, *near), (t + .60, *far)]; shapes += [(t + .02, open_), (t + .28, bent), (t + .36, bent), (t + .62, open_)]; look += [(t + .32, (.04, -.13, .12)), (t + .60, (.02, .08, .06))]; bow += [(t + .30, -.045), (t + .60, .06)]
-    c = act(b, end, {"Right": Arm(keys + [(3.25, *beside_it(b)), (3.80, HANGS), (end, HANGS)], shapes + [(3.30, SOFT), (3.75, "loose"), (end, "loose")], late=.045), "Left": living(b, "Left", end, [(.4, 0, 0), (.85, -.10, .08), (1.5, .08, .14), (2.1, -.05, .10), (2.7, .07, .10), (3.4, 0, .02)])}, look + [(3.5, (0, .02, 0)), (end, (0, 0, 0))], bend=bow + [(3.6, 0), (end, 0)], twist=[(0, 0), (.8, .12), (2.8, .06), (3.6, 0), (end, 0)], weight=[(0, 0), (.9, .7), (1.9, .3), (2.8, .6), (3.7, 0), (end, 0)], seed=227)
+    c = act(b, end, {"Right": Arm(keys + [(3.04, *on_its_way), (3.30, *beside_it(b)), (3.80, HANGS), (end, HANGS)], shapes + [(3.30, SOFT), (3.75, "loose"), (end, "loose")], late=.045), "Left": living(b, "Left", end, [(.4, 0, 0), (.85, -.10, .08), (1.5, .08, .14), (2.1, -.05, .10), (2.7, .07, .10), (3.4, 0, .02)])}, look + [(3.5, (0, .02, 0)), (end, (0, 0, 0))], bend=bow + [(3.6, 0), (end, 0)], twist=[(0, 0), (.8, .12), (2.8, .06), (3.6, 0), (end, 0)], weight=[(0, 0), (.9, .7), (1.9, .3), (2.8, .6), (3.7, 0), (end, 0)], seed=227)
     return feel(c, mouthSmile=[(0, 0), (.3, .1), (.9, .60), (2.9, .60), (3.7, .1), (end, 0)], cheekSquint=[(0, 0), (.5, 0), (1.1, .3), (2.9, .3), (3.5, 0), (end, 0)], browInnerUp=[(0, 0), (.3, .1), (.7, .65), (2.8, .5), (3.6, 0), (end, 0)], browOuterUp=[(0, 0), (.3, .1), (.7, .60), (2.8, .4), (3.6, 0), (end, 0)])
 
 
 def call_waiter(b):
     """At the bar: a hand goes up over the head with one finger, the eyes look for the waiter from one side to the other, find them, the hand beats twice, and comes down."""
-    end = 4.6; up = ([.52, .40, .75], [.10, .985, .06], [.12, -.05, 1.0], (-.06, 0)); one = fingers(b, 1)
+    end = 4.6; up = ([.55, .56, .62], [.16, .985, .06], [.12, -.05, 1.0], (-.06, 0)); on_its_way = [.62, -.50, .60], [.20, .72, .66], [-.10, -.45, .88], (.05, 0); one = fingers(b, 1)
 
     def sway(t):
         a = soft((t - 2.25) / .15) * (1 - soft((t - 3.15) / .25)); f = lambda t: np.sin(2 * np.pi * 1.7 * (t - 2.25)); return .20 * a * f(t), .24 * a * f(t - .07)
-    arm = Arm([(0, HANGS), (.22, HANGS), (.50, *beside_it(b)), (.78, *before_it(b, 1.1, .85)), (1.16, *up), (1.7, [.55, .32, .77], *up[1:]), (2.2, [.52, .42, .74], *up[1:]), (3.2, *up), (3.54, *before_it(b, 1.1, .82)), (3.80, *beside_it(b)), (4.25, HANGS), (end, HANGS)], [(0, "loose"), (.45, "loose"), (.86, one), (3.30, one), (3.72, SOFT), (4.1, "loose"), (end, "loose")], sway)
+    arm = Arm([(0, HANGS), (.22, HANGS), (.50, *beside_it(b)), (.80, *on_its_way), (1.18, *up), (1.7, [.58, .48, .66], *up[1:]), (2.2, [.55, .58, .60], *up[1:]), (3.2, *up), (3.54, *on_its_way), (3.80, *beside_it(b)), (4.25, HANGS), (end, HANGS)], [(0, "loose"), (.18, "loose"), (.56, one), (3.62, one), (3.95, SOFT), (4.1, "loose"), (end, "loose")], sway)
     c = act(b, end, {"Right": arm, "Left": living(b, "Left", end, [(.4, 0, 0), (1.1, -.12, .08), (1.8, .08, .14), (2.6, -.02, .08), (3.3, .04, .06), (3.9, 0, 0)])}, [(0, (0, 0, 0)), (.40, (.42, -.05, 0)), (1.05, (.50, -.09, .04)), (1.75, (-.40, -.09, -.02)), (2.15, (-.34, -.05, -.04)), (2.55, (-.34, .07, -.07)), (2.9, (-.34, -.05, -.05)), (3.5, (-.10, .02, 0)), (4.1, (0, 0, 0)), (end, (0, 0, 0))], twist=[(0, 0), (1.05, .14), (1.8, -.08), (3.0, -.06), (3.9, 0), (end, 0)], bend=[(0, 0), (1.1, -.05), (2.0, -.02), (2.5, .03), (3.0, -.02), (3.9, 0), (end, 0)], tilt=[(0, 0), (1.1, .05), (3.1, .04), (3.9, 0), (end, 0)], weight=[(0, 0), (1.1, .9), (1.9, .3), (3.0, .5), (4.0, 0), (end, 0)], seed=229)
     return feel(c, browInnerUp=[(0, 0), (.3, .1), (.9, .55), (2.2, .75), (3.2, .4), (4.0, 0), (end, 0)], browOuterUp=[(0, 0), (.3, .1), (.9, .55), (2.2, .75), (3.2, .4), (4.0, 0), (end, 0)], mouthSmile=[(0, 0), (2.0, .05), (2.5, .55), (3.3, .45), (4.1, .05), (end, 0)], jawOpen=[(0, 0), (2.3, 0), (2.55, .22), (2.9, .06), (3.1, 0), (end, 0)])
 
@@ -655,7 +685,7 @@ def talk(b):
 def listen(b):
     """Listens: leans in to the other with the head well aside, an ear to them, the brows up, nods twice, smiles, the weight and the head over to the other side, a slow deep nod more, back. Goes round."""
     end = 8.0
-    c = act(b, end, {s: living(b, s, end, [(.6, 0, 0), (1.5, .10 + k * .04, .10), (2.6, .05, .05), (3.6, .0, .02), (4.6, .09 - k * .05, .10), (5.6, .06, .06), (6.8, 0, 0)]) for s, k in SIDES.items()}, [(0, (0, 0, 0)), (.4, (.04, .01, .06)), (1.05, (.14, -.03, .22)), (1.40, (.14, -.07, .22)), (1.72, (.14, .33, .20)), (2.06, (.13, -.05, .19)), (2.38, (.12, .27, .18)), (2.75, (.10, .0, .17)), (3.5, (.02, .05, .05)), (4.4, (-.12, .03, -.18)), (5.0, (-.13, -.07, -.19)), (5.42, (-.12, .36, -.17)), (5.90, (-.10, -.03, -.15)), (6.6, (-.03, .03, -.05)), (7.5, (0, 0, 0)), (end, (0, 0, 0))], weight=[(0, 0), (.3, 0), (1.4, 1.0), (2.9, .8), (4.4, -1.0), (5.9, -.8), (7.5, 0), (end, 0)], twist=[(0, 0), (1.4, .08), (3.0, .05), (4.4, -.08), (6.0, -.05), (7.5, 0), (end, 0)], bend=[(0, 0), (1.2, .15), (1.8, .21), (2.1, .16), (2.45, .20), (2.9, .13), (3.6, .08), (4.5, .15), (5.45, .22), (6.4, .08), (7.5, 0), (end, 0)], loop=True, seed=233)
+    c = act(b, end, {s: living(b, s, end, [(.6, 0, 0), (1.5, .05, .04), (2.6, .03, .06), (3.6, .01, .02), (4.6, .05, .05), (5.6, .03, .03), (6.8, 0, 0)]) for s in SIDES}, [(0, (0, 0, 0)), (.4, (.04, .01, .06)), (1.05, (.13, -.04, .22)), (1.35, (.13, -.08, .22)), (1.82, (.13, .38, .20)), (2.28, (.13, -.06, .19)), (2.70, (.12, .30, .18)), (3.12, (.09, .0, .15)), (3.7, (.02, .05, .04)), (4.5, (-.12, .02, -.18)), (4.95, (-.13, -.08, -.19)), (5.48, (-.12, .40, -.17)), (6.02, (-.10, -.03, -.14)), (6.7, (-.03, .03, -.04)), (7.5, (0, 0, 0)), (end, (0, 0, 0))], weight=[(0, 0), (.3, 0), (1.4, 1.0), (2.9, .8), (4.5, -1.0), (6.0, -.8), (7.5, 0), (end, 0)], twist=[(0, 0), (1.4, .06), (3.0, .04), (4.5, -.06), (6.0, -.04), (7.5, 0), (end, 0)], bend=[(0, 0), (1.2, .24), (1.85, .30), (2.3, .25), (2.75, .29), (3.2, .22), (3.8, .15), (4.7, .24), (5.5, .31), (6.4, .16), (7.5, 0), (end, 0)], aside=.012, tip=.0, loop=True, seed=233)  # the trunk goes to the other and not to the sides, so that both arms hang
     return feel(c, browInnerUp=[(0, 0), (.4, .1), (1.1, .65), (1.8, .35), (2.8, .5), (3.6, .1), (4.5, .55), (5.4, .3), (6.2, .4), (7.2, 0), (end, 0)], browOuterUp=[(0, 0), (.4, .1), (1.1, .65), (1.8, .3), (2.8, .4), (3.6, 0), (4.5, .5), (5.4, .2), (6.2, .3), (7.2, 0), (end, 0)], mouthSmile=[(0, 0), (1.2, .05), (1.8, .45), (2.7, .40), (3.6, .1), (5.0, .05), (5.5, .5), (6.4, .3), (7.4, 0), (end, 0)], eyeBlink=[(0, 0), (1.55, 0), (1.68, .8), (1.84, 0), (3.45, 0), (3.56, .9), (3.70, 0), (5.25, 0), (5.42, .8), (5.62, 0), (7.0, 0), (end, 0)])
 
 
