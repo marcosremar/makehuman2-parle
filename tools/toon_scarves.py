@@ -41,7 +41,8 @@ NAMES = {"scarf": "Acc_Cachecol", "sash": "Acc_Faixa", "shawl": "Acc_Xale"}
 TRIANGLES_MOST = {"scarf": 4500, "sash": 4500, "shawl": 4500}
 SCARF = dict(long=0.55, thick=1.0, fringe=None, tucked=False, small=False)
 SASH = dict(high=0.085, at=0.30, end=0.26, side=1, buckle=None)
-SHAWL = dict(falls=False, long=0.24, back=0.20, front=0.15, fringe=None)
+# (`flowers`: the colours of those stitched on it, see `flowered`.)
+SHAWL = dict(falls=False, long=0.24, back=0.20, front=0.15, fringe=None, flowers=None)
 # How far off what it lies on the under side of a cloth is, and how wide the map is, in points.
 OFF, SIZE = 0.0022, 1024
 
@@ -760,7 +761,8 @@ def shawl(neck, body, style):
     for column in range(many):
         lean = 0.12 * (1 - aside[column]) ** 3 * (1 if at[column] < 0.5 else -1)
         line = solid.read(solid.even, np.full(len(levels), begin[column] + 0.5 * lean), levels)
-        line = np.maximum.accumulate(line - 0.45 * levels) + 0.45 * levels
+        # (Over the arm it goes in again with it: hanging straight from its widest place it stood off like a shell.)
+        line = np.maximum.accumulate(line - 1.1 * levels) + 1.1 * levels
         far = np.concatenate([[0.0], np.cumsum(np.hypot(np.diff(line), np.diff(levels)))])
         r, z = np.interp(share * long[column], far, line), np.interp(share * long[column], far, levels)
         grid[:, column] = solid.at(r + 2 * OFF, begin[column] + lean * share, z)
@@ -799,6 +801,8 @@ def shawl(neck, body, style):
     made = mesh.made()
     # (How many of the points are of the cloth: those of the fringe come after them.)
     made.shades, made.kind, made.cloth = {"cloth": fold}, "shawl", len(mesh.points[0])
+    # (How long it is at each place across, of its longest: what is drawn on it is not to be squeezed over the arms.)
+    made.long = long / long[many // 2]
     made.found = f"{100 * np.ptp(upper[..., 0]):.0f} cm wide, {100 * np.ptp(upper[..., 2]):.0f} cm high"
     return made
 
@@ -999,6 +1003,37 @@ def bumps(high, texel):
     return (0.5 + 0.5 * normal / np.linalg.norm(normal, axis=-1, keepdims=True)).astype(np.float32)
 
 
+def flowered(colour, u, v, told, seed=5):
+    """Flowers stitched on a cloth (`colour`, at `u` across and `v` up from its hem, metres), as on the shawls of Portugal: a row of big ones along the hem with leaves between them, small ones over it, thinly strewn
+    higher up. `told`: the colours of the petals (some, one after the other), of their hearts and of the leaves."""
+    petals, heart, leaf = [np.array(some, np.float32) / 255 for some in told["petals"]], np.array(told["heart"], np.float32) / 255, np.array(told["leaf"], np.float32) / 255
+    chance, wide, tall = np.random.default_rng(seed), float(u.max()), float(v.max())
+    row = lambda step, up, shake, big: [(x + chance.uniform(-shake, shake), up + chance.uniform(-shake, shake), big * chance.uniform(0.88, 1.12)) for x in np.arange(0.5 * step, wide, step)]
+    flowers = row(0.062, 0.036, 0.004, 0.0165) + [(x + 0.031, y, big) for x, y, big in row(0.062, 0.066, 0.005, 0.0085)]
+    flowers += [one for up in np.arange(0.112, tall, 0.056) for one in row(0.094, up, 0.015, 0.0095)]
+    out, pixel = colour.copy(), max(float(u[0, 1] - u[0, 0]), 1e-6)
+    stitched = lambda box, share, ink: out.__setitem__(box, out[box] + share[..., None] * (ink - out[box]))
+    for number, (x, y, big) in enumerate(flowers):
+        across = np.flatnonzero(np.abs(u[0] - x) < 2.5 * big)
+        rows = np.flatnonzero((np.abs(v[:, across] - y) < 2.5 * big).any(axis=1)) if len(across) else across
+        if not len(rows):
+            continue
+        box = np.ix_(rows, across)
+        a, b, turn = u[box] - x, v[box] - y, chance.uniform(0, 2 * np.pi)
+        far, angle = np.hypot(a, b), np.arctan2(b, a)
+        inside = lambda deep: np.clip(0.5 + deep / pixel, 0, 1)
+        for way in turn + np.array([0.0, 2.3, 4.1]):
+            on, off = a * np.cos(way) + b * np.sin(way) - 1.35 * big, b * np.cos(way) - a * np.sin(way)
+            stitched(box, inside(0.34 * big * (1 - (on / (0.80 * big)) ** 2) - np.abs(off)), leaf * (0.86 + 0.28 * (off > 0))[..., None])
+        # Five petals, darker to the middle, a second round of them inside.
+        for part, dark in ((1.0, 0.0), (0.60, 0.16)):
+            edge = part * big * (0.80 + 0.20 * np.abs(np.cos(2.5 * (angle - turn - 0.6 * (part < 1)))) ** 0.7)
+            shade = (0.70 + 0.38 * np.clip(far / edge, 0, 1) - dark + 0.05 * np.sin(26 * angle))[..., None]
+            stitched(box, inside(edge - far), np.clip(petals[number % len(petals)] * shade, 0, 1))
+        stitched(box, inside(0.20 * big - far), heart)
+    return out
+
+
 def painted(made, cloth, style, size=SIZE, high=None):
     """The map of one of them (size x size x 3, rows from below): its cloth in metres, darker in the hollows between its folds."""
     about = cloth if isinstance(cloth, dict) else dict(pattern="plain", colours=dict(cloth=cloth), cut={})
@@ -1019,6 +1054,8 @@ def painted(made, cloth, style, size=SIZE, high=None):
             colour[:] = own(style.get("fringe") or about["colours"].get("stripe") or about["colours"]["cloth"])
             colour = colour * (0.72 + 0.34 * np.clip(v / 0.034, 0, 1))[..., None]
         else:
+            if style.get("flowers") and hasattr(made, "long"):
+                colour = flowered(colour, u, v * np.interp(u / strip.wide, np.linspace(0, 1, len(made.long)), made.long), style["flowers"])
             fold = np.asarray(made.shades[strip.name], float)
             if strip.name.startswith("round"):
                 fold = np.concatenate([fold, fold[:1]])
