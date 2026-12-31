@@ -2,11 +2,13 @@
 import functools
 import sys
 from pathlib import Path
+from types import SimpleNamespace
 
 import numpy as np
 
 sys.path[:0] = [str(Path(__file__).resolve().parent), str(Path(__file__).resolve().parent.parent / "tools")]
 import toon_clothes  # noqa: E402
+import toon_legs  # noqa: E402
 import toon_outfits  # noqa: E402
 import toon_skirts  # noqa: E402
 import toon_tailor  # noqa: E402
@@ -25,7 +27,7 @@ def worn(belted=False):
 
 
 def stood(look, part):
-    return toon_tailor.standing(part.cloth.at, part.follow, look)
+    return toon_tailor.standing(part.cloth.at, part.follow, look, toon_legs.INWARD)
 
 
 def test_a_skirt_hangs_as_it_was_drawn():
@@ -39,6 +41,44 @@ def test_a_skirt_hangs_as_it_was_drawn():
         front = at[cut.front][:, 10:-10]
         assert (np.diff(front[..., 0], axis=1) > 0).all() or (np.diff(front[..., 0], axis=1) < 0).all(), (belted, "one side of the front lies over the other")
         assert np.abs(front[:, front.shape[1] // 2, 0]).max() < 0.001, (belted, np.abs(front[:, front.shape[1] // 2, 0]).max())
+
+
+def test_a_skirt_falls_in_a_few_calm_folds_that_no_two_sides_have_alike():
+    """Its folds are in the cloth and not only on the map, over the knee more than at the hip; left and right are not alike, and nowhere is one as deep as a pleat."""
+    for belted in (False, True):
+        look, hung = worn(belted)
+        cut = hung["bottom"].cut
+        low, high = cut.folds[cut.front[2]], cut.folds[cut.front[-3]]
+        assert 0.005 < low.max() < 0.010 and low.min() > -0.004, (belted, low.min(), low.max())
+        assert np.abs(high).max() < 0.001, (belted, "out of the band it comes smooth", np.abs(high).max())
+        assert np.abs(low - low[::-1]).max() > 0.004, (belted, "the same on both sides")
+
+
+def test_the_belt_lies_on_the_waist():
+    """A strap on the body and no ring round it: nowhere does its inner side stand a finger's breadth off the skin, and its buckle sits on it in front."""
+    look, hung = worn(True)
+    part = hung["bottom"]
+    cloth, strap = part.cloth, part.cut.strap
+    trunk = SimpleNamespace(points=look.skin.points, triangles=look.skin.triangles, normals=look.skin.normals)
+    out = np.linalg.norm(cloth.at[strap].reshape(-1, 3) - toon_tailor.near(cloth.at[strap].reshape(-1, 3), trunk)[2], axis=1)
+    assert out.max() < 0.024, out.max()
+    buckle = np.unique(cloth.triangles("buckle"))
+    assert (cloth.at[buckle, 1] < 0).all(), "in front"
+    assert np.linalg.norm(cloth.at[buckle].mean(axis=0) - cloth.at[strap].reshape(-1, 3), axis=1).min() < 0.015, "on the strap"
+
+
+def test_a_sheet_inside_closes_a_skirt_from_the_front_to_the_back():
+    """One that who stands never shows: it ends inside the skirt all round, over the hem; and it hangs from both sheets, so that it goes with them on who sits."""
+    look, hung = worn(True)
+    part = hung["bottom"]
+    at, floor, cut = stood(look, part), part.cloth.pieces["floor inside"].grid, part.cut
+    hem = at[cut.front[0]][:, 2].max()
+    assert 0.010 < at[floor][..., 2].min() - hem < 0.100, "a little over the hem"
+    wall = np.concatenate([at[cut.front].reshape(-1, 3), at[cut.back].reshape(-1, 3)])
+    near_ = wall[np.abs(wall[:, 2] - at[floor][..., 2].mean()) < 0.05]
+    assert (at[floor].reshape(-1, 3)[:, :2].max(axis=0) < near_[:, :2].max(axis=0)).all() and (at[floor].reshape(-1, 3)[:, :2].min(axis=0) > near_[:, :2].min(axis=0)).all(), "inside the skirt"
+    gap = min(np.linalg.norm(at[floor[end]] - at[row][:, None], axis=2).min(axis=0).max() for end in (0, -1) for row in cut.front)
+    assert gap < 0.015, ("it reaches the cloth", gap)
 
 
 def test_four_weights_the_same_on_both_sides():

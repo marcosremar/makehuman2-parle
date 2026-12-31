@@ -337,10 +337,14 @@ ANY = 0.125
 # Where they lie, as shares of the same. On the front the middle of a print hangs `UNDER` the lower edge of the neckband, however high or deep that lies on somebody, on a back it lies
 # `BEHIND` over the soles; its upper edge is at least `CLEAR` under the neck in front, behind less. The words over a breast pocket lie `POCKET` over the soles, `ASIDE` of the middle.
 UNDER, CLEAR, BEHIND, POCKET, ASIDE = 0.0915, {"front": 0.018, "back": 0.008}, 0.721, 0.7275, 0.040
+# Half of the flap of a shirt, and how far from it the words over a pocket begin (metres).
+FLAP, CLEAR_OF_IT = 0.017, 0.017
 # The one that lies lower on theirs than that rule has it, by how much.
 HIGHER = {"queijo-coalho": -0.028}
 # How much of the trunk under the arms a print takes at the most.
 MOST = 0.84
+# Behind, less: with the arms down their sleeves come round to the back, and a line of words as wide as in front began and ended under them.
+MOST_BEHIND = 0.70
 
 
 def along_the_cloth(cloth, name, height, broad):
@@ -361,7 +365,10 @@ def on_the_breast(sheet, cloth, m, name):
     part, across, up, heights, lengths = upright_on(sheet, cloth, m.stood, "front")
     line = cloth.pieces["front"].grid[:, middle_of(cloth.pieces["front"].grid)]
     high = np.interp(stands_at(m, POCKET), m.stood[line[line >= 0]][:, 2], lengths)
-    inked_in(sheet, part, points, across - ASIDE * tall, up - high, points.shape[1] / (WIDE[name] * tall) if name in WIDE else FINE)
+    fine = points.shape[1] / (WIDE[name] * tall) if name in WIDE else FINE
+    # Clear of the flap with the buttons by a finger: longer words began right on its edge.
+    aside = max(ASIDE * tall, FLAP + CLEAR_OF_IT + inked(points).shape[1] / fine / 2)
+    inked_in(sheet, part, points, across - aside, up - high, fine)
 
 
 def inked(points, least=0.05):
@@ -386,6 +393,6 @@ def on_the_trunk(sheet, cloth, m, side, name):
     line = cloth.at[getattr(m, side)[getattr(m, side) >= 0]]
     middle, neck = middle_height(cloth, m, side, name)
     trunk = np.ptp(line[np.abs(line[:, 2] - middle) < 0.025, 0])
-    broad = min(WIDE.get(name, ANY) * tall, MOST * trunk)
+    broad = min(WIDE.get(name, ANY) * tall, (MOST if side == "front" else MOST_BEHIND) * trunk)
     height = min(middle, neck - CLEAR[side] * tall - broad * points.shape[0] / points.shape[1] / 2)
     lay_print(sheet, cloth, m.stood, side, points, height, along_the_cloth(cloth, side, middle, broad), broad)

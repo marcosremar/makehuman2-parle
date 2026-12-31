@@ -204,7 +204,8 @@ def nearest_by_tree(points, surface):
     except ImportError:
         return None
     tree = BVHTree.FromPolygons(np.asarray(surface.points, float).tolist(), np.asarray(surface.triangles).tolist(), all_triangles=True)
-    return np.array([tree.find_nearest(point)[2] for point in points.tolist()], np.int64).reshape(-1, 1)
+    # (A place that no triangle uses, such as those left over at the end of a cord, may be nowhere: the tree finds nothing for it.)
+    return np.array([tree.find_nearest(point)[2] or 0 for point in points.tolist()], np.int64).reshape(-1, 1)
 
 
 def near(points, surface, among=24, tried=None):
@@ -778,7 +779,9 @@ def turned_in(cloth, name, ring, above, thick, deep):
         grid[:, -1] = grid[:, 0]
     grid = cloth.piece(name, grid)
     at = cloth.at[ring]
-    cloth.at[grid[2]] = at - 0.45 * thick * normal + 0.42 * thick * down
+    # (Thick cloth comes round its edge in a roll that stands a little out before the rest, as what is folded and sewn does; thin cloth lies flat.)
+    roll = np.clip((thick - 0.0036) / 0.0030, 0, 1)
+    cloth.at[grid[2]] = at - (0.45 - 0.25 * roll) * thick * normal + (0.42 + 0.14 * roll) * thick * down
     cloth.at[grid[1]] = at - thick * normal + 0.05 * thick * down
     cloth.at[grid[0]] = at - (thick + 0.0006) * normal - deep * down
     cloth.hidden.add(name)
@@ -1035,6 +1038,9 @@ def fold_lines(cloth, table, both=True):
     way (x, y, z) to which a crease sinks: it is there on the one side only. One that is drawn from a seam at the side goes on a little past it, and one that falls to the hem
     past that: it ends in neither."""
     out, (deep, broad) = [], FOLDED
+    if hasattr(cloth, "fallen") or hasattr(cloth, "sculpted"):
+        # (It has folds of its own: `toon_drape`, `toon_sculpt`.)
+        return out
     for name, shares, high, wide, *words in table:
         # The small ones gain the most; one that is a centimetre deep already stays as it is, or a shirt crumples.
         gain = np.clip((0.012 - high) / 0.007, 0, 1)
@@ -1292,7 +1298,8 @@ def follows(cloth, look, kind):
         # Over an old top without sleeves a new sleeve goes with the arm alone, which is bare there.
         if len(garment.triangles) and len(body.triangles):
             own, (flesh, far) = take(garment)[0], take(body)
-            share = eased(1 - (far - 0.014) / 0.045)[:, None]
+            # (`full`: how far a quilted cloth stands off by itself. Its cuffs went half as the short sleeves of the old top, and the wrist came through them.)
+            share = eased(1 - (far - 0.014 - getattr(cloth, "full", 0.0)) / 0.045)[:, None]
             own = (1 - share) * own + share * flesh
         else:
             own = take(garment if len(garment.triangles) else body)[0]
@@ -1429,11 +1436,12 @@ def tucked(cloths, skin, deep=0.007, start=0.004, over=0.012, more=0.007, gives=
     metres, up to `deep`, and by `more` farther in, where the skin of the arm ends torn and swings with it. Nobody sees it, and in no pose does it
     come through any more. `cloths`: (points, triangles, places on open edges, and True if those edges lie on bare skin: there a point that shares a face with one in
     sight goes only as far as `reach_under` asks, or the skin would sink beside them; and True for whole skin: that looks the way the cloth over it does, and what looks the other
-    way is the trunk beside a sleeve, or the arm beside the trunk, which must not be drawn into those).
+    way is the trunk beside a sleeve, or the arm beside the trunk, which must not be drawn into those;
+    and True for cloth that has fallen).
     What `gives` holds (a bool per point: the skin of neck and shoulders) also goes in where it stands over the cloth, as far as it takes."""
     step = np.zeros(skin.points.shape)
     for points, triangles, edge, *said in cloths:
-        bare, whole = (*said, False, False)[:2]
+        bare, whole, fallen = (*said, False, False, False)[:3]
         surface = SimpleNamespace(points=points, triangles=triangles)
         normals = normals_of(points, triangles)
         # Only the places of the faces: one that lies in none may have no coordinates, and beside it no skin at all would be near.
@@ -1443,9 +1451,11 @@ def tucked(cloths, skin, deep=0.007, start=0.004, over=0.012, more=0.007, gives=
         normal = unit((shares[:, :, None] * normals[triangles[triangle]]).sum(axis=1))
         gap = skin.points[close] - place
         height = dot(gap, normal)
-        most = 0.003 if gives is None else np.where(gives[close], 0.030, 0.003)
+        # Cloth that has fallen (`toon_drape`) may have gone in at a crease more than any other does.
+        few, side = (0.009, 0.007) if fallen else (0.003, 0.004)
+        most = few if gives is None else np.where(gives[close], 0.030, few)
         # High over the cloth the way back to it is not quite along its normal.
-        aside = 0.004 if gives is None else np.where(gives[close], np.maximum(0.004, 0.5 * height), 0.004)
+        aside = side if gives is None else np.where(gives[close], np.maximum(0.004, 0.5 * height), side)
         # Where shoulders and neck lift the cloth in the clips, what gives stays farther under it, the most what stood out most: it goes with other bones than the cloth over it.
         clear = 0.004 if gives is None else np.where(gives[close], 0.006 + 0.4 * np.clip(height, 0, 0.015), 0.004)
         under = (height < most) & (height > -0.03) & (np.linalg.norm(gap - height[:, None] * normal, axis=1) < aside)
@@ -1485,6 +1495,9 @@ def tucked(cloths, skin, deep=0.007, start=0.004, over=0.012, more=0.007, gives=
 def mesh_of(cloth, sheet, follow):
     """The garment as a mesh: points, faces (lists of 3 or 4), the place of each point on the map (0..1), how much each follows each bone. A piece
     keeps its own points along its seams: there the map is cut."""
+    if hasattr(cloth, "finer"):
+        import toon_finer
+        return toon_finer.finer(cloth, sheet, follow)
     points, faces, uv, weights, start = [], [], [], [], 0
     for name, piece in cloth.pieces.items():
         flat = piece.grid.ravel()

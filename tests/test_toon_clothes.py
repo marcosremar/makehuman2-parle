@@ -363,5 +363,25 @@ def test_no_skin_comes_through_a_tee_as_the_arms_go_up():
     assert trunk.any() and np.abs(gone[trunk, 1:]).max() < 1e-9 and (gone[trunk, 0] * skin.points[trunk, 0]).max() <= 0 and np.abs(gone[trunk, 0]).max() <= 0.0201
 
 
+def test_trousers_end_inside_a_rubber_boot_whatever_the_height():
+    """The end of the leg is a share of the height: told in metres it was over the rim on who is taller than a metre, and the leg was bare between. In a heavy boot of the street the trousers hang over it."""
+    plain = dict(pattern="plain", colours=dict(cloth=(80, 110, 160)))
+    for tall in (1.0, 1.25):
+        ends = {}
+        for kind in ("wellingtons", "boots"):
+            look = person("male", whole=True)
+            look.skin.points = look.skin.points * tall
+            look.joints = {name: np.asarray(at) * tall for name, at in look.joints.items()}
+            look.name = "nobody"
+            toon_outfits.OUTFITS["nobody"] = dict(bottom=dict(plain, kind="trousers"), shoes=dict(kind=kind, colours=dict(shoe=(60, 40, 30))))
+            legs, boot = toon_clothes.cut_all(look)["bottom"][0], toon_shoes.shod(look, toon_outfits.OUTFITS["nobody"]["shoes"])
+            ends[kind], rim = legs.at[np.unique(legs.triangles()), 2].min(), boot.cloth.at[np.unique(boot.cloth.pieces["sock"].grid), 2].max()
+            foot = look.joints["LeftFoot"][2]
+            if kind == "wellingtons":
+                assert foot < ends[kind] < rim - 0.03 * tall, (tall, ends[kind], rim)
+            else:
+                assert ends[kind] < foot, (tall, ends[kind], foot)
+
+
 if __name__ == "__main__":
     run_all(globals(), "toon_clothes")

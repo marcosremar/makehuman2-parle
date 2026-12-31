@@ -51,7 +51,7 @@
                      `cuff` how deep the ends of the sleeves are
       shirt          open at the neck, sleeves turned up below the elbow: `collar`, `placket`, `cuffs`, `bands`; `pocket` a print on the breast, `back`;
                      `longer` as on a tee, less than nothing where the hem goes up
-      suit           a jacket with two buttons over a shirt, `under`; `pocket` a badge. blazer: the same for a woman, over a polo neck;
+      suit           a jacket with two buttons over a shirt, `under`; `pocket` a badge; `button`, `tie` with a `tie_stripe`, `square` the silk in the breast pocket. blazer: the same for a woman, over a blouse with a small V;
                      `hem_at` where it ends, in shares of the body's height: the owner's end at other heights from one to the next, and a coat is longer; or
                      `under_hips`, how far under the joints of the hips, in the same shares
       suit_trousers  what goes with them
@@ -74,6 +74,8 @@ WHITE, CREAM, SAND, BROWN, BLACK, GREY = (244, 242, 236), (238, 226, 200), (206,
 YELLOW, ORANGE, CORAL, RED, WINE, PINK, LILAC = (250, 196, 40), (244, 124, 36), (240, 96, 84), (206, 38, 48), (120, 28, 48), (240, 110, 150), (180, 150, 214)
 GREEN, PINE, LIME, TEAL, SKY, BLUE, NAVY = (24, 134, 80), (16, 104, 84), (200, 240, 60), (30, 160, 160), (120, 190, 230), (28, 84, 180), (28, 40, 78)
 PAVEMENT, GOLD = (24, 24, 28), (236, 184, 72)
+# The buttons of a suit.
+HORN = (150, 108, 74)
 # Black hair: of the locks, and of what is painted on the skin.
 JET, INK = (57, 39, 32), (34, 24, 20)
 
@@ -110,6 +112,7 @@ def tiedye(cloth, leaf, other, third, **cut): return pattern("tiedye", dict(clot
 def promenade(cloth=PAVEMENT, wave=WHITE, **cut): return pattern("promenade", dict(cloth=cloth, wave=wave), **cut)
 def checks(cloth, stripe, line, **cut): return pattern("checks", dict(cloth=cloth, stripe=stripe, line=line), **cut)
 def dots(cloth, dot, **cut): return pattern("dots", dict(cloth=cloth, dot=dot), **cut)
+def confetti(cloth, dot, fleck, **cut): return pattern("confetti", dict(cloth=cloth, dot=dot, fleck=fleck), **cut)
 def leopard(**cut): return pattern("leopard", dict(cloth=(222, 170, 104), spot=(58, 38, 28), heart=(186, 122, 66)), **cut)
 
 
@@ -141,13 +144,13 @@ def shirt(cloth, collar=None, placket=None, cuffs=None, bands=None, pocket=None,
     return made("shirt", cloth, dict(collar=collar, placket=placket, cuffs=cuffs, button=(246, 244, 238)), cut, bands=bands, pocket=pocket, back=back)
 
 
-def suit(cloth, under, pocket=None, collar=None, **cut):
+def suit(cloth, under, pocket=None, collar=None, button=HORN, tie=None, tie_stripe=None, square=None, **cut):
     """Two garments, as the two below: the jacket with what is under it, and the trousers."""
-    return made("suit", cloth, {}, cut, under=made("shirt", under, dict(collar=collar)), pocket=pocket), made("suit_trousers", cloth, {})
+    return made("suit", cloth, dict(button=button, tie=tie, tie_stripe=tie_stripe, square=square), cut, under=made("shirt", under, dict(collar=collar)), pocket=pocket), made("suit_trousers", cloth, {})
 
 
-def blazer(cloth, under, trousers, pocket=None, **cut):
-    return made("blazer", cloth, {}, cut, under=made("blouse", under, {}), pocket=pocket), made("suit_trousers", trousers, {})
+def blazer(cloth, under, trousers, pocket=None, button=None, **cut):
+    return made("blazer", cloth, dict(button=button), cut, under=made("blouse", under, {}), pocket=pocket), made("suit_trousers", trousers, {})
 
 
 def swim(cloth, edge=None, below=None): return made("swim", cloth, dict(edge=edge)), made("swim", below or cloth, dict(edge=edge))
@@ -156,7 +159,7 @@ def shorts(cloth, side=None, waistband=None, hem=None): return made("shorts", cl
 def trousers(cloth, side=None, bands=None): return made("trousers", cloth, dict(side=side, button=(90, 60, 40)), bands=bands)
 def denim_shorts(wash): return dict(kind="denim_shorts", pattern="denim", colours=WASHES[wash])
 def jeans(wash): return dict(kind="jeans", pattern="denim", colours=WASHES[wash])
-def slides(strap): return dict(kind="slides", colours=dict(strap=strap, shoe=(70, 56, 46), insole=(70, 56, 46)))
+def slides(strap): return dict(kind="slides", colours=dict(strap=strap, shoe=(92, 74, 60), insole=(188, 156, 118)))
 def sandals(strap): return dict(kind="sandals", colours=dict(strap=strap, shoe=(70, 56, 46), insole=(70, 56, 46)))
 def flipflops(strap, insole): return dict(kind="flipflops", colours=dict(strap=strap, shoe=strap, insole=insole))
 def sneakers(shoe, detail=None, sole=WHITE): return dict(kind="sneakers", colours=dict(shoe=shoe, detail=detail or shoe, sole=sole))
@@ -269,7 +272,7 @@ PEOPLE = {
         beard=dict(kind="full", strength=0.8, colour=(34, 24, 20)), scalp=dict(line="straight", fade=(0.6, 5.5), colour=(34, 24, 20)),
         hair=dict(style="top", colour=(52, 36, 28), clump=1.15, tall=2.0, cut=160.6),
         looks=dict(
-            trabalho=wears(*suit(NAVY, under=(206, 222, 238), hem_at=0.465), dress_shoes()),
+            trabalho=wears(*suit(NAVY, under=(206, 222, 238), tie=(136, 34, 54), tie_stripe=(214, 190, 150), square=(226, 230, 236), hem_at=0.465), dress_shoes()),
             casa=wears(tee(stripes((WHITE, 6.5), (NAVY, 4.5), repeat=0.066, level=True)), shorts((196, 172, 134)), slides(NAVY)),
             praia=wears(bottom=shorts(slivers(NAVY, (70, 120, 170), (236, 240, 240), (40, 84, 140), repeat=0.15, seed=4)), shoes=slides(NAVY)))),
     "rio-bruno": dict(
@@ -444,7 +447,7 @@ PEOPLE = {
         beard=dict(kind="thin moustache", strength=0.7, colour=INK), scalp=dict(line="straight", fade=(1.4, 5.6), colour=INK),
         hair=dict(style="top", colour=JET, clump=0.98, tall=3.3, cut=161.2, fringe=0.2),
         looks=dict(
-            trabalho=wears(*suit((24, 52, 104), under=WHITE, pocket="cracha-heitor", hem_at=0.495), dress_shoes()),
+            trabalho=wears(*suit((24, 52, 104), under=WHITE, pocket="cracha-heitor", tie=YELLOW, tie_stripe=(24, 52, 104), hem_at=0.495), dress_shoes()),
             casa=wears(tee((244, 240, 228), front="14-bis"), shorts((40, 130, 130)), slides(BLUE)),
             praia=wears(bottom=shorts(slivers((40, 40, 60), PINK, ORANGE, YELLOW, repeat=0.13, seed=15)), shoes=slides(PINK)))),
     "rio-andre": dict(
@@ -519,7 +522,7 @@ PEOPLE = {
         scalp=dict(line="soft", colour=INK),
         hair=dict(style="box_braids", colour=JET, long=36, thick=0.46, locks=100, apart=1.75), worn=dict(hoops=dict(size=1.5, colour=GOLD)),
         looks=dict(
-            trabalho=wears(*blazer((188, 28, 42), under=(244, 238, 226), trousers=(36, 34, 40)), heels((36, 32, 34))),
+            trabalho=wears(*blazer((188, 28, 42), under=(244, 238, 226), trousers=(36, 34, 40), button=GOLD), heels((36, 32, 34))),
             casa=wears(tee((236, 150, 130), front="baile-charme"), denim_shorts("blue"), flipflops((226, 176, 84), insole=WHITE)),
             praia=wears(*swim((248, 190, 30), edge=(40, 34, 30)), flipflops((248, 190, 30), insole=(60, 48, 42))))),
     "rio-beatriz": dict(
@@ -538,7 +541,7 @@ PEOPLE = {
         hair=dict(style="curls", colour=(54, 38, 30), long=18, lift=1.2, pitch=6.2, turn=0.85, points=28, thick=0.98, apart=2.25, locks=48),
         worn=dict(hoops=dict(size=1.1, colour=GOLD)),
         looks=dict(
-            trabalho=wears(*blazer((184, 124, 72), under=(246, 242, 234), trousers=(34, 44, 76)), heels((150, 96, 56))),
+            trabalho=wears(*blazer((184, 124, 72), under=(246, 242, 234), trousers=(34, 44, 76), button=(84, 54, 34)), heels((150, 96, 56))),
             casa=wears(tee((248, 196, 60), trim=WINE, front="axe-e-poesia"), denim_shorts("white"), flipflops(WINE, insole=YELLOW)),
             praia=wears(*swim(dots((206, 30, 46), WHITE, repeat=0.017)), flipflops(RED, insole=WHITE)))),
     "rio-camila": dict(
@@ -579,7 +582,7 @@ PEOPLE = {
                   locks=50),
         worn=dict(hoops=dict(size=1.0, colour=GOLD)),
         looks=dict(
-            trabalho=wears(*blazer((30, 72, 168), under=WHITE, trousers=(54, 58, 70)), heels((40, 40, 50))),
+            trabalho=wears(*blazer((30, 72, 168), under=WHITE, trousers=(54, 58, 70), button=GOLD), heels((40, 40, 50))),
             casa=wears(tee((222, 164, 50), front="bom-dia-rio"), jeans("dark"), sneakers((222, 164, 50), detail=BLACK)),
             praia=wears(*swim(slivers((240, 110, 50), YELLOW, (250, 230, 200), (200, 60, 60), repeat=0.13, seed=11)), flipflops(ORANGE, insole=WHITE)))),
     "rio-patricia": dict(
@@ -841,24 +844,31 @@ def in_words(who, look):
     # (What is worn beside the three looks of the table is made by the wardrobe, which reads this table itself.)
     import toon_wardrobe
 
-    if who not in WORDS or look not in (*LOOKS, *toon_wardrobe.MORE_LOOKS):
-        raise KeyError(f"parle-{who}-{look}: a person told in words is one of {', '.join(WORDS)}, with -{', -'.join((*LOOKS, *toon_wardrobe.MORE_LOOKS))} after it")
+    if "_" in look:
+        # What is worn in another city, `paris_cafe`.
+        import toon_cities as wardrobe
+        known = tuple(wardrobe.SITUATIONS)
+    else:
+        wardrobe, known = toon_wardrobe, (*LOOKS, *toon_wardrobe.MORE_LOOKS)
+    if who not in WORDS or look not in known:
+        raise KeyError(f"parle-{who}-{look}: a person told in words is one of {', '.join(WORDS)}, with -{', -'.join(known)} after it")
     plain = lambda told: {word: plain(value) for word, value in told.items() if word not in BY_FIGURE} if isinstance(told, dict) else told
     one, (years, form) = PEOPLE["rio-" + who], WORDS[who]
-    said = plain({word: value for word, value in {**one, **toon_wardrobe.look_of(who, look)}.items() if word not in BY_MEASURE})
+    said = plain({word: value for word, value in {**one, **wardrobe.look_of(who, look)}.items() if word not in BY_MEASURE})
     if years < 18 and look in LOOKS and "top" not in said["outfit"]:
         # Who is no grown-up keeps the T-shirt of home on, on the beach too.
         said["outfit"] = {"top": plain(one["looks"]["casa"]["outfit"]["top"]), **said["outfit"]}
     import toon_words
 
     of_all, by_hand = toon_words.worn_by(one["sex"], form), CUTS.get(who, {}).get(look, {})
-    said["outfit"] = toon_words.swim_of(said["outfit"])
+    said["outfit"] = toon_words.fallen(toon_words.swim_of(said["outfit"]))
     # (A dress of the wardrobe stays one; that of the three looks is a T-shirt and shorts.)
     said["outfit"] = toon_words.home_of(said["outfit"], years) if look in LOOKS and not said.pop("in_dresses", False) else toon_words.home_dress(said["outfit"], sleeved=who in SLEEVED)
     for word, garment in said["outfit"].items():
+        firm = garment.pop("firm", {})
         if garment.pop("swim", None) or garment.pop("whole", None):
             continue
-        cut = {**OURS.get(garment["kind"], {}), **toon_words.cut_of(one["sex"], garment["kind"], form), **by_hand.get(word, {}), **(garment.get("cut", {}) if garment["kind"] == "shorts" else {})}
+        cut = {**OURS.get(garment["kind"], {}), **toon_words.cut_of(one["sex"], garment["kind"], form), **by_hand.get(word, {}), **(garment.get("cut", {}) if garment["kind"] == "shorts" else {}), **firm}
         said["outfit"] = {**said["outfit"], word: {**garment, "cut": {**garment.get("cut", {}), **cut}}} if cut else said["outfit"]
     line = (said.get("scalp") or {}).get("line")
     if line not in ("soft", "straight"):

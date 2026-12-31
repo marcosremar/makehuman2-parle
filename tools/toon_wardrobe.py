@@ -25,7 +25,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from toon_people import (  # noqa: E402
-    BLACK, BLUE, BROWN, CORAL, CREAM, GOLD, GREEN, GREY, LILAC, LIME, LOOKS, NAVY, ORANGE, PEOPLE, PINE, PINK, RED, SAND, SKY, TEAL, WHITE, WINE, WORDS, YELLOW, checks, chintz, denim_shorts, dots,
+    BLACK, BLUE, BROWN, CORAL, CREAM, GOLD, GREEN, GREY, LILAC, LIME, LOOKS, NAVY, ORANGE, PEOPLE, PINE, PINK, RED, SAND, SKY, TEAL, WHITE, WINE, WORDS, YELLOW, checks, chintz, denim_shorts, confetti, dots,
     dress, dress_shoes, flipflops, foliage, heels, jeans, made, shirt, shorts, slides, slivers, sneakers, stripes, suit, tee, trousers, wears)
 
 # How each of them dresses (`classic`: quiet and well cut, `bold`: colours and patterns, `sporty`, `young`: loose, of the street), their own colour, and the one that goes with it.
@@ -99,9 +99,16 @@ def layer(kind, cloth, cut=None, **colours):
     return made(kind, cloth, colours, cut, **more)
 
 
-def coat(cloth, under, **cut): return made("coat", cloth, {}, cut, under=made("blouse", under, {}))
+def horn_on(cloth):
+    """The horn of the buttons of a coat, so that one sees them on its cloth: dark on a pale one, pale on a dark one."""
+    ground = cloth["colours"]["cloth"] if isinstance(cloth, dict) else cloth
+    return (74, 48, 34) if sum(ground) > 330 else (186, 150, 108)
+
+
+def coat(cloth, under, **cut): return made("coat", cloth, dict(button=horn_on(cloth)), cut, under=made("blouse", under, {}))
 def skirt(cloth, **cut): return made("skirt", cloth, {}, cut)
 def boots(shoe): return dict(kind="boots", colours=dict(shoe=shoe))
+def wellingtons(shoe): return dict(kind="wellingtons", colours=dict(shoe=shoe))
 
 
 def with_a_tie(garments, tie, stripe=None):
@@ -123,13 +130,17 @@ def closed(p, colour=None):
 # ---- the situations
 
 def festa(p):
-    """A night out: she in a dress that shines a little or in something with a pattern, he in a dark shirt with leaves, a plain one that shows its colour, or a jacket without a tie."""
+    """A night out: she in a dress of heavy crepe or in something with a pattern, he in a dark shirt with leaves, a plain one that shows its colour, or a jacket without a tie."""
     if p.her:
         gold = lambda ink: (212, 170, 90) if light(ink) < 0.5 else (90, 60, 40)
         ink = {"classic": deep(p.own, 0.24), "bold": p.own, "sporty": deep(p.own, 0.34), "young": deep(p.own, 0.30)}[p.manner]
-        cloth = ink if p.manner != "bold" else one_of(p.who, "festa", ink, dots(darker(ink, 0.25), lighter(p.with_, 0.2)))
-        how = dict(satin=0.30, belted=True, band=(0.034, 0.0066, 0.0), longer=0.14 if p.years >= 50 else -0.10, wider=0.0 if p.manner in ("bold", "young") else -0.35)
-        return wears(dict(dress(cloth), cut=how), None, heels(gold(ink) if p.manner != "classic" else deep(ink, 0.12)))
+        cloth = ink if p.manner != "bold" else one_of(p.who, "festa", ink, confetti(darker(ink, 0.12), lighter(ink, 0.72), darker(ink, 0.45)))
+        # Another tone of its own colour for the belt and what is tied at the neck, and a buckle of metal.
+        tone = darker(ink, 0.45) if light(ink) > 0.16 else lighter(ink, 0.35)
+        how = dict(fabric="crepe", belted=True, band=(0.030, 0.0066, 0.0), longer=0.14 if p.years >= 50 else -0.10, wider=0.75)
+        gown = dict(dress(cloth), cut=how)
+        gown["colours"] = {**gown["colours"], "trim": tone, "band": tone, "button": (214, 176, 98)}
+        return wears(gown, None, heels(gold(ink) if p.manner != "classic" else deep(ink, 0.12)))
     if p.manner == "classic":
         under = lighter(p.with_, 0.55) if light(p.own) < 0.4 else MILK
         jacket, below = suit(deep(p.own, 0.22), MILK if p.years > 60 else under)
@@ -189,7 +200,7 @@ def chuva(p):
     """A raincoat with its hood, buttoned up, dark jeans, and rubber boots."""
     ink = one_of(p.who, "coat", (246, 190, 40), deep(p.own, 0.34), (28, 62, 110), (190, 44, 48), (34, 104, 88), calm(p.own, 0.10), (222, 110, 40)) if p.years < 60 else one_of(p.who, "coat", (28, 62, 110), (86, 96, 74), (246, 190, 40))
     boot = darker(ink, 0.10) if p.her else darker(deep(p.with_, 0.22), 0.35)
-    return wears(layer("raincoat", ink, button=darker(ink, 0.35), lining=darker(p.with_, 0.15)), jeans_for(ink, "dark", "light"), boots(boot))
+    return wears(layer("raincoat", ink, button=darker(ink, 0.35), lining=darker(p.with_, 0.15)), jeans_for(ink, "dark", "light"), wellingtons(boot))
 
 
 def escola(p):
@@ -320,13 +331,13 @@ def objections(look, situation=None):
     outfit, out = look["outfit"], []
     kind = {word: garment["kind"] for word, garment in outfit.items()}
     top, bottom, shoes = (outfit.get(word) for word in ("top", "bottom", "shoes"))
-    if kind.get("top") in SUITS and kind.get("shoes") in (*OPEN, "boots"):
+    if kind.get("top") in SUITS and kind.get("shoes") in (*OPEN, "boots", "wellingtons"):
         out.append("a jacket over bare feet or rubber boots")
     if kind.get("top") in (*SUITS, *WARM) and kind.get("bottom") in SHORT:
         out.append("a warm or a formal top over short trousers")
     if kind.get("top") in WARM and kind.get("shoes") in OPEN:
         out.append("dressed for the cold on bare feet")
-    if kind.get("bottom") in SHORT and kind.get("shoes") in ("heels", "dress_shoes", "boots"):
+    if kind.get("bottom") in SHORT and kind.get("shoes") in ("heels", "dress_shoes", "boots", "wellingtons"):
         out.append("short trousers over the shoes of a suit")
     if situation == "chuva" and kind.get("shoes") in (*OPEN, "heels"):
         out.append("open shoes in the rain")
