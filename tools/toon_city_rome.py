@@ -4,7 +4,7 @@
     What people wear in Rome, for `toon_cities`: linen in the heat, a suit without a tie in the evening, leather on the scooter, a trench coat when the plane trees turn, Sunday lunch.
 """
 from toon_city_newyork import CAMEL, long_over
-from toon_people import NAVY, WHITE, checks, dots, dress, dress_shoes, heels, jeans, made, sandals, shirt, sneakers, stripes, suit, tee, trousers, wears
+from toon_people import NAVY, WHITE, checks, dots, dress, dress_shoes, heels, jeans, made, sandals, shirt, shorts, sneakers, stripes, suit, tee, trousers, wears
 from toon_wardrobe import MILK, STONE, apart_from, calm, darker, deep, jeans_for, layer, light, lighter, one_of, skirt
 
 LINEN, SKY_, TERRACOTTA, OLIVE_LEAF, LEMON, POMPEII = (238, 230, 212), (168, 196, 220), (196, 98, 66), (124, 134, 88), (246, 212, 92), (164, 44, 40)
@@ -50,7 +50,30 @@ def domingo(p):
     return wears(top, legs, sneakers(MILK, detail=ink if light(ink) < 0.7 else TERRACOTTA) if p.her else dress_shoes((112, 68, 42)))
 
 
+
+def gelato(p):
+    """An ice cream by the fountain: a T-shirt with the old arches on it, short trousers, light shoes."""
+    ink = one_of(p.who, "tee", LINEN, (238, 196, 150), (176, 206, 196), TERRACOTTA)
+    return wears(tee(ink, front="rome-arcos" if light(ink) > 0.35 else "rome-arcos-claro"), shorts(one_of(p.who, "legs", (92, 104, 78), (70, 84, 112), (150, 96, 66)) if light(ink) > 0.35 else (222, 206, 176)), sneakers(MILK, detail=TERRACOTTA))
+
+
+def coliseu(b, ink, hollow):
+    """The great ring of arches, broken on one side."""
+    b.shape([(0.02, 0.56), (0.02, 0.10), (0.10, 0.045), (0.30, 0.01), (0.56, 0.0), (0.60, 0.075), (0.66, 0.085), (0.69, 0.165), (0.80, 0.18), (0.84, 0.255), (0.98, 0.29), (0.98, 0.56)], ink)
+    for row, (low, tall, last) in enumerate(((0.535, 0.115, 0.95), (0.365, 0.105, 0.95), (0.205, 0.095, 0.62))):
+        for number in range(11):
+            x = 0.085 + 0.083 * number
+            if x > last or row == 1 and x > 0.93:
+                continue
+            half = 0.024
+            b.shape([(x - half, low), (x - half, low - tall + half), (x + half, low - tall + half), (x + half, low)], hollow)
+            b.disc(x, low - tall + half, 2 * half, hollow)
+
+
 CITY = dict(name="rome", called="Roma", looks={
     "passeio": dict(of=passeio, called="walk", formal=1, out=True, warm=0), "noite": dict(of=noite, called="night", formal=2, out=True, warm=0),
     "vespa": dict(of=vespa, called="scooter", formal=0, out=True, warm=1), "outono": dict(of=outono, called="autumn", formal=2, out=True, warm=2),
-    "domingo": dict(of=domingo, called="sunday", formal=1, out=True, warm=1)})
+    "domingo": dict(of=domingo, called="sunday", formal=1, out=True, warm=1),
+    "gelato": dict(of=gelato, called="ice cream", formal=0, out=True, warm=0)}, drawings={"coliseu": (0.56, coliseu)},
+    prints={"rome-arcos": dict(lines=(("ROMA", (150, 58, 44)),), font="serif", wide=0.19, drawing="coliseu", ink=(204, 128, 78), hollow=(120, 62, 44), share=0.95, share_of_height=0.112),
+            "rome-arcos-claro": dict(lines=(("ROMA", (250, 240, 218)),), font="serif", wide=0.19, drawing="coliseu", ink=(250, 226, 186), hollow=(150, 66, 46), share=0.95, share_of_height=0.112)})

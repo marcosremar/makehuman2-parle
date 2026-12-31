@@ -55,10 +55,20 @@ def turm(b, ink, ball):
     b.shape(roofs, ink)
 
 
+
+def feira(p):
+    """Sunday at the flea market: a jacket of black or pale denim, wide trousers in a warm colour, a kerchief or a scarf from one of the stalls."""
+    pale = one_of(p.who, "wash", True, False)
+    jacket = layer("denim_jacket", (136, 160, 186) if pale else (64, 66, 74), button=(190, 186, 176), thread=(222, 206, 176) if pale else (150, 150, 156))
+    legs = {**trousers(one_of(p.who, "legs", (132, 74, 48), (96, 94, 62), (168, 134, 84))), "cut": dict(wider=0.30)}
+    return wears(jacket, legs, sneakers(MILK, detail=SOOT), worn=with_on(p, scarf=dict(cloth=one_of(p.who, "found", MUSTARD, BRICK, PETROL), small=True)))
+
+
 CITY = dict(name="berlin", called="Berlim", looks={
     "clube": dict(of=clube, called="club", formal=1, out=True, warm=1), "galeria": dict(of=galeria, called="gallery", formal=2, out=True, warm=2),
     "kreuzberg": dict(of=kreuzberg, called="street", formal=0, out=True, warm=1), "inverno": dict(of=inverno, called="winter", formal=1, out=True, warm=2),
-    "parque": dict(of=parque, called="park", formal=0, out=True, warm=0)},
+    "parque": dict(of=parque, called="park", formal=0, out=True, warm=0),
+    "feira": dict(of=feira, called="flea market", formal=0, out=True, warm=1)},
     prints={"berlin-costas": dict(lines=(("KREUZBERG", (240, 236, 226)), ("36", (232, 116, 40), 0.42)), font="narrow", wide=0.20, share_of_height=0.115),
             "berlin-turm": dict(lines=(("BERLIN", (196, 60, 48)),), font="narrow", wide=0.195, drawing="turm", ink=(70, 78, 92), ball=(206, 152, 44), share=0.98, share_of_height=0.112)},
     drawings={"turm": (0.62, turm)})

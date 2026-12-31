@@ -56,9 +56,30 @@ def noite(p):
     return wears(jacket, below, dress_shoes((30, 26, 26)))
 
 
+
+def parque(p):
+    """A run through the park on a cold morning: a hooded jumper with the name of the park, track trousers with a stripe, a knitted cap."""
+    ink = one_of(p.who, "hoodie", (150, 154, 162), FOREST, NAVY, (196, 88, 52))
+    legs = (44, 46, 54) if light(ink) > 0.08 else (150, 152, 160)
+    return wears(layer("hoodie", ink, trim=darker(ink, 0.12), cord=MILK, lining=darker(ink, 0.25), front="newyork-parque"), trousers(legs, side=MILK if light(legs) < 0.3 else NAVY), sneakers(MILK, detail=RUST),
+                 worn=with_on(p, **({} if curly(p) else dict(beanie=dict(cloth=RUST if ink != (196, 88, 52) else NAVY)))))
+
+
+def forest(b, ink, second):
+    """Tall houses behind the round heads of trees."""
+    for left, right, top in ((0.10, 0.19, 0.20), (0.21, 0.29, 0.10), (0.31, 0.42, 0.24), (0.53, 0.60, 0.04), (0.62, 0.74, 0.18), (0.76, 0.84, 0.12), (0.86, 0.93, 0.26)):
+        b.shape([(left, 0.44), (left, top), (right, top), (right, 0.44)], second)
+    b.shape([(0.555, 0.05), (0.565, 0.0), (0.575, 0.05)], second)
+    for x, y, wide in ((0.08, 0.40, 0.19), (0.24, 0.36, 0.22), (0.42, 0.39, 0.20), (0.58, 0.35, 0.23), (0.76, 0.38, 0.21), (0.92, 0.40, 0.19)):
+        b.disc(x, y, wide, ink)
+    b.shape([(0.0, 0.40), (1.0, 0.40), (1.0, 0.48), (0.0, 0.48)], ink)
+
+
 CITY = dict(name="newyork", called="Nova York", looks={
     "rua": dict(of=rua, called="street", formal=1, out=True, warm=1), "inverno": dict(of=inverno, called="winter", formal=1, out=True, warm=2),
     "escritorio": dict(of=escritorio, called="office", formal=2, out=True, warm=2), "brooklyn": dict(of=brooklyn, called="weekend", formal=0, out=True, warm=1),
-    "noite": dict(of=noite, called="night", formal=2, out=True, warm=0)},
-    prints={"newyork-letra": dict(lines=(("N", (244, 238, 222)),), font="serif", wide=0.062, share_of_height=0.040),
+    "noite": dict(of=noite, called="night", formal=2, out=True, warm=0),
+    "parque": dict(of=parque, called="park", formal=0, out=True, warm=1)}, drawings={"forest": (0.48, forest)},
+    prints={"newyork-parque": dict(lines=(("CENTRAL PARK", (244, 238, 222)),), font="heavy", wide=0.20, drawing="forest", ink=(108, 154, 104), second=(236, 226, 204), share=0.94, share_of_height=0.112),
+            "newyork-letra": dict(lines=(("N", (244, 238, 222)),), font="serif", wide=0.062, share_of_height=0.040),
             "newyork-costas": dict(lines=(("NEW YORK", (244, 238, 222)), ("BROOKLYN", (244, 238, 222), 0.55)), font="serif", wide=0.22, share_of_height=0.108)})
