@@ -23,6 +23,7 @@
         order    of stripes: (name of the colour, how broad it is against the others), from the left to the right, or from below up if they lie (`level`)
         scale    of flowers: how big they are, 1 is usual
 """
+import importlib
 import sys
 from pathlib import Path
 from types import SimpleNamespace
@@ -276,3 +277,8 @@ def woven(pattern, colours, cut=None, fine=FINE):
     """The cloth of a garment as its painter wants it: what gives its colour at places (u, v) in metres."""
     picture, wide = tile(pattern, colours, cut, fine), (cut or {}).get("repeat", PATTERNS[pattern].repeat)
     return lambda u, v: laid(picture, wide, u, v)
+
+
+# More of them, in files of their own (`toon_cloths_<what>.py`), that put theirs into PATTERNS as they are read.
+for _more in sorted(Path(__file__).resolve().parent.glob("toon_cloths_*.py")):
+    importlib.import_module(_more.stem)

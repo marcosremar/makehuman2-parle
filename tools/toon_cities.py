@@ -38,8 +38,8 @@ PRINTS = {name: about for city in CITIES.values() for name, about in city.get("p
 DRAWINGS = {name: drawn for city in CITIES.values() for name, drawn in city.get("drawings", {}).items()}
 toon_prints.WIDE.update({name: about["share_of_height"] for name, about in PRINTS.items()})
 # Free fonts (the first that is there): those of Windows, which the prints of Rio are drawn with, are not on every machine.
-FONTS = {"hand": ("Pacifico", "Caveat:bold", "Lobster", "Z003", "FreeSerif:bold:italic"), "narrow": ("Oswald:bold", "Anton", "Bebas Neue", "Liberation Sans Narrow:bold", "DejaVu Sans Condensed:bold"),
-         "heavy": ("Inter Display:black", "Montserrat:black", "Poppins:black", "DejaVu Sans:bold"), "serif": ("Playfair Display:bold", "Caladea:bold", "DejaVu Serif:bold"), "sign": ("Inter:medium", "DejaVu Sans")}
+FONTS = {"hand": ("Lobster Two:bold", "Kaushan Script", "FreeSerif:bold:italic"), "narrow": ("Yanone Kaffeesatz:bold", "Liberation Sans Narrow:bold"),
+         "heavy": ("Montserrat:black", "Inter Display:black", "DejaVu Sans:bold"), "serif": ("Quattrocento:bold", "Caladea:bold", "DejaVu Serif:bold"), "sign": ("League Spartan:semibold", "Inter:medium", "DejaVu Sans")}
 
 
 def look_of(who, look):
@@ -47,14 +47,6 @@ def look_of(who, look):
     if who not in toon_wardrobe.PEOPLE_BY_NAME or look not in SITUATIONS:
         raise KeyError(f"{who}, {look}: one of {', '.join(toon_wardrobe.PEOPLE_BY_NAME)}, and one of {', '.join(SITUATIONS)}")
     return SITUATIONS[look]["of"](toon_wardrobe.about(who))
-
-
-def with_on(p, **things):
-    """What is worn on the head and in the ears: that of every day, and these; a hat takes the place of a cap, and None takes a thing off."""
-    worn = {**toon_wardrobe.kept(p.who), **things}
-    if things.get("hat"):
-        worn.pop("cap", None)
-    return {word: how for word, how in worn.items() if how is not None}
 
 
 def objections(look, word):

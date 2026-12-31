@@ -1,0 +1,51 @@
+"""
+    License information: data/licenses/makehuman_license.txt
+
+    The words the files of the cities (`toon_city_<name>.py`, see `toon_cities`) have in common, beside those of `toon_people` and `toon_wardrobe`: more cloths and shoes, and what is worn over the clothes.
+"""
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from toon_people import PEOPLE, pattern, sneakers  # noqa: E402
+from toon_wardrobe import kept  # noqa: E402
+
+# One of these at a time.
+HATS = ("hat", "cap", "beret", "flatcap", "beanie")
+# Hair that a hat would have to press flat.
+FULL = ("curls", "afro", "puffs", "turban", "ponytail")
+
+
+def with_on(p, **things):
+    """What is worn on the head, in the ears and over the clothes: that of every day, and these; a hat takes the place of a cap, and None takes a thing off."""
+    worn = {**kept(p.who), **things}
+    if any(things.get(word) for word in HATS):
+        worn = {word: how for word, how in worn.items() if word not in HATS or word in things}
+    return {word: how for word, how in worn.items() if how is not None}
+
+
+def curly(p):
+    """Whether a hat would have to press a head full of hair flat."""
+    return PEOPLE["rio-" + p.who]["hair"]["style"] in FULL
+
+
+def unlike(cloth, *below):
+    """The first of these trousers whose colour is plainly another than that of this garment's cloth (a trouser nearly of the colour of the jacket looks like a suit gone wrong), or the last of them."""
+    ink = cloth["colours"]["cloth"] if isinstance(cloth, dict) else cloth
+    far = [trouser for trouser in below if sum(abs(a - b) for a, b in zip(ink, trouser["colours"]["cloth"])) >= 60]
+    return (far or below[-1:])[0]
+
+
+# ---- cloths (`toon_cloths_tiles`)
+
+def tweed(cloth, stripe, repeat=0.045): return pattern("herringbone", dict(cloth=cloth, stripe=stripe), repeat=repeat)
+def small_check(cloth, stripe, repeat=0.034): return pattern("houndstooth", dict(cloth=cloth, stripe=stripe), repeat=repeat)
+def plaid(cloth, stripe, other, line, repeat=0.105): return pattern("plaid", dict(cloth=cloth, stripe=stripe, other=other, line=line), repeat=repeat)
+
+
+# ---- shoes
+
+def flats(shoe, bow=None): return dict(kind="flats", colours=dict(shoe=shoe, sole=(60, 48, 42), bow=bow or shoe))
+def loafers(shoe): return dict(kind="loafers", colours=dict(shoe=shoe, rubber=tuple(int(0.6 * part) for part in shoe), sole=(48, 38, 34), inside=(150, 112, 80)))
+def boots(shoe): return dict(kind="boots", colours=dict(shoe=shoe))
+def rope_soles(shoe): return sneakers(shoe, detail=shoe, sole=(214, 188, 140))
