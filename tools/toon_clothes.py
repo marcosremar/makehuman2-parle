@@ -26,6 +26,7 @@ import toon_jackets  # noqa: E402
 import toon_layers  # noqa: E402
 import toon_legs  # noqa: E402
 import toon_neck  # noqa: E402
+import toon_outer  # noqa: E402
 import toon_shoes  # noqa: E402
 import toon_skirts  # noqa: E402
 import toon_tops  # noqa: E402
@@ -45,7 +46,7 @@ except ModuleNotFoundError:
     toon_swim = SimpleNamespace(TOPS={}, BOTTOMS={})
 
 # Where the words of an outfit are looked up.
-GARMENTS = {"top": {**toon_tops.KINDS, **toon_jackets.KINDS, **toon_layers.KINDS, **toon_dresses.KINDS, **toon_swim.TOPS}, "bottom": {**toon_legs.KINDS, **toon_skirts.KINDS, **toon_swim.BOTTOMS}, "shoes": toon_shoes.KINDS}
+GARMENTS = {"top": {**toon_tops.KINDS, **toon_jackets.KINDS, **toon_layers.KINDS, **toon_outer.KINDS, **toon_dresses.KINDS, **toon_swim.TOPS}, "bottom": {**toon_legs.KINDS, **toon_skirts.KINDS, **toon_swim.BOTTOMS}, "shoes": toon_shoes.KINDS}
 
 
 # What an outfit tells of a garment beside its pattern, its colours and its cut.

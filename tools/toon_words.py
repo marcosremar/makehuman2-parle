@@ -592,6 +592,9 @@ def cut_of(sex, kind, line=""):
         # They hang on everybody as their T-shirts do.
         import toon_layers
         return toon_layers.worn_as(kind, cut_of(sex, "tee", line))
+    if kind in ("puffer", "bomber", "denim_jacket", "overcoat", "trench", "leather"):
+        import toon_outer
+        return toon_outer.worn_as(kind, cut_of(sex, "tee", line), cut_of(sex, "coat", line))
     cut = dict(CUTS[sex].get(kind, {}))
     if kind == "tee" and sex == "female":
         # Over a large bust it goes in as near to the waist as on the others.
