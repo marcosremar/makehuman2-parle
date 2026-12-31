@@ -22,7 +22,7 @@ from toon_skirts import at_rest  # noqa: E402
 from toon_tailor import (  # noqa: E402
     ANGLES, UP, Rounds, axes_of, cover, eased, filled, flattened, laid_on, met_from_the_front, mixed, near, normals_of, off_skin, rolled, rounds, seam_on, softened, spanned, standing, stitched, strongest, turned_in, unit)
 from toon_tops import (  # noqa: E402
-    ALL_OVER, BAND_LIT, ELBOW_FOLDS, SOFT_FOLDS, TEE_FOLDS, TOPS, banded, button_at, cut_top, drawn_near, ends_of, into_the_armholes, lay_top, level_for, long_sleeves, measured, off_arm, over_all_skin, paint_print,
+    ALL_OVER, BAND_LIT, ELBOW_FOLDS, LONG_CREASES, SOFT_FOLDS, TEE_FOLDS, TOPS, TRUNK_LIT, banded, button_at, cut_top, drawn_near, ends_of, evened_caps, into_the_armholes, lay_top, level_for, long_sleeves, measured, off_arm, over_all_skin, paint_print,
     pressed, said, set_sleeves, settled, sunk, taken_in)
 
 # The measures, as in `toon_tops.TOPS`, and those only these have. In metres: `over`, how far the cloth goes off the body for what is under it; `ribbed`, how deep the ribs at the hem and at the cuffs are, and
@@ -31,10 +31,10 @@ from toon_tops import (  # noqa: E402
 SLEEVE = dict(arm_out=0.006, arm_lean=6.0, close=0.0070, long=0.95, cuff=0.045, fuller=0.0055, slim=0.0170)
 COLLAR = ((0.04, 0.0046), (0.30, 0.0066), (0.66, 0.0076), (0.92, 0.0074), (1.0, 0.0058), (0.97, 0.0036), (0.74, 0.0014), (0.55, -0.0018))
 OF = {
-    "jumper": dict(over=0.0030, thick=0.0046, folded=0.018, ribbed=0.044, drawn_in=(0.0060, 0.0040), rib=0.0062, soft=0.8),
-    "hoodie": dict(over=0.0040, thick=0.0048, folded=0.018, ribbed=0.048, drawn_in=(0.0060, 0.0050), rib=0.0058, hood=0.125, pouch=(0.112, 0.076, 0.130), soft=0.8),
+    "jumper": dict(over=0.0030, thick=0.0046, folded=0.018, ribbed=0.044, drawn_in=(0.0060, 0.0040), rib=0.0088, soft=0.8),
+    "hoodie": dict(over=0.0040, thick=0.0048, folded=0.018, ribbed=0.048, drawn_in=(0.0060, 0.0050), rib=0.0082, hood=0.125, pouch=(0.112, 0.076, 0.130), soft=0.8),
     "long_tee": dict(over=0.0012, thick=0.0034, folded=0.018, cuff=0.026, fuller=0.002, soft=1.0),
-    "track_top": dict(over=0.0035, thick=0.0040, folded=0.016, ribbed=0.034, drawn_in=(0.0050, 0.0045), rib=0.0050, closes="zip", neck="high", band=0.036, band_up=-0.004, band_profile=COLLAR, inside=0.25, soft=0.7),
+    "track_top": dict(over=0.0035, thick=0.0040, folded=0.016, ribbed=0.034, drawn_in=(0.0050, 0.0045), rib=0.0070, closes="zip", neck="high", band=0.036, band_up=-0.004, band_profile=COLLAR, inside=0.25, soft=0.7),
     "raincoat": dict(over=0.0075, thick=0.0040, folded=0.024, cuff=0.030, fuller=0.0, closes="snaps", neck="high", band=0.024, band_up=-0.004, band_profile=COLLAR, inside=0.25, hood=0.150, soft=0.5, further=0.095,
                      slim=0.0240, close=0.0100),
     "whites": dict(over=0.0035, thick=0.0040, folded=0.022, cuff=0.050, fuller=0.0, closes="double", neck="high", band=0.030, band_up=-0.004, band_profile=COLLAR, inside=0.25, soft=0.6, further=0.012),
@@ -84,7 +84,9 @@ def drawn_by_ribs(cloth, m, deep, in_, out):
 def gathered(cloth, m, how, legs, look):
     """The ribs of the hem close round the hips, over what is worn on them, and the cloth over them falls down on them as a soft roll. Comes after the hem lies as it stays (`toon_clothes.hung_on`)."""
     deep, high = how["ribbed"], 0.110
-    some, up, _ = drawn_near(cloth, m, legs, look, how["thick"] + 0.0040, lambda up, _: 1 - eased((up - deep) / high), deep + high)
+    # (Behind with more air: the seat goes out as the legs come together, and stood out through the ribs in four places on who is stout.)
+    air = how["thick"] + 0.0040 + 0.0075 * np.maximum(-np.cos(ANGLES), 0) ** 0.7
+    some, up, _ = drawn_near(cloth, m, legs, look, air, lambda up, _: 1 - eased((up - deep) / high), deep + high)
     roll = how["drawn_in"][1] * np.exp(-0.5 * ((up - deep - 0.020) / 0.014) ** 2)
     cloth.at[some] += roll[:, None] * unit((cloth.at[some] - m.body.origin) * (1, 1, 0))
 
@@ -108,7 +110,7 @@ def laid_clear(skin, places, gap):
 def hooded(cloth, m, how, outside):
     """A hood that lies on the shoulders and falls down the back: a soft roll round the neck, open before the throat, that grows wider behind and ends in a point between the shoulder blades."""
     from toon_jackets import marched
-    begins, count = np.radians(how.get("hood_from", 34.0)), 36
+    begins, count = np.radians(how.get("hood_from", 15.0)), 36
     turn = np.linspace(begins, 2 * np.pi - begins, count + 1)
     start = m.collar.at(turn) if "neck" in m.edges else m.collar.at(how["band_up"], turn, 0.0012)
     start = laid_on(outside, start, 0.0)
@@ -164,7 +166,14 @@ def strings(cloth, m, outside):
         x, z = side * (0.026 + 0.004 * share), top + 0.006 - long * share
         at = met_from_the_front(outside, x, z)
         up = unit(laid_on(outside, at, 1.0) - laid_on(outside, at, 0.0))
-        toon_legs.tube(cloth, name, at + 0.0024 * up, up, 0.0020 * (1 + 0.6 * np.exp(-((share - 0.95) / 0.05) ** 2)))
+        toon_legs.tube(cloth, name, at + 0.0024 * up, up, 0.0026 * (1 + 0.7 * np.exp(-((share - 0.95) / 0.05) ** 2)))
+    nowhere(cloth)
+
+
+def nowhere(cloth):
+    """The ends of a cord are one place each, and the numbers left over there had none: Blender's search for what is nearest to nothing gives nothing, and no hooded top was ever finished."""
+    lost = ~np.isfinite(cloth.at).all(axis=1)
+    cloth.at[lost] = cloth.at[np.flatnonzero(~lost)[0]]
 
 
 def closed_with(cloth, m, how, outside, normals):
@@ -199,13 +208,15 @@ def pockets_on(cloth, m, how, normals):
         low, top, tall = how["pouch"]
         size = min(np.ptp(uv[2, :, 0]) / 2 * 0.62 / low, 1.0)
         base = how.get("ribbed", how["folded"]) + 0.010
-        share = np.array([0.0, 0.015, 0.40, 0.42, 0.985, 1.0])
+        # (As many places as the cloth under it has: over a coarser grid the belly came through in three spots.)
+        share = np.array([0.0, 0.015, 0.14, 0.27, 0.40, 0.56, 0.70, 0.84, 0.985, 1.0])
         half = size * np.interp(share, (0, 0.40, 1.0), (low, low, top))
-        across = np.array([-1.0, -0.975, -0.4, 0.4, 0.975, 1.0])
-        flat = np.stack([half[:, None] * across[None], np.broadcast_to((base + size * tall * share)[:, None], (6, 6))], axis=-1)
-        high = np.zeros((6, 6))
-        high[1:-1, 1:-1] = 0.0034
-        high[2:5, 1], high[2:5, -2] = 0.0050, 0.0050
+        across = np.array([-1.0, -0.975, -0.80, -0.60, -0.40, -0.20, 0.0, 0.20, 0.40, 0.60, 0.80, 0.975, 1.0])
+        flat = np.stack([half[:, None] * across[None], np.broadcast_to((base + size * tall * share)[:, None], (len(share), len(across)))], axis=-1)
+        high = np.zeros(flat.shape[:2])
+        # It hangs a little fuller in the middle, and gapes where the hands go in.
+        high[1:-1, 1:-1] = 0.0040 + 0.0030 * (np.sin(np.pi * share[1:-1, None]) * np.cos(0.5 * np.pi * across[None, 1:-1])) ** 0.7
+        high[4:-1, 1:3], high[4:-1, -3:-1] = np.maximum(high[4:-1, 1:3], 0.0064), np.maximum(high[4:-1, -3:-1], 0.0064)
         sewn_on(cloth, "pouch", "front", flat, high, normals)
         m.pouch = flat
     if how.get("breast"):
@@ -229,7 +240,10 @@ def layered(look, how):
     soft = how.get("soft", 1.0)
     m.folds = [(name, line, high * soft, *rest) for name, line, high, *rest in TEE_FOLDS[look.sex] if name in ("front", "back") or not how.get("long")]
     m.folds += [(name, line, high * (1.25 if how.get("ribbed") else 1.0), *rest) for name, line, high, *rest in ELBOW_FOLDS] if how.get("long") else []
-    m.soft = SOFT_FOLDS[look.sex]
+    thick = 1.15 if how.get("ribbed") else 0.9
+    # Thick cloth lies in the same creases, broader ones.
+    m.soft = [(name, line, thick * high, thick * wide, way) for name, line, high, wide, way in (LONG_CREASES + [row for row in SOFT_FOLDS[look.sex] if row[0] in ("front", "back")] if how.get("long") else SOFT_FOLDS[look.sex])
+              if not (how.get("ribbed") and line[0][1] == 0.0)]
     pressed(cloth, m.folds, m.neck)
     taken_in(cloth, m)
     off_arm(cloth, m, how)
@@ -237,6 +251,8 @@ def layered(look, how):
     off_the_body(cloth, m, how["over"])
     if how.get("long"):
         into_the_armholes(cloth, m)
+        if getattr(look, "whole", False):
+            evened_caps(cloth, m)
     if how.get("ribbed"):
         drawn_by_ribs(cloth, m, how["ribbed"], *how["drawn_in"])
         snug(cloth, look, m, how)
@@ -262,15 +278,17 @@ def layered(look, how):
         if how.get("closes") is None:
             strings(cloth, m, outside)
     m.open = ends_of(cloth)
-    m.lit = {"band": BAND_LIT, **({"hood": 0.55} if how.get("hood") else {})}
+    m.lit = {"band": BAND_LIT, **TRUNK_LIT, **({"hood": 0.55} if how.get("hood") else {})}
     return cloth, m
 
 
 # ---- paint
 
-def in_ribs(sheet, part, box_share, along, apart, deep=0.00055, dark=0.10):
+def in_ribs(sheet, part, box_share, along, apart, deep=0.0012, dark=0.17):
     """Ribs that go up the cloth, where `box_share` (0..1 for each point of the piece) says."""
+    # Broad ribs with a narrow furrow between two.
     wave = np.cos(2 * np.pi * along / apart)
+    wave = 1 - 2 * (0.5 - 0.5 * wave) ** 1.7
     sheet.bump[part.box] += (deep * wave * box_share).astype(np.float32)
     sheet.colour[part.box] *= (1 - dark * np.maximum(-wave, 0) * box_share)[..., None].astype(np.float32)
 
@@ -292,7 +310,7 @@ def paint_layer(sheet, cloth, m, how, colours):
             in_ribs(sheet, part, share, part.u, how["rib"])
             uv = cloth.pieces[name].uv
             seam_on(sheet, part, np.array([(np.nanmin(uv[..., 0]), hem), (np.nanmax(uv[..., 0]), hem)]), 0.0014, 0.0026, colour_deep=0.22)
-        in_ribs(sheet, sheet.part("band"), 1.0, sheet.part("band").u, how["rib"], 0.0004, 0.08)
+        in_ribs(sheet, sheet.part("band"), 1.0, sheet.part("band").u, 0.75 * how["rib"], 0.0008, 0.12)
     if side is not None:
         for name in ("left", "right"):
             part, uv = sheet.part(name), cloth.pieces[name].uv
