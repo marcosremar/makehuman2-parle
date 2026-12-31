@@ -2137,6 +2137,15 @@ def shares_of(sheet, cloth, m, part):
     return (far - low) / (top - low), px / (top - low)
 
 
+def evenly(sheet, part, far):
+    """How high each point of a sleeve lies on who stands if it hung straight: as high as it does between the elbow and the shoulder, and from there by the cloth alone. With the arm down the cap of a sleeve is crumpled,
+    and stripes that went by its true height broke into bits there; a real one is cut from striped cloth, and its stripes run round it."""
+    there = larger(sheet.there.astype(np.float32))[part.box] > 0.5
+    high = part.v[there]
+    some = (part.v > np.quantile(high, 0.35)) & (part.v < np.quantile(high, 0.70)) & there
+    return (part.v + np.median(far[some] - part.v[some])).astype(np.float32)
+
+
 def weave_on(sheet, cloth, m, part, garment):
     """The colours of a piece in the cloth `garment` tells of, (pattern, colours, cut): one colour or a pattern all over it (`toon_patterns`), upright on who stands. Stripes that lie are
     at one height all round the trunk and on both arms."""
@@ -2146,7 +2155,8 @@ def weave_on(sheet, cloth, m, part, garment):
         return np.broadcast_to(ground, part.u.shape + (3,))
     trunk, weave = part.name in ("front", "back"), toon_patterns.woven(pattern, colours, cut, sheet.scale)
     if cut.get("level"):
-        return weave(part.u, heights_on(sheet, part, places=sheet.stood)[0] - m.hem)
+        far = heights_on(sheet, part, places=sheet.stood)[0]
+        return weave(part.u, (far if trunk else evenly(sheet, part, far)) - m.hem)
     return weave(part.u, part.v + lifted(sheet, part) if trunk and pattern not in STREWN else part.v)
 
 

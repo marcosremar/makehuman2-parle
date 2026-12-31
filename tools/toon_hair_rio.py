@@ -1536,13 +1536,14 @@ def apply(scene):
 
     start, look, at = time.time(), look_of(scene.who), scene.marks()
     skin, sides = scene.points(scene.body), scene.triangles(scene.body)[0]
-    # What hangs lies on the clothes, not in them.
+    # What hangs lies on the clothes, not in them, and on a scarf.
     solid, count = [(skin, sides)], len(skin)
-    for obj in scene.garments:
+    clothes = [*scene.garments, *(obj for obj in scene.worn if obj.name.startswith("Acc_Cachecol"))]
+    for obj in clothes:
         points, faces = scene.points(obj), scene.triangles(obj)[0]
         solid, count = solid + [(points, faces + count)], count + len(points)
     body = tuple(np.concatenate(part) for part in zip(*solid))
-    arms = arms_as_held(*body, np.concatenate([of_the_arms(obj) for obj in (scene.body, *scene.garments)]), scene.joints())
+    arms = arms_as_held(*body, np.concatenate([of_the_arms(obj) for obj in (scene.body, *clothes)]), scene.joints())
     brow = scene.points(scene.brows)[:, 2].max()
     over_ears = scene.name.startswith("parle-") and look["style"] in OVER_THE_EARS
     if over_ears:

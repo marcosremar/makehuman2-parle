@@ -24,6 +24,13 @@ CLOTHS = {
     "checks": (dict(cloth=(150, 186, 214), stripe=WHITE, line=(60, 96, 140)), dict(repeat=0.05)),
     "dots": (dict(cloth=(206, 38, 48), dot=WHITE), dict(repeat=0.032)),
     "leopard": (dict(cloth=(222, 170, 104), spot=(58, 38, 28), heart=(186, 122, 66)), dict(repeat=0.13)),
+    "azulejo": (dict(cloth=WHITE, ink=(38, 78, 158), wash=(122, 162, 214)), dict(repeat=0.10)),
+    "trencadis": (dict(cloth=WHITE, first=(24, 98, 166), second=(238, 186, 60), third=(38, 146, 132), fourth=(214, 92, 60)), dict(repeat=0.13, seed=3)),
+    "panot": (dict(cloth=(206, 200, 190), ink=(142, 136, 128)), dict(repeat=0.09)),
+    "houndstooth": (dict(cloth=WHITE, stripe=(40, 42, 50)), dict(repeat=0.045)),
+    "herringbone": (dict(cloth=(150, 132, 112), stripe=(94, 80, 68)), dict(repeat=0.045)),
+    "plaid": (dict(cloth=(186, 52, 44), stripe=(30, 58, 60), other=WHITE, line=YELLOW), dict(repeat=0.10)),
+    "stitched": (dict(cloth=WHITE, first=(190, 34, 44), second=(28, 72, 142)), dict(repeat=0.10)),
 }
 TILES = {word: patterns.tile(word, *told) for word, told in CLOTHS.items()}
 INKS = {word: {name: np.array(colour) / 255 for name, colour in colours.items()} for word, (colours, _) in CLOTHS.items()}

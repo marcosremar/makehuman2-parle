@@ -1403,14 +1403,18 @@ def joined(scene, objects):
 
 def apply(scene):
     """The step `worn`: what a person came with on the head and for a jewel (`toon_jewels`) or over the shoulder (`toon_towel`) goes, and the same of ours comes."""
+    import toon_berets
     import toon_jewels
+    import toon_scarves
     import toon_towel
 
     if not (getattr(scene, "who", None) or {}).get("worn") and scene.name not in {*PEOPLE, *toon_jewels.JEWELS, *toon_towel.TOWELS}:
         scene.say("nothing of ours for this person to wear")
     on_the_head(scene)
+    toon_berets.apply(scene)
     toon_jewels.apply(scene)
     toon_towel.apply(scene)
+    toon_scarves.apply(scene)
 
 
 def on_the_head(scene):
