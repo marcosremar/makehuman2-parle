@@ -345,6 +345,22 @@ def blouse_end(look, how):
     return min(stands_at(look, how["blouse"]), toon_legs.waist_of(look) - 0.015)
 
 
+def blouse_in(cloth, below, room=0.0045):
+    """What is worn under an open jacket goes in behind the front of the trousers or the skirt: where both lay on the skin, now one and now the other was in sight, and the blouse ended in teeth."""
+    names = [name for name in ("front", "left", "right", "band", "waistband") if name in below.pieces]
+    front = SimpleNamespace(points=below.at, triangles=below.triangles(*names))
+    grid = cloth.pieces["bib"].grid
+    some = np.unique(np.concatenate([grid[grid >= 0].ravel(), cloth.pieces["under hem"].grid.ravel()]))
+    middle = np.abs(below.at[:, 0]) < 0.05
+    edge = below.at[np.unique(front.triangles)]
+    edge = edge[np.abs(edge[:, 0]) < 0.05][:, 2].max() if middle.any() else -np.inf
+    some = some[cloth.at[some, 2] < edge + 0.060]
+    if len(some):
+        places = cloth.at[some]
+        met = met_from_the_front(front, places[:, 0], np.minimum(places[:, 2], edge - 0.006))
+        cloth.at[some, 1] = np.maximum(places[:, 1], met[:, 1] + room - 0.45 * np.maximum(places[:, 2] - edge - 0.004, 0))
+
+
 def worn_under(cloth, m, look, how, base, outside):
     """What one sees of a shirt or of a blouse in the opening: a front that goes on under both edges, up to a band round the neck; the shirt closed, with its collar."""
     left = cloth.at[m.left_edge]

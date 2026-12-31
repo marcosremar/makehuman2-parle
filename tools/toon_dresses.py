@@ -292,14 +292,17 @@ def dress(look, how):
     banded(cloth, m, look, how)
     knotted(cloth, "knot neck", m.knot + 0.0050 * unit(out), unit(out), neck)
     place = cloth.at[front[row, front.shape[1] // 2]] * (0, 1, 1)
-    knotted(cloth, "knot waist", place + (0, 0.0025, 0), np.array([0.0, -1.0, 0.0]), waist)
-    m.knots = {"knot neck": front[-1, front.shape[1] // 2], "knot waist": front[row, front.shape[1] // 2]}
+    m.knots = {"knot neck": front[-1, front.shape[1] // 2]}
+    if not how.get("sewn_waist"):
+        # (Over a belt the end of the knot looked like a button left there.)
+        knotted(cloth, "knot waist", place + (0, 0.0025, 0), np.array([0.0, -1.0, 0.0]), waist)
+        m.knots["knot waist"] = front[row, front.shape[1] // 2]
     m.open = [ring, front[0]]
     # Under the knot it is dark; that is no shade for the cloth beside it, whose faces go on up to there.
     m.rims = [(front[-2], front[-3]), (front[-1], front[-2])]
     # How high its skirt is, which is drawn level at the hem on who stands (`toon_tops.level_hem`). And in the hollow under a knot one sees cloth, not a hole.
     m.skirt = look.joints["LeftUpLeg"][2] - m.hem
-    m.lit = {"front": 0.35, "knot neck": 0.4, "knot waist": 0.4}
+    m.lit = {"front": 0.35, **{name: 0.4 for name in m.knots}}
     # The skin it hides: of the trunk and the hips, well inside of its edges.
     at, trunk = look.skin.points, [any(word in bone for word in ("Hips", "UpLeg", "Spine")) for bone in look.bones]
     m.gives = (look.skin.weights[:, trunk].sum(axis=1) > 0.6) & (at[:, 2] > m.hem + 0.03) & (at[:, 2] < m.hole[0][2] - 0.02)
@@ -353,7 +356,7 @@ def paint_dress(sheet, cloth, m, how, colours):
     ground, = said(colours, "cloth")
     creased(sheet, cloth, m.folds, 0.55, 0.20)
     creased(sheet, cloth, m.fine, 0.8, 0.28)
-    for name in ("front", "back", *BANDS, "knot neck", "knot waist"):
+    for name in ("front", "back", *BANDS, *m.knots):
         part = sheet.part(name)
         sheet.colour[part.box] = weave_on(sheet, cloth, m, part, (how["pattern"], colours, how))
     part, uv = sheet.part("front"), cloth.pieces["front"].uv
@@ -378,7 +381,7 @@ def paint_dress(sheet, cloth, m, how, colours):
     at = lambda row, column: grid[int(round(row * top)), int(round(column * wide))]
     for ends in ((0.80, 0.97), (0.20, 0.03)):
         seam_on(sheet, part, bent([at(0.80, ends[0]), at(0.70, 0.55 * ends[0] + 0.45 * ends[1]), at(0.56, ends[1])], 8), 0.0016, 0.0026, colour_deep=0.16)
-    for name in ("knot neck", "knot waist"):
+    for name in m.knots:
         part = sheet.part(name)
         sheet.bump[part.box] += (0.0010 * np.cos(2 * np.pi * (part.v + 0.45 * part.u) / 0.0125)).astype(np.float32)
 

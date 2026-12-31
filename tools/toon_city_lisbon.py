@@ -11,9 +11,9 @@
       inverno    wind from the ocean: white wool stitched with small signs in red and black
       tasca      who serves in the tavern: tiles on the apron side of blue and white
 """
-from toon_city import boots, curly, flats, loafers, plaid, tweed, unlike, with_on
+from toon_city import aproned, boots, curly, flats, loafers, plaid, tweed, unlike, with_on
 from toon_people import WHITE, checks, dress, dress_shoes, heels, jeans, pattern, sandals, shirt, shorts, sneakers, suit, tee, trousers, wears
-from toon_wardrobe import MILK, deep, layer, lighter, one_of, skirt, with_an_apron
+from toon_wardrobe import MILK, deep, layer, lighter, one_of, skirt, with_a_tie
 
 TILE_BLUE, PALE_BLUE, OCHRE, WINE_RED, OLIVE, TRAM, BRICK, NIGHT, CORK, SAND_ = (30, 80, 158), (142, 182, 220), (232, 176, 62), (124, 30, 48), (104, 110, 70), (246, 190, 36), (196, 86, 56), (30, 34, 50), (178, 128, 84), (214, 196, 162)
 
@@ -28,7 +28,7 @@ def tiled(p, dark=False, repeat=0.115):
 def azulejo(p):
     cloth = tiled(p, dark=one_of(p.who, "dark", False, True, False))
     if p.her:
-        return wears(dict(dress(cloth), cut={**cloth["cut"], "belted": True, "band": (0.034, 0.0066, 0.0), "longer": 0.20, "wider": 0.60}), None, sandals(CORK))
+        return wears(dict(dress(cloth), cut={**cloth["cut"], "belted": True, "sleeved": True, "band": (0.034, 0.0066, 0.0), "longer": 0.20, "wider": 0.60}), None, sandals(CORK))
     return wears(shirt(cloth), unlike(cloth, one_of(p.who, "below", trousers(SAND_), trousers((244, 240, 230)), shorts(SAND_)), trousers(SAND_), trousers((150, 122, 90))), sneakers(MILK, detail=TILE_BLUE))
 
 
@@ -42,10 +42,11 @@ def eletrico(p):
 
 def fado(p):
     if p.her:
-        how = dict(satin=0.16, belted=True, band=(0.034, 0.0066, 0.0), longer=0.65, wider=0.35)
+        how = dict(belted=True, sleeved=True, band=(0.034, 0.0066, 0.0), longer=0.65, wider=0.35)
         shawl = one_of(p.who, "shawl", WINE_RED, (156, 36, 46), (34, 78, 74))
-        return wears(dict(dress((30, 30, 36)), cut=how), None, heels((34, 30, 32)), worn=with_on(p, scarf=dict(cloth=shawl, fringe=lighter(shawl, 0.10), long=0.75, thick=0.8)))
-    jacket, below = suit((34, 34, 42), one_of(p.who, "under", MILK, (124, 30, 48), (40, 40, 48)))
+        return wears(dict(dress((30, 30, 36)), cut=how), None, heels((34, 30, 32)), worn=with_on(p, shawl=dict(cloth=shawl, fringe=deep(shawl, 0.20))))
+    # Who plays the guitar for her: a white shirt and a dark red tie, or the shirt itself in that red.
+    jacket, below = with_a_tie(suit((50, 50, 60), MILK), WINE_RED) if one_of(p.who, "tie", True, False, True) else suit((50, 50, 60), (124, 30, 48))
     return wears(jacket, below, dress_shoes((34, 30, 30)))
 
 
@@ -55,7 +56,8 @@ def santos(p):
     if p.her:
         small = checks((244, 240, 232), (206, 60, 60), (190, 40, 48), repeat=0.030)
         return wears(top, skirt(small, longer=0.0, wider=0.75), sandals(CORK), worn=with_on(p, scarf=kerchief))
-    return wears(top, jeans("light"), sneakers(TILE_BLUE), worn=with_on(p, scarf=kerchief))
+    # On a broad chest the kerchief would lie over the first sardine.
+    return wears(top, jeans("light"), sneakers(TILE_BLUE), worn=with_on(p) if curly(p) else with_on(p, hat=dict(shape="straw", colour=(230, 200, 142), band=kerchief["cloth"]["colours"]["cloth"])))
 
 
 def pescador(p):
@@ -63,7 +65,7 @@ def pescador(p):
     checked = plaid(cloth, stripe, other, line)
     if p.her:
         # The bright wide skirts of the fishing towns, with an apron over them.
-        top = with_an_apron(shirt((244, 240, 230)), deep(cloth, 0.26), 0.62)
+        top = aproned(shirt((244, 240, 230)), deep(cloth, 0.26), 0.62)
         return wears(top, skirt(checked, longer=0.10, wider=0.95), flats((60, 44, 38)), worn=with_on(p, scarf=dict(cloth=pattern("dots", dict(cloth=OCHRE, dot=WHITE), repeat=0.03), small=True)))
     on = dict(sash=dict(cloth=NIGHT, high=0.085, at=0.17, end=0.22))
     return wears(shirt(checked), trousers((62, 62, 70)), boots((52, 58, 60)), worn=with_on(p, **on, **({} if curly(p) else dict(flatcap=dict(cloth=(52, 56, 68))))))
@@ -78,9 +80,8 @@ def inverno(p):
 
 def tasca(p):
     ink = one_of(p.who, "ink", TILE_BLUE, WINE_RED, OLIVE)
-    if p.her:
-        return wears(with_an_apron(tee(MILK, trim=ink, sleeves=ink), ink, 0.86), trousers(NIGHT), sneakers((44, 46, 56), sole=(44, 46, 56)))
-    return wears(with_an_apron(shirt(checks((238, 238, 234), lighter(ink, 0.55), ink, repeat=0.036)), ink, 0.86), trousers(NIGHT), dress_shoes((44, 36, 34)))
+    shoes = sneakers((44, 46, 56), sole=(44, 46, 56)) if p.her else dress_shoes((44, 36, 34))
+    return wears(aproned(shirt(checks((238, 238, 234), lighter(ink, 0.55), ink, repeat=0.036)), ink, 0.86), trousers(NIGHT), shoes)
 
 
 def tram(b, ink, body, glass):

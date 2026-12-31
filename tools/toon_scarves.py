@@ -32,10 +32,11 @@ from toon_hair_base import smooth_step, unit  # noqa: E402
 from toon_jewels import Surface, held_by  # noqa: E402
 from toon_worn import first_hit  # noqa: E402
 
-NAMES = {"scarf": "Acc_Cachecol", "sash": "Acc_Faixa"}
-TRIANGLES_MOST = {"scarf": 2600, "sash": 1500}
+NAMES = {"scarf": "Acc_Cachecol", "sash": "Acc_Faixa", "shawl": "Acc_Xale"}
+TRIANGLES_MOST = {"scarf": 2800, "sash": 2100, "shawl": 5400}
 SCARF = dict(long=0.55, thick=1.0, fringe=None, tucked=False, small=False)
 SASH = dict(high=0.085, at=0.30, end=0.26, side=1, buckle=None)
+SHAWL = dict(long=0.24, back=0.20, front=0.15, fringe=None)
 # How far off what it lies on the under side of a cloth is, and how wide the map is, in points.
 OFF, SIZE = 0.0022, 1024
 
@@ -330,6 +331,52 @@ def fringed(mesh, upper, under, long, name):
         mesh.add(np.array(points), *outwards(np.array(points), faces, uv))
 
 
+# ---- the shawl
+
+def shawl(neck, body, style):
+    """A big cloth laid over the shoulders, as those who sing fado wear it: round the nape, over the upper arms, in a point down the back, and its two ends down before the chest; long fringes all along its edge.
+    `long`: how far down it goes over the arms (metres, along the cloth), `back` and `front` how much farther behind and at its ends."""
+    mesh, (points, faces) = Mesh(), body
+    many, rows = 65, 15
+    turn = 2 * np.pi * np.arange(72) / 72
+    levels = np.linspace(0.014, -0.62, 80)
+    top = neck.base
+    far = mended(met_round(points, faces, top + np.array([(0, 0, one) for one in levels]), turn, 0.60))
+    # It lies on what stands out and falls straight from there; on a line drawn tight over what is hollow.
+    far = smoothed(spanned(np.maximum.accumulate(far, axis=0), turn, 0.5), 3)
+    far = np.maximum.accumulate(np.maximum(far, np.maximum.accumulate(mended(met_round(points, faces, top + np.array([(0, 0, one) for one in levels]), turn, 0.60)), axis=0)), axis=0) + 2.0 * OFF
+    share = np.linspace(0, 1, rows)
+    grid, fold = np.zeros((rows, many, 3)), np.zeros((rows, many))
+    for column, at in enumerate(np.linspace(0, 1, many)):
+        # From one end in front round the back to the other; the opening widens downwards.
+        aside = 1 - abs(2 * at - 1)
+        angles = np.interp(at, (0, 1), (0.16, 2 * np.pi - 0.16)) + (0.10 * share * (1 - aside) ** 3) * (1 if at < 0.5 else -1)
+        row = np.arange(len(levels))
+        mean = angles.mean() / (2 * np.pi) * 72
+        low = int(np.floor(mean)) % 72
+        line = far[:, low] * (1 - mean % 1) + far[:, (low + 1) % 72] * (mean % 1)
+        gone_ = np.concatenate([[0.0], np.cumsum(np.hypot(np.diff(line), np.diff(levels)))])
+        long = style["long"] + style["back"] * smooth_step(np.array(aside), 0.45, 1.0) ** 1.2 + style["front"] * (1 - smooth_step(np.array(aside), 0.0, 0.42)) ** 1.2
+        step = np.interp(share * long, gone_, row)
+        r, z = np.interp(step, row, line), np.interp(step, row, levels)
+        wave = np.cos(2 * np.pi * (11 * at + 0.35 * np.sin(5 * at))) * smooth_step(share, 0.15, 1.0)
+        r = r + 0.0075 * (1 + wave)  * smooth_step(share, 0.05, 0.6)
+        grid[:, column] = np.stack([top[0] + r * np.sin(angles), top[1] - r * np.cos(angles), top[2] + z], axis=1)
+        fold[:, column] = 0.55 + 0.45 * wave
+    way = unit(np.cross(np.gradient(grid, axis=1), np.gradient(grid, axis=0)))
+    way = way * np.where(((grid - top) * (1, 1, 0.3) * way).sum(axis=-1, keepdims=True) < 0, -1, 1)
+    edge = np.minimum(np.minimum(share * 8, (1 - share) * 8)[:, None], np.minimum(np.arange(many), many - 1 - np.arange(many))[None]) .clip(0, 1)
+    upper = grid + way * (0.0024 + 0.0022 * edge)[..., None]
+    mesh.sheet("cloth", upper, grid, gone(grid[:, many // 2]), gone(grid[rows // 2]))
+    for piece in range(8):
+        some = slice(piece * 8, piece * 8 + 9)
+        fringed(mesh, upper[-1, some], grid[-1, some], 0.050, f"low {piece}")
+    made = mesh.made()
+    made.shades, made.kind = {"cloth": fold}, "shawl"
+    made.found = f"{100 * np.ptp(grid[..., 0]):.0f} cm wide, {100 * np.ptp(grid[..., 2]):.0f} cm high"
+    return made
+
+
 # ---- the sash
 
 def sash(waist, body, style):
@@ -471,7 +518,7 @@ def apply(scene):
 
     told = (getattr(scene, "who", None) or {}).get("worn") or {}
     joints, bones = scene.joints(), [bone.name for bone in scene.rig.data.bones]
-    for kind, usual in (("scarf", SCARF), ("sash", SASH)):
+    for kind, usual in (("scarf", SCARF), ("shawl", SHAWL), ("sash", SASH)):
         if kind not in told:
             continue
         start, style = time.time(), {**usual, **told[kind]}
@@ -481,6 +528,11 @@ def apply(scene):
             neck = foot_of_the_neck(*skin, joints["Neck"], joints["Head"])
             near = points[:, 2][faces].min(axis=1) > joints["Hips"][2] - 0.10
             made = scarf(neck, (points, faces[near]), joints["Neck"][2] - joints["Hips"][2], style)
+        elif kind == "shawl":
+            points, faces, held = dressed(scene, bones, ("ForeArm", "Hand", "Head"))
+            skin = scene.points(scene.body), scene.triangles(scene.body)[0]
+            near = points[:, 2][faces].min(axis=1) > joints["Hips"][2]
+            made = shawl(foot_of_the_neck(*skin, joints["Neck"], joints["Head"]), (points, faces[near]), style)
         else:
             points, faces, held = dressed(scene, bones, ("Arm", "Hand", "Head", "Neck"))
             near = points[:, 2][faces].min(axis=1) > joints["LeftLeg"][2]

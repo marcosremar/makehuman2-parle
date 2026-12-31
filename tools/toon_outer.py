@@ -331,7 +331,7 @@ def beside_the_arms(cloth, m, look, follow, gap=0.0040, air=0.0100, under=0.0170
     stood = standing(cloth.at, follow, look)
     trunk = np.unique(cloth.triangles(*[name for name in cloth.pieces if name.split(" ")[0] not in ("left", "right")]))
     skin = standing(look.skin.points, look.skin.weights, look)
-    arms = look.skin.weights[:, [number for number, bone in enumerate(look.bones) if any(word in bone for word in ("Arm", "Hand"))]].sum(axis=1)
+    arms = look.skin.weights[:, [number for number, bone in enumerate(look.bones) if any(word in bone for word in ("Arm", "Hand", "Elbow", "Wrist"))]].sum(axis=1)
     step, count = 0.008, 44
     low = stood[trunk, 2].min() - 0.02
     levels = int((stood[trunk, 2].max() - low) / step) + 2
@@ -603,3 +603,5 @@ def kind_of(word):
 
 KINDS = {word: kind_of(word) for word in (*SHORT, *LONG)}
 KINDS["overcoat"].goes = KINDS["trench"].goes = hangs_long
+for word in (*SHORT, "leather"):
+    KINDS[word].settles = beside_the_arms

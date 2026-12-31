@@ -11,9 +11,9 @@
       bairro     the lanes of the old town: a T-shirt with the flower of the pavement, denim
       vermute    who pours the vermouth: a striped shirt and a long apron
 """
-from toon_city import curly, flats, loafers, rope_soles, unlike, with_on
-from toon_people import WHITE, denim_shorts, dress, dress_shoes, heels, jeans, pattern, sandals, shirt, shorts, slides, sneakers, stripes, suit, tee, trousers, wears
-from toon_wardrobe import MILK, apart_from, deep, lighter, one_of, skirt, with_an_apron
+from toon_city import aproned, curly, flats, loafers, rope_soles, unlike, with_on
+from toon_people import WHITE, denim_shorts, dots, dress, dress_shoes, heels, jeans, pattern, sandals, shirt, shorts, slides, sneakers, stripes, suit, tee, trousers, wears
+from toon_wardrobe import MILK, apart_from, deep, lighter, one_of, skirt
 
 TERRACOTTA, SEA, OCHRE, SAGE, SUNSET, LINEN, SANDY, NIGHT = (200, 96, 62), (32, 112, 152), (228, 170, 62), (122, 150, 120), (232, 124, 84), (240, 232, 214), (208, 186, 150), (34, 42, 66)
 ROPE = (214, 188, 140)
@@ -29,14 +29,17 @@ def tiles(p, ground=(246, 242, 232)):
 def passeio(p):
     if p.her:
         ink = one_of(p.who, "skirt", TERRACOTTA, SEA, SAGE, OCHRE)
-        return wears(tee(MILK, trim=MILK), skirt(ink, longer=0.45, wider=0.75), flats((150, 104, 66)))
+        # A sun hat, or a neckerchief for whom it would press the hair.
+        band = apart_from(ink, OCHRE, TERRACOTTA)
+        over = dict(scarf=dict(cloth=dots(band, MILK), small=True)) if curly(p) else dict(hat=dict(shape="straw", colour=(230, 200, 142), band=ink))
+        return wears(tee(stripes((MILK, 4), (lighter(ink, 0.15), 1), repeat=0.030, level=True), trim=MILK), skirt(ink, longer=0.45, wider=0.75), flats((150, 104, 66)), worn=with_on(p, **over))
     ink = one_of(p.who, "linen", (152, 190, 208), LINEN, SAGE, (236, 190, 160))
     return wears(shirt(ink), trousers(apart_from(ink, SANDY, (92, 110, 134))), rope_soles(one_of(p.who, "shoe", NIGHT, (150, 60, 50), (92, 110, 134))))
 
 
 def mosaico(p):
     if p.her:
-        return wears(dict(dress(tiles(p)), cut={**tiles(p)["cut"], "belted": True, "band": (0.034, 0.0066, 0.0), "longer": 0.15, "wider": 0.60}), None, sandals((150, 104, 66)))
+        return wears(dict(dress(tiles(p)), cut={**tiles(p)["cut"], "belted": True, "sleeved": True, "band": (0.034, 0.0066, 0.0), "longer": 0.15, "wider": 0.60}), None, sandals((150, 104, 66)))
     return wears(shirt(tiles(p)), unlike(tiles(p), one_of(p.who, "below", trousers(LINEN), shorts(LINEN), jeans("light")), trousers((150, 122, 90))), rope_soles((246, 242, 232)))
 
 
@@ -51,8 +54,10 @@ def praia(p):
 def noite(p):
     if p.her:
         ink = one_of(p.who, "noite", (190, 34, 44), (34, 34, 40), (190, 34, 44), (24, 84, 96), (214, 96, 60))
-        how = dict(satin=0.26, belted=True, band=(0.034, 0.0066, 0.0), longer=0.30, wider=0.70)
-        return wears(dict(dress(ink), cut=how), None, heels(deep(ink, 0.16)))
+        # As the dresses of those who dance.
+        cloth = dots(ink, MILK, repeat=0.044)
+        how = dict(cloth["cut"], belted=True, sleeved=True, band=(0.034, 0.0066, 0.0), longer=0.30, wider=0.70)
+        return wears(dict(dress({**cloth, "colours": {**cloth["colours"], "band": (34, 30, 34) if ink != (34, 34, 40) else (190, 34, 44)}}), cut=how), None, heels(deep(ink, 0.16)))
     ink = one_of(p.who, "jacket", (206, 190, 160), (74, 92, 120), (46, 52, 66), (150, 84, 62))
     jacket, below = suit(ink, one_of(p.who, "under", MILK, (40, 44, 56)))
     return wears(jacket, trousers(apart_from(ink, (52, 58, 76), LINEN)), dress_shoes((96, 58, 38)))
@@ -75,7 +80,7 @@ def bairro(p):
 def vermute(p):
     ink = one_of(p.who, "apron", (120, 34, 44), (38, 66, 58), (52, 58, 76))
     cloth = stripes((MILK, 3), (lighter(ink, 0.25), 1), repeat=0.030)
-    top = with_an_apron(shirt(cloth), ink, 0.90)
+    top = aproned(shirt(cloth), ink, 0.90)
     return wears(top, trousers((40, 42, 50)), loafers((40, 34, 34)) if p.her else dress_shoes((40, 34, 34)))
 
 

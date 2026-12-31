@@ -102,6 +102,8 @@ def cut_all(look):
             # (What is cut from the body itself goes up under the top by its own measures.)
             look.bottom = toon_legs.raised(look, over, over.hem + how["waist_in"])
         made["bottom"] = (*kind.cut(look, how, over, toon_shoes.in_a_leg(look, outfit.get("shoes"))), how)
+    if {"top", "bottom"} <= set(made) and "under hem" in made["top"][0].pieces:
+        toon_jackets.blouse_in(made["top"][0], made["bottom"][0])
     for _, cut, _ in made.values():
         cut.whole = getattr(look, "whole", False)
     if hangs(look, made):
@@ -337,6 +339,9 @@ def goings(look, cuts):
                 at, own = cuts["bottom"][0].at, ways["bottom"]
                 above = eased((at[:, 2] - fork_of(look)) / 0.05)[:, None]
                 ways["bottom"] = strongest((1 - above) * own + above * on_both_legs(at, own, look.bones, hip))
+    if hasattr(kind, "settles"):
+        # A jacket gives way to the arms that hang beside it.
+        kind.settles(*cuts["top"][:2], look, ways["top"])
     return ways
 
 
@@ -432,6 +437,20 @@ def beside_the_band(look, top, step, reach=0.060, under=0.0015, rounds_=6):
     return step, (*first, left)
 
 
+def inside_the_sleeves(look, top, some, room=0.027):
+    """Which of these points of the skin are not beyond the hem of a sleeve, on the arm that comes out of it: that is as bare as it is, however near to it the cloth of the trunk hangs."""
+    skin, bones = look.skin, list(look.bones)
+    arm = np.asarray(skin.weights)[some][:, [number for number, bone in enumerate(bones) if any(word in bone for word in ("Arm", "Hand", "Elbow", "Wrist"))]].sum(axis=1)
+    out = np.ones(len(some), bool)
+    for name, side, ring in (("left", "Left", top.cut.left), ("right", "Right", top.cut.right)):
+        joint, elbow = look.joints[side + "Arm"], look.joints[side + "ForeArm"]
+        way = unit((elbow - joint)[None])[0]
+        hem = ((top.cloth.at[top.cloth.pieces[name].grid[0]] - joint) @ way).min()
+        mine = (skin.points[some, 0] > 0) == (joint[0] > 0)
+        out &= ~(mine & (arm > 0.35) & ((skin.points[some] - joint) @ way > hem - room))
+    return out
+
+
 def flakes_in(look, top, step, wide=0.10, under=0.0030, times=4):
     """The steps with the last points round the armholes that nothing drew in, a flake of skin on the cloth beside a full chest: each goes to the middle of those beside it, which are under the cloth."""
     if getattr(top.cut, "left", None) is None or "left" not in top.cloth.pieces:
@@ -441,6 +460,7 @@ def flakes_in(look, top, step, wide=0.10, under=0.0030, times=4):
     edges = cloth.at[np.concatenate([top.cut.neck, top.cut.front[0], top.cut.back[0], *(cloth.pieces[name].grid[0] for name in ("left", "right"))])]
     some = np.flatnonzero(away(skin.points, cloth.at[np.concatenate([top.cut.left, top.cut.right])]) < wide)
     some = some[away(skin.points[some], edges) > 0.027]
+    some = some[inside_the_sleeves(look, top, some)]
     if not len(some):
         return step
     faces = cloth.triangles("front", "back", "left", "right")
@@ -476,6 +496,7 @@ def folded_in(look, top, step, ways, wide=0.10, under=0.0060, by=0.0060, times=1
     rings = [cloth.at[ring] for ring in (top.cut.left, top.cut.right)]
     close = away(skin.points, np.concatenate(rings)) < wide
     close[close] = away(skin.points[close], edges) > 0.027
+    close[close] = inside_the_sleeves(look, top, np.flatnonzero(close))
     some = skin.triangles[close[skin.triangles].all(axis=1)]
     if not len(some):
         return step

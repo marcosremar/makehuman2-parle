@@ -24,6 +24,12 @@ def with_on(p, **things):
     return {word: how for word, how in worn.items() if how is not None}
 
 
+def aproned(garment, colour, long=0.80):
+    """The apron of a café, tied round the hips over the shirt: it goes nearly round, so that no tail of the shirt hangs out beside it, and has a pocket sewn on."""
+    told = dict(long=long, half=116.0, folds=0.0062, many=6, round=0.10, pocket=(0.085, 0.115, 0.055))
+    return {**garment, "colours": {**garment["colours"], "apron": colour}, "cut": {**garment.get("cut", {}), "apron": told}}
+
+
 def curly(p):
     """Whether a hat would have to press a head full of hair flat."""
     return PEOPLE["rio-" + p.who]["hair"]["style"] in FULL
