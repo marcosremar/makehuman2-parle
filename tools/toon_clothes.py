@@ -76,6 +76,19 @@ def shine_of(word, garment):
 
 # ---- the clothes of a person
 
+def into_a_boot(look, garment, how):
+    """The measures of long trousers whose ends are in rubber boots, or those they had: from the knee down close to the leg, and ending in the middle of the shaft. (Hung over it they left of a boot nothing but
+    its foot, and that was a lump.)"""
+    if not garment or garment["kind"] != "boots" or not how.get("loose") or how.get("creased"):
+        return how
+    foot, knee = look.joints["LeftFoot"], look.joints["LeftLeg"]
+    table = toon_legs.WIDE if how["loose"] == "wide" else how["loose"]
+    close = lambda level, wide: wide + (min(wide, 5.0) - wide) * float(eased((level - 1.05) / 0.35))
+    floor = look.skin.points[:, 2].min()
+    return {**how, "loose": tuple((level, close(level, wide), nearer * (1 - float(eased((level - 1.05) / 0.35)))) for level, wide, nearer in table), "longer": 0.0, "cuff": None,
+            "over": foot[2] - floor + 0.30 * (knee[2] - foot[2]), "falls": 0.0, "hangs": 0.0, "room": 0.003}
+
+
 def cut_all(look):
     """What a person wears on the trunk and on the legs, cut: {"top", "bottom": (`Cloth`, its cut, the measures)}, each only if they wear one. The top comes
     first: what is on the legs goes up under it and keeps inside of it. And a long leg goes round the shoe it ends on."""
@@ -105,7 +118,13 @@ def cut_all(look):
         if over and not {"over", "over_knee", "belted"} & set(how):
             # (What is cut from the body itself goes up under the top by its own measures.)
             look.bottom = toon_legs.raised(look, over, over.hem + how["waist_in"])
-        made["bottom"] = (*kind.cut(look, how, over, toon_shoes.in_a_leg(look, outfit.get("shoes"))), how)
+        booted = into_a_boot(look, outfit.get("shoes"), how)
+        made["bottom"] = (*kind.cut(look, booted, over, None if booted is not how else toon_shoes.in_a_leg(look, outfit.get("shoes"))), booted)
+        if booted is not how:
+            # What the shaft of the boot has to go round.
+            leg = made["bottom"][0]
+            faces = leg.triangles()
+            look.in_boot = SimpleNamespace(points=leg.at.copy(), triangles=faces[(leg.at[faces][..., 0] > 0).all(axis=1)])
     if {"top", "bottom"} <= set(made) and "under hem" in made["top"][0].pieces:
         toon_jackets.blouse_in(made["top"][0], made["bottom"][0])
     for _, cut, _ in made.values():
