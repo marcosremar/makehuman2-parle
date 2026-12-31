@@ -6,6 +6,7 @@ A finished person keeps all of their skin under what they wear, drawn in a littl
 the cloth over it a little otherwise: with an arm raised a piece of the breast came out through the T-shirt beside the armpit (drawing it in deeper does not help:
 in an armpit there is nowhere to go). What lies under cloth and farther than KEEP from any place where skin shows is therefore left out of the file for the game: its triangles, its
 points and what the expressions do to them. Nearer than that, up a short sleeve, only what does come out in one of the clips of the file (`comes_out`). The finished file stays as it is.
+Then what the light of the game does not do is written into the file (`toon_lit.py`): shade, relief and colours that hold.
 
 License information: data/licenses/makehuman_license.txt
 """
@@ -225,13 +226,18 @@ def main(words):
     if len(words) != 2:
         raise SystemExit("wanted: <finished.glb> <for the game.glb>")
     sys.path.append(str(Path(__file__).resolve().parent.parent))
+    import toon_lit
     from core.toon.figure import Figure
 
     doc, binary = toon_glb.read(words[0])
     binary, had, went = for_the_game(doc, binary, Figure.read(words[0], images=False))
+    binary, lit = toon_lit.for_its_light(doc, binary)
+    # (Pictures painted anew leave the old ones behind.)
+    binary = toon_glb.slimmer(doc, binary)
     toon_glb.write(words[1], doc, binary)
     size = [Path(path).stat().st_size / 1e6 for path in words]
     print(f"{Path(words[1]).name}: {went} of {had} triangles of the skin lie where nobody sees them; {size[0]:.1f} -> {size[1]:.1f} MB")
+    print("\n".join(f"  {name}: {what}" for name, what in lit.items()))
 
 
 if __name__ == "__main__":
