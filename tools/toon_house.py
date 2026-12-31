@@ -106,16 +106,21 @@ def met(b, make, goals, end, most=.45, right=.0008, quick=False, fade=12):
                 a = to[1][i]; b_ = np.einsum("tij,tkj,tk->ti", F, to[0][i], a); x = np.cross(b_, a); far = np.linalg.norm(x, axis=1, keepdims=True); v = x / np.maximum(far, 1e-9) * np.arctan2(far, (b_ * a).sum(1, keepdims=True))
             out.append(v)
         return out
-    for turn in range(11):
+    best = None
+    for turn in range(18):
         m, r_ = miss(c), turned(c); worst = max(float(np.linalg.norm(x, axis=1).max()) for x in m)
-        if worst < right and (turn > 5 or max(float(np.linalg.norm(x, axis=1).max()) for x in r_) < .004) or turn == 10:
+        if turn > 5 and (best is None or worst < best[0]):  # the elbow goes in steps: a hand near the end of its wrist comes and goes, the nearest counts
+            best = (worst, c, low)
+        if worst < right and (turn > 5 or max(float(np.linalg.norm(x, axis=1).max()) for x in r_) < .004) or turn == 17 or (turn > 9 and best[0] < .0015):
             break
         if low < most and short(c) > .0004:
             low += .02
         for s in {r[1] for r in rows}:
             i, v, w = (np.concatenate([x for x, r in zip(xs, rows) if r[1] == s]) for xs in ([r[2] for r in rows], m, r_)); o = np.argsort(i, kind="stable"); i, v, w = i[o], v[o], w[o]; t = np.arange(n); much = soft(1 - np.abs(t[:, None] - i[None]).min(1) / fade)[:, None]; over = lambda v: np.stack([np.interp(t, i, x) for x in v.T], 1) * much
-            fix[s] = (fix[s][0] + .9 * over(v), held(Rotation.from_rotvec((.8 if turn < 6 else 0) * over(w)).as_matrix() @ fix[s][1]))
+            fix[s] = (fix[s][0] + (.9 if turn < 8 else .45) * over(v), held(Rotation.from_rotvec((.8 if turn < 6 else 0) * over(w)).as_matrix() @ fix[s][1]))
         c = make(low, fix)
+    if best:
+        _, c, low = best
     c["missed"] = {r[0]: round(1000 * float(np.linalg.norm(x, axis=1).max()), 2) for r, x in zip(rows, miss(c))}; c["low"] = round(low, 2); w = [float(np.degrees(np.linalg.norm(x, axis=1).max())) for x in turned(c)]; c["leans"] = [round(max(w), 2)]; c["aslant"] = [round(x, 1) for x in w]; c["apart"] = max(0.0, pressed(b, c, {r[1] for r in rows}) - 6); return c
 
 
@@ -259,19 +264,22 @@ def poked(b, c, far, name, side="Right"):
 
 def open_fridge(b):
     """Takes the handle, pulls the door open round its hinge with the weight going back, holds it and looks in from its open side, high and low, and closes it with the same hand."""
-    S = b.at("RightArm"); high = min(1.16, b.high - .13); w = WIDE - .045; x0 = -abs(b.side(.9, 1.2)) + .025; z0 = S[2] + .80 * b.reach + .10 + OFF; hinge = np.array([x0 - w, 0, z0]); T = {"go": .40, "touch": 1.25, "pull": 1.40, "open": 2.35, "close": 4.05, "shut": 5.00, "off": 5.26, "back": 6.15, "end": 6.6}; end = T["end"]; t = times(end); hang, H = hanging(b); most = .80; inside = hinge + [.30, 1.02, .30]
+    S = b.at("RightArm"); high = min(1.16, b.high - .13); w = WIDE - .045; x0 = -abs(b.side(.9, 1.2)) + .025; z0 = S[2] + .80 * b.reach + .10 + OFF + .6 * b.belly(); hinge = np.array([x0 - w, 0, z0]); T = {"go": .40, "touch": 1.25, "pull": 1.40, "open": 2.35, "close": 4.05, "shut": 5.00, "off": 5.26, "back": 6.15, "end": 6.6}; end = T["end"]; t = times(end); hang, H = hanging(b); most = .72; inside = hinge + [.30, 1.02, .30]
     go = track([(0, 0), (T["pull"], 0), (T["pull"] + .22, .07), (T["open"], most), (T["close"] - .5, most + .02), (T["close"], most), (T["shut"] - .22, .10), (T["shut"], 0), (end, 0)], t, .05)[:, 0]; go = np.where((t < T["pull"] - .1) | (t > T["shut"] + .05), 0, np.maximum(go, 0)); R = about(UP, go); at = hinge + R @ np.array([w, high, -OFF])
 
     def one(yaw, with_, slant, how, quick=False):
-        elbow, arc = how; g = bar_grip(b, HANDLE, slant); F = about(UP, yaw + with_ * go) @ g.turn.T; goals = [("hand on the handle", "Right", T["touch"], T["off"], g.at, at)] + [(f"hand {w} the handle", "Right", x, x + .1, g.at, at, F) for w, x in (("round", T["touch"]), ("off", T["off"] - .1))]; ready, come = opened(b, "Right", g, None)
+        elbow, arc = how; elbow = SPREAD[shop.ELBOWS.index(elbow)]; g = bar_grip(b, HANDLE, slant); F = about(UP, yaw + with_ * go) @ g.turn.T; goals = [("hand round the handle", "Right", T["touch"], T["touch"] + .1, g.at, at, F), ("hand on the handle", "Right", T["touch"] + .15, T["off"] - .15, g.at, at, F, UP), ("hand off the handle", "Right", T["off"] - .1, T["off"], g.at, at, F)]; ready, come = opened(b, "Right", g, None)
 
         def make(low, fix):
             a, z = at[int(T["touch"] * FPS)] - F[int(T["touch"] * FPS)] @ g.at, at[-1] - F[-1] @ g.at;
             pieces = way([Straight(T["go"], T["touch"], hang, a, H, F[0], [-arc[0], arc[1], arc[2]], F[0] @ come * .08, come=F[0] @ come * .075, when=(.05, .62)), Ride(T["touch"], T["off"], at, F, g.at), Straight(T["off"], T["back"], z, hang, F[-1], H, -F[-1] @ come * .08, [arc[0], -arc[1], -arc[2]], leave=-F[-1] @ come * .075, curve=BACK, when=(.38, 1))], end)
             return tidy(weighed([(0, 0), (.6, 0), (1.3, -.45), (2.3, .75), (3.2, .45), (3.9, .7), (4.8, -.45), (5.3, -.3), (6.1, 0), (end, 0)], lambda: done(b, end, {"Right": (pieces, [(0, "loose"), (T["go"] + .15, "loose"), (T["touch"] - .25, ready), (T["touch"] - .01, ready), (T["touch"] + .13, g.shape), (T["off"] - .18, g.shape), (T["off"], ready), (T["off"] + .26, ready), (T["back"] - .2, "loose"), (end, "loose")])},
                              [(0, (0, 0, 0)), (.12, (0, 0, 0)), (.45, glance(b, at[0])), (1.5, glance(b, at[0])), (2.15, glance(b, inside + [0, .25, 0])), (2.75, glance(b, inside + [-.05, .25, 0])), (3.25, glance(b, inside + [.05, -.20, 0])), (3.75, glance(b, inside + [0, -.15, 0])), (4.2, glance(b, at[int(4.3 * FPS)])), (5.0, glance(b, at[-1])), (5.6, (0, .02, 0)), (end, (0, 0, 0))], low, fix, elbow=elbow, twist=.25, hips=.0), aside=.040, tilt=.05), b)
-        c = met(b, make, goals, end, quick=quick); stands, door, bar = fridge(); c["props"] = {"shelf": {"pieces": stands, "track": things.rows([hinge], np.eye(3))}, "door": {"pieces": door, "track": things.rows(np.tile(hinge, (len(t), 1)), R)}, "handle": {"pieces": bar, "track": things.rows(at, R)}}; c["marks"] = T; c["met"] = at_met(c, goals); return c
-    c = chosen([(y, k, s) for y in (-.4, -.1, .2) for k in (.25, .5) for s in (-.1, .3)], one, ("Right",), T["go"], T["back"], 2); c["met"]["hand in the handle"] = poked(b, c, grip.cone(HANDLE, HANDLE, .34), "handle"); c["met"]["door off the body"] = [T["open"], max(0, 8 - off_body(b, c, "door"))]; return c
+        c = met(b, make, goals, end, quick=quick); stands, door, bar = fridge(); c["props"] = {"shelf": {"pieces": stands, "track": things.rows([hinge], np.eye(3))}, "door": {"pieces": door, "track": things.rows(np.tile(hinge, (len(t), 1)), R)}, "handle": {"pieces": bar, "track": things.rows(at, R)}}; c["marks"] = T; c["met"] = at_met(c, goals)
+        if not quick:
+            c["met"]["hand in the handle"] = poked(b, c, grip.cone(HANDLE, HANDLE, .34), "handle"); c["met"]["door off the body"] = [T["open"], max(0, 8 - off_body(b, c, "door"))]; c["apart"] += 2 * max(0, c["met"]["hand in the handle"][1] - 1.5) + c["met"]["door off the body"][1]
+        return c
+    return chosen([(y, k, s) for y in (-.5, -.35, -.2) for k in (.1, .25) for s in (.08, .22)], one, ("Right",), T["go"], T["back"], 2)
 
 
 # ---- a drawer
@@ -298,8 +306,11 @@ def open_drawer(b):
             s = lambda k: k * (bend + low)
             return tidy(weighed([(0, 0), (.6, 0), (1.3, -.5), (2.3, .3), (3.4, .5), (4.4, -.4), (5.2, 0), (end, 0)], lambda: done(b, end, {"Right": (pieces, [(0, "loose"), (T["go"] + .15, "loose"), (T["touch"] - .25, ready), (T["touch"] - .01, ready), (T["touch"] + .13, g.shape), (T["off"] - .18, g.shape), (T["off"], ready), (T["off"] + .26, ready), (T["back"] - .2, "loose"), (end, "loose")])},
                              [(0, (0, 0, 0)), (.12, (0, 0, 0)), (.45, glance(b, at[0], .15)), (1.6, glance(b, at[0], .15)), (2.1, glance(b, inside, .1)), (2.6, glance(b, inside + [.14, 0, 0], .1)), (3.2, glance(b, inside + [-.10, 0, 0], .1)), (3.7, glance(b, at[0], .15)), (4.4, glance(b, at[0], .2)), (5.1, (0, .05, 0)), (end, (0, 0, 0))], .4 * low, fix, elbow=elbow, twist=.12, hips=.0), aside=.025, tilt=.03, stoop=[(0, 0), (.35, 0), (T["touch"], s(1)), (T["pull"] + .1, s(1)), (T["open"], s(.62)), (T["close"], s(.62)), (T["shut"], s(1)), (T["off"] + .05, s(1)), (T["back"], 0), (end, 0)]), b)
-        c = met(b, make, goals, end, most=.7, quick=quick); cab, box_ = drawers(); c["props"] = {"table": {"pieces": cab, "track": things.rows([[x0, LOW, z0]], np.eye(3))}, "machine": {"pieces": box_[:-3], "track": things.rows(at, np.tile(np.eye(3), (len(t), 1, 1)))}, "handle": {"pieces": box_[-3:], "track": things.rows(at, np.tile(np.eye(3), (len(t), 1, 1)))}}; c["marks"] = T; c["met"] = at_met(c, goals); return c
-    c = chosen([(d, y, s) for d in (.0, .35, .7) for y in (-.3, 0.0) for s in (.18, .32)], one, ("Right",), T["go"], T["back"], 2); c["met"]["hand in the handle"] = poked(b, c, lambda p: grip.cone(.007, .007, .17)(p[..., [1, 0, 2]]), "handle"); return c
+        c = met(b, make, goals, end, most=.7, quick=quick); cab, box_ = drawers(); c["props"] = {"table": {"pieces": cab, "track": things.rows([[x0, LOW, z0]], np.eye(3))}, "machine": {"pieces": box_[:-3], "track": things.rows(at, np.tile(np.eye(3), (len(t), 1, 1)))}, "handle": {"pieces": box_[-3:], "track": things.rows(at, np.tile(np.eye(3), (len(t), 1, 1)))}}; c["marks"] = T; c["met"] = at_met(c, goals)
+        if not quick:
+            c["met"]["hand in the handle"] = poked(b, c, lambda p: grip.cone(.007, .007, .17)(p[..., [1, 0, 2]]), "handle"); c["apart"] += 2 * max(0, c["met"]["hand in the handle"][1] - 1.5)
+        return c
+    return chosen([(d, y, s) for d in (.0, .35, .7) for y in (-.3, 0.0) for s in (.18, .32)], one, ("Right",), T["go"], T["back"], 2)
 
 
 # ---- at the counter
@@ -498,7 +509,7 @@ def water_plant(b):
             return tidy(weighed([(0, 0), (.5, 0), (1.5, -.55), (2.8, -.35), (3.7, -.5), (5.0, .1), (end, 0)], lambda: done(b, end, {"Right": ([Ride(0, end, at, F, g.at)], [(0, g.shape), (end, g.shape)])},
                              [(0, (0, .12, 0)), (.15, (0, .10, 0)), (.6, glance(b, earth, .35)), (2.2, glance(b, earth, .3)), (3.0, glance(b, earth + [.03, .1, 0], .3, )), (T["dry"], glance(b, earth, .3)), (T["off"] + .5, (.03, .02, .06)), (T["back"] + .1, (.02, .04, .05)), (end, (0, .12, 0))], low, fix, elbow=elbow, twist=.12, hips=.0), aside=.025, tilt=.03), b)
         c = met(b, make, goals, end, quick=quick); c["leans"] = [max(0, c.get("leans", [0])[0] - 12)]; p, W = with_hand(b, c, "Right", g); mouth = p + W @ ROSE; c["props"] = {"can_": {"pieces": watering_can(), "track": things.rows(p, W), "held": [[0, end, "right"]]}, "plant": {"pieces": plant(), "track": things.rows([earth], np.eye(3))}, "table": {"pieces": [things.box((.30, .03, .30), (0, -.145, 0), "#a9835a")] + [things.box((.03, earth[1] - .16, .03), (x * .12, -.16 - (earth[1] - .16) / 2, z * .12), "#8d6b48") for x in (-1, 1) for z in (-1, 1)], "track": things.rows([earth], np.eye(3))}, **drops(mouth, W[:, :, 2], earth, t, T)}; c["far"] = can_far; c["grips"] = [("Right", "can_", g, 0, end)]; c["marks"] = T; c["met"] = at_met(c, goals); return c
-    return chosen([(s, r, a) for s in (.5, .65) for r in (-.55, -.25) for a in (.1, .3, .5)], one, ("Right",), T["go"], T["back"], 2)
+    return chosen([(s, r, a) for s in (.4, .55) for r in (-.35, -.1) for a in (.4, .55, .7)], one, ("Right",), T["go"], T["back"], 2)
 
 
 def drops(mouth, out, earth, t, T, many=8):
@@ -526,17 +537,17 @@ def broom(long, stands):
 
 def sweep(b):
     """The broom in both hands: strokes across before the feet, the broom lifted a little on its way back, the trunk and the weight going with it; it can go round for ever between `loop` and `round`."""
-    T = {"loop": .95, "round": .95 + ROUND, "still": .95 + ROUND + 1.1, "end": 2 * ROUND}; end = T["end"]; t = times(end); turn_ = ROUND / 3; k = b.reach / .46; front = max(b.front(y) for y in np.arange(.95, 1.2, .05)); fast = track([(0, 0), (.25, 0), (T["loop"] - .1, 1), (T["round"] + .1, 1), (T["still"], 0), (end, 0)], t, .04)[:, 0]; u = np.concatenate([[0], np.cumsum((fast[1:] + fast[:-1]) / 2)]) / FPS / turn_ * 2 * np.pi; w = track([(0, 0), (.25, 0), (T["loop"], 1), (T["round"] + .1, 1), (T["still"], 0), (end, 0)], t, .06)[:, 0]
-    tall = b.high - .06; near = front + .090; swing = -np.cos(u + .5 * np.sin(u) * 0) * w; raised = np.clip(-np.sin(u), 0, 1) ** 1.5 * w; foot = np.stack([-.10 + .20 * swing, .045 * raised, near + .40 + .04 * np.sin(u) * w], 1); upper = np.stack([.015 - .035 * swing, tall + .010 * np.sin(u) * w, near + .010 * np.cos(u) * w], 1); y = unit(upper - foot); hand = {"Left": np.linalg.norm(upper - foot, axis=1).mean(), "Right": np.linalg.norm(upper - foot, axis=1).mean() - .185}; at = {s: foot + y * d for s, d in hand.items()}; x = np.array([0, 0, 1.0]) - y * y[:, 2:]; x = unit(x + .35 * np.cross(y, [0, 0, 1.0])); R = np.stack([x, y, np.cross(x, y)], 2)
+    T = {"loop": .95, "round": .95 + ROUND, "still": .95 + ROUND + 1.1, "end": 2 * ROUND}; end = T["end"]; t = times(end); turn_ = ROUND / 3; k = b.reach / .46; front = max(b.front(y) for y in np.arange(1.0, 1.2, .05)); fast = track([(0, 0), (.25, 0), (T["loop"] - .1, 1), (T["round"] + .1, 1), (T["still"], 0), (end, 0)], t, .04)[:, 0]; u = np.concatenate([[0], np.cumsum((fast[1:] + fast[:-1]) / 2)]) / FPS / turn_ * 2 * np.pi; w = track([(0, 0), (.25, 0), (T["loop"], 1), (T["round"] + .1, 1), (T["still"], 0), (end, 0)], t, .06)[:, 0]
+    tall = b.high - .05; near = front + .075 + .07 * k; swing = -np.cos(u + .5 * np.sin(u) * 0) * w; raised = np.clip(-np.sin(u), 0, 1) ** 1.5 * w; foot = np.stack([-.28 + .20 * swing, .045 * raised, near + .40 * k + .04 * np.sin(u) * w], 1); upper = np.stack([-.055 - .035 * swing, tall + .010 * np.sin(u) * w, near + .010 * np.cos(u) * w], 1); y = unit(upper - foot); hand = {"Left": np.linalg.norm(upper - foot, axis=1).mean(), "Right": np.linalg.norm(upper - foot, axis=1).mean() - .10 - .097 * k}; at = {s: foot + y * d for s, d in hand.items()}; x = np.array([0, 0, 1.0]) - y * y[:, 2:]; x = unit(x + .35 * np.cross(y, [0, 0, 1.0])); R = np.stack([x, y, np.cross(x, y)], 2)
 
-    def one(roll, slant, other, how, quick=False):
-        elbow, arc = how; g = {"Right": bar_grip(b, STAFF, slant), "Left": bar_grip(b, STAFF, other, side="Left")}; z = unit(np.array([0, 0, 1.0]) - y * y[:, 2:]); B = np.stack([np.cross(y, z), y, z], 2); F = {s: B @ about(UP, np.array([r]))[0] @ g[s].turn.T for s, r in (("Right", roll), ("Left", -.4))}; goals = [(f"{s.lower()} hand on the broom", s, 0, end, g[s].at, at[s], F[s], y) for s in SIDES]; sway = swing
+    def one(roll, slant, turn, other, how, quick=False):
+        elbow, arc = how; elbow = SPREAD[shop.ELBOWS.index(elbow)]; g = {"Right": bar_grip(b, STAFF, slant), "Left": bar_grip(b, STAFF, other, side="Left")}; z = unit(np.array([0, 0, 1.0]) - y * y[:, 2:]); B = np.stack([np.cross(y, z), y, z], 2); F = {s: B @ about(UP, np.array([r]))[0] @ g[s].turn.T for s, r in (("Right", roll), ("Left", turn))}; goals = [(f"{s.lower()} hand on the broom", s, 0, end, g[s].at, at[s], F[s], y) for s in SIDES]; sway = swing
 
         def make(low, fix):
-            s = .10 + .5 * low; q = range(0, len(t), 6)
+            s = .03 + .5 * low; q = range(0, len(t), 6)
             return tidy(steady([(float(t[i]), .75 * sway[i]) for i in q], lambda: done(b, end, {s_: ([Ride(0, end, at[s_], F[s_], g[s_].at)], [(0, g[s_].shape), (end, g[s_].shape)]) for s_ in SIDES}, [(float(t[i]), glance(b, foot[i] * [.7, 0, 1], .35)) for i in q], .5 * low, fix, elbow=elbow, twist=.0, hips=.0, after=.05), aside=.035, tilt=.04, stoop=[(0, s), (end, s)]), b, tuple(SIDES))
-        c = met(b, make, goals, end, most=.24, quick=quick); m = Rotation.from_matrix(R).mean().as_matrix(); e = unit(m[:, 0] * [1, 0, 1]); stands = m.T @ np.stack([e, UP, np.cross(e, UP)], 1); c["props"] = {"broom": {"pieces": broom(hand["Left"] + .06, stands), "track": things.rows(foot, R)}}; c["leans"] = [max(0, c.get("leans", [0])[0] - 10)]; c["marks"] = T; c["met"] = {**at_met(c, goals), **({} if quick else {f"{s.lower()} hand in the broom": poked(b, c, lambda p: grip.bar(STAFF)(p), "broom", s) for s in SIDES})}; return c if quick else looped(c, T["loop"], T["round"])
-    return chosen([(r, s, o) for r in (-.2, .3) for s in (-.9, -.65) for o in (0.0, .15, .3)], one, tuple(SIDES), 0, end, 2)
+        c = met(b, make, goals, end, most=.24, quick=quick); m = Rotation.from_matrix(R).mean().as_matrix(); e = unit(m[:, 0] * [1, 0, 1]); stands = m.T @ np.stack([e, UP, np.cross(e, UP)], 1); c["props"] = {"broom": {"pieces": broom(hand["Left"] + .06, stands), "track": things.rows(foot, R)}}; c["leans"] = [max(0, c.get("leans", [0])[0] - 5)]; c["marks"] = T; c["met"] = {**at_met(c, goals), **({} if quick else {f"{s.lower()} hand in the broom": poked(b, c, lambda p: grip.bar(STAFF)(p), "broom", s) for s in SIDES})}; return c if quick else looped(c, T["loop"], T["round"])
+    return chosen([(r, s, u, o) for r in (.7, 1.0, 1.3) for s in (-.75, -.6) for u in (-.95,) for o in (-.65, -.5)], one, tuple(SIDES), 0, end, 2)
 
 
 def far_of(name):

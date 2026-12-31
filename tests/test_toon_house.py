@@ -52,7 +52,7 @@ def test_three_knocks_and_away_from_the_door_between_them():
 
 def test_the_door_turns_round_its_hinge_with_the_hand_on_it():
     c = made("parleOpenFridge"); p, R = track(c, "door"); q, _ = track(c, "handle"); assert np.ptp(p, axis=0).max() < 1e-4 and np.ptp(np.linalg.norm(q - p, axis=1)) < 1e-3
-    turned = np.degrees(np.arctan2(R[:, 0, 2], R[:, 2, 2])); assert 40 < turned.max() < 60 and abs(turned[0]) + abs(turned[-1]) < .1 and np.diff(turned).max() < 4 and c["missed"]["hand on the handle"] < 2, (turned.max(), c["missed"])
+    turned = np.degrees(np.arctan2(R[:, 0, 2], R[:, 2, 2])); assert 38 < turned.max() < 60 and abs(turned[0]) + abs(turned[-1]) < .1 and np.diff(turned).max() < 4 and c["missed"]["hand on the handle"] < 2, (turned.max(), c["missed"])
 
 
 def test_the_drawer_comes_out_and_goes_in():
