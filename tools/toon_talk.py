@@ -313,15 +313,26 @@ def past(b, up=-.34):
     out = .30 + 1.6 * b.belly() * float(np.clip((.45 - up) / .55, 0, 1)); return [.46, -.86, .20], unit([out, up, .86]), [-.8, -.2, .3], (.12, 0)
 
 
+def flattened(b, side, shape):
+    """A hand with its fingers laid back till they stand out no farther than its palm: so far as fingers go back."""
+    sk = grip.skin(b, side); v = grip.flat(shape).copy(); palm = sk.posed(v)[sk.of("")][:, 1].max()
+    for j, f in enumerate(grip.FINGERS):
+        lo, hi = -.55, float(v[3 * j])
+        for _ in range(12):
+            x = (lo + hi) / 2; w = v.copy(); w[3 * j] = x; lo, hi = (x, hi) if sk.posed(w)[sk.of(f)][:, 1].max() < palm + .006 else (lo, x)
+        v[3 * j] = lo
+    return v
+
+
 class Claps:
     """Two hands that meet palm to palm before the chest: `gap`: t -> how far apart (metres) their skins are; from `a` to `z` they go so."""
 
     def __init__(self, b, middle, ways, gap, a, z, shape, poles, beats):
-        self.beats, self.more = beats, np.zeros(len(beats))
-        self.middle, self.ways, self.gap, self.a, self.z, self.shape, self.poles, self.c = np.asarray(middle, float), ways, gap, a, z, shape, poles, None; s, l = grip.skin(b, "Right"), grip.skin(b, "Left"); self.hold = {}
+        self.beats, self.more, self.trim = beats, np.zeros(len(beats)), np.zeros(len(beats))
+        self.middle, self.ways, self.gap, self.a, self.z, self.shape, self.poles, self.c = np.asarray(middle, float), ways, gap, a, z, {h: flattened(b, h, shape) for h in SIDES}, poles, None; s, l = grip.skin(b, "Right"), grip.skin(b, "Left"); self.hold = {}
         for side, k in SIDES.items():
             F = frame(*ways[side]); self.hold[side] = F, -F @ np.array([b.knuckle * .80, 0, 0])
-        (p, n), (q, _) = ((y[0] @ self.hold[h][0].T + self.hold[h][1], y[1] @ self.hold[h][0].T) for x, h in ((s, "Right"), (l, "Left")) for y in [x.posed(shape, True)]); self.axis = unit(ways["Right"][1]); far = skin_far(p, n); apart = lambda m: far(q + self.axis * m).min(); m = .12
+        (p, n), (q, _) = ((y[0] @ self.hold[h][0].T + self.hold[h][1], y[1] @ self.hold[h][0].T) for x, h in ((s, "Right"), (l, "Left")) for y in [x.posed(self.shape[h], True)]); self.axis = unit(ways["Right"][1]); far = skin_far(p, n); apart = lambda m: far(q + self.axis * m).min(); m = .12
         while m > 0 and apart(m) > .0003:  # brought together until the skins just touch
             m -= .004
         lo, hi = m, m + .004
@@ -330,17 +341,19 @@ class Claps:
         self.touch = hi
 
     def now(self, b, c, s, again=True):
-        """What the hands were still apart (or too near) at each beat is made good."""
+        """What the hands were still apart (or too near) at each beat is made good: told by where they are, and once they are there, for the last millimetres, by their very skins."""
         if c is not None and self.c is not None and s == "Right" and len(c["times"]) > 9:  # once the hands have been brought together
-            worn, pose = getattr(b, "worn", None), bones(b, c)
-            for j, x in enumerate(self.beats):
-                around = []
-                for i in range(int(round(x * FPS)) - 2, int(round(x * FPS)) + 3):
+            chest = c["world"][CHEST] @ b.world[b.of[CHEST]].T; way = chest @ self.axis; at = {h: hand_at(b, c, h) for h in SIDES}; off = {h: at[h][0] - chest @ self.hold[h][1] for h in SIDES}; apart = ((off["Left"] - off["Right"]) * way).sum(1); near = [range(int(round(x * FPS)) - 2, int(round(x * FPS)) + 3) for x in self.beats]
+            left = np.array([apart[list(r)].min() for r in near]) - self.touch + self.trim; self.more += left; self.left = (1000 * left).round(1).tolist()
+            if abs(left).max() < .006:
+                worn, pose = getattr(b, "worn", None), bones(b, c)
+                for j, r in enumerate(near):
+                    i = r[int(apart[list(r)].argmin())]
                     if worn:  # skin against skin, both ways
-                        pts = worn.all_posed(*pose, i, {}); d = np.concatenate([worn.shells[h]["other arm"].deep(pts, pts[worn.arm[h]].astype(float), signed=True)[0] for h in ("Right", "Left")]); around.append(-float(d[d != 0].max()) if d.any() else .02); continue
-                    (p, n), (q, _) = ((y[0] @ F.T + o, y[1] @ F.T) for h in ("Right", "Left") for o, F in [[v[i] for v in hand_at(b, c, h)]] for y in [grip.skin(b, h).posed(np.asarray(c["shape"][h][i]), True)]); around.append(float(skin_far(p, n)(q).min()))
-                self.more[j] += min(around) - .0003
-            self.left = [round(1000 * float(x), 1) for x in self.more]
+                        pts = worn.all_posed(*pose, i, {}); d = np.concatenate([worn.shells[h]["other arm"].deep(pts, pts[worn.arm[h]].astype(float), signed=True)[0] for h in ("Right", "Left")]); skins = -float(d[d != 0].max()) if d.any() else .02
+                    else:
+                        (p, n), (q, _) = ((y[0] @ at[h][1][i].T + at[h][0][i], y[1] @ at[h][1][i].T) for h in ("Right", "Left") for y in [grip.skin(b, h).posed(np.asarray(c["shape"][h][i]), True)]); skins = float(skin_far(p, n)(q).min())
+                    self.trim[j] += np.clip(skins - .0003, -.008, .008)
         self.c = c; return self
 
     def put(self, b, s, t, chest, O):
@@ -433,14 +446,15 @@ def think(b):
 
 def clap(b):
     """Applause: the hands come up before the chest, clap seven times, palm on palm, the last ones softer, and go down."""
-    flat_ = ((.06, .10, .06), (.06, .10, .06), (.07, .11, .07), (.09, .13, .08), (.72, .66, -.10), (.0, .02), .75); beat, first, many = .34, .86, 7; last = first + (many - 1) * beat; end = last + 1.55; who = asker(b); y = b.high - .10 * b.reach / .46; middle = np.array([0, y, max(b.front(y) + .07, b.at("RightArm")[2] + .82 * b.reach) + b.knuckle * .5])  # arms that reach out bring the hands together with straight wrists, clear of chest and belly
+    flat_ = ((.06, .10, .06), (.06, .10, .06), (.07, .11, .07), (.09, .13, .08), (.72, .66, -.10), (.0, .02), .75); beat, first, many = .34, .86, 7; last = first + (many - 1) * beat; end = last + 1.55; who = asker(b); y = b.high - .02 * b.reach / .46; middle = np.array([0, y, max(b.front(y) + .07, b.at("RightArm")[2] + .82 * b.reach) + b.knuckle * .8])  # the palms lie so to each other, and the elbows are so far out (farther where there is more of a trunk), that no wrist has to bend farther than it does; arms that reach out bring the hands together with straight wrists, clear of chest and belly
 
     def gap(t):
         u = (np.asarray(t, float) - first) / beat; r = np.abs(u - np.clip(np.round(u), 0, many - 1)) * 2; wide = np.interp(u, [-1, 0, many - 2.5, many - 1, many], [.15, .125, .115, .08, .12]); r = np.clip((r - .12) / .88, 0, 1); return wide * (1 - (1 - r) ** 2.2) ** .9
-    ways = {"Right": ([.66, .34, .67], [.55, -.83, -.12]), "Left": ([-.62, .10, .78], [-.55, .83, .12])}; meet = Claps(b, middle, ways, gap, first - .17, last + .10, flat_, [.28, -.95, .0], [first + beat * j for j in range(many)]); arms = {}
+    axis = unit([0.468, -0.881, -0.070]); ahead = unit([0, 0, 1] - axis[2] * axis); in_ = np.cross(ahead, axis); in_ = in_ * np.sign(in_[0]); turned = lambda q, k: np.cos(q) * ahead + k * np.sin(q) * in_
+    ways = {"Right": (turned(.14, 1), axis), "Left": (turned(.70, -1), -axis)}; meet = Claps(b, middle, ways, gap, first - .17, last + .10, flat_, [.93, -.30, -.20], [first + beat * j for j in range(many)]); arms = {}
     for s in ("Right", "Left"):
-        arms[s] = Arm([(0, HANGS), (.12, HANGS), (.42, *past(b, .22)), (first - .17, "lies", first - .17), (last + .10, "lies", last + .10), (last + .46, *past(b, -.20)), (last + 1.05, HANGS), (end, HANGS)], [(0, "loose"), (.30, SOFT), (first - .20, flat_), (last + .1, flat_), (last + .5, SOFT), (last + 1.0, "loose"), (end, "loose")], lies=meet, late=0.0)
-    return act(b, end, arms, [(0, (0, 0, 0)), (.25, ("at", who, 0)), (first, ("at", who, .05)), (first + 1.0, ("at", who, -.05)), (last, ("at", who, .03)), (last + .8, (0, .02, 0)), (end, (0, 0, 0))], weight=[(0, 0), (first, .35), (last - .4, -.3), (last + .8, 0), (end, 0)], bend=[(0, 0), (first, .03), (last, .02), (last + .8, 0), (end, 0)], rounds=5, seed=217)
+        arms[s] = Arm([(0, HANGS), (.12, HANGS), (.42, *past(b, .22)), (first - .17, "lies", first - .17), (last + .10, "lies", last + .10), (last + .46, *past(b, -.20)), (last + 1.05, HANGS), (end, HANGS)], [(0, "loose"), (.30, SOFT), (first - .20, meet.shape[s]), (last + .1, meet.shape[s]), (last + .5, SOFT), (last + 1.0, "loose"), (end, "loose")], lies=meet, late=0.0)
+    return act(b, end, arms, [(0, (0, 0, 0)), (.25, ("at", who, 0)), (first, ("at", who, .05)), (first + 1.0, ("at", who, -.05)), (last, ("at", who, .03)), (last + .8, (0, .02, 0)), (end, (0, 0, 0))], weight=[(0, 0), (first, .35), (last - .4, -.3), (last + .8, 0), (end, 0)], bend=[(0, 0), (first, .03), (last, .02), (last + .8, 0), (end, 0)], rounds=8, seed=217)
 
 
 def hold_belly(b):

@@ -76,6 +76,9 @@ def test_a_hand_laid_on_the_body_lies_on_it():
 
 def test_the_palms_meet_at_every_clap():
     c = made("parleClap"); d = np.linalg.norm(c["places"]["RightHand"] - c["places"]["LeftHand"], axis=1); low = [i for i in range(1, len(d) - 1) if d[i] <= d[i - 1] and d[i] < d[i + 1] and d[i] < d.min() + .03]; assert len(low) == 7 and np.ptp(d[low]) < .012, d[low]
+    (p, F), (q, G) = (T.hand_at(BODY, c, s) for s in SIDES); palm = lambda o, W: o + W[:, :, 0] * BODY.knuckle * .8
+    for i in low:  # the whole palms, not an edge or the tips of the fingers
+        facing, go = np.degrees(np.arccos(np.clip(-F[i, :, 1] @ G[i, :, 1], -1, 1))), (palm(p, F) - palm(q, G))[i]; aside = go - (go @ F[i, :, 1]) * F[i, :, 1]; assert facing < 20 and np.linalg.norm(aside) < .03 and abs(go @ F[i, :, 1]) < .08, (i, facing, aside, go @ F[i, :, 1])
     for i, j in zip(low[:-1], low[1:]):
         assert d[i:j].max() > d[i] + .015  # and part between
 
