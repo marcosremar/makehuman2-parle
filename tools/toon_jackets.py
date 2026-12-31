@@ -1024,7 +1024,7 @@ def welt_on(cloth, m, how, normals):
     sewn_on(cloth, "welt", "front", flat + at, high, normals)
 
 
-def buttoned(cloth, name, start, outside, wide, sides=12, rim=True):
+def buttoned(cloth, name, start, outside, wide, sides=18, rim=True):
     """A button of a jacket: a round plate with a rim that stands up round a hollow, or, as small as those of a sleeve, only domed."""
     button_at(cloth, name, start, outside, wide, 0.0004, sides=sides)
     if rim:
