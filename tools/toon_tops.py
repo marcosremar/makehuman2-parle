@@ -648,7 +648,10 @@ def to_the_figure(cloth, m, how, legs, look, own, theirs):
 def no_sharp_bend(cloth, m, most=(np.radians(7), np.radians(14)), times=12):
     """Where the cloth goes from the chest out over a belly it does so over a hand's breadth. In one row of the mesh, that where the armholes begin, it bent by five and twenty degrees, and in the light from the side that
     edge was a short dark dash on the chest. Only out, for under it is somebody: what lies in between its neighbours comes out itself, beside an edge the rows over and under it do (`most`: how much either may bend).
-    Evenly along the row, and never at the hem or near the neck."""
+    Evenly along the row, and never at the hem or near the neck: the bend from a bust up to the root of a low collar is no fold in the cloth. What is sewn on goes along: a button stayed where it was, under the cloth."""
+    was, throat = cloth.at.copy(), cloth.at[m.neck]
+    far = np.sqrt(((cloth.at[:, None] - throat[None]) ** 2).sum(axis=2)).min(axis=1)
+    may = eased((far - 0.030) / 0.060)
     for grid in (m.front, m.back):
         inner = grid[2:-5, 1:-1]
         # (Over the armpit the rows are narrower than below it.)
@@ -665,7 +668,14 @@ def no_sharp_bend(cloth, m, most=(np.radians(7), np.radians(14)), times=12):
             out[:-1] = np.maximum(out[:-1], 0.5 * edge[1:])
             out = np.pad(out, ((0, 0), (1, 1)), mode="edge")
             out = 0.25 * out[:, :-2] + 0.5 * out[:, 1:-1] + 0.25 * out[:, 2:]
-            cloth.at[inner[there]] += 0.6 * out[there][:, None] * normal[inner[there]]
+            cloth.at[inner[there]] += 0.6 * (may[inner] * out)[there][:, None] * normal[inner[there]]
+    panels = np.unique(np.concatenate([grid[grid >= 0] for grid in (m.front, m.back)]))
+    sewn = np.setdiff1d(of_the_trunk(cloth), panels)
+    if len(sewn):
+        off = np.sqrt(((was[sewn][:, None] - was[panels][None]) ** 2).sum(axis=2))
+        some = np.argpartition(off, 3, axis=1)[:, :4]
+        share = 1 / (np.take_along_axis(off, some, axis=1) + 1e-5) ** 2
+        cloth.at[sewn] += ((share / share.sum(axis=1, keepdims=True))[..., None] * (cloth.at - was)[panels[some]]).sum(axis=1)
 
 
 def waved(cloth, m, some, high=0.075):
@@ -935,6 +945,16 @@ def stood(look, how, _):
             how["band"] = float(np.clip(0.75 * (free - how["seen"]) - how["band_up"], 0.62 * how["band"], how["band"]))
         much = float(np.clip(how["seen"] + how["band_up"] + (how["band"] if "stand" not in how else 0.6 * how["stand"][0]) - free, 0, 0.045))
         look = SimpleNamespace(**{**vars(look), "collar": lowered(look.collar, much)})
+        neck = neck_rounds(look, look.collar)
+        if "stand" not in how:
+            # Over a bust the plane of so low a neckline lies nearly along the breast: there the seam goes up to where the neck begins, out of the bend between the two, and the upper edge stays.
+            ahead, step = np.radians(np.arange(-60, 61, 10.0)), 0.003
+            tries = how["band_up"] + np.arange(0, 0.36 * how["band"], 0.001)
+            goes_out = np.array([(neck.far(up, ahead) - neck.far(up + step, ahead)).max() / step for up in tries])
+            still = np.flatnonzero(goes_out < 4.0)
+            seam = float(tries[still[0]] if len(still) else tries[-1])
+            how["hood_up"], how["band_up"], how["band"] = how["band_up"], seam, max(how["band"] - (seam - how["band_up"]), 0.0135)
+        return neck, np.radians(96)
     return neck_rounds(look, look.collar, how["polo"][1] - 0.008 if how.get("polo") else -0.03), np.radians(96)
 
 
@@ -1726,6 +1746,22 @@ def over_a_throat(skin, collar, turn, how, steep=0.5):
     return lambda height: np.maximum((need - steep * np.abs(heights - height)[:, None]).max(axis=0), 0)
 
 
+def seam_at_the_cloth(cloth, m, how, rows=3):
+    """The seam of a low stand-up collar as high as the cloth that comes to it. So far down its plane lies nearly along the breast, and the cloth, off the skin by what is worn under it, passed over the seam and
+    went back down to it: a ledge with a torn edge before the collar. The seam goes up to the cloth (`m.rise`, for each place of `m.neck`), the upper edge of the collar stays where it is."""
+    ring = m.neck[:-1]
+    high = {}
+    for grid in (m.front, m.back):
+        for places in grid[-1 - rows:].T:
+            if (places >= 0).all():
+                high[int(places[-1])] = float(m.collar.height(cloth.at[places[:-1]]).max()) - how["band_up"]
+    rise = np.clip([high.get(int(place), 0.0) for place in ring], 0, 0.3 * how["band"])
+    rise = np.minimum(no_less(rise), 0.3 * how["band"])
+    rise = 0.5 * (rise + rise[cloth_mirror(cloth, ring)])
+    cloth.at[ring] = m.collar.at(how["band_up"] + rise, m.collar.angle(cloth.at[ring]), 0.0034)
+    m.rise = np.append(rise, rise[0])
+
+
 def band_on(cloth, m, how, ring=None, more=lambda height: 0.0):
     """The band of a T-shirt on the skin of the neck: it steps up off the panels, is a little round, and its upper edge ends inside the skin,
     so there is no gap to look into in any pose. `more` gives how much farther out than the rounds of the neck it is at a height, for each place of the ring."""
@@ -1733,14 +1769,16 @@ def band_on(cloth, m, how, ring=None, more=lambda height: 0.0):
     turn = np.unwrap(m.collar.angle(cloth.at[ring[:-1]]))
     turn = np.append(turn, turn[0] + 2 * np.pi * np.sign(turn[-1] - turn[0]))
     profile = how.get("band_profile", BAND)
+    rise = m.rise if ring is m.neck and hasattr(m, "rise") else 0.0
+    base = how["band_up"] + rise
     grid = np.full((len(profile) + 1, len(ring)), -1)
     grid[0] = ring
     grid[:, :-1] = cloth.piece("band", grid[:, :-1])
     grid[:, -1] = grid[:, 0]
     cloth.piece("band", grid)
     for row, (share, lift) in enumerate(profile, start=1):
-        height = how["band_up"] + share * how["band"]
-        there = m.collar.up(turn, how["band_up"], height)
+        height = base + share * (how["band"] - rise)
+        there = m.collar.up(turn, base, height)
         cloth.at[grid[row]] = m.collar.at(height, there) + np.asarray(lift + more(height))[..., None] * m.collar.normal(height, there)
         if share < 0.5:
             # Down here the skin gives way (see `tucked`); from there on it is seen beside the band, and holds it.
