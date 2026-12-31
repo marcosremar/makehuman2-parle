@@ -1097,7 +1097,8 @@ def off_the_arms(look, made):
     belted = below is not None and below.how.get("belted") and "band" in below.cloth.pieces
     belt = below.cloth.at[np.unique(below.cloth.pieces["band"].grid), 2].max() + 0.015 if belted else -np.inf
     # (`evened` is True: every cloth has a method of that name, and asked for that alone no top at all was evened out. A coat or a quilted jacket did that before it got its form at the sides, which was ironed out here.)
-    if "strap" not in part.cloth.pieces and getattr(part.cloth, "evened", False) is not True:
+    # (Nor of what an apron is tied over: its sides, drawn in under the band, went up and in again, and the trousers came through.)
+    if "strap" not in part.cloth.pieces and getattr(part.cloth, "evened", False) is not True and not hasattr(part.cloth, "apron"):
         evened_up(at, grids, belt, look.pit)
     # From the armpit down over a hand's breadth.
     much = np.zeros(len(follow))

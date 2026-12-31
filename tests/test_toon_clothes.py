@@ -61,6 +61,26 @@ def test_the_map_has_no_face_turned_over():
             assert np.isfinite(bump).all() and bump[..., 2].min() > 0.5
 
 
+def test_what_an_apron_is_tied_over_stays_as_it_was_drawn_in():
+    from types import SimpleNamespace
+    import toon_clothes
+    rows, columns = 24, 20
+    height, across = np.meshgrid(np.linspace(0.70, 1.20, rows), np.linspace(-0.2, 0.2, columns), indexing="ij")
+    # Drawn in at the third row, as a band does it.
+    points = np.stack([across * np.where(np.arange(rows) == 6, 0.85, 1.0)[:, None], -0.1 + 0 * across, height], axis=-1).reshape(-1, 3)
+    grid = np.arange(rows * columns).reshape(rows, columns)
+    joints = {side + bone: np.array([0.3, 0.0, z]) for side in ("Left", "Right") for bone, z in (("Arm", 1.2), ("ForeArm", 0.9))}
+    look = SimpleNamespace(bones=["Hips", "Spine", "LeftArm"], pit=1.25, joints=joints)
+
+    def gone(**more):
+        cloth = SimpleNamespace(at=points.copy(), pieces={"front": SimpleNamespace(grid=grid)}, **more)
+        toon_clothes.off_the_arms(look, {"top": SimpleNamespace(cloth=cloth, follow=np.tile([1.0, 0.0, 0.0], (len(points), 1)), cut=None, how={})})
+        return np.abs(cloth.at - points).max()
+
+    assert gone() > 0.004, "the sides of a loose top are evened out"
+    assert gone(apron=True) == 0, "but not of a shirt with an apron tied over it: the trousers came through"
+
+
 def test_a_mans_top_falls_straight_from_the_chest():
     look, made = dressed("male")
     top, cut, legs = made["top"].cloth, made["top"].cut, made["bottom"].cloth
