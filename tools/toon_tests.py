@@ -33,7 +33,7 @@ BLENDER_ONLY = {"bpy", "mathutils", "bmesh"}
 PARTS = {"test_toon_tops_kinds": 3, "test_toon_hair_short": 2, "test_toon_hair_locks": 2, "test_toon_face": 2, "test_toon_figure": 2, "test_toon_jackets": 2,
          "test_toon_shoes": 2, "test_toon_day": 4, "test_toon_pair": 6, "test_editor_ends": 4, "test_toon_legs": 2}
 # These take long too, but in one piece (one of them shares its work among several processes by itself): they are not to begin last.
-LONG = ("test_toon_body", "test_toon_hair_scene", "test_toon_hair_cuts", "test_toon_map", "test_toon_folds")
+LONG = ("test_toon_body", "test_toon_door", "test_toon_hair_scene", "test_toon_hair_cuts", "test_toon_map", "test_toon_folds")
 
 
 def imports(path):

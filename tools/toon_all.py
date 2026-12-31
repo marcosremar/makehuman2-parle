@@ -35,7 +35,7 @@ def one_body(out, glb, mate=None, game=None, part=(0, 1), only=()):
             worn = worn or clear.Worn.read(str(glb)); start = time.time(); f = own_moves()[n]; clip = f(worn.body); others = ()
             if "partner" in clip and mate:
                 other = other or clear.Worn.read(str(mate)); p = clip["partner"]; others = clear.beside(other, own_moves()[p["clip"]](other.body), p["at"], p["turn"], len(clip["times"]))
-            clip = {k: clip[k] for k in KEPT if k in clip}; clip, told = clear.clear(worn, clip, others=others); written(path, {**told, "s": round(time.time() - start, 1)}, clip)
+            clip = {k: clip[k] for k in KEPT if k in clip}; clip, told = clear.clear(worn, clip, others=others); told["legs in"] = clear.legs_in(worn, clip); written(path, {**told, "s": round(time.time() - start, 1)}, clip)
         rows[n] = json.loads(path.read_text())["told"]; print(name, n, json.dumps(rows[n]), flush=True)
     if game:
         clips = json.loads((Path(game) / f"{name}.json").read_text())["clips"]
@@ -82,8 +82,9 @@ def main(argv):
     out, *bodies = argv; bad = []
     for k, glb in enumerate(bodies):
         for n, told in one_body(out, glb, bodies[(k + 1) % len(bodies)], game, part, only).items():
-            if clear.deepest(told["after"]) > 1000 * clear.TOLERANCE:
-                bad.append((Path(glb).stem, n, clear.deepest(told["after"])))
+            deep = max(clear.deepest(told["after"]), clear.deepest({"legs": told.get("legs in", {})}))
+            if deep > 1000 * clear.TOLERANCE:
+                bad.append((Path(glb).stem, n, deep))
         for n, wrong in shop(out, glb, bodies[(k + 1) % len(bodies)] if len(bodies) > 1 else None, part, only).items():
             if wrong:
                 bad.append((Path(glb).stem, n, 0)); print(Path(glb).stem, n, "; ".join(wrong))
