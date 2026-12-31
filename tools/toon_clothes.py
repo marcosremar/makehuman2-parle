@@ -1215,7 +1215,8 @@ def eased_in(look, made, step):
     height = look.skin.points[:, 2]
     if "top" in made and hasattr(made["top"].cut, "lapel"):
         # (Under a jacket nobody looks in under the cloth: between its edge and the blouse there is skin that did not go in, and held back what is beside it it came out through the blouse.)
-        deep |= height > look.pit - 0.05
+        # (But round the neck one sees the skin go in: in one step its shade ran up over the collar, dark cracks in the throat of who has a full one.)
+        deep |= (height > look.pit - 0.05) & (made["top"].cut.collar.height(look.skin.points) < made["top"].how["band_up"] - 0.010)
     below = made["bottom"].cut if "bottom" in made else None
     if getattr(below, "under", False):
         # (Nor over the fork of the legs, if their hem is well below that: the skin right in the fork stays, and held back beside it a heavy belly stood out through the trousers.)

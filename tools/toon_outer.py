@@ -31,7 +31,7 @@ from toon_tops import ALL_OVER, BAND_LIT, ELBOW_FOLDS, LONG_CREASES, TOPS, bande
 # and in front), `chest`: the pockets on the breast as (from the middle, share of the way up, half as wide as they are, how deep, how deep the flap is), `welts`: the slits for the hands (from the middle, share of
 # the way up, how long, how much they lean).
 SHORT = {
-    "puffer": dict(fabric="smooth", over=0.0060, thick=0.0100, folded=0.016, cuff=0.020, fuller=0.0, closes="zip", neck="high", band=0.046, band_up=-0.006, inside=0.25, soft=0.25, low=24, quilts=(4, 0.0120), slim=0.0260, close=0.0110,
+    "puffer": dict(fabric="smooth", over=0.0060, thick=0.0100, folded=0.016, cuff=0.020, fuller=0.0, closes="zip", neck="high", band=0.046, band_up=-0.006, inside=0.25, soft=0.25, low=24, quilts=(4, 0.0155), slim=0.0260, close=0.0110,
                    sleeve_rows=26, band_profile=((0.02, 0.0050), (0.16, 0.0125), (0.40, 0.0150), (0.52, 0.0110), (0.64, 0.0145), (0.86, 0.0125), (1.0, 0.0080), (0.98, 0.0030), (0.74, 0.0010), (0.50, -0.0018)), further=0.020),
     "bomber": dict(fabric="twill", over=0.0045, thick=0.0060, folded=0.016, ribbed=0.046, drawn_in=(0.0060, 0.0065), rib=0.0056, closes="studs", neck="high", seen=0.036, band=0.026, band_up=-0.004, inside=0.25, soft=0.9, slim=0.0220, close=0.0090,
                    band_profile=toon_layers.COLLAR, welts=(0.62, 0.26, 0.110, 0.34)),
@@ -752,6 +752,10 @@ def hanging(at, middle, top, low, much, wider=0.0160):
     return much * wider * down ** 0.85 * eased((np.abs(turn) - 12) / 40)
 
 
+# How far the belt of a coat draws it in (metres, never into who wears it), and how high the gathers stand that come out from under it, and how far from it they are highest.
+DRAWN, GATHERS = 0.0130, (0.0130, 0.026)
+
+
 def belt_drawn(cloth, look, follow, trunk):
     """The belt lies on the coat all round, as one stands, and the coat is gathered under it: over the hollow of the back and beside the hips it hung in the air like a hoop."""
     stood = standing(cloth.at, follow, look)
@@ -763,7 +767,7 @@ def belt_drawn(cloth, look, follow, trunk):
     coat = filled(rounds(SimpleNamespace(points=stood, triangles=cloth.triangles("front", "back")), middle, axes, heights))
     held = (heights > low - 0.004) & (heights < high + 0.004)
     # One round for the whole belt: what is spanned over the coat there, drawn in a little.
-    line = softened(spanned(np.median(coat[held], axis=0)[None]), 10.0, even=False)[0] - 0.0030
+    line = softened(spanned(np.median(coat[held], axis=0)[None]), 10.0, even=False)[0] - DRAWN
     # But never in who wears it: a round belly came out over the belt and under it. (With what is worn under the coat: that lies on the skin.)
     within = without_arms(look)
     body = [filled(rounds(SimpleNamespace(points=standing(within.points, look.skin.weights, look), triangles=within.triangles), middle, axes, heights)) + 0.0085]
@@ -781,8 +785,9 @@ def belt_drawn(cloth, look, follow, trunk):
     near_it = np.exp(-0.5 * (away / 0.020) ** 2)
     pleats = 0.5 * np.cos(17 * ANGLES + 0.6) + 0.3 * np.cos(11 * ANGLES + 2.1) + 0.2 * np.cos(29 * ANGLES)
     plain = eased((np.abs(ANGLES) - 0.16) / 0.25)
-    gathered = 0.0075 * (away / 0.022) * np.exp(1 - away / 0.022) * (pleats * plain)[None]
-    to = coat + near_it * (line[None] - coat) + gathered
+    high_, far_ = GATHERS
+    gathered = high_ * (away / far_) * np.exp(1 - away / far_) * (pleats * plain)[None]
+    to = coat + near_it * (line[None] - coat)
     # From the belt down it goes out evenly, not at once like a bell.
     # (The lesser of the two, rounded where they meet: there it had a corner all round, like a hoop under the cloth.)
     slope = line[None] + 0.004 + 0.36 * np.maximum(low - heights, 0)[:, None]
@@ -790,6 +795,8 @@ def belt_drawn(cloth, look, follow, trunk):
     lesser = 0.5 * (to + slope - np.sqrt((to - slope) ** 2 + round_off ** 2))
     fades = eased((low - 0.012 - heights) / 0.03)[:, None]
     to = np.where((heights < low)[:, None], (1 - fades) * np.minimum(to, slope) + fades * lesser, to)
+    # (The gathers come last: what holds the cloth to an even slope took them away under the belt, where they are deepest.)
+    to = to + gathered
     below = getattr(look, "worn_below", None)
     if below:
         # Never nearer than what is worn under it: the waistband of the jeans came through behind.
@@ -988,10 +995,12 @@ def rows_of(cloth, name, row):
 
 
 # The little creases at the seams of a quilted jacket: how far apart (metres), how far they run out at the most, how high they are, how much darker beside them.
-PUCKERS = SimpleNamespace(apart=0.0150, long=0.034, high=0.0019, shade=0.30)
+PUCKERS = SimpleNamespace(apart=0.0150, long=0.034, high=0.0019, shade=0.30, wide=(0.0024, 0.0046), lean=0.35)
+# And the gathers that come out from under the belt of a coat: farther apart, broader and three times as long.
+GATHERED = SimpleNamespace(apart=0.0260, long=0.105, high=0.0052, shade=0.34, wide=(0.0050, 0.0095), lean=0.16)
 
 
-def puckered(sheet, part, lines, seed):
+def puckered(sheet, part, lines, seed, like=PUCKERS):
     """The thread of a seam draws thin cloth together: from every seam short creases run out up and down, none as long as the next, and are gone before the middle of the quilt."""
     form = np.zeros(part.u.shape, np.float32)
     dice = np.random.default_rng(seed)
@@ -1000,23 +1009,45 @@ def puckered(sheet, part, lines, seed):
         u, v = line[order].T
         off = part.v - np.interp(part.u, u, v)
         for side in (1, -1):
-            there = (off * side > 0) & (off * side < 1.6 * PUCKERS.long)
+            there = (off * side > 0) & (off * side < 1.6 * like.long)
             if not there.any():
                 continue
-            many = max(int((u[-1] - u[0]) / PUCKERS.apart), 2)
-            at = np.linspace(u[0], u[-1], many) + dice.uniform(-0.36, 0.36, many) * PUCKERS.apart
-            wide, long, lean, high = (dice.uniform(low, top, many) for low, top in ((0.0024, 0.0046), (0.35, 1.0), (-0.35, 0.35), (0.35, 1.0)))
+            many = max(int((u[-1] - u[0]) / like.apart), 2)
+            at = np.linspace(u[0], u[-1], many) + dice.uniform(-0.36, 0.36, many) * like.apart
+            wide, long, lean, high = (dice.uniform(low, top, many) for low, top in (like.wide, (0.35, 1.0), (-like.lean, like.lean), (0.35, 1.0)))
             far, where = off[there] * side, part.u[there]
             after = np.clip(np.searchsorted(at, where), 1, many - 1)
             out = np.zeros(len(far))
             for near_ in (after - 1, after):
-                run = far / (long[near_] * PUCKERS.long)
+                run = far / (long[near_] * like.long)
                 away = (where - at[near_] - lean[near_] * far) / (wide[near_] * (1 + 0.5 * run))
                 out = np.maximum(out, high[near_] * np.exp(-0.5 * away ** 2) * (1 - eased((run - 0.35) / 0.65)))
             form[there] = np.maximum(form[there], out * eased(far / 0.0080))
-    sheet.bump[part.box] += PUCKERS.high * form
-    hollow = form - blurred(form, max(int(round(0.006 / part.px)), 2))
-    sheet.colour[part.box] *= (1 + np.clip(PUCKERS.shade * 1.6 * hollow, -PUCKERS.shade, 0.0))[..., None].astype(np.float32)
+    sheet.bump[part.box] += like.high * form
+    hollow = form - blurred(form, max(int(round(2.5 * like.wide[0] / part.px)), 2))
+    sheet.colour[part.box] *= (1 + np.clip(like.shade * 1.6 * hollow, -like.shade, 0.0))[..., None].astype(np.float32)
+
+
+def beside_the_belt(cloth, name):
+    """Where the two edges of the belt lie on the map of the front or the back: two lines."""
+    grid, uv = cloth.pieces[name].grid, cloth.pieces[name].uv
+    lines = []
+    for edge in (0, -1):
+        rows = cloth.at[cloth.pieces["belt"].grid[edge]]
+        line = []
+        for column in range(grid.shape[1]):
+            some = grid[:, column] >= 0
+            at, flat = cloth.at[grid[some, column]], uv[some, column]
+            if some.sum() < 2:
+                continue
+            # (The belt is not quite level: its height on this side of who wears it.)
+            height = rows[np.linalg.norm(rows[:, None, :2] - at[None, :, :2], axis=2).min(axis=1).argmin(), 2]
+            order = np.argsort(at[:, 2])
+            if at[order[0], 2] < height < at[order[-1], 2]:
+                line.append([np.interp(height, at[order, 2], flat[order, axis]) for axis in (0, 1)])
+        if len(line) > 1:
+            lines.append(np.array(line))
+    return lines
 
 
 def paint_short(sheet, cloth, m, how, colours):
@@ -1043,7 +1074,7 @@ def paint_short(sheet, cloth, m, how, colours):
         for side, base, end in welt_lines(cloth, how):
             way = (end - base) / np.linalg.norm(end - base)
             out = np.array([way[1], -way[0]]) * side
-            seam_on(sheet, front, np.array([base, end]) - 0.0012 * out, 0.0030, 0.0040, colour_deep=0.50)
+            seam_on(sheet, front, np.array([base, end]) - 0.0012 * out, 0.0022, 0.0030, colour_deep=0.30)
             seam_on(sheet, front, np.array([base, end]) + 0.0145 * out, 0.0010, 0.0022, 0.75 * ground, 0.0030, 0.20)
     if how.get("chest"):
         denim(sheet, cloth, m, how, ground, thread)
@@ -1168,6 +1199,9 @@ def paint_long(sheet, cloth, m, how, colours):
     front, back = sheet.part("front"), sheet.part("back")
     uv = cloth.pieces["front"].uv
     middle, low = uv.shape[1] // 2, how["low"]
+    if how.get("belt"):
+        for number, (name, part) in enumerate((("front", front), ("back", back))):
+            puckered(sheet, part, beside_the_belt(cloth, name), 40 + number, GATHERED)
     if how.get("tabs"):
         # The flap for the rain over the shoulders, sewn on behind and before the right one.
         flat = cloth.pieces["back"].uv

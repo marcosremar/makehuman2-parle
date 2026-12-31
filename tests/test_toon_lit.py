@@ -118,6 +118,19 @@ def test_colours_are_weaker_and_greys_stay_grey():
     assert np.allclose(toon_lit.held(pink, 0.0), pink, atol=1e-3)
 
 
+def test_what_shines_is_not_smoother_than_the_player_takes():
+    """Under a half the player makes a thing wholly dull: a jacket of leather came out as suede."""
+    def told(name, rough, gloss):
+        doc, binary = dressed_file()
+        doc["materials"][1].update(name=name, extensions={"KHR_materials_specular": {"specularFactor": gloss}})
+        doc["materials"][1]["pbrMetallicRoughness"]["roughnessFactor"] = rough
+        toon_lit.for_its_light(doc, binary)
+        return doc["materials"][1]["pbrMetallicRoughness"]["roughnessFactor"]
+    leather, shoes = told("Roupa_top", 0.36, 0.9), told("Roupa_shoes", 0.42, 0.5)
+    assert 0.5 <= leather < shoes < 0.7
+    assert told("Roupa_top", 0.52, 0.4) == 0.52 and told("Human.teeth_base", 0.4, 1.0) == 0.4, "nothing else is changed"
+
+
 def test_the_whole_of_it():
     doc, binary = dressed_file()
     binary, said = toon_lit.for_its_light(doc, binary)

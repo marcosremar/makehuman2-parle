@@ -22,13 +22,15 @@ def galeria(p):
     ink = one_of(p.who, "coat", (46, 48, 54), PETROL, (138, 84, 54), (84, 34, 46))
     under = one_of(p.who, "polo", MUSTARD, MILK, BRICK, (170, 176, 180))
     legs = {**trousers(SOOT if light(ink) > 0.20 else (112, 108, 104)), "cut": dict(wider=0.35)}
-    return wears(long_over("overcoat", ink, under, button=darker(ink, 0.4), **(dict(cut=BELTED, buckle=darker(ink, 0.3)) if p.her else {})), legs, boots((36, 32, 32)) if p.her else dress_shoes((34, 30, 30)))
+    return wears(long_over("overcoat", ink, under, button=darker(ink, 0.4), **(dict(cut=BELTED, buckle=darker(ink, 0.3)) if p.her else {})), legs, boots((36, 32, 32)) if p.her else dress_shoes((34, 30, 30)),
+                 # (Round black frames, as every other one wears them there who has none of their own.)
+                 worn=with_on(p) if "glasses" in with_on(p) else with_on(p, glasses=dict(shape="round", colour=(30, 28, 30), thick=1.35)))
 
 
 def kreuzberg(p):
     """Kreuzberg in spring: a bomber of olive green, the lining of the ribs in the same, trousers of black, light shoes."""
     ink = one_of(p.who, "bomber", OLIVE, SOOT, BRICK, PETROL)
-    return wears(layer("bomber", ink, dict(satin=0.34, closes="zip"), trim=darker(ink, 0.25), zip=(196, 198, 202), back="berlin-costas"), {**trousers(SOOT if light(ink) > 0.18 else (128, 120, 104)), "cut": dict(wider=0.2)}, sneakers(MILK, detail=ink))
+    return wears(layer("bomber", ink, dict(closes="zip"), trim=darker(ink, 0.25), zip=(196, 198, 202), back="berlin-costas"), {**trousers(SOOT if light(ink) > 0.18 else (128, 120, 104)), "cut": dict(wider=0.2)}, sneakers(MILK, detail=ink))
 
 
 def inverno(p):
