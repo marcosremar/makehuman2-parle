@@ -25,7 +25,7 @@ from toon_skirts import at_rest  # noqa: E402
 from toon_tailor import (  # noqa: E402
     ANGLES,
     UP, Rounds, alike, axes_of, cover, dot, eased, far_from, filled, met_from_the_front, mixed, mottled, near, normals_of, off_skin, rolled, rounds, seam_on, softened, spanned, standing, strongest, turned_in, unit)
-from toon_tops import ALL_OVER, BAND_LIT, ELBOW_FOLDS, LONG_CREASES, TOPS, banded, button_at, cut_top, ends_of, into_the_armholes, lay_top, level_for, long_sleeves, measured, off_arm, over_all_skin, pressed, pulls, said, settled, taken_in  # noqa: E402
+from toon_tops import ALL_OVER, BAND_LIT, ELBOW_FOLDS, LONG_CREASES, TOPS, banded, button_at, cut_top, ends_of, into_the_armholes, lay_top, level_for, long_sleeves, measured, off_arm, over_all_skin, pressed, pulls, said, settled, taken_in, without_arms  # noqa: E402
 
 # The measures of the short ones, as in `toon_layers.OF`. `quilts`: (how many rows of the grid one of them is high, how far it stands out in metres), `leaf_of`: the collar that is turned down (how broad behind
 # and in front), `chest`: the pockets on the breast as (from the middle, share of the way up, half as wide as they are, how deep, how deep the flap is), `welts`: the slits for the hands (from the middle, share of
@@ -33,7 +33,7 @@ from toon_tops import ALL_OVER, BAND_LIT, ELBOW_FOLDS, LONG_CREASES, TOPS, bande
 SHORT = {
     "puffer": dict(fabric="smooth", over=0.0060, thick=0.0100, folded=0.016, cuff=0.020, fuller=0.0, closes="zip", neck="high", band=0.046, band_up=-0.006, inside=0.25, soft=0.25, low=24, quilts=(4, 0.0120), slim=0.0260, close=0.0110,
                    sleeve_rows=26, band_profile=((0.02, 0.0050), (0.16, 0.0125), (0.40, 0.0150), (0.52, 0.0110), (0.64, 0.0145), (0.86, 0.0125), (1.0, 0.0080), (0.98, 0.0030), (0.74, 0.0010), (0.50, -0.0018)), further=0.020),
-    "bomber": dict(fabric="poplin", over=0.0045, thick=0.0060, folded=0.016, ribbed=0.046, drawn_in=(0.0060, 0.0065), rib=0.0056, closes="studs", neck="high", seen=0.036, band=0.026, band_up=-0.004, inside=0.25, soft=0.9, slim=0.0220, close=0.0090,
+    "bomber": dict(fabric="twill", over=0.0045, thick=0.0060, folded=0.016, ribbed=0.046, drawn_in=(0.0060, 0.0065), rib=0.0056, closes="studs", neck="high", seen=0.036, band=0.026, band_up=-0.004, inside=0.25, soft=0.9, slim=0.0220, close=0.0090,
                    band_profile=toon_layers.COLLAR, welts=(0.62, 0.26, 0.110, 0.34)),
     "denim_jacket": dict(fabric="poplin", over=0.0035, thick=0.0062, folded=0.014, cuff=0.044, fuller=0.0050, closes="buttons", neck="high", seen=0.052, band=0.020, band_up=-0.006, inside=0.25, soft=0.7, slim=0.0200, close=0.0085, further=-0.004,
                          waisted=0.038, chest=(0.47, 0.70, 0.046, 0.088, 0.034), leaf_of=(0.040, 0.050)),
@@ -41,17 +41,20 @@ SHORT = {
 
 
 def of_a_tee(kind, sex):
-    own = SHORT[kind]
+    own = dict(SHORT[kind])
+    if sex == "female" and "chest" in own:
+        # (Smaller, and nearer to the buttons: over a bust those of a man went round to the side, drawn out, and a corner stood off in the air.)
+        own["chest"] = (0.40, 0.72, 0.035, 0.070, 0.027)
     return {**{word: value for word, value in TOPS["tee"][sex].items() if word != "sleeve_long"}, **toon_layers.SLEEVE, **own}
 
 
 # The long ones, on the coat of `toon_jackets`. `belt`: how high it is and how broad; `tabs` on the shoulders; `zip`: aslant over the front.
 COAT = toon_jackets.A_COAT
 LONG = {
-    "overcoat": {sex: {**COAT[sex], "under_hips": 0.225, "low": 20, "turn": 0.016, "closes": 0.70, "gap": ((0.70, -0.004), (0.24, -0.004), (0.0, 0.010)), "lapel": (0.064, 0.038, 0.046), "collar_wide": 0.042,
+    "overcoat": {sex: {**COAT[sex], "under_hips": 0.225, "low": 20, "turn": 0.016, "closes": 0.70, "gap": ((0.70, -0.004), (0.24, -0.007), (0.0, -0.012)), "lapel": (0.064, 0.038, 0.046), "collar_wide": 0.042,
                        "aslant": ((0.70, 0.024), (0.0, 0.024)), "buttons": ((0.66, 0.0), (0.50, 0.0), (0.34, 0.0)), "button": 0.0158, "flaps": (0.62, 0.42, 0.056, 0.038)} for sex in COAT},
-    "trench": {sex: {**COAT[sex], "fabric": "poplin", "under_hips": 0.205, "low": 20, "turn": 0.014, "closes": 0.80, "gap": ((0.80, -0.004), (0.24, -0.004), (0.0, 0.010)), "lapel": (0.066, 0.036, 0.046), "collar_wide": 0.044,
-                     "buttons": ((0.84, 0.052), (0.84, -0.052), (0.52, 0.056), (0.52, -0.056), (0.30, 0.068), (0.30, -0.068)), "button": 0.0145, "flaps": None, "aslant": ((0.80, 0.066), (0.52, 0.078), (0.0, 0.080)), "belt": (0.680, 0.036), "tabs": True} for sex in COAT},
+    "trench": {sex: {**COAT[sex], "fabric": "poplin", "under_hips": 0.205, "low": 20, "turn": 0.014, "closes": 0.88, "gap": ((0.88, -0.004), (0.24, -0.005), (0.0, -0.008)), "lapel": (0.066, 0.036, 0.046), "collar_wide": 0.044,
+                     "buttons": ((0.84, 0.052), (0.84, -0.052), (0.52, 0.056), (0.52, -0.056), (0.30, 0.068), (0.30, -0.068)), "button": 0.0145, "flaps": None, "aslant": ((0.88, 0.072), (0.52, 0.078), (0.0, 0.080)), "belt": (0.680, 0.036), "tabs": True} for sex in COAT},
     "leather": {sex: {**COAT[sex], "under_hips": -0.032, "low": 14, "closes": 0.36, "gap": ((0.36, -0.004), (0.0, -0.004)), "aslant": ((0.36, 0.046), (0.0, 0.030)), "turn": 0.004, "lapel": (0.076, 0.036, 0.046), "collar_wide": 0.040, "over": 0.0065,
                       "buttons": (), "flaps": None, "welt": None, "thick": 0.0042, "zips": True, "hem_belt": (0.021, 0.026), "vent": None, "sleeve_buttons": None} for sex in COAT},
 }
@@ -211,7 +214,7 @@ def on_the_chest(cloth, m, how, normals):
         lid = np.stack(np.broadcast_arrays(across[None] * 1.05, np.array([-flap, -flap + 0.0016, -0.5 * flap, 0.0, 0.0016])[:, None]), axis=-1).copy()
         lid[:2, (0, 1, 3, 4), 1] += 0.012
         high = np.zeros((5, 5))
-        high[1:-1, 1:-1] = np.array([0.0088, 0.0080, 0.0062])[:, None]
+        high[1:-1, 1:-1] = np.array([0.0064, 0.0062, 0.0056])[:, None]
         sewn_on(cloth, name + " flap", "front", lid + at, high, normals)
         m.chest.append((bag + at, lid + at))
 
@@ -332,9 +335,24 @@ def studded(cloth, m, look, how, outside):
         cloth.plain[f"pull {number}"] = "buckle"
 
 
+def buttons_whole(cloth, follow, cut, look):
+    """A button is of horn: it goes as a whole with the cloth under its middle. Each of its places by itself, where the front closes over two thighs it was drawn out to a point. `cut`: where its places lay when it was
+    sewn on; its weights in `follow` are made one."""
+    for name in {" ".join(name.split(" ")[:2]) for name in cloth.pieces if name.startswith("button")}:
+        some = np.unique(np.concatenate([piece.grid.ravel() for word, piece in cloth.pieces.items() if word == name or word.startswith(name + " ")]))
+        some = some[some >= 0]
+        if not len(some) or "sleeve" in name:
+            continue
+        middle = standing(cloth.at[some], follow[some], look).mean(axis=0)
+        follow[some] = follow[some].mean(axis=0)
+        there = at_rest(middle[None], follow[some[:1]], look)[0]
+        cloth.at[some] = cut[some] - cut[some].mean(axis=0) + there - (0, 0.0016, 0)
+
+
 def hangs_long(cloth, m, look, follow, still=(), rises=(0.050, 0.170)):
     """The weights of a long coat, and its cut once more by them. Under the hips it goes with both thighs, from the one to the other evenly round the body. It is cut on legs that are apart, and as they come together
     its hem came in with them, so that it bulged at the hips: as one stands it now falls straight from there, and is carried back from that to the rest. (`still`: pieces that do not hang from it but lie on who wears it, as what is worn under an open one; `rises`: how far over the joints of the hips it begins to go with the thighs, and over how much it comes to go with them alone.)"""
+    cut = cloth.at.copy()
     bones, hip = list(look.bones), look.joints["LeftUpLeg"]
     trunk = np.unique(cloth.triangles(*[name for name in cloth.pieces if not {"left", "right"} & set(name.split(" ")[:1]) and name not in still]))
     at = cloth.at[trunk]
@@ -408,6 +426,8 @@ def hangs_long(cloth, m, look, follow, still=(), rises=(0.050, 0.170)):
         fuller = Rounds(middle, axes_of(UP), upper, 0.65 * hollow * behind[None] * (eased(share / 0.2) * eased((1 - share) / 0.2)))
         high = trunk[(stood[trunk, 2] > upper[0]) & (stood[trunk, 2] < upper[-1])]
         stood[high] += fuller.far(stood[high, 2], fuller.angle(stood[high]))[:, None] * unit((stood[high] - middle) * (1, 1, 0))
+    # (Where its folds begin and end, for `toon_hang`.)
+    cloth.hangs = SimpleNamespace(middle=middle, top=top, low=level, much=1.0 if "belt" in cloth.pieces else 0.42)
     stood[trunk] += hanging(stood[trunk], middle, top, level, 1.0 if "belt" in cloth.pieces else 0.55)[:, None] * unit((stood[trunk] - middle) * (1, 1, 0))
     cloth.at[trunk] = at_rest(stood[trunk], follow[trunk], look)
     kept = {name: cloth.at[np.unique(cloth.triangles(name))].copy() for name in still if name in cloth.pieces}
@@ -416,6 +436,7 @@ def hangs_long(cloth, m, look, follow, still=(), rises=(0.050, 0.170)):
         cloth.at[np.unique(cloth.triangles(name))] = places
     if "belt" in cloth.pieces:
         belt_drawn(cloth, look, follow, trunk)
+    buttons_whole(cloth, follow, cut, look)
     return follow
 
 
@@ -545,23 +566,11 @@ def tucked_flat(cloth, look, follow, below, room=0.0080):
     return follow
 
 
-# The folds that a long coat falls in from the waist or the belt: where round the body each runs down (degrees from the middle in front, and how far aside it has gone at the hem), how much of a fold it is, and how
-# broad at the hem (degrees). None in front, where the two sides lie one over the other, nor on the slit behind. (Broad ones: the threads of the
-# grid lie two centimetres apart, and narrower they were lost between them.)
-HANGING = ((54, 6, 0.9, 11.0), (97, 4, 1.0, 12.0), (142, -5, 1.0, 12.0), (-60, -5, 1.0, 12.0), (-104, -5, 0.8, 11.0), (-146, 4, 1.0, 12.0))
-
-
-def hanging(at, middle, top, low, much, high=0.0480, wider=0.0120):
-    """How far out of its smooth round each place of a long coat goes for its folds, and for the hem to be wider than the hips (metres): nothing at `top`, all of it at the hem `low`."""
+def hanging(at, middle, top, low, much, wider=0.0160):
+    """How far a long coat goes out towards its hem, to be wider there than at the hips (metres): nothing at `top`, all of it at the hem `low`. (Its folds: `toon_hang`.)"""
     down = np.clip((top - at[:, 2]) / max(top - low, 0.05), 0, 1)
     turn = np.degrees(np.arctan2(at[:, 0], middle[1] - at[:, 1]))
-    out = np.zeros(len(at))
-    for where, aside, share, broad in HANGING:
-        far = (turn - where - aside * down + 180) % 360 - 180
-        wide = broad * (0.55 + 0.45 * down)
-        # A ridge, with a hollow beside it on both sides.
-        out += share * (np.exp(-0.5 * (far / wide) ** 2) - 0.5 * np.exp(-0.5 * (far / (1.7 * wide)) ** 2))
-    return much * down ** 0.85 * (high * out + wider * eased((np.abs(turn) - 12) / 40))
+    return much * wider * down ** 0.85 * eased((np.abs(turn) - 12) / 40)
 
 
 def belt_drawn(cloth, look, follow, trunk):
@@ -576,6 +585,17 @@ def belt_drawn(cloth, look, follow, trunk):
     held = (heights > low - 0.004) & (heights < high + 0.004)
     # One round for the whole belt: what is spanned over the coat there, drawn in a little.
     line = softened(spanned(np.median(coat[held], axis=0)[None]), 10.0, even=False)[0] - 0.0030
+    # But never in who wears it: a round belly came out over the belt and under it. (With what is worn under the coat: that lies on the skin.)
+    within = without_arms(look)
+    body = [filled(rounds(SimpleNamespace(points=standing(within.points, look.skin.weights, look), triangles=within.triangles), middle, axes, heights)) + 0.0085]
+    if "bib" in cloth.pieces:
+        reach = stood[np.unique(cloth.triangles("bib")), 2]
+        body.append(np.where(((heights > reach.min()) & (heights < reach.max()))[:, None], rounds(SimpleNamespace(points=stood, triangles=cloth.triangles("bib")), middle, axes, heights), 0) + 0.0050)
+    body = spread(np.nan_to_num(np.max(np.nan_to_num(body), axis=0)), np.maximum, 1)
+    belly = body[held].max(axis=0)
+    if (belly > line).any():
+        line = softened(spanned(np.maximum(line, belly)[None]), 6.0, even=False)[0]
+        line += max((belly - line).max(), 0)
     # From under it the cloth comes out in gathers, no two alike, that die away.
     # (Held a little beyond its edges too: the rows of the grid lie farther apart than that, and between two of them the coat over the seat stood out before the belt.)
     away = np.maximum(np.maximum(low - 0.013 - heights, heights - high - 0.013), 0)[:, None]
@@ -597,13 +617,17 @@ def belt_drawn(cloth, look, follow, trunk):
         under = filled(rounds(SimpleNamespace(points=standing(below.points, below.weights, look), triangles=below.triangles), middle, axes, heights))
         reach = heights < standing(below.points, below.weights, look)[:, 2].max() + 0.004
         to = np.where(reach[:, None], np.maximum(to, spread(under, np.maximum, 1) + 0.0060), to)
+    to = np.maximum(to, np.minimum(body, np.maximum(coat, line[None]) + 0.05))
     move = Rounds(middle, axes, heights, to - coat)
     much = lambda points: move.far(points[:, 2], move.angle(points)) * (points[:, 2] > heights[0]) * (points[:, 2] < heights[-1])
     out = lambda points: unit((points - middle) * (1, 1, 0))
     worn = np.unique(np.concatenate([cloth.pieces[name].grid.ravel() for name in ("belt", "buckle", "belt end", "belt end edge")]))
     worn = worn[worn >= 0]
     rest = np.setdiff1d(trunk, worn)
-    stood[rest] += much(stood[rest])[:, None] * out(stood[rest])
+    # (What is worn under it goes in with it, but not out: there it is the coat that makes room.)
+    under_it = np.isin(rest, [place for name in UNDER_IT if name in cloth.pieces for place in cloth.pieces[name].grid.ravel()])
+    gone = much(stood[rest])
+    stood[rest] += np.where(under_it, np.minimum(gone, 0), gone)[:, None] * out(stood[rest])
     flat = Rounds(middle, axes, heights, np.repeat(line[None], len(heights), axis=0))
     shell = Rounds(middle, axes, heights, coat)
     hung = stood[worn]
@@ -936,7 +960,7 @@ def paint_long(sheet, cloth, m, how, colours):
 
 MAY = ("trim", "rib_stripe", "sleeves", "zip", "button", "lining", "thread", "buckle", "apron")
 # A long coat of wool for her: two rows of buttons, closed far over, and a belt of its own cloth.
-BELTED = dict(aslant=((0.74, 0.060), (0.0, 0.066)), closes=0.74, gap=((0.74, -0.004), (0.0, -0.004)), buttons=((0.80, 0.044), (0.80, -0.044), (0.50, 0.046), (0.50, -0.046)), belt=(0.655, 0.034), flaps=None, welt=None, lapel=(0.074, 0.038, 0.048))
+BELTED = dict(aslant=((0.80, 0.066), (0.0, 0.068)), closes=0.80, gap=((0.80, -0.004), (0.24, -0.005), (0.0, -0.008)), buttons=((0.795, 0.042), (0.795, -0.042), (0.50, 0.046), (0.50, -0.046)), belt=(0.655, 0.034), flaps=None, welt=None, lapel=(0.074, 0.038, 0.048))
 # (How rough each is, and how much light it throws back.)
 LOOKS_LIKE = {"puffer": (0.40, 0.30), "bomber": (0.62, 0.10), "denim_jacket": (0.86, 0.0), "overcoat": (0.96, 0.0), "trench": (0.78, 0.05), "leather": (0.36, 0.45)}
 

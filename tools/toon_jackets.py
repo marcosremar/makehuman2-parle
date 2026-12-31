@@ -415,7 +415,7 @@ def opened(cloth, m, how):
     m.nape = np.concatenate([left[-1, :shoulder + 1], back[1:-1], right[-1, shoulder::-1]])
     if min(aside for _, aside in how["gap"]) < 0:
         normals = cloth.normals("front", "back")
-        for grid, out in ((left, 0.0012), (right, -0.0056)):
+        for grid, out in ((left, 0.0012), (right, -0.0085 if how.get("aslant") else -0.0056)):
             some = np.unique(grid[grid >= 0])
             aside = (cloth.at[some][:, 0] + aslant(how, m, cloth.at[some][:, 2])) * (1 if out > 0 else -1)
             cloth.at[some] += (out * eased((0.034 - np.maximum(aside, 0)) / 0.024)

@@ -11,6 +11,7 @@ import test_toon_seat as seat  # noqa: E402
 import toon_arms  # noqa: E402
 import toon_clear as C  # noqa: E402
 import toon_free as F  # noqa: E402
+import toon_held  # noqa: E402
 from toon_dressed import run_all  # noqa: E402
 from toon_limits import joints_of  # noqa: E402
 
@@ -188,6 +189,55 @@ def test_what_hangs_is_told_from_what_does_something():
     assert both[:20].min() > .95 and both[-15:].max() < .05 and abs(np.diff(both)).max() < .35, both
 
 
+def test_down_is_where_things_fall_and_not_where_the_chest_points():
+    """Who leans or bows has hanging arms as well."""
+    lean = .95
+    clip = clip_of(1, Spine=lambda t: (lean, 0, 0), LeftArm=lambda t: (-lean, 0, -1.2), RightArm=lambda t: (-lean, 0, 1.2))
+    P, W = places(clip)
+    way = P[0, OF["LeftHand"]] - P[0, OF["LeftArm"]]
+    assert -way[1] > .9 * np.linalg.norm(way), "the arm does not hang: the movement is made up wrong"
+    assert F.hanging(P, F.Arms(F.Cloud(WORN), P, W).T, OF, "Left", np.array(clip["times"]), False).min() > .95
+
+
+def angles(clip, side="Left"):
+    """How far (degrees, picture by picture) the hand is before the shoulder and aside of it, and how far the elbow is bent."""
+    P, _ = places(clip)
+    upper, fore = P[:, OF[side + "ForeArm"]] - P[:, OF[side + "Arm"]], P[:, OF[side + "Hand"]] - P[:, OF[side + "ForeArm"]]
+    way, sign = upper + fore, 1 if side == "Left" else -1
+    bent = (upper * fore).sum(1) / np.linalg.norm(upper, axis=1) / np.linalg.norm(fore, axis=1)
+    return np.degrees([np.arctan2(way[:, 2], -way[:, 1]), np.arctan2(sign * way[:, 0], -way[:, 1]), np.arccos(np.clip(bent, -1, 1))])
+
+
+def waits(sway=.05, up=0.0):
+    """The left arm waits as somebody else's: off the side, with a bent elbow, the hand before the thigh; it sways, and (`up`) is lifted aside in the middle of the time. The right one hangs straight."""
+    lift = lambda t: up * np.exp(-((t - 2) / .35) ** 2)
+    return clip_of(4, LeftArm=lambda t: (sway * np.sin(np.pi * t), 0, -.30 + lift(t)), LeftForeArm=lambda t: (0, -.7, 0), RightArm=lambda t: (0, 0, .75))
+
+
+def test_an_arm_that_only_waits_hangs_at_the_side_and_what_it_does_it_still_does():
+    clip = waits()
+    new, told = toon_arms.hung(WORN, clip)
+    was, now = angles(clip), angles(new)
+    assert (np.median(was, axis=1) > np.array(toon_arms.HANGS) + 5).all(), np.median(was, axis=1)
+    assert (np.median(now, axis=1) < np.array(toon_arms.HANGS) + 4).all(), (np.median(was, axis=1), np.median(now, axis=1))
+    # It sways as far as before.
+    assert np.ptp(was[0]) > 2 and abs(np.ptp(now[0]) - np.ptp(was[0])) < .35 * np.ptp(was[0]), (np.ptp(was[0]), np.ptp(now[0]))
+    assert set(told) == {"left"} and new["turns"]["RightArm"] is clip["turns"]["RightArm"]
+    # Lifted in between, it is lifted as high, and goes there and back without a jump.
+    clip = waits(up=1.6)
+    new, _ = toon_arms.hung(WORN, clip)
+    (_, was, _), (_, now, _) = angles(clip), angles(new)
+    assert abs(now[48] - was[48]) < 1 and now[4] < was[4] - 5 and abs(np.diff(now)).max() < 1.5 * abs(np.diff(was)).max(), (was.round(), now.round())
+
+
+def test_an_arm_that_swings_or_that_belongs_to_who_sits_is_left_as_it_is():
+    clip = waits(sway=.45)
+    assert toon_arms.hung(WORN, clip) == (clip, {})
+    clip = waits()
+    clip["turns"] |= clip_of(4, LeftUpLeg=lambda t: (-1.5, 0, 0), RightUpLeg=lambda t: (-1.5, 0, 0))["turns"]
+    assert toon_arms.hung(WORN, clip) == (clip, {})
+
+
 def test_only_the_arm_lies_on_the_body_and_no_hand():
     cloud = F.Cloud(WORN)
     for side in C.SIDES:
@@ -240,6 +290,47 @@ def test_a_hand_that_lies_on_a_thigh_still_touches_it_when_the_arm_is_led_out():
         new, _ = F.freed(seat.WORN, clip, gives=gives)
         for side, off in lowest(seat.WORN, new).items():
             assert -.001 < off.min() and off.max() < .008, (side, off.min(), off.max())
+
+
+def test_the_hand_of_who_sits_lies_flat_on_the_thigh():
+    """It was over it by some centimetres, as on the thigh of another body."""
+    clip = seat.hands_down(-.09)
+    new, told = toon_held.on_thighs(seat.WORN, clip)
+    assert set(told) == set(map(str.lower, C.SIDES)), told
+    was, now = lowest(seat.WORN, clip), lowest(seat.WORN, new)
+    for side in C.SIDES:
+        assert np.median(was[side]) > .02 and abs(np.median(now[side])) < .012, (side, np.median(was[side]), np.median(now[side]))
+        assert np.ptp(now[side][10:-10]) < .004, "it does not stay there"
+    # Hands in the lap, one at the other, and those of who stands are none of that.
+    clip = T.gesture(.10)
+    assert toon_held.on_thighs(WORN, clip) == (clip, {})
+
+
+def test_a_cup_is_known_by_the_fingers_and_stays_level_when_the_arm_is_led_out():
+    clip = T.gesture(-.03)
+    P, W = places(clip)
+    hand = lambda one: places(one)[1][:, OF["RightHand"]]
+    tilt = lambda one: np.degrees((Rotation.from_matrix(hand(one)) * Rotation.from_matrix(hand(clip)).inv()).magnitude()).max()
+    assert not any(much.any() for much in toon_held.holding(WORN, W).values()), "nobody has a cup in the hand"
+    loose, _ = F.freed(WORN, clip)
+    old = toon_held.holding
+    toon_held.holding = lambda worn, world: {"Left": np.zeros(len(world)), "Right": np.ones(len(world))}
+    try:
+        level, _ = F.freed(WORN, clip)
+    finally:
+        toon_held.holding = old
+    assert tilt(level) < 8 and tilt(level) < .5 * tilt(loose), (tilt(level), tilt(loose))
+    assert max([v[0] for side in C.measure(WORN, level).values() for v in side.values()], default=0) < 5
+    # The fingers round a cup, on a body that has some.
+    body = toon_held.marks_of(WORN)["hands"]
+    grips = toon_held.gripped(body, "Right", "cup")
+    if grips.shape is not None:
+        world = np.repeat(WORN.body.world[None], 40, 0)
+        for bone, turn in toon_held.grip.digits(body, "Right", grips.shape).items():
+            if bone in OF:
+                world[:, OF[bone]] = turn[0] @ WORN.body.world[OF[bone]]
+        much = toon_held.holding(WORN, world)
+        assert much["Right"].min() > .95 and not much["Left"].any()
 
 
 def test_only_a_level_thigh_has_a_hand_on_it():

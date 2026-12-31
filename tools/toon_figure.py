@@ -547,12 +547,13 @@ def neck_evened(points, name, rounds=24):
         # A broad jaw goes over into a thick neck behind its corner: there it stood over it like a shelf, and where the two met the skin lay in a thorn under the ear.
         near = smooth(-0.32, -0.06, under) * (1 - smooth(0.55, 0.95, under)) * smooth(corner[1] - 0.55, corner[1] - 0.10, back) * (1 - smooth(corner[1] + 0.75, corner[1] + 1.15, back))
         out = toon_heads.eased(out, near * smooth(0.30, 0.55, aside) * (1 - ear), 40, 0.5)
-    return raised(out, under, NECK_LONG[sex] * FIGURES[name].get("neck", 1.0)) if sex in NECK_LONG else out
+    return raised(out, under, FIGURES[name].get("neck", NECK_LONG[sex])) if sex in NECK_LONG else out
 
 
-# How long a neck is at the least, from the foot of the chin to the pit of the throat, in heights of the head (chin to crown). Women's came out at 0.17 to 0.26 of one, and chin and collar met (2026-12-31). Those of
-# the men stand at 0.31, but for the stout, whose head is meant to sit between their shoulders (`yoked`). Who is told a long or a short neck has it as many times as long (`neck` of a figure).
-NECK_LONG = {"female": 0.28}
+# How long a neck is, from the foot of the chin to the pit of the throat, in heights of the head (chin to crown): (at the least, at the most). Between the two it is as it came out; `neck` of a figure says it
+# otherwise (`toon_words.neck_of`). Women's came out at 0.17 to 0.26 and chin and collar met, but 0.28 for every one of them was a pole under the round heads of the stout and the short, and two slim young men
+# had 0.43 and 0.45 (Marcos, 2026-12-31: "there has to be a limit too"). The stout men had 0.11.
+NECK_LONG = {"female": (0.235, 0.265), "male": (0.16, 0.35)}
 # Where the throat ends and the chest begins: there the front has come so far ahead of the hollow of the throat (heights of the head).
 PIT_AHEAD = 0.05
 
@@ -572,7 +573,8 @@ def throat_of(points, at, foot):
 
 
 def raised(points, under, long):
-    """The neck made at least so `long` (NECK_LONG): the head goes up as one rigid body, with all that is over the line of the jaw, and only the bare column between the jaw and the pit of the throat is drawn out.
+    """The neck made no shorter and no longer than `long` (least, most: NECK_LONG): the head goes up or down as one rigid body, with all that is over the line of the jaw, and only the bare column between the jaw and
+    the pit of the throat is drawn out or pushed together.
     Chest and shoulders stay to the last point, so what is worn on them lies as it did. `under` as in `slim_up`."""
     import toon_heads
     import toon_start as start
@@ -581,8 +583,9 @@ def raised(points, under, long):
     at = toon_heads.marks_of(start.to_blender(points))
     foot = toon_heads.shape.known(at).foot
     _, pit, high = throat_of(points, at, foot)
-    lift = long * high - (foot[2] - pit)
-    if lift <= 0:
+    had = foot[2] - pit
+    lift = float(np.clip(had, long[0] * high, long[1] * high)) - had
+    if lift == 0:
         return points
     low, head = start.joint(points, "neck01"), start.joint(points, "head")
     up, aside = (points[:SKIN, 1] - at.middle[2]) / at.unit, np.abs(points[:SKIN, 0] - at.middle[0]) / at.unit
