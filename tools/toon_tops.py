@@ -627,7 +627,9 @@ def to_the_figure(cloth, m, how, legs, look, own, theirs):
     if some_worn.any():
         under[~some_worn] = 0.0
         under[some_worn] = softened(spanned(filled(under[some_worn])), 9.0, 0.0)
-        need = Rounds(body.origin, body.axes, heights, under).far(body.height(after), body.angle(after)) + how["thick"] * 0.5 + 0.0030
+        # (Behind a trifle more: there the seat goes out as soon as somebody bends.)
+        turn = body.angle(after)
+        need = Rounds(body.origin, body.axes, heights, under).far(body.height(after), turn) + how["thick"] * 0.5 + 0.0030 + 0.0030 * eased((np.abs((turn + np.pi) % (2 * np.pi) - np.pi) - np.radians(95)) / np.radians(30))
         far = lambda at: np.linalg.norm((at - body.origin) * (1, 1, 0), axis=1)
         back = np.clip(need - far(after), 0, np.maximum(far(before) - far(after), 0))
         after = after + back[:, None] * unit((after - body.origin) * (1, 1, 0))
@@ -2108,6 +2110,11 @@ def shirt(look, how):
     m.folds = [row for row in SHIRT_FOLDS if row[0] in ("front", "back")] + ELBOW_FOLDS if how.get("long") else SHIRT_FOLDS
     # `soft`: by how much less deep than on the shirt of the cast of before.
     m.folds = [(name, line, high * (how.get("soft", 1.0) if name in ("front", "back") else 1.0), *rest) for name, line, high, *rest in m.folds]
+    creases = None
+    if getattr(look, "whole", False):
+        # The trunk of a shirt on somebody's own figure is held where a T-shirt is, and by its buttons.
+        trunk, creases = pulls(cloth, m, look, 0.55)
+        m.folds = [(name, line, 0.85 * high, *rest) for name, line, high, *rest in trunk] + [row for row in m.folds if row[0] not in ("front", "back")]
     pressed(cloth, m.folds, np.concatenate([m.neck, edge]))
     sunk(cloth, m)
     m.bend = swayed(cloth, m, how)
@@ -2115,8 +2122,7 @@ def shirt(look, how):
     off_arm(cloth, m, how)
     over_all_skin(cloth, m, look)
     if getattr(look, "whole", False):
-        m.soft = [(name, line, CRISP * high, wide, way) for name, line, high, wide, way in (LONG_CREASES if how.get("long") else []) + SOFT_FOLDS[look.sex]
-                  if not (how.get("long") and name in ("left", "right") and (name, line, high, wide, way) in SLEEVE_CREASES)]
+        m.soft = [(name, line, CRISP * high, wide, way) for name, line, high, wide, way in creases + (LONG_CREASES if how.get("long") else SLEEVE_CREASES)]
         m.lit = dict(TRUNK_LIT)
     m.inside = measured(cloth, m)
     hem, above = (np.concatenate([m.front[row], m.back[row, 1:]]) for row in (0, 1))
@@ -2211,34 +2217,6 @@ SLEEVE_CREASES = [
     ("right", [(0.95, 0.95), (0.82, 0.76), (0.64, 0.64)], 0.0028, 0.0076, DOWN), ("right", [(0.05, 0.92), (0.15, 0.73), (0.30, 0.61)], 0.0024, 0.0068, DOWN),
     ("right", [(0.03, 0.58), (0.13, 0.43), (0.25, 0.37)], 0.0018, 0.0058, DOWN), ("right", [(0.56, 0.90), (0.53, 0.72), (0.57, 0.52)], 0.0012, 0.0060, BACK),
 ]
-SOFT_FOLDS = {
-    "male": [
-        # The chest: from the one armpit far over it, from the other steeply down; and a short one that falls from each shoulder.
-        ("front", [(0.975, 0.610), (0.860, 0.545), (0.640, 0.480)], 0.0036, 0.0088, DOWN), ("front", [(0.930, 0.680), (0.850, 0.665), (0.720, 0.625)], 0.0024, 0.0070, DOWN),
-        ("front", [(0.025, 0.605), (0.110, 0.500), (0.200, 0.350)], 0.0034, 0.0086, DOWN), ("front", [(0.080, 0.700), (0.160, 0.665), (0.270, 0.655)], 0.0020, 0.0064, DOWN),
-        ("front", [(0.760, 0.950), (0.735, 0.830), (0.690, 0.710)], 0.0016, 0.0076, OVER), ("front", [(0.255, 0.900), (0.285, 0.800), (0.300, 0.700)], 0.0013, 0.0070, BACK),
-        # Where it sinks together over the hip.
-        ("front", [(0.995, 0.330), (0.870, 0.270), (0.640, 0.300)], 0.0032, 0.0084, DOWN), ("front", [(0.995, 0.205), (0.905, 0.165), (0.790, 0.170)], 0.0022, 0.0066, DOWN),
-        ("front", [(0.005, 0.245), (0.110, 0.195), (0.300, 0.215)], 0.0028, 0.0078, DOWN),
-        ("back", [(0.030, 0.600), (0.170, 0.505), (0.420, 0.440)], 0.0036, 0.0090, DOWN), ("back", [(0.970, 0.605), (0.875, 0.505), (0.790, 0.370)], 0.0030, 0.0084, DOWN),
-        ("back", [(0.005, 0.345), (0.190, 0.280), (0.520, 0.315)], 0.0036, 0.0090, DOWN), ("back", [(0.995, 0.290), (0.820, 0.235), (0.590, 0.225)], 0.0032, 0.0086, DOWN),
-        ("back", [(0.290, 0.190), (0.430, 0.165), (0.640, 0.190)], 0.0020, 0.0074, DOWN), ("back", [(0.300, 0.870), (0.350, 0.730), (0.365, 0.580)], 0.0015, 0.0080, OVER),
-        ("back", [(0.995, 0.170), (0.905, 0.135), (0.790, 0.140)], 0.0020, 0.0062, DOWN),
-    ] + SLEEVE_CREASES,
-    "female": [
-        ("front", [(0.975, 0.605), (0.890, 0.550), (0.760, 0.520)], 0.0030, 0.0076, DOWN), ("front", [(0.930, 0.680), (0.860, 0.672), (0.760, 0.635)], 0.0020, 0.0062, DOWN),
-        ("front", [(0.025, 0.605), (0.090, 0.520), (0.150, 0.420)], 0.0028, 0.0074, DOWN), ("front", [(0.080, 0.690), (0.150, 0.670), (0.230, 0.655)], 0.0017, 0.0058, DOWN),
-        # The chest: drawn from the shoulders to the bust, and from under it down in two falls that are not alike.
-        ("front", [(0.780, 0.940), (0.765, 0.830), (0.720, 0.720)], 0.0016, 0.0072, OVER), ("front", [(0.235, 0.890), (0.255, 0.800), (0.280, 0.710)], 0.0013, 0.0066, BACK),
-        ("front", [(0.690, 0.470), (0.725, 0.330), (0.700, 0.130)], 0.0022, 0.0094, OVER), ("front", [(0.375, 0.330), (0.345, 0.210), (0.365, 0.060)], 0.0015, 0.0086, BACK),
-        ("front", [(0.995, 0.375), (0.870, 0.315), (0.640, 0.345)], 0.0032, 0.0078, DOWN), ("front", [(0.995, 0.255), (0.905, 0.210), (0.790, 0.215)], 0.0022, 0.0062, DOWN),
-        ("front", [(0.005, 0.300), (0.110, 0.245), (0.290, 0.265)], 0.0028, 0.0074, DOWN),
-        ("back", [(0.030, 0.600), (0.170, 0.510), (0.420, 0.455)], 0.0032, 0.0082, DOWN), ("back", [(0.970, 0.605), (0.880, 0.515), (0.790, 0.395)], 0.0027, 0.0076, DOWN),
-        ("back", [(0.005, 0.395), (0.190, 0.330), (0.510, 0.365)], 0.0034, 0.0084, DOWN), ("back", [(0.995, 0.340), (0.820, 0.285), (0.600, 0.280)], 0.0030, 0.0080, DOWN),
-        ("back", [(0.300, 0.250), (0.440, 0.222), (0.630, 0.245)], 0.0019, 0.0068, DOWN), ("back", [(0.310, 0.870), (0.350, 0.740), (0.360, 0.600)], 0.0014, 0.0074, OVER),
-        ("back", [(0.760, 0.020), (0.735, 0.110), (0.750, 0.210)], 0.0020, 0.0080, OVER),
-    ] + SLEEVE_CREASES,
-}
 # On a long sleeve: from under the armpit (at it the cloth is so drawn together that a crease from there came out as a dent behind the shoulder), and pushed together inside the elbow and over the cuff.
 LONG_CREASES = [
     ("left", [(0.06, 0.745), (0.16, 0.690), (0.30, 0.665)], 0.0019, 0.0056, DOWN), ("left", [(0.94, 0.725), (0.85, 0.665), (0.74, 0.640)], 0.0019, 0.0056, DOWN),
@@ -2250,11 +2228,11 @@ LONG_CREASES = [
 ]
 
 
-def pulls(cloth, m, look, coat=False):
+def pulls(cloth, m, look, coat=0.0):
     """Where the cloth of a top is held on this body, and the folds that come of it: (those in the mesh, their creases on the map), rows as in the tables above. Each begins where something holds the cloth, at an
     armpit, on the point of the bust, where a belly or the hips push it out, and dies out on its way; how deep it is, and whether it is there at all, comes from how far that stands out. So no two bodies have the
     same ones, and no side is like the other: which one is drawn more is told by the measures of the body as well. (With one table for all of them, five women had the same two dents before the belly.)
-    A `coat` is held by the studs down its front as well, and stiff cloth breaks from them across to the armpits."""
+    A `coat` (1.0) is held by the studs down its front as well, and stiff cloth breaks from them across to the armpits; a shirt by its buttons, less of it."""
     pit, hem = m.hole[:, 2].min(), m.hem
     heights = np.arange(hem, pit + 0.021, 0.008)
     far = filled(rounds(without_arms(look), m.body.origin, m.body.axes, heights))
@@ -2306,6 +2284,13 @@ def pulls(cloth, m, look, coat=False):
         if stout > 0.3:
             # Round a belly the cloth is drawn from the sides, over it and under it, and smooth on it.
             fold("front", [(turn, belly + 0.055), (turn * 0.84, belly + 0.030), (turn * 0.64, belly + 0.026)], 0.0075 * much * stout, 0.0125)
+            # From where it stands out farthest the cloth falls straight, in one soft fold, lower on the one side; and it comes to it from the chest in another. (Bare from the neck to the hem, a white one was a sheet of paper.)
+            # (A shirt is held by its buttons there, and has those folds instead.)
+            if not coat and turn == first:
+                fold("front", [(turn * 0.30, belly + 0.012), (turn * 0.42, belly - 0.050), (turn * 0.60, hem + 0.004)], 0.0056 * stout, 0.0200, away, 0.30)
+                fold("front", [(turn * 0.74, pit - 0.024), (turn * 0.56, pit - 0.070), (turn * 0.36, min(pit - 0.120, belly + 0.060))], 0.0060 * stout, 0.0160, away, 0.40)
+            elif not coat:
+                fold("front", [(turn * 0.86, belly - 0.020), (turn * 0.68, belly - 0.060), (turn * 0.40, belly - 0.085)], 0.0050 * much * stout, 0.0180, DOWN, 0.35)
             fold("front", [(turn, belly - 0.030), (turn * 0.82, belly - 0.066), (turn * 0.60, belly - 0.086)], 0.0080 * much * stout, 0.0135)
         else:
             # The hips hold it: from there up and in to the waist, and one that is pushed together over them.
@@ -2324,12 +2309,12 @@ def pulls(cloth, m, look, coat=False):
         fold("back", [(turn, z + falls), (turn * 0.62, z - 0.008), (turn * long, z - 0.012 - 0.2 * falls)], (0.0066 - 0.0010 * number) * hollow, 0.0125)
         z, turn = z - chance.uniform(0.024, 0.044), -turn if chance.random() < 0.75 else turn
     for turn in (first, -first) if coat else ():
-        much, away, tall = 1.0 if turn == first else chance.uniform(0.65, 0.90), OVER if turn > 0 else BACK, pit - hem
+        much, away, tall = coat * (1.0 if turn == first else chance.uniform(0.65, 0.90)), OVER if turn > 0 else BACK, pit - hem
         stud, low = pit - chance.uniform(0.075, 0.115), hem + chance.uniform(0.34, 0.44) * tall
         fold("front", [(turn, pit - 0.030), (turn * 0.62, 0.5 * (pit + stud) - 0.012), (turn * 0.12, stud)], 0.0068 * much, 0.0125)
         fold("front", [(turn * 0.08, low - 0.006), (turn * 0.40, low + 0.020), (turn * chance.uniform(0.66, 0.82), low + 0.012)], 0.0056 * much, 0.0125)
         if turn == first:
-            fold("front", [(turn * 0.66, pit + 0.100), (turn * 0.58, pit + 0.040), (turn * 0.44, pit - 0.030)], 0.0044, 0.0130, away)
+            fold("front", [(turn * 0.66, pit + 0.100), (turn * 0.58, pit + 0.040), (turn * 0.44, pit - 0.030)], 0.0044 * much, 0.0130, away)
         fold("back", [(turn, pit - 0.020), (turn * 0.58, pit - 0.080), (turn * chance.uniform(0.05, 0.25), pit - 0.110)], 0.0066 * much, 0.0130)
         fold("back", [(turn, hem + (0.50 if turn == first else 0.24) * tall), (turn * 0.70, hem + (0.42 if turn == first else 0.30) * tall), (turn * 0.36, hem + (0.40 if turn == first else 0.28) * tall)], 0.0050 * much, 0.0130)
     fold("back", [(-first * 0.55, pit + 0.055), (-first * 0.46, pit + 0.010), (-first * 0.42, pit - 0.050)], 0.0018, 0.0120, OVER if first < 0 else BACK, 0.6)

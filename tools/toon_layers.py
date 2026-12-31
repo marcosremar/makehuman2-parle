@@ -98,8 +98,8 @@ def in_even_columns(cloth, rows=5):
 def gathered(cloth, m, how, legs, look, own=None, theirs=None):
     """The ribs of the hem close round the hips, over what is worn on them, and the cloth over them falls down on them as a soft roll. Comes after the hem lies as it stays (`toon_clothes.hung_on`)."""
     deep, high = how["ribbed"], 0.110
-    # (Behind with more air: the seat goes out as the legs come together, and stood out through the ribs in four places on who is stout.)
-    air = how["thick"] + 0.0015 + 0.0075 * np.maximum(-np.cos(ANGLES), 0) ** 0.7
+    # (Behind with a little more air. What the seat goes out as the legs come together is given below, on who stands.)
+    air = how["thick"] + 0.0015 + 0.0015 * np.maximum(-np.cos(ANGLES), 0) ** 0.7
     # (And over the fly: its end came through them.)
     air = air + 0.0060 * np.exp(-0.5 * (np.angle(np.exp(1j * ANGLES)) / 0.16) ** 2)
     some, up, _ = drawn_near(cloth, m, legs, look, air, lambda up, _: 1 - eased((up - deep) / high), deep + high)
@@ -110,8 +110,8 @@ def gathered(cloth, m, how, legs, look, own=None, theirs=None):
     band = np.array([wide[ribs & (np.abs((turn - angle + np.pi) % (2 * np.pi) - np.pi) < np.radians(9))].max(initial=0.0) for angle in ANGLES])
     band = softened(np.where(band > 0, band, np.nan)[None] if (band > 0).all() else filled(np.where(band > 0, band, np.nan)[None]), 12.0, even=False)[0]
     much = 1 - eased((up - deep - 0.002) / 0.030)
-    # (By no more than this, or it would stand out from the trousers at the fork and cut into the thighs at the sides.)
-    wide = wide + much * np.clip(np.interp(turn, ANGLES, band, period=2 * np.pi) - wide, -0.009, 0.002)
+    # (By no more than this, or it would cut into the thighs at the sides; and never out, for ribs draw: a tee, that rests on the hips as well, lay closer than they did.)
+    wide = wide + much * np.clip(np.interp(turn, ANGLES, band, period=2 * np.pi) - wide, -0.009, -0.0025)
     roll = how["drawn_in"][1] * np.exp(-0.5 * ((up - deep - 0.020) / 0.014) ** 2)
     cloth.at[some, :2] = m.body.origin[:2] + ((wide + roll)[:, None] * unit(way))[:, :2]
     if getattr(look, "whole", False):
@@ -126,7 +126,7 @@ def gathered(cloth, m, how, legs, look, own=None, theirs=None):
             some = some[some >= 0]
             way = (stood[some] - m.body.origin) * (1, 1, 0)
             need = Rounds(m.body.origin, m.body.axes, heights, softened(spanned(filled(under)), 9.0, 1.0)).far(m.body.height(stood[some]), m.body.angle(stood[some]))
-            more = np.clip(need + how["thick"] + 0.0020 - np.linalg.norm(way, axis=1), 0, 0.016)
+            more = np.clip(need + how["thick"] - np.linalg.norm(way, axis=1), 0, 0.016)
             cloth.at[some] = at_rest(stood[some] + more[:, None] * unit(way), own[some], look)
 
 
@@ -335,7 +335,7 @@ def layered(look, how):
             share = (flat[5, :, 0] - flat[5, 0, 0]) / (flat[5, -1, 0] - flat[5, 0, 0])
             flat[:5, :, 0] = flat[:5, :1, 0] + share * (flat[:5, -1:, 0] - flat[:5, :1, 0])
     soft = how.get("soft", 1.0)
-    trunk, creases = pulls(cloth, m, look, kind_of_coat(how))
+    trunk, creases = pulls(cloth, m, look, float(kind_of_coat(how)))
     m.folds = [(name, line, high * soft, *rest) for name, line, high, *rest in trunk + SLEEVE_FOLDS if name in ("front", "back") or not how.get("long")]
     m.folds += [(name, line, high * (1.25 if how.get("ribbed") else 1.0), *rest) for name, line, high, *rest in ELBOW_FOLDS] if how.get("long") else []
     thick = 1.15 if how.get("ribbed") else 0.9

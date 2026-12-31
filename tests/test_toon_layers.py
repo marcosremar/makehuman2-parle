@@ -77,8 +77,7 @@ def test_ribs_close_the_hem_on_the_hips():
             off[kind] = at(0.014) - round_at(look, legs.cloth.at, legs.cloth.triangles("left", "right"), top.cut.hem + 0.014)
             if kind == "jumper":
                 over = at(top.how["ribbed"] + 0.030) - at(0.014)
-        # (A tee rests on the hips as well now, `toon_tops.to_the_figure`: ribs, of thicker cloth and with more air over the seat, stand off no more than that farther.)
-        assert off["jumper"].max() < 0.020 and off["jumper"].mean() < off["tee"].mean() + 0.0035, (sex, off["jumper"].max(), off["jumper"].mean(), off["tee"].mean())
+        assert off["jumper"].max() < 0.020 and off["jumper"].mean() < off["tee"].mean(), (sex, off["jumper"].max(), off["jumper"].mean(), off["tee"].mean())
         assert np.median(over) > 0.002, (sex, "the cloth falls over its ribs", np.median(over))
 
 
