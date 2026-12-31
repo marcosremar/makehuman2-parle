@@ -84,7 +84,7 @@ def padaria(p):
                  worn=with_on(p, **({} if curly(p) else dict(beret=dict(cloth=(246, 244, 240), band=apron, wide=0.85)))))
 
 
-CITY = dict(name="paris", called="Paris", draped=1.0, looks={
+CITY = dict(name="paris", called="Paris", draped=1.5, looks={
     "passeio": dict(of=passeio, called="walk", formal=1, out=True, warm=1), "cafe": dict(of=cafe, called="café", formal=1, out=True, warm=2), "noite": dict(of=noite, called="evening", formal=2, out=True, warm=1),
     "domingo": dict(of=domingo, called="sunday", formal=1, out=True, warm=2), "livraria": dict(of=livraria, called="bookseller", formal=1, out=True, warm=1, trade=True),
     "padaria": dict(of=padaria, called="baker", formal=1, out=False, warm=1, trade=True)})

@@ -198,6 +198,10 @@ def neck_round(neck, chest, style):
     up = max(neck.foot[2] - 0.004 - neck.base[2], 0.0)
     neck = SimpleNamespace(**{**vars(neck), "base": neck.base + (neck.head - neck.foot) * up / (neck.head[2] - neck.foot[2])})
     high, full = (0.052, 0.0115) if small else (0.098, 0.026)
+    if not small:
+        # On a short neck it is wound flatter: as high as on a long one it stood up to the ears.
+        high = float(np.clip(1.15 * (neck.head[2] - neck.base[2]), 0.070, 0.098))
+        full *= (high / 0.098) ** 0.6
     full *= style["thick"]
     turn = 2 * np.pi * np.arange(44) / 44
     # It leans with the neck: before the throat it lies lower than at the nape.

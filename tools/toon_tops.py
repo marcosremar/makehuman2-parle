@@ -2403,7 +2403,8 @@ DRAPED_LONG = [
 
 def draped(how, sleeves=True):
     """The large folds a cut asks for, rows of a table of folds."""
-    much = how.get("draped") or 0.0
+    # (Straight stripes down a shirt tell every fold twice: on them it is few.)
+    much = (how.get("draped") or 0.0) * (0.3 if how.get("pattern") == "stripes" and not how.get("level") else 1.0)
     table = DRAPED + ((DRAPED_LONG if how.get("long") else DRAPED_SLEEVES) if sleeves else [])
     return [(name, line, much * high, *rest) for name, line, high, *rest in table] if much else []
 
