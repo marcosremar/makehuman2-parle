@@ -36,8 +36,10 @@ HIP_LINE, FLARED = 0.010, 1.10
 AHEAD = 0.7
 # Over how many metres from the joints of the hips up it begins to go with the thighs, and how often what one thread takes from each of them is evened out over those beside it.
 HIPS, BETWEEN = (0.075, 0.085), 40
+# How far off the skin it hangs free (metres; all of it so much farther out), how often the weights are evened out there, and how much farther off it is in front.
+SPANS, FREE = 1.0, (0.018, 0.045, 140, 0.040)
 # How deep the cloth of who sits falls between the thighs (what is left of half of one over their middle), and how much of what hangs beside them stays with the hips.
-BETWEEN_THIGHS, BESIDE = 0.50, 0.16
+BETWEEN_THIGHS, BESIDE = 0.35, 0.16
 
 # The few calm folds in which it hangs from the hips, seen as the cloth lies round who stands: (angle from the middle in front, in degrees, to the left of who wears it; the share of the way up from the hem) from above
 # down, how far each stands out and how wide it is (metres). No two alike and none in the middle: cloth that hangs the same on both sides is a lampshade.
@@ -311,7 +313,7 @@ def hung_on_both(cloth, look, stands, folded=None):
     words = [bone in ("Hips", "Spine") or bone.endswith(("UpLeg", "Leg")) for bone in look.bones]
     lower = skin.weights[:, words].sum(axis=1) > 0.7
     body = SimpleNamespace(points=standing(skin.points, skin.weights, look, toon_legs.INWARD), triangles=skin.triangles[lower[skin.triangles].all(axis=1)])
-    triangle, shares, _ = near(stands, body, 8)
+    triangle, shares, foot = near(stands, body, 8)
     own = (shares[:, :, None] * (skin.weights * words)[body.triangles[triangle]]).sum(axis=1)
     own /= np.maximum(own.sum(axis=1, keepdims=True), 1e-9)
     # (The hips turn the thighs in a walk: as high as their joints the cloth is still theirs.)
@@ -319,8 +321,16 @@ def hung_on_both(cloth, look, stands, folded=None):
     hips[look.bones.index("Hips")] = 1
     share = eased((joint + HIPS[0] - stands[:, 2]) / HIPS[1])[:, None]
     follow, edges = (1 - share) * hips + share * own, cloth.edges("front", "back")
+    # (Less where it lies on the skin: what lies on a thigh goes with it, or the thigh of a long stride comes out through a straight skirt.)
+    loose = share * (0.25 + 0.75 * eased((np.linalg.norm(stands - foot, axis=1) - 0.008) / 0.030))[:, None]
     for _ in range(BETWEEN):
-        follow = follow + 0.5 * share * (cloth.mean(follow, edges) - follow)
+        follow = follow + 0.5 * loose * (cloth.mean(follow, edges) - follow)
+    # Where it hangs free of them, down at the hem, it is one sheet that the two thighs draw out between them: with each part still tied to its own thigh the hem of a long stride was drawn to a corner behind the leg.
+    # (Behind them. In front the thigh that goes forward carries it: evened out there too, that thigh came through a straight skirt.)
+    fore = eased((foot[:, 1] - stands[:, 1]) / 0.030)
+    free = SPANS * share * eased((np.linalg.norm(stands - foot, axis=1) - FREE[0] - FREE[3] * fore) / FREE[1])[:, None]
+    for _ in range(FREE[2]):
+        follow = follow + 0.5 * free * (cloth.mean(follow, edges) - follow)
     follow = laid_down(follow, stands if folded is None else folded, look, body.points, share[:, 0], lambda values: cloth.mean(values, edges))
     follow = strongest(follow)
     # The right side as the left.
@@ -331,7 +341,7 @@ def hung_on_both(cloth, look, stands, folded=None):
     return in_pairs(follow, mirror)
 
 
-def laid_down(follow, stands, look, points, share, mean, evened=24):
+def laid_down(follow, stands, look, points, share, mean, evened=18):
     """The weights with which cloth that stands off the thighs comes down on them as they are lifted, and falls beside them. As stiff as the thigh it was a bell on who sat, and one looked in at its mouth: what stood
     off in front of a thigh stood as far over it. A part of it that stays with the hips lets it down, the more the farther it stands off and just so much that it lies on a thigh that is level; between the two and
     beside them it goes deeper. And the cloth behind, that hung under the seat, is held up by a part that goes with the shins."""
@@ -344,7 +354,7 @@ def laid_down(follow, stands, look, points, share, mean, evened=24):
     x, y, half = (np.interp(stands[:, 2], slices[:, 0], some) for some in slices[:, 1:].T)
     aside = (np.abs(stands[:, 0]) - x) / half
     # How far before its middle the cloth may lie, by where it is: on the round of the thigh, a little deep between the two, and down to the middle of it beside.
-    lies = half * np.maximum(np.sqrt(np.clip(1 - aside ** 2, 0, 1)), np.where(aside < 0, BETWEEN_THIGHS, 0.0)) + 0.010
+    lies = half * np.maximum(np.sqrt(np.clip(1 - np.where(aside < 0, 0.80 * aside, aside) ** 2, 0, 1)), np.where(aside < 0, BETWEEN_THIGHS, 0.0)) + 0.014
     down, up = hip[2] - stands[:, 2], np.maximum(stands[:, 2] - knee[2], 0)
     off = y - stands[:, 1]
     fore = np.maximum(off - lies, 0) / np.maximum(np.abs(off) + down, 0.05)
@@ -355,7 +365,7 @@ def laid_down(follow, stands, look, points, share, mean, evened=24):
     for _ in range(evened):
         stay, held = (some + 0.5 * (mean(some) - some) for some in (stay, held))
     # (Nothing of either where the other is all: four bones hold a place, and where a fifth had a trace of it one of the four was left out and the hem there stood out in a thorn.)
-    stay, held = (np.maximum(some - 0.03, 0) for some in (stay, held))
+    stay, held = (some * eased((some - 0.010) / 0.050) for some in (stay, held))
     legs, hips = [names.index(side + "Leg") for side in ("Left", "Right")], names.index("Hips")
     thighs = [names.index(side + "UpLeg") for side in ("Left", "Right")]
     out = (1 - stay - held) * follow
@@ -397,7 +407,7 @@ def at_rest(places, follow, look, inward=2.5):
     return out
 
 
-def lined(cloth, m, fork, off=0.0042, every=2):
+def lined(cloth, m, fork, off=0.0080, every=2):
     """The inside, from the hem up to the fork: every second thread of the cloth (in deep folds each: over one of those a longer step cut through the cloth and showed as a
     white wedge at the hem), a little farther in and seen from within."""
     rows = [row for row in range(0, len(m.front), 2) if cloth.at[m.front[row, 0], 2] < fork + 0.03]
@@ -422,7 +432,7 @@ def floored(cloth, m, look, over=0.045, steps=4):
     # (A trifle narrower than the skirt, that its edge does not come through that.)
     places, follow = ((1 - share) * of[ahead] + share * of[behind] for of in (m.stands, m.follow))
     middle = places.mean(axis=(0, 1))
-    places = middle + (places - middle) * (0.97, 0.96, 1)
+    places = middle + (places - middle) * (0.94, 0.91, 1)
     follow = strongest(follow.reshape(-1, follow.shape[2]))
     grid = cloth.piece("floor inside", np.full(places.shape[:2], -1))
     cloth.at[grid] = at_rest(places.reshape(-1, 3), follow, look, toon_legs.INWARD).reshape(places.shape)
