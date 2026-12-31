@@ -1196,6 +1196,9 @@ def main(words):
     if "--variant" in words:
         variant = words.pop(words.index("--variant") + 1)
         words.remove("--variant")
+        import toon_new
+
+        toon_new.known(variant)
     if "--clips" in words:
         folder = words.pop(words.index("--clips") + 1)
         words.remove("--clips")

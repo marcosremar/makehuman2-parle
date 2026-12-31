@@ -836,9 +836,10 @@ def person(name):
 def in_words(who, look):
     """The entry of `parle-<who>-<look>`: the words of the table that are the owner's own ideas, and for the figure the sliders that `describe` makes of WORDS."""
     # (What is worn beside the three looks of the table is made by the wardrobe, which reads this table itself.)
+    import toon_new
     import toon_wardrobe
 
-    if who not in WORDS or look not in (*LOOKS, *toon_wardrobe.MORE_LOOKS):
+    if not toon_new.known(who) or look not in (*LOOKS, *toon_wardrobe.MORE_LOOKS):
         raise KeyError(f"parle-{who}-{look}: a person told in words is one of {', '.join(WORDS)}, with -{', -'.join((*LOOKS, *toon_wardrobe.MORE_LOOKS))} after it")
     plain = lambda told: {word: plain(value) for word, value in told.items() if word not in BY_FIGURE} if isinstance(told, dict) else told
     one, (years, form) = PEOPLE["rio-" + who], WORDS[who]
@@ -851,7 +852,7 @@ def in_words(who, look):
     of_all, by_hand = toon_words.worn_by(one["sex"], form), CUTS.get(who, {}).get(look, {})
     said["outfit"] = toon_words.swim_of(said["outfit"])
     # (A dress of the wardrobe stays one; that of the three looks is a T-shirt and shorts.)
-    said["outfit"] = toon_words.home_of(said["outfit"], years) if look in LOOKS else toon_words.home_dress(said["outfit"], sleeved=who in SLEEVED)
+    said["outfit"] = toon_words.home_of(said["outfit"], years) if look in LOOKS and not said.pop("in_dresses", False) else toon_words.home_dress(said["outfit"], sleeved=who in SLEEVED)
     for word, garment in said["outfit"].items():
         if garment.pop("swim", None) or garment.pop("whole", None):
             continue
@@ -946,6 +947,12 @@ def of_file(path):
         raise KeyError(f"{name}.json is no person of the editor")
     path, place = path.replace("\\", "/"), str(words.get("base", "")).replace("\\", "/").removesuffix(".glb")
     begun = place.rpartition("/")[2]
+    if begun.startswith("parle-"):
+        # Of the new people the entry lies in the folder of the result or over it.
+        import toon_new
+
+        here = path.rpartition("/")[0] or "."
+        toon_new.known(begun.removeprefix("parle-").rpartition("-")[0], (here, here + "/.."))
     from_whom = person(begun)
     for beside in (f"{place}.json", f"{path.rpartition('/')[0]}/{begun}.json"):
         if from_whom is None and begun and beside != path:
