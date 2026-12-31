@@ -33,6 +33,7 @@ import toon_tops  # noqa: E402
 import toon_prints  # noqa: E402
 import toon_tailor  # noqa: E402
 import toon_under  # noqa: E402
+import toon_weave  # noqa: E402
 from toon_bare import keep_bare  # noqa: E402, F401 - the pilot calls it with this step
 from toon_outfits import OUTFITS  # noqa: E402
 from toon_tailor import (  # noqa: E402
@@ -61,7 +62,7 @@ OUR_FOLDS = 1.9, 1.35
 # The T-shirt under an open shirt nobody told the colour of.
 WHITE = (244, 243, 240)
 # How rough satin is: a garment whose cut says `satin`, how much it shines, has it instead of the roughness of its pattern.
-SATIN = 0.42
+SATIN = 0.56
 # How far (metres) what is on the legs goes up at the least under a top that hangs over it. Of three centimetres as one stands nothing was left behind on who sits or squats: one saw a strip of the back.
 # And never less far up than so much over the joints of the hips, where trousers end that are worn by themselves: about there who sits bends.
 UNDER_TOP, OVER_HIPS = 0.062, 0.080
@@ -219,10 +220,12 @@ def painted(hung, word, garment, sheet, colours, how=None):
 
 
 def in_the_light(hung, word, garment, sheet, pattern):
-    """The shade of the folds and of what stands over the cloth."""
+    """The shade of the folds and of what stands over the cloth, and the cloth itself (`toon_weave`)."""
     if getattr(hung[word].cut, "soft", None):
         toon_tops.softly_folded(sheet, hung[word].cloth, hung[word].cut)
     shaded(sheet, larger(sheet.light), garment.get("shade", (1.0, 1.0, 1.0)), hollow=pattern.hollow, back=getattr(pattern, "back", 1.0))
+    # Last: the shade of the folds is taken from the relief, and the ribs of a cloth are none.
+    toon_weave.laid_on(sheet, hung[word].cloth, toon_weave.fabric_of(garment["kind"], hung[word].how))
 
 
 def edged(hung, word, sheet):
