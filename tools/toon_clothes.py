@@ -277,11 +277,22 @@ def painted(hung, word, garment, sheet, colours, how=None):
     if "apron" in part.cloth.pieces:
         toon_layers.paint_apron(sheet, part.cloth, part.how, colours)
     toon_weave.dyed(sheet, toon_weave.dye_of(sheet, part.cloth, toon_weave.fabric_of(garment["kind"], part.how)))
+    before = sheet.colour.copy()
     in_the_light(hung, word, garment, sheet, pattern)
+    sheet.colour = before * clean_shade(before, sheet.colour / np.maximum(before, 1e-4))
     if hasattr(part.cloth, "fallen"):
         toon_drape.told_on(sheet, part.cloth)
     edged(hung, word, sheet)
     return pattern
+
+
+def clean_shade(colour, shade):
+    """The shade that lies on cloth of a `colour` (both maps, x 3): on white and pale cloth lighter and cooler, for what light comes into a fold there is that of the sky and of the cloth beside it. The warm grey that
+    gives a coloured shirt its depth was a stain on a white one."""
+    pale = eased((colour.min(axis=-1, keepdims=True) - 0.60) / 0.20)
+    dark = 1 - shade
+    clean = np.maximum(dark.mean(axis=-1, keepdims=True), 0) * np.float32((0.77, 0.73, 0.65)) + np.minimum(dark, 0)
+    return (1 - (1 - pale) * dark - pale * np.where(dark.mean(axis=-1, keepdims=True) > 0, clean, dark)).astype(np.float32)
 
 
 def in_the_light(hung, word, garment, sheet, pattern):
@@ -376,7 +387,7 @@ def coloured(apart, how, colours):
     if apart.rest is not None:
         colour += apart.rest
     colour *= (1 - apart.lines * calmer(apart, colour))[..., None]
-    colour *= apart.shade
+    colour *= clean_shade(colour, apart.shade)
     colour *= (1 - apart.over * calmer(apart, colour))[..., None]
     return colour
 
