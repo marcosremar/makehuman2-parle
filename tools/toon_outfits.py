@@ -29,11 +29,17 @@
     `top` (modules `toon_tops`, `toon_jackets`, `toon_dresses`)
       tee         a T-shirt of the people of Rio. Colours: `cloth`; may be told: `trim` (neck band and ends of the sleeves), `sleeves`
       shirt       theirs with buttons, open at the neck, the sleeves turned up: `cloth`, `button`; may be told: `collar`, `placket`, `cuffs`, `yoke`
-      suit        a man's jacket with two buttons over a shirt: `cloth`; may be told: `button`
+      suit        a man's jacket with two buttons over a shirt: `cloth`; may be told: `button`, `tie`, and `tie_stripe` across that
       blazer      a woman's open one over a high neck: as a suit
       coat        a long one over a high neck, for men and women: as a suit
-      jumper, hoodie, long_tee, track_top, raincoat, whites, scrubs   (`toon_layers`) as a tee; `side` two stripes down the sleeves, `zip`, `button`, `lining` of a hood, `cord`
-                  any of these and a tee or a shirt may have an apron over them: its colour `apron`, and in `cut` apron=dict(long=how far down to the knee, 0..1)
+      jumper      a knitted one with ribbed ends (this and the next six are of `toon_layers`): as a tee
+      hoodie      with a hood and a pouch: as a tee, and `lining` of the hood, `cord`
+      long_tee    a T-shirt with long sleeves: as a tee
+      track_top   of a track suit, zipped up: `side` two stripes down the sleeves, `zip`
+      raincoat    of rubber, with a hood: `button`, `lining`
+      whites      the jacket of a cook, with two rows of buttons: `button`
+      scrubs      what nurses and doctors wear, with a V at the neck: as a tee
+                  any of these seven, a tee or a shirt may have an apron over them: its colour `apron`, and in `cut` apron=dict(long=how far down to the knee, 0..1)
       dress       tied at the neck, gathered at the waist, to the middle of the thigh: `cloth`
       swim        a woman's plain and sporty short top with broad straps, for the water (`toon_swim`): `cloth`; may be told: `edge` (the bindings and the band)
       jersey      a T-shirt with a ribbed band that lies round the base of the neck; `cut=dict(neck="high")` has it stand on the neck. Colours: `cloth`
@@ -68,6 +74,7 @@
       trousers    long ones cut out of the body: `cloth`, and as slacks; plain ones may name `side` (a stripe down the leg) and `button`
                   and with a pattern of `toon_patterns` all over, as pyjamas and cooks have them
       suit_trousers  pressed, what goes with a suit or a blazer: `cloth`
+      skirt       to the knee or longer, straight or wide (`toon_skirts`): `cloth`; may be told: `band` round the waist
       jeans       as slacks, close to the leg
       denim_shorts  as slacks, over the knee
       shorts      loose, gathered in a band, over the knee: `cloth`, `cord`; may be told: `side`, `hem`, `waistband`
