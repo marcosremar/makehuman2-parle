@@ -1346,7 +1346,7 @@ def trousers(look, how, top=None, shoe=None):
             m.open += closed_in(cloth, look, m, how)
     elif of_body and not m.short:
         height = -(cloth.at[m.left[:m.low]] @ m.way[0]).mean(axis=1)
-        lined(cloth, look, m, how, [int(np.searchsorted(height, height[0] + up)) for up in (0.045, 0.110)], 0.0065)
+        lined(cloth, look, m, how, [int(np.searchsorted(height, height[0] + up)) for up in ((0.070, 0.110) if how.get("close") else (0.045, 0.110))], 0.0075)  # (The first where the cloth goes in behind, over its roll: straight across there it came through.)
     if m.trunk:
         m.under_edge = lambda points: m.waist + m.lift(m.trunk.angle(points)) + how["band"][0] - points[:, 2]
         m.open.append(banded(cloth, m, how))
