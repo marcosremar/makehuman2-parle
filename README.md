@@ -252,7 +252,8 @@ Best to use this format for Blender because e.g. glTF will always convert everyt
 
 ## Cartoon characters (this fork)
 
-`python toon_editor.py` opens an editor for cartoon characters: face, body, hair, clothes and a preview of movements. The same people can be made without a window by
+`python toon_editor.py` opens an editor for cartoon characters: face, body, hair, clothes and a preview of movements. In its first tab somebody new
+can be told in a phrase in Portuguese (`tools/toon_new.py` does the same without a window). The same people can be made without a window by
 `tools/toon_pilot.py`; movements for shops, for daily life and for two people together are solved on a finished character by `tools/toon_all.py`, `tools/toon_shop.py`,
 `tools/toon_till.py`, `tools/toon_day.py` and `tools/toon_pair.py`. Blender 4.5 is needed (`TOON_BLENDER` names it). `python tools/toon_tests.py test_toon_ test_editor_` runs the tests.
 

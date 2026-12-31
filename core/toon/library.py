@@ -45,7 +45,7 @@ def unfinished(path):
 
 
 def entries():
-    """Everybody there is: one's own, the newest first, then the people of Rio, then the cast: `name`, `title`, `own`, `group`, `path` (what one opens), `picture` (None: there is
+    """Everybody there is: one's own, the newest first, then who was made out of a phrase, the people of Rio, the cast: `name`, `title`, `own`, `group`, `path` (what one opens), `picture` (None: there is
     none yet). Who is not finished is left out (`unfinished`). Of whom there are several looks, the look is said beside the name: "Tião (praia)"."""
     found = []
     for path in sorted(places.own().glob("*.json"), key=lambda path: -path.stat().st_mtime):
@@ -64,12 +64,12 @@ def entries():
             if unfinished(path):
                 continue
             picture = next((one for one in (path.with_suffix(".jpg"), path.with_suffix(".png"), PICTURES / f"{path.stem}.png") if one.is_file()), None)
-            others.append(SimpleNamespace(name=path.stem, title=Person.start(path.stem).get("name") or path.stem, own=False, group=group(path.stem), path=path, picture=picture))
+            others.append(SimpleNamespace(name=path.stem, title=Person.start(path.stem).get("name") or path.stem, own=False, group="made" if folder == places.HOME / "criadas" else group(path.stem), path=path, picture=picture))
     titles = Counter((entry.group, entry.title) for entry in others)
     for entry in others:
         if entry.group == "rio" and titles[entry.group, entry.title] > 1:
             entry.title = f"{entry.title} ({entry.name.rsplit('-', 1)[1]})"
-    return found + sorted(others, key=lambda entry: (entry.group != "rio", slug(entry.title), entry.name))
+    return found + sorted(others, key=lambda entry: (("made", "rio", "cast").index(entry.group), slug(entry.title), entry.name))
 
 
 def without_picture():
