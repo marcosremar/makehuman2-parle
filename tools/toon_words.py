@@ -463,6 +463,8 @@ def figure_of(sex, total):
         out["long"]["shoulder"] = rounded(out["long"]["shoulder"] * (1 - 0.13 * min(max(heavy, 0) + 0.5 * belly, 1)))
     # How far the head is let down on its neck.
     out["sink"] = base["sink"]
+    if total["long"].get("neck"):
+        out["neck"] = rounded(np.exp(total["long"]["neck"]))
     if sex == "male":
         # Narrow hips and a flat front are for who has no belly.
         lean = 1 - np.clip(max(heavy, 0) + 1.5 * belly, 0, 1)
