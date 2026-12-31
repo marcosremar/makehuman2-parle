@@ -683,6 +683,8 @@ def cut_legs(look, how, top=None, shoe=None):
         cloth.at[right] = cloth.at[left[:, ::-1]] * FLIP
         shut_sheets(cloth, left, low, standing(cloth.at, follows(cloth, look, "bottom"), look, INWARD))
         spread_out(cloth, left, low)
+        cloth.at[right] = cloth.at[left[:, ::-1]] * FLIP
+        filled_in(cloth, left, low, standing(cloth.at, follows(cloth, look, "bottom"), look, INWARD))
         if short:
             evened_down(cloth, left, low)
             cloth.at[right] = cloth.at[left[:, ::-1]] * FLIP
@@ -860,6 +862,34 @@ def shut_sheets(cloth, grid, low, stood, over=0.0008, most=0.030, deep=0.030, wi
             more = np.clip(least + (over if row < low else 0.0), 0, most) * much
             share = np.where(seen, np.clip(1 - (there[:, 0] - least) / wide, 0, 1) ** 1.5, 0)
             cloth.at[ring, 0] -= more * share
+
+
+def filled_in(cloth, grid, low, stood, wide=0.058, hollow=0.013, above=0.075, below=0.070):
+    """The cloth goes straight across the fork, in front and behind: closed at the middle, the two sheets still sank in there by a hand's breadth, and one saw a black hole in the shape of a kite. Within
+    `wide` metres of the middle each round lies no more than `hollow` behind the line that its front (its seat) has beside that, its threads at even steps up to the middle; the more the nearer a round is
+    to the fork, up to `above` metres over it and `below` under it."""
+    fork, half = stood[grid[low, 0], 2], grid.shape[1] // 2
+    for row in range(max(low - 8, 1), len(grid) - 1):
+        high = stood[grid[row]][:, 2].mean() - fork
+        much = eased(1.8 * (1 - abs(high) / (above if high > 0 else below)))
+        if much <= 0:
+            continue
+        for side, ring in ((-1, grid[row][:half]), (1, grid[row][:half:-1])):
+            # From the seam in the middle out: thread 0 of a leg is deep inside, and stays there; over the fork it is the seam that one sees.
+            there = stood[ring]
+            out = np.flatnonzero(there[:, 0] > wide)
+            if not len(out) or out[0] < 3:
+                continue
+            last, first = int(out[0]), 1 if row <= low else 0
+            some = np.arange(first, last)
+            x = np.linspace(-0.0012 if row <= low else there[0, 0], there[last, 0], last - first + 1)[:-1]
+            ahead = side * there[last, 1]
+            # (As it goes on from beside, so it comes in: with that slope, and no edge.)
+            want = ahead - hollow * (1 - np.clip(x / there[last, 0], 0, 1)) ** 2
+            move = np.zeros((len(some), 3))
+            move[:, 0] = x - there[some, 0]
+            move[:, 1] = side * np.maximum(want - side * there[some, 1], 0)
+            cloth.at[ring[some]] += much * move
 
 
 def spread_out(cloth, grid, low, most=3.0):
@@ -1277,6 +1307,25 @@ LEG_FOLDS["few"] = [(side, line, 0.2 * high, wide) for side, line, high, wide in
     ("left", [(0.49, 0.470), (0.39, 0.436), (0.27, 0.430)], 0.0036, 0.0110), ("left", [(0.02, 0.420), (0.11, 0.390), (0.22, 0.384)], 0.0032, 0.0110),
     ("left", [(0.49, 0.150), (0.38, 0.120), (0.25, 0.114)], 0.0034, 0.0110), ("left", [(0.60, 0.440), (0.77, 0.412), (0.94, 0.432)], 0.0034, 0.0110)]
 
+# Large folds, for who asks for them (`draped`): the pull out of the fork over the thigh and the seat, a long one down the thigh, the break before the knee and behind it, and the cloth that sits on
+# the shoe. A long leg has a row of the mesh only every hand's breadth: they are told to the shade and to the relief.
+LEG_DRAPED = [
+    ("left", [(0.02, 0.785), (0.10, 0.845), (0.24, 0.890)], 0.0032, 0.0120, "pulled"), ("left", [(0.015, 0.725), (0.12, 0.780), (0.30, 0.815)], 0.0030, 0.0120, "pulled"),
+    ("left", [(0.02, 0.660), (0.10, 0.705), (0.22, 0.715)], 0.0018, 0.0120, "pulled"), ("left", [(0.49, 0.900), (0.41, 0.845), (0.29, 0.805)], 0.0018, 0.0130, "pulled"),
+    ("left", [(0.35, 0.740), (0.31, 0.620), (0.24, 0.520)], 0.0016, 0.0180),
+    ("left", [(0.02, 0.490), (0.13, 0.452), (0.31, 0.462)], 0.0026, 0.0110, "pulled"), ("left", [(0.49, 0.470), (0.38, 0.425), (0.21, 0.418)], 0.0028, 0.0110, "pulled"),
+    ("left", [(0.03, 0.400), (0.15, 0.372), (0.28, 0.382)], 0.0018, 0.0110, "pulled"), ("left", [(0.47, 0.360), (0.42, 0.270), (0.36, 0.180)], 0.0015, 0.0160),
+    ("left", [(0.02, 0.158), (0.15, 0.116), (0.36, 0.124)], 0.0026, 0.0100, "pulled"), ("left", [(0.49, 0.118), (0.36, 0.077), (0.15, 0.078)], 0.0028, 0.0100, "pulled"),
+    ("left", [(0.03, 0.060), (0.16, 0.040), (0.31, 0.048)], 0.0018, 0.0090, "pulled"),
+    ("left", [(0.98, 0.800), (0.88, 0.818), (0.71, 0.800)], 0.0028, 0.0120, "pulled"), ("left", [(0.97, 0.740), (0.86, 0.750), (0.70, 0.728)], 0.0022, 0.0120, "pulled"),
+    ("left", [(0.98, 0.475), (0.85, 0.430), (0.65, 0.440)], 0.0028, 0.0110, "pulled"), ("left", [(0.54, 0.425), (0.68, 0.385), (0.87, 0.390)], 0.0026, 0.0110, "pulled"),
+    ("left", [(0.54, 0.125), (0.74, 0.074), (0.95, 0.090)], 0.0026, 0.0100, "pulled")]
+# Short ones hang from the seat and open to the hem.
+LEG_DRAPED_SHORT = [
+    ("left", [(0.02, 0.640), (0.11, 0.720), (0.25, 0.770)], 0.0026, 0.0110, "pulled"), ("left", [(0.17, 0.020), (0.18, 0.260), (0.22, 0.560)], 0.0022, 0.0140),
+    ("left", [(0.37, 0.020), (0.37, 0.250), (0.34, 0.500)], 0.0020, 0.0150), ("left", [(0.66, 0.020), (0.67, 0.300), (0.70, 0.600)], 0.0022, 0.0150),
+    ("left", [(0.86, 0.020), (0.85, 0.250), (0.82, 0.520)], 0.0018, 0.0140)]
+
 
 def twill(part, line=0.0078, lean=0.8):
     """The weave of denim (-1..1): fine slanting lines, all alike, `line` metres from one to the next and `lean` how far they lean; no finer than the map can show."""
@@ -1348,6 +1397,12 @@ def paint_legs(sheet, cloth, m, how, colours, kind, printed=None, band_of=None):
     drop = max(m.waist - m.belt, 0) if m.of_body and kind != "swim" else 0.0
     fold = larger(folds(sheet.places, sheet.there, fold_lines(cloth, LEG_FOLDS[how.get("folds") or (("loose" if how.get("apron", 0) > 0.2 else "short") if m.short else "straight" if m.straight else "long")])))
     sheet.bump += fold
+    if how.get("draped"):
+        # (What is pressed keeps to a third of it.)
+        much = how["draped"] * (0.35 if how.get("pressed") else 0.6 if denim else 0.45 if m.short else 0.75)
+        large = larger(folds(sheet.places, sheet.there, fold_lines(cloth, [(side, line, much * high, *rest) for side, line, high, *rest in (LEG_DRAPED_SHORT if m.short else LEG_DRAPED)])))
+        sheet.relief += 0.60 * large
+        sheet.bump += 0.45 * large
     around = m.left.shape[1] - 1
     for number, name in enumerate(("left", "right")):
         part, uv, front = sheet.part(name), cloth.pieces[name].uv, -1.0 if name == "left" else 1.0
