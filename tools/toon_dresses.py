@@ -214,23 +214,41 @@ def banded(cloth, m, look, how):
     share, side = np.linspace(0, 1, 24), cloth.at[front[low, -1]]
     start = np.array([0.80 * side[0], side[2] - 0.010])
     x, z = (start[:, None] + (np.array([0.004, m.knot[2]]) - start)[:, None] * share)
+    # And nowhere so far inside of the edge of the front that this looks out beside it: there it was a second, ragged one.
+    edge = cloth.at[front[low:, -1]]
+    out = np.maximum(np.interp(z, edge[:, 2], edge[:, 0], left=0) - 0.62 * (wide + (narrow - wide) * share ** 0.8) - x, 0)
+    # (Up at the knot both go in under it.)
+    x = x + out * eased((1 - share) / 0.35)
+    for _ in range(6):
+        x[1:-1] = (x[:-2] + 2 * x[1:-1] + x[2:]) / 4
     line = even_steps(met_from_the_front(under, x, z), 19)
+    for _ in range(4):
+        line[1:-1] = (line[:-2] + 2 * line[1:-1] + line[2:]) / 4
     share = np.linspace(0, 1, len(line))
-    half = wide + (narrow - wide) * share ** 0.8
+    half = (wide + (narrow - wide) * share ** 0.8) * (1 - 0.22 * eased((share - 0.86) / 0.14))
     way = unit(np.gradient(line, axis=0))
     normal = unit(laid_on(under, line, 0.01) - laid_on(under, line, 0.0))
     for _ in range(6):
         normal[1:-1] = unit(normal[:-2] + 2 * normal[1:-1] + normal[2:])
     aside = unit(np.cross(normal, way))
-    # It comes out of the cloth over the first fifth of its way, narrower there.
-    comes = eased(share / 0.22)
+    # It ends on the bust as a sash does, cut aslant, with an edge as thick as the rest: coming out of the cloth little by little it melted into it.
+    comes = eased(share / 0.045)
     profile = ((-1.00, -0.0030), (-0.95, 0.40), (-0.55, 0.92), (0.0, 1.0), (0.55, 0.92), (0.95, 0.40), (1.00, -0.0030))
     grid = cloth.piece("band left", np.full((len(profile), len(line)), -1))
     for row, (across, high) in enumerate(profile):
-        out = line + (across * half * (0.70 + 0.30 * comes))[:, None] * aside
+        out = line + (across * half * (0.86 + 0.14 * eased(share / 0.25)))[:, None] * aside + (0.32 * across * half * (1 - share) ** 6)[:, None] * way
         there = laid_on(under, out + 0.02 * normal, 0.0)
         lift = np.full(len(line), high) if row in (0, len(profile) - 1) else (0.0010 + high * thick) * comes - 0.0025 * (1 - comes)
         cloth.at[grid[row]] = there + lift[:, None] * normal
+    # Its two edges are cut: they run in one line over what the band lies on.
+    for _ in range(6):
+        some = cloth.at[grid[1:-1]]
+        some[:, 1:-1] = (some[:, :-2] + 2 * some[:, 1:-1] + some[:, 2:]) / 4
+        cloth.at[grid[1:-1]] = some
+    some = grid[1:-1, 1:].ravel()
+    triangle, shares, place = near(cloth.at[some], under)
+    out = unit(laid_on(under, cloth.at[some], 0.01) - laid_on(under, cloth.at[some], 0.0))
+    cloth.at[some] += np.maximum(0.0024 - ((cloth.at[some] - place) * out).sum(axis=1), 0)[:, None] * out
     other = cloth.piece("band right", np.full(grid.shape, -1))
     cloth.at[other] = cloth.at[grid[::-1]] * FLIP
     cloth.pair(grid, other[::-1])
@@ -324,6 +342,8 @@ def dress(look, how):
         # (Over a belt the end of the knot looked like a button left there.)
         knotted(cloth, "knot waist", place + (0, 0.0025, 0), np.array([0.0, -1.0, 0.0]), waist)
         m.knots["knot waist"] = front[row, front.shape[1] // 2]
+    # Under both of them lies a soft shade, that tells them from the cloth they are of.
+    m.over, m.shade_over = [cloth.at[cloth.pieces[name].grid[row]] for name in ("band left", "band right") for row in (1, -2)], (0.17, 0.010)
     m.open = [ring, front[0]]
     # Under the knot it is dark; that is no shade for the cloth beside it, whose faces go on up to there.
     m.rims = [(front[-2], front[-3]), (front[-1], front[-2])]
@@ -415,5 +435,5 @@ def paint_dress(sheet, cloth, m, how, colours):
 
 KINDS = {
     "dress": SimpleNamespace(how=DRESSES["dress"], cut=dress, goes=goes, sewn=True, colours=("cloth",), patterns={
-        name: SimpleNamespace(paint=paint_dress, colours=names, rough=0.90, hollow=0.14, back=0.4) for name, names in ALL_OVER.items()}),
+        name: SimpleNamespace(paint=paint_dress, colours=names, rough=0.92, hollow=0.14, back=0.4) for name, names in ALL_OVER.items()}),
 }
