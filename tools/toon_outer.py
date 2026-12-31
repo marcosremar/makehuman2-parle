@@ -33,7 +33,7 @@ from toon_tops import ALL_OVER, BAND_LIT, ELBOW_FOLDS, LONG_CREASES, TOPS, bande
 SHORT = {
     "puffer": dict(fabric="smooth", over=0.0060, thick=0.0100, folded=0.016, cuff=0.020, fuller=0.0, closes="zip", neck="high", band=0.046, band_up=-0.006, inside=0.25, soft=0.25, low=24, quilts=(4, 0.0120), slim=0.0260, close=0.0110,
                    sleeve_rows=26, band_profile=((0.02, 0.0050), (0.16, 0.0125), (0.40, 0.0150), (0.52, 0.0110), (0.64, 0.0145), (0.86, 0.0125), (1.0, 0.0080), (0.98, 0.0030), (0.74, 0.0010), (0.50, -0.0018)), further=0.020),
-    "bomber": dict(fabric="poplin", over=0.0045, thick=0.0060, folded=0.016, ribbed=0.046, drawn_in=(0.0060, 0.0065), rib=0.0056, closes="studs", neck="high", seen=0.036, band=0.026, band_up=-0.004, inside=0.25, soft=0.9, slim=0.0220, close=0.0090,
+    "bomber": dict(fabric="twill", over=0.0045, thick=0.0060, folded=0.016, ribbed=0.046, drawn_in=(0.0060, 0.0065), rib=0.0056, closes="studs", neck="high", seen=0.036, band=0.026, band_up=-0.004, inside=0.25, soft=0.9, slim=0.0220, close=0.0090,
                    band_profile=toon_layers.COLLAR, welts=(0.62, 0.26, 0.110, 0.34)),
     "denim_jacket": dict(fabric="poplin", over=0.0035, thick=0.0062, folded=0.014, cuff=0.044, fuller=0.0050, closes="buttons", neck="high", seen=0.052, band=0.020, band_up=-0.006, inside=0.25, soft=0.7, slim=0.0200, close=0.0085, further=-0.004,
                          waisted=0.038, chest=(0.47, 0.70, 0.046, 0.088, 0.034), leaf_of=(0.040, 0.050)),

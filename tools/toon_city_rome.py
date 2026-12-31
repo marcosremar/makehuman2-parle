@@ -35,7 +35,7 @@ def noite(p):
 
 def vespa(p):
     """On the scooter: a jacket of brown leather over a light polo neck, jeans, soft shoes."""
-    return wears(long_over("leather", one_of(p.who, "skin", (118, 70, 42), (84, 50, 36), (146, 92, 54)), one_of(p.who, "polo", MILK, (226, 210, 180), (54, 70, 100)), buckle=STEEL), jeans("blue" if not p.her else "light"),
+    return wears(long_over("leather", one_of(p.who, "skin", (118, 70, 42), (84, 50, 36), (146, 92, 54)), one_of(p.who, "polo", MILK, (226, 210, 180), (54, 70, 100)), buckle=STEEL), jeans("dark" if not p.her else "light"),
                  dress_shoes((92, 54, 36)) if not p.her else sneakers(MILK, detail=(118, 70, 42)))
 
 
@@ -73,7 +73,7 @@ def coliseu(b, ink, hollow):
             b.disc(x, low - tall + half, 2 * half, hollow)
 
 
-CITY = dict(name="rome", called="Roma", draped=1.5, simulated=1.0, sculpted=1.0, looks={
+CITY = dict(name="rome", called="Roma", draped=1.5, simulated=1.0, sculpted=1.0, slack=1.0, looks={
     "passeio": dict(of=passeio, called="walk", formal=1, out=True, warm=0), "noite": dict(of=noite, called="night", formal=2, out=True, warm=0),
     "vespa": dict(of=vespa, called="scooter", formal=0, out=True, warm=1), "outono": dict(of=outono, called="autumn", formal=2, out=True, warm=2),
     "domingo": dict(of=domingo, called="sunday", formal=1, out=True, warm=1),

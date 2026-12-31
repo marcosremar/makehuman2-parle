@@ -64,7 +64,7 @@ def feira(p):
     return wears(jacket, legs, sneakers(MILK, detail=SOOT), worn=with_on(p, scarf=dict(cloth=one_of(p.who, "found", MUSTARD, BRICK, PETROL), small=True)))
 
 
-CITY = dict(name="berlin", called="Berlim", draped=1.5, simulated=1.0, sculpted=1.0, looks={
+CITY = dict(name="berlin", called="Berlim", draped=1.5, simulated=1.0, sculpted=1.0, slack=1.0, looks={
     "clube": dict(of=clube, called="club", formal=1, out=True, warm=1), "galeria": dict(of=galeria, called="gallery", formal=2, out=True, warm=2),
     "kreuzberg": dict(of=kreuzberg, called="street", formal=0, out=True, warm=1), "inverno": dict(of=inverno, called="winter", formal=1, out=True, warm=2),
     "parque": dict(of=parque, called="park", formal=0, out=True, warm=0),

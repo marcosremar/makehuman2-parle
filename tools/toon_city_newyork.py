@@ -21,7 +21,7 @@ def rua(p):
     """The street in autumn: a bomber whose sleeves are of another colour, dark jeans and white shoes."""
     ink = one_of(p.who, "bomber", NAVY, (122, 30, 42), FOREST, (38, 38, 44), deep(p.own, 0.24))
     sleeves = one_of(p.who, "sleeves", MILK, (222, 206, 176), (196, 198, 204))
-    return wears(layer("bomber", ink, dict(patch="newyork-letra"), trim=ink, rib_stripe=sleeves, sleeves=sleeves, button=MILK, back="newyork-costas"), jeans_for(ink, "blue", "black") if not p.her else jeans("black" if light(ink) > 0.14 else "light"), sneakers(MILK, detail=ink))
+    return wears(layer("bomber", ink, dict(patch="newyork-letra"), trim=ink, rib_stripe=sleeves, sleeves=sleeves, button=MILK, back="newyork-costas"), jeans_for(ink, "dark", "black") if not p.her else jeans("black" if light(ink) > 0.14 else "light"), sneakers(MILK, detail=ink))
 
 
 def inverno(p):
@@ -42,7 +42,7 @@ def escritorio(p):
 
 def brooklyn(p):
     """Saturday in Brooklyn: a jacket of denim, black trousers or jeans of another wash, shoes with a colour."""
-    return wears(layer("denim_jacket", (84, 118, 162), button=(176, 122, 74), thread=(204, 156, 92)), trousers(one_of(p.who, "legs", (46, 46, 52), (150, 126, 92), (86, 88, 62))),
+    return wears(layer("denim_jacket", (72, 98, 134), button=(176, 122, 74), thread=(204, 156, 92)), trousers(one_of(p.who, "legs", (46, 46, 52), (150, 126, 92), (86, 88, 62))),
                  sneakers(one_of(p.who, "feet", MILK, (176, 44, 44), (44, 46, 54)), detail=MILK),
                  worn=with_on(p, **(dict(beanie=dict(cloth=one_of(p.who, "beanie", RUST, FOREST, TAXI))) if not curly(p) and one_of(p.who, "on", True, False) else {})))
 
@@ -79,7 +79,7 @@ def forest(b, ink, second):
     b.shape([(0.0, 0.40), (1.0, 0.40), (1.0, 0.48), (0.0, 0.48)], ink)
 
 
-CITY = dict(name="newyork", called="Nova York", draped=1.5, simulated=1.0, sculpted=1.0, looks={
+CITY = dict(name="newyork", called="Nova York", draped=1.5, simulated=1.0, sculpted=1.0, slack=1.0, looks={
     "rua": dict(of=rua, called="street", formal=1, out=True, warm=1), "inverno": dict(of=inverno, called="winter", formal=1, out=True, warm=2),
     "escritorio": dict(of=escritorio, called="office", formal=2, out=True, warm=2), "brooklyn": dict(of=brooklyn, called="weekend", formal=0, out=True, warm=1),
     "noite": dict(of=noite, called="night", formal=2, out=True, warm=0),
