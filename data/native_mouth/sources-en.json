@@ -1,276 +1,68 @@
-[
- {
-  "handle": "en-1",
-  "sex": "woman",
-  "title": "Expedition 70 71 Interviews With Flight Engineer Tracy Dyson 240226",
-  "nasa_id": "iss070m260571433_Expedition_70_71_Flight_Engineer_Tracy_Dyson_240226",
-  "author": "NASA, Johnson Space Center",
-  "licence": "public domain (work of the government of the United States)",
-  "address": "https://images.nasa.gov/details/iss070m260571433_Expedition_70_71_Flight_Engineer_Tracy_Dyson_240226",
-  "file": "https://images-assets.nasa.gov/video/iss070m260571433_Expedition_70_71_Flight_Engineer_Tracy_Dyson_240226/iss070m260571433_Expedition_70_71_Flight_Engineer_Tracy_Dyson_240226~large.mp4",
-  "cut_from": 300,
-  "cut_seconds": 840,
-  "native": "NASA, Astronaut Fact Book (June 2022), list of hometowns: Arcadia, California",
-  "seconds_used": 443,
-  "vowels": 1586,
-  "lips_left_open_in_p_b_m": 0.069,
-  "picture_later_than_sound": -0.02,
-  "share_of_another_voice_left_out": 0.318
- },
- {
-  "handle": "en-2",
-  "sex": "woman",
-  "title": "Kate Rubins Live Shots from Star City Russia 200925",
-  "nasa_id": "iss064m262691059_Kate_Rubins_Live_Shots_from_Star_City_Russia_200925",
-  "author": "NASA, Johnson Space Center",
-  "licence": "public domain (work of the government of the United States)",
-  "address": "https://images.nasa.gov/details/iss064m262691059_Kate_Rubins_Live_Shots_from_Star_City_Russia_200925",
-  "file": "https://images-assets.nasa.gov/video/iss064m262691059_Kate_Rubins_Live_Shots_from_Star_City_Russia_200925/iss064m262691059_Kate_Rubins_Live_Shots_from_Star_City_Russia_200925~large.mp4",
-  "cut_from": 120,
-  "cut_seconds": 840,
-  "native": "NASA, Astronaut Fact Book (June 2022), list of hometowns: Napa, California",
-  "seconds_used": 311,
-  "vowels": 1112,
-  "lips_left_open_in_p_b_m": 0.075,
-  "picture_later_than_sound": -0.05,
-  "share_of_another_voice_left_out": 0.252
- },
- {
-  "handle": "en-3",
-  "sex": "woman",
-  "title": "Jessica Meir Live shots GCTC 2019 0904",
-  "nasa_id": "iss061m262471100_Jessica_Meir_Live_shots_GCTC_2019_0904",
-  "author": "NASA, Johnson Space Center",
-  "licence": "public domain (work of the government of the United States)",
-  "address": "https://images.nasa.gov/details/iss061m262471100_Jessica_Meir_Live_shots_GCTC_2019_0904",
-  "file": "https://images-assets.nasa.gov/video/iss061m262471100_Jessica_Meir_Live_shots_GCTC_2019_0904/iss061m262471100_Jessica_Meir_Live_shots_GCTC_2019_0904~large.mp4",
-  "cut_from": 1700,
-  "cut_seconds": 840,
-  "native": "NASA, Astronaut Fact Book (June 2022), list of hometowns: Caribou, Maine; high school there too (biography on nasa.gov). The parents came from other countries",
-  "seconds_used": 297,
-  "vowels": 1144,
-  "lips_left_open_in_p_b_m": 0.234,
-  "picture_later_than_sound": -0.135,
-  "share_of_another_voice_left_out": 0.194
- },
- {
-  "handle": "en-4",
-  "sex": "woman",
-  "title": "Crew-3 Interview Reel Kayla Barron",
-  "nasa_id": "jsc2021m000193-Crew-3_Interview_Reel_Kayla_Barron",
-  "author": "NASA, Johnson Space Center",
-  "licence": "public domain (work of the government of the United States)",
-  "address": "https://images.nasa.gov/details/jsc2021m000193-Crew-3_Interview_Reel_Kayla_Barron",
-  "file": "https://images-assets.nasa.gov/video/jsc2021m000193-Crew-3_Interview_Reel_Kayla_Barron/jsc2021m000193-Crew-3_Interview_Reel_Kayla_Barron~large.mp4",
-  "cut_from": 420,
-  "cut_seconds": 780,
-  "native": "NASA, Astronaut Fact Book (June 2022), list of hometowns: Richland, Washington",
-  "pieces_for_rare_vowels": [
-   {
-    "from": 1195,
-    "seconds": 15
-   },
-   {
-    "from": 1262,
-    "seconds": 15
-   },
-   {
-    "from": 1348,
-    "seconds": 15
-   },
-   {
-    "from": 1595,
-    "seconds": 15
-   },
-   {
-    "from": 1666,
-    "seconds": 15
-   },
-   {
-    "from": 1737,
-    "seconds": 15
-   },
-   {
-    "from": 1838,
-    "seconds": 32
-   }
-  ],
-  "seconds_used": 745,
-  "vowels": 2749,
-  "lips_left_open_in_p_b_m": 0.161,
-  "picture_later_than_sound": -0.065,
-  "share_of_another_voice_left_out": 0.002
- },
- {
-  "handle": "en-5",
-  "sex": "woman",
-  "title": "NASA's SpaceX Crew-2: Megan McArthur Interview Reel",
-  "nasa_id": "jsc2021m000095_Crew2_Interview_Reel_Megan_McArthur_MP4",
-  "author": "NASA, Johnson Space Center",
-  "licence": "public domain (work of the government of the United States)",
-  "address": "https://images.nasa.gov/details/jsc2021m000095_Crew2_Interview_Reel_Megan_McArthur_MP4",
-  "file": "https://images-assets.nasa.gov/video/jsc2021m000095_Crew2_Interview_Reel_Megan_McArthur_MP4/jsc2021m000095_Crew2_Interview_Reel_Megan_McArthur_MP4~large.mp4",
-  "cut_from": 60,
-  "cut_seconds": 780,
-  "native": "NASA, Astronaut Fact Book (June 2022), list of hometowns: California",
-  "pieces_for_rare_vowels": [
-   {
-    "from": 909,
-    "seconds": 20
-   },
-   {
-    "from": 1053,
-    "seconds": 15
-   },
-   {
-    "from": 1167,
-    "seconds": 15
-   },
-   {
-    "from": 1349,
-    "seconds": 28
-   }
-  ],
-  "seconds_used": 714,
-  "vowels": 2607,
-  "lips_left_open_in_p_b_m": 0.123,
-  "picture_later_than_sound": -0.065,
-  "share_of_another_voice_left_out": 0.003
- },
- {
-  "handle": "en-6",
-  "sex": "man",
-  "title": "Expedition 65 Vande Hei Live Shots 210323",
-  "nasa_id": "jsc2021m000102_Expedition_65_Vande_Hei_Live_Shots_210323",
-  "author": "NASA, Johnson Space Center",
-  "licence": "public domain (work of the government of the United States)",
-  "address": "https://images.nasa.gov/details/jsc2021m000102_Expedition_65_Vande_Hei_Live_Shots_210323",
-  "file": "https://images-assets.nasa.gov/video/jsc2021m000102_Expedition_65_Vande_Hei_Live_Shots_210323/jsc2021m000102_Expedition_65_Vande_Hei_Live_Shots_210323~large.mp4",
-  "cut_from": 1150,
-  "cut_seconds": 840,
-  "native": "NASA, Astronaut Fact Book (June 2022), list of hometowns: Chanhassen, Minnesota",
-  "seconds_used": 221,
-  "vowels": 810,
-  "lips_left_open_in_p_b_m": 0.185,
-  "picture_later_than_sound": -0.08,
-  "share_of_another_voice_left_out": 0.322
- },
- {
-  "handle": "en-7",
-  "sex": "man",
-  "title": "NASA's SpaceX Crew-2: Shane Kimbrough Interview Reel",
-  "nasa_id": "jsc2021m000093_Crew2_Interview_Reel_Shane_Kimbrough_MP4",
-  "author": "NASA, Johnson Space Center",
-  "licence": "public domain (work of the government of the United States)",
-  "address": "https://images.nasa.gov/details/jsc2021m000093_Crew2_Interview_Reel_Shane_Kimbrough_MP4",
-  "file": "https://images-assets.nasa.gov/video/jsc2021m000093_Crew2_Interview_Reel_Shane_Kimbrough_MP4/jsc2021m000093_Crew2_Interview_Reel_Shane_Kimbrough_MP4~large.mp4",
-  "cut_from": 60,
-  "cut_seconds": 780,
-  "native": "NASA, Astronaut Fact Book (June 2022), list of hometowns: Killeen, Texas",
-  "pieces_for_rare_vowels": [
-   {
-    "from": 841,
-    "seconds": 15
-   },
-   {
-    "from": 895,
-    "seconds": 15
-   },
-   {
-    "from": 922,
-    "seconds": 15
-   },
-   {
-    "from": 1188,
-    "seconds": 15
-   },
-   {
-    "from": 1221,
-    "seconds": 15
-   }
-  ],
-  "seconds_used": 667,
-  "vowels": 2488,
-  "lips_left_open_in_p_b_m": 0.056,
-  "picture_later_than_sound": -0.055,
-  "share_of_another_voice_left_out": 0.003
- },
- {
-  "handle": "en-8",
-  "sex": "man",
-  "title": "Bob Behnken discusses the SpaceX Demo-2 mission",
-  "nasa_id": "jsc2020m000131_Bob_Behnken_discusses_the_SpaceX_Demo-2_mission",
-  "author": "NASA, Johnson Space Center",
-  "licence": "public domain (work of the government of the United States)",
-  "address": "https://images.nasa.gov/details/jsc2020m000131_Bob_Behnken_discusses_the_SpaceX_Demo-2_mission",
-  "file": "https://images-assets.nasa.gov/video/jsc2020m000131_Bob_Behnken_discusses_the_SpaceX_Demo-2_mission/jsc2020m000131_Bob_Behnken_discusses_the_SpaceX_Demo-2_mission~large.mp4",
-  "cut_from": 0,
-  "cut_seconds": 300,
-  "native": "NASA, Astronaut Fact Book (June 2022), list of hometowns: St. Ann, Missouri",
-  "seconds_used": 234,
-  "vowels": 813,
-  "lips_left_open_in_p_b_m": 0.038,
-  "picture_later_than_sound": -0.1,
-  "share_of_another_voice_left_out": 0.001
- },
- {
-  "handle": "en-9",
-  "sex": "man",
-  "title": "Crew-3 Interview Reel Raja Chari",
-  "nasa_id": "jsc2021m000194-Crew-3_Interview_Reel_Raja_Chari",
-  "author": "NASA, Johnson Space Center",
-  "licence": "public domain (work of the government of the United States)",
-  "address": "https://images.nasa.gov/details/jsc2021m000194-Crew-3_Interview_Reel_Raja_Chari",
-  "file": "https://images-assets.nasa.gov/video/jsc2021m000194-Crew-3_Interview_Reel_Raja_Chari/jsc2021m000194-Crew-3_Interview_Reel_Raja_Chari~large.mp4",
-  "cut_from": 60,
-  "cut_seconds": 780,
-  "native": "NASA, Astronaut Fact Book (June 2022), list of hometowns: Cedar Falls, Iowa",
-  "pieces_for_rare_vowels": [
-   {
-    "from": 841,
-    "seconds": 12
-   },
-   {
-    "from": 1013,
-    "seconds": 15
-   },
-   {
-    "from": 1210,
-    "seconds": 20
-   },
-   {
-    "from": 1424,
-    "seconds": 15
-   },
-   {
-    "from": 1456,
-    "seconds": 48
-   },
-   {
-    "from": 1547,
-    "seconds": 34
-   },
-   {
-    "from": 1871,
-    "seconds": 28
-   },
-   {
-    "from": 2048,
-    "seconds": 15
-   },
-   {
-    "from": 2084,
-    "seconds": 15
-   },
-   {
-    "from": 2231,
-    "seconds": 15
-   }
-  ],
-  "seconds_used": 796,
-  "vowels": 2872,
-  "lips_left_open_in_p_b_m": 0.133,
-  "picture_later_than_sound": -0.065,
-  "share_of_another_voice_left_out": 0.004
- }
-]
+{
+ "speakers": 9,
+ "credits": [
+  {
+   "title": "Bob Behnken discusses the SpaceX Demo-2 mission",
+   "author": "NASA, Johnson Space Center",
+   "licence": "public domain (work of the government of the United States)",
+   "address": "https://images.nasa.gov/details/jsc2020m000131_Bob_Behnken_discusses_the_SpaceX_Demo-2_mission",
+   "nasa_id": "jsc2020m000131_Bob_Behnken_discusses_the_SpaceX_Demo-2_mission"
+  },
+  {
+   "title": "Crew-3 Interview Reel Kayla Barron",
+   "author": "NASA, Johnson Space Center",
+   "licence": "public domain (work of the government of the United States)",
+   "address": "https://images.nasa.gov/details/jsc2021m000193-Crew-3_Interview_Reel_Kayla_Barron",
+   "nasa_id": "jsc2021m000193-Crew-3_Interview_Reel_Kayla_Barron"
+  },
+  {
+   "title": "Crew-3 Interview Reel Raja Chari",
+   "author": "NASA, Johnson Space Center",
+   "licence": "public domain (work of the government of the United States)",
+   "address": "https://images.nasa.gov/details/jsc2021m000194-Crew-3_Interview_Reel_Raja_Chari",
+   "nasa_id": "jsc2021m000194-Crew-3_Interview_Reel_Raja_Chari"
+  },
+  {
+   "title": "Expedition 65 Vande Hei Live Shots 210323",
+   "author": "NASA, Johnson Space Center",
+   "licence": "public domain (work of the government of the United States)",
+   "address": "https://images.nasa.gov/details/jsc2021m000102_Expedition_65_Vande_Hei_Live_Shots_210323",
+   "nasa_id": "jsc2021m000102_Expedition_65_Vande_Hei_Live_Shots_210323"
+  },
+  {
+   "title": "Expedition 70 71 Interviews With Flight Engineer Tracy Dyson 240226",
+   "author": "NASA, Johnson Space Center",
+   "licence": "public domain (work of the government of the United States)",
+   "address": "https://images.nasa.gov/details/iss070m260571433_Expedition_70_71_Flight_Engineer_Tracy_Dyson_240226",
+   "nasa_id": "iss070m260571433_Expedition_70_71_Flight_Engineer_Tracy_Dyson_240226"
+  },
+  {
+   "title": "Jessica Meir Live shots GCTC 2019 0904",
+   "author": "NASA, Johnson Space Center",
+   "licence": "public domain (work of the government of the United States)",
+   "address": "https://images.nasa.gov/details/iss061m262471100_Jessica_Meir_Live_shots_GCTC_2019_0904",
+   "nasa_id": "iss061m262471100_Jessica_Meir_Live_shots_GCTC_2019_0904"
+  },
+  {
+   "title": "Kate Rubins Live Shots from Star City Russia 200925",
+   "author": "NASA, Johnson Space Center",
+   "licence": "public domain (work of the government of the United States)",
+   "address": "https://images.nasa.gov/details/iss064m262691059_Kate_Rubins_Live_Shots_from_Star_City_Russia_200925",
+   "nasa_id": "iss064m262691059_Kate_Rubins_Live_Shots_from_Star_City_Russia_200925"
+  },
+  {
+   "title": "NASA's SpaceX Crew-2: Megan McArthur Interview Reel",
+   "author": "NASA, Johnson Space Center",
+   "licence": "public domain (work of the government of the United States)",
+   "address": "https://images.nasa.gov/details/jsc2021m000095_Crew2_Interview_Reel_Megan_McArthur_MP4",
+   "nasa_id": "jsc2021m000095_Crew2_Interview_Reel_Megan_McArthur_MP4"
+  },
+  {
+   "title": "NASA's SpaceX Crew-2: Shane Kimbrough Interview Reel",
+   "author": "NASA, Johnson Space Center",
+   "licence": "public domain (work of the government of the United States)",
+   "address": "https://images.nasa.gov/details/jsc2021m000093_Crew2_Interview_Reel_Shane_Kimbrough_MP4",
+   "nasa_id": "jsc2021m000093_Crew2_Interview_Reel_Shane_Kimbrough_MP4"
+  }
+ ]
+}

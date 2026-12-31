@@ -134,23 +134,27 @@ def shoulder_top(b, side="Left"):
 def take_bag(b, top, spot, yaw0, name):
     """Sees the bag, goes down to it, takes it by the handles, brings it before the body, puts the left arm through and pulls it up to the shoulder."""
     start = np.array([spot[0], top, spot[1]]); lift = start + [0, BAG[1] + STAND, 0]; deep = lift[1] < .75; low = .25 if deep else 0; G = 1.35 + low; g = gripped(b, "handle"); left_g = gripped(b, "handle", "Left"); H = g.at; bar0, down = ([.02, .05, 1], [.10, -1, .12]) if deep else ([1, .06, 0], [.10, -.80, .60]); hold0 = lambda p: on_bar(g, p, bar0, down)
-    hips = b.at("Hips")[1]; hip_x = b.wide_at(hips)[0]; tip = np.array([hip_x + .03, hips + .13, b.front(hips + .13) + .03]); tip2 = tip + [.05, .03, .06]; lie = b.at("LeftHandMiddle1") - b.at("LeftHand"); own = np.array([b.knuckle * 1.75, 0, 0])
+    hips = b.at("Hips")[1]; hip_x = b.wide_at(hips)[0]; tip = np.array([hip_x + .01, hips + .13, b.front(hips + .13) + .27]); tip2 = tip + [.05, .03, .06]; lie = b.at("LeftHandMiddle1") - b.at("LeftHand"); own = np.array([b.knuckle * 1.75, 0, 0])
     lf, lp = [-.12, .12, 1], [-1, -.15, 0]; rest = shoulder_top(b); A, B, C = G + 1.15 + .3 * deep, G + 1.75 + .3 * deep, G + 2.35 + .3 * deep; end = C + 1.6; at = lambda p, *k: (np.asarray(p, float), *k)
+    t = np.arange(int(round(end * FPS)) + 1) / FPS; round_ = track([(0, 0.0), (A - 1.1, 0.0), (A - .6, 1.0), (C + .4, 1.0), (C + 1.1, 0.0), (end, 0.0)], t, .1)[:, :1]; before = np.array([.6, -.8, -.25]) * (1 - round_) + np.array([.9, -.4, .4]) * round_  # the elbow comes round before the trunk while the hand is on the other side
+    aside_ = track([(0, 1.0), (C, 1.0), (C + .6, 0.0), (end, 0.0)], t, .1)[:, :1]; beside = np.array([.9, -.5, -.4]) * aside_ + np.array([.4, -.6, -.9]) * (1 - aside_)
 
     def make(u, arm=None, strap=rest + [.03, -.18, .09], line=np.array([-.1, 1, -.25])):
         left = [(0, None), (G + .1, None), (A - .1, tip, lf, lp, own), (A + .2, tip2, lf, lp, own), (B + .1, tip2 + [.03, -.02, .01], [.0, .05, 1], lp, own), (C, tip2 + [.03, -.01, -.02], [-.05, .15, 1], lp, own)]
         left += [(C + .75, *on_bar(left_g, strap, line, HOLDS)), (end, *on_bar(left_g, strap + [0, .002, 0], line, HOLDS))]
-        lay = ([.88, .45, -.12], [.35, -.75, -.5]); over = arm or [tip + [0, .06, .07], tip2 + [.01, .06, -.10], rest + [.05, .05, .08], rest + [0, .015, .005]]
+        lay = ([.40, .25, -.88], [.45, -.85, -.05]); over = arm or [tip + [0, .06, .07], tip2 + [.01, .06, -.10], rest + [.05, .05, .08], rest + [0, .015, .005]]; on = over[3] + [.07, .02, .08]; bag = [.92, .10, -.20], [.10, -1, -.10]  # on the outer half of the shoulder, from in front: nearer the neck there is the cheek
         side = [-hip_x - .10, b.high - .36, .20]; right = [(0, None), (.3 + .15 * deep, None), (G - .3 + .06 * deep, *hold0(lift + [0, .07, 0])), (G, *hold0(lift)), (G + .12, *hold0(lift + [0, .004, 0]))]
         if deep:
             right += [(G + .85, side, [.25, -.75, .55], [.8, -.5, -.2], H)]
-        right += [(A, over[0] + [0, .02, .03], [.55, .05, .8], [0, -1, .1], H), (A + .3, over[1], [.62, .05, .75], [0, -1, .1], H), (B + .1, over[2], [.85, .15, .4], [0, -1, .15], H), (C, over[3], *lay, H), (C + .12, over[3], *lay, H), (C + .3, over[3] + [-.03, .05, .06], [.8, .5, .2], [.4, -.6, -.7], H), (C + .65, b.before(-.12, .62, .12), [.55, -.2, .8], [.5, -.6, -.5], H), (C + 1.3, None), (end, None)]
+        else:  # in front of the belly, not through it
+            right += [(G + .6, np.array([0, (lift[1] + tip[1]) / 2 + .05, b.front(tip[1]) + .22 + BELLY * b.belly()]), [.75, -.2, .6], [.2, -1, .1], H)]
+        right += [(A, over[0] + [0, .02, .03], [.55, .05, .8], [0, -1, .1], H), (A + .3, over[1], [.95, .05, .15], [0, -1, .1], H), (B + .1, over[2] + [0, 0, .16], *bag, H), (C, on, *lay, H), (C + .12, on, *lay, H), (C + .3, on + [-.03, .02, .12], [.8, .5, .2], [.4, -.6, -.7], H), (C + .65, b.before(-.12, .62, .20), [.55, -.2, .8], [.5, -.6, -.5], H), (C + 1.3, None), (end, None)]
         d = .42 * u; e = .85 * u; still = [(0, 0), (.35, 0), (G, 1), (G + .15, 1), (G + .95, 0), (end, 0)]; way = np.sign(spot[0]) * min(1, abs(spot[0]) / .3) * u
-        return solve(b, end, {"Right": Hand(right, [(0, "loose"), (G - .5, ready(g, .2)), (G - .16, ready(g, .35)), (G + .04, g.shape), (C + .08, g.shape), (C + .3, ready(g, .3)), (C + .9, "loose"), (end, "loose")], elbow=(.6, -.8, -.25), bulge=.03 + .5 * BELLY * b.belly()),
-                               "Left": Hand(left, [(0, "loose"), (A - .3, "loose"), (A, "flat"), (C, "loose"), (C + .5, ready(left_g, .4)), (C + .85, left_g.shape), (end, left_g.shape)], elbow=(.4, -.6, -.9), bulge=.03)},
-                     stoop=[(k, e * .55 * v) for k, v in still], bend=[(k, e * .5 * v + (.05 if k == G + .95 else 0)) for k, v in still], tilt=[(k, -.16 * way * v) for k, v in still], twist=[(0, 0), (.4, 0), (G, .35 * u + .06), (G + .9, .04), (A, .32), (B, .28), (C, .22), (C + .9, 0), (end, 0)],
+        return solve(b, end, {"Right": Hand(right, [(0, "loose"), (G - .5, ready(g, .2)), (G - .16, ready(g, .35)), (G + .04, g.shape), (C + .08, g.shape), (C + .3, ready(g, .3)), (C + .9, "loose"), (end, "loose")], elbow=before, bulge=.05 + .5 * BELLY * b.belly()),
+                               "Left": Hand(left, [(0, "loose"), (A - .3, "loose"), (A, "flat"), (C, "loose"), (C + .5, ready(left_g, .4)), (C + .85, left_g.shape), (end, left_g.shape)], elbow=beside, bulge=.06)},
+                     stoop=[(k, e * .55 * v) for k, v in still], bend=[(k, e * .5 * v + (.05 if k == G + .95 else 0)) for k, v in still], tilt=[(k, -.16 * way * v) for k, v in still], twist=[(0, 0), (.4, 0), (G, .35 * u + .06), (G + .9, .04), (A, .42), (B, .40), (C, .32), (C + .9, 0), (end, 0)],
                      hips=[(k, (.10 * way * v, -d * v, -.13 * u * v)) for k, v in still[:-1]] + [(A, (-.01, -.004, 0)), (C, (.018, -.004, 0)), (end, (.012, 0, 0))],
-                     look=[(0, (0, 0, 0)), (.35, ("at", start + [0, .25, 0])), (G + .1, ("at", lift)), (G + .8, ("at", tip + [-.1, 0, .1])), (A + .2, ("at", tip2)), (C - .1, ("at", rest + [.1, -.02, .25])), (C + .35, ("at", rest + [.1, -.1, .3])), (C + 1.0, (0, 0, 0)), (end, (0, 0, 0))], seed=21, after=.1)
+                     look=[(0, (0, 0, 0)), (.35, ("at", start + [0, .25, 0])), (G + .1, ("at", lift)), (G + .8, ("at", tip + [-.1, 0, .1])), (A + .2, ("at", tip2)), (C - .1, ("at", rest + [0, -.15, .6])), (C + .35, ("at", rest + [0, -.15, .6])), (C + 1.0, (0, 0, 0)), (end, (0, 0, 0))], seed=21, after=.1)
     u = reached(make, G, steps=6); clip = make(u)
     strap, line = rest + [.03, -.18, .09], np.array([-.1, 1, -.25])
     for _ in range(3):  # the strap goes over the arm where the arm is by then
@@ -452,7 +456,7 @@ STOPPED = ("parleIntoBag", "parleGiveBag", "parleTakeBag", "parleOpenCoconut", "
 
 
 # finished as movements, but with a grip that does not keep the limits (four fingers on it, 1 mm, the wrist 21 degrees to the side); to be taken from people filmed doing them
-NOT_GOOD = ("parleBagFloor", "parleBagChair", "parleShakeHands")
+NOT_GOOD = ("parleShakeHands",)
 
 
 def made(path, names=()):

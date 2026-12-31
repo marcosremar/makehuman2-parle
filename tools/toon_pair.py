@@ -40,10 +40,25 @@ def forearm(b, clip=None, looks=()):
     return tuple(np.concatenate(z) for z in zip(*out))
 
 
-def joined(a, b, f, p, rounds=3, more=None):
-    """Two right hands, palm to palm and thumb over thumb, each closed round the other as it really is. `f`, `p`: how either lies in the world of its owner. Gives both grips."""
+ALONG = .74, .85, .95  # how far from the wrist, as a share of the way to the knuckles, the middle of a palm lies on the other's: well into the hand, and less where the heel of a thick hand would go into the other's
+
+
+def joined(a, b, f, p, rounds=3, more=None, good=1.0):
+    """Two right hands that hold each other (`held_at`), as far into each other as leaves both whole: no deeper than `good` millimetres, or the least deep there is. Gives both grips."""
+    best = None
+    for along in ALONG:
+        made = held_at(a, b, f, p, along, rounds, more); deep = max(g.told["poke"] for g in made)
+        if best is None or deep < best[0]:
+            best = deep, made
+        if deep <= good:
+            break
+    return best[1]
+
+
+def held_at(a, b, f, p, along, rounds=3, more=None):
+    """Two right hands, palm to palm and thumb over thumb, each closed round the other as it really is. `f`, `p`: how either lies in the world of its owner; `along`: see `ALONG`. Gives both grips."""
     F = np.stack([unit(np.array(f, float)), unit(np.array(p, float) - (np.array(p, float) @ unit(np.array(f, float))) * unit(np.array(f, float)))], 1); F = np.column_stack([F, np.cross(F[:, 0], F[:, 1])]); M = F.T @ np.diag([-1.0, 1, -1]) @ F
-    who = (a, b); S = [grip.skin(x, "Right") for x in who]; at = [np.array([x.knuckle * .74, .03, 0]) for x in who]; open_ = grip.flat(((.05, .10, .05),) * 4 + ((.75, .45, .35), (.0, .1), .9)); V = [open_.copy(), open_.copy()]
+    who = (a, b); S = [grip.skin(x, "Right") for x in who]; at = [np.array([x.knuckle * along, .03, 0]) for x in who]; open_ = grip.flat(((.05, .10, .05),) * 4 + ((.75, .45, .35), (.0, .1), .9)); V = [open_.copy(), open_.copy()]
 
     more = more or [forearm(x) for x in who]
 
@@ -74,25 +89,52 @@ def joined(a, b, f, p, rounds=3, more=None):
 
 
 def loosened(s, v, far):
-    """The hand just before it closes and just after it opens: the fingers half open, the thumb lifted off the other hand, nothing in it."""
+    """The hand just before it closes and just after it opens: the fingers half open, the thumb lifted off the other hand, nothing in it, nor on the way there. A finger bent back at its root stays so: straightened it would go into the arm it lies on."""
     best, cost = None, 9e9; own = v.copy()
     for k in (.35, .55):
         for a in (-.2, 0, .2, .4):
             for o in (-.4, -.2, 0, .2, .4):
                 for c in (0, .2):
-                    w = own.copy(); w[:12] = own[:12] * k; w[12] += a; w[14] += o; w[15:17] = own[15:17] * .5 - c; d = float(far(s.posed(w)).min()); x = 400 * max(0, .001 - d) + .3 * (a * a + o * o + c * c) + .2 * k
+                    w = own.copy(); w[:12] = np.where(own[:12] > 0, own[:12] * k, own[:12] - .1); w[12] += a; w[14] += o; w[15:17] = own[15:17] * .5 - c; d = min(float(far(s.posed(w + (own - w) * u)).min()) for u in (0, .4, .7)); x = 400 * max(0, .001 - d) + .3 * (a * a + o * o + c * c) + .2 * k
                     if x < cost:
                         best, cost = w, x
     return best
 
 
-def shake(A, B):
-    f, p = np.array([.30, -.30, 1]), np.array([1, -.05, -.30]); a, b = A.body, B.body; meet.WAY = (f, p); more = None
-    for _ in range(2):  # the grips once with straight wrists, and again round the forearms as they then lie
-        a.clasped, b.clasped = joined(a, b, f, p, more=more); out = [meet.shake(x) for x in (a, b)]; more = [forearm(x, c, (40, 50, 60)) for x, c in zip((a, b), out)]
-    for c, g in zip(out, (a.clasped, b.clasped)):
-        c["told"] = g.told
-    return out, (float(2 * meet.PALMS[0]), meet.APART)
+LOOKS = 38, 41, 50, 60, 69  # pictures of the handshake where the forearms are looked at: as the hands close, at both ends of a shake, and as they open
+MEET, LEVEL = meet.PALMS.copy(), .35  # where most meet; how unlike two forearms may slope (radians) before the hands are tilted
+DOWN = -.30, -.10, -.20  # how far the fingers point down as two hands meet: the first suits most, but whose wrist it bends to its limit has the hand turned back into the other's arm
+
+
+def slope(clip):
+    """How a right forearm rises towards the hand while the hands are held (radians)."""
+    v = (clip["places"]["RightHand"] - clip["places"]["RightForeArm"])[LOOKS[0]:LOOKS[-1]].mean(0); return float(np.arctan2(v[1], np.hypot(v[0], v[2])))
+
+
+def shake(A, B, good=1.2):
+    """Two who shake hands, their fingers pointing as far down (`DOWN`) as leaves the arm of the other whole: measured on what they really do, no deeper than `good` millimetres, or the least deep there is.
+    They meet higher where somebody's shoulder is high and the arm short; and where one forearm comes from above and the other from below, both hands are tilted the same way, so that neither wrist takes it all."""
+    who = A.body, B.body; meet.PALMS = np.array([MEET[0], max([MEET[1]] + [x.high - .73 * x.reach for x in who]), MEET[2]]); gap = (float(2 * MEET[0]), meet.APART); best = None
+    for down in DOWN:
+        f, p = np.array([.30, down, 1]), np.array([1, -.05, -.30]); tilt = 0.0
+
+        def moved():
+            out = []
+            for x, s in zip(who, (-1, 1)):
+                T = Rotation.from_rotvec([s * tilt, 0, 0]).as_matrix(); meet.WAY = (T @ f, T @ p); out.append(meet.shake(x))
+            return out
+        who[0].clasped, who[1].clasped = joined(*who, f, p); out = moved(); a, b = map(slope, out)
+        if abs(a - b) > LEVEL:
+            tilt = (a - b) / 2; out = moved()
+        who[0].clasped, who[1].clasped = joined(*who, f, p, more=[forearm(x, c, LOOKS) for x, c in zip(who, out)]); out = moved()  # again, round the forearms as they then lie
+        for c, x in zip(out, who):
+            c["told"] = x.clasped.told
+        told = sure(A, B, out, gap); worst = max([v[0] for k in "AB" for side in told[k]["hands"].values() for what, v in side.items() if what.startswith("the other's")], default=0)
+        if best is None or worst < best[0]:
+            best = worst, out
+        if worst <= good:
+            break
+    meet.PALMS = MEET.copy(); return best[1], gap
 
 
 # ---- arms and bodies near each other

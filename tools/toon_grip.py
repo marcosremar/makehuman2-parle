@@ -115,7 +115,7 @@ def close(s, shape, far_of, fingers=FINGERS, start=0.0, most=(1.55, 1.85, 1.15),
     v = flat(shape).copy()
     for f in fingers:
         g = FINGERS.index(f); rows = [s.of(f + str(j)) for j in (1, 2, 3)]; stop = [False] * 3; at = np.zeros(3) + start; step = np.array(pace) * 1.6 / steps; v[3 * g:3 * g + 3] = at
-        while any(r.any() and far_of(s.posed(v))[r].min() < .0004 for r in rows) and at[0] > start - .5:  # it begins in the thing: opened till it is out
+        while any(r.any() and far_of(s.posed(v))[r].min() < .0004 for r in rows) and at[0] > np.ravel(start)[0] - .5:  # it begins in the thing: opened till it is out
             at = at - .04; v[3 * g:3 * g + 3] = at
         for _ in range(int(steps * 1.6)):
             if all(stop):
