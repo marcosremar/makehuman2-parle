@@ -70,13 +70,13 @@ def knock(b, shape, f, p, high, middle, T, apart=APART, aside=PALMS[0]):
         elbow, arc = how
 
         def make(low, off):
-            a = spot + off["touch"] - F @ pad - [0, 0, past[0]]
+            a = spot + off["touch"] - F @ pad - past
             c = done(b, end, {"Right": ([Piece(T["go"], T["touch"], hang, a, H, F, [-arc[0], arc[1], arc[2]], [0, .02, back], when=(.05, .7)), Piece(T["off"], T["back"], a, hang, F, H, [0, .03, -back], [arc[0], -arc[1], -arc[2]], curve=BACK, when=(.3, 1))], [(0, "loose"), (T["go"] + .1, "loose"), (T["touch"] - .25, shape), (T["off"] + .25, shape), (T["back"] - .1, "loose"), (end, "loose")])},
                      [(0, (0, 0, 0)), (.3, (0, .02, 0)), (.6, ("at", spot)), (T["touch"] + .05, ("at", spot)), (T["off"] + .20, eyes), (T["back"], eyes), (end, (0, 0, 0))], low, elbow=elbow, twist=.15, hips=.03, after=.08)
             c["at"] = {"Right": hand_at(b, c, "Right")}; return c
-        past = [0.0]; c = grown(make, [("touch", (T["touch"] + T["off"]) / 2, "Right", pad, spot)], quick=quick)
-        for _ in range(0 if quick else 3):  # the wrist gives way a little and the hand lies differently: what comes past the plane is taken back
-            P, W = c["at"]["Right"]; i, j = (int(round(T[x] * shop.FPS)) for x in ("touch", "off")); past[0] += max(float((q @ W[k].T + P[k])[:, 2].max()) for k in range(i, j + 1)) - spot[2]; c = {**make(c["low"], c.get("off", {"touch": np.zeros(3)})), "low": c["low"], "missed": c["missed"]}
+        past = np.zeros(3); c = grown(make, [("touch", (T["touch"] + T["off"]) / 2, "Right", pad, spot)], quick=quick)
+        for _ in range(0 if quick else 3):  # the wrist gives way a little and the hand lies differently: what comes past the plane is taken back, and the spot goes to where it belongs again
+            P, W = c["at"]["Right"]; i, j = (int(round(T[x] * shop.FPS)) for x in ("touch", "off")); k = (i + j) // 2; past += [*(P[k] + W[k] @ pad - spot)[:2], max(float((q @ W[k].T + P[k])[:, 2].max()) for k in range(i, j + 1)) - spot[2]]; c = {**make(c["low"], c.get("off", {"touch": np.zeros(3)})), "low": c["low"], "missed": c["missed"], "off": c.get("off", {"touch": np.zeros(3)})}
         c["marks"] = T; c["met"] = {"hand at the middle": [T["touch"], c["missed"]["touch"]]}; return c
     return chosen([(x, 0) for x in (.10, .16)], one, ("Right",), T["touch"], T["off"])
 

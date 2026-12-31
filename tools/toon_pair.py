@@ -158,11 +158,11 @@ def bodies(A, B, clips, gap, frames=None, heads=None):
 
 def two_kisses(A, B):
     """As in Rio: the right cheeks, then the left ones, the right hand lightly on the other's arm. The heads come together until they touch, and no farther."""
-    at, people, times = (0, daily.NEAR_BY), (A, B), (1.29, 2.19); away = []; lean = .20; look = [int(t * FPS) + k for t in times for k in range(-3, 5)]; rise = [0.0, 0.0]; part = .05
+    at, people, times = (0, daily.NEAR_BY), (A, B), (1.29, 2.19); away = []; lean = .20; look = [int(t * FPS) + k for t in times for k in range(-1, 3)]; rise = [0.0, 0.0]; part = .05
     for _ in range(6):
         own = [daily.two_kisses(x.body, (.05, .05), away, lean, None, r)["high"] for x, r in zip(people, rise)]; low = int(np.argmin(own)); high = own[low]
         if abs(own[0] - own[1]) > .08 and not any(rise):  # far apart in height: the shorter one goes up on the toes
-            rise[low] = .34; continue
+            rise[low] = .30; continue
         one = lambda x, r, o: daily.two_kisses(x.body, tuple(o), away, lean, high, r, part)
         lo, hi = np.zeros(2), np.full(2, .09)
         for _ in range(6):
@@ -173,11 +173,11 @@ def two_kisses(A, B):
             break
         lean += .05  # chests and legs stay clear of each other: more from the hip joint, the hips less far in
     best, first, start = None, hi, lean
-    for lean_, more, part_ in ((l, m, p) for l in (0, .08) for m in (0, .002, .004) for p in (.05, .065, .08, .10)):  # between the two the faces pass each other without touching: the hips go back for it, but not so far that chests meet or a knee sinks
-        lean, part = start + lean_, part_; now = [one(x, r, first + more) for x, r in zip(people, rise)]; deep = max(v[0] for v in bodies(A, B, now, at, range(26, 82)).values()) + 2 * max(0, max(legs(x, c)[0] for x, c in zip(people, now)) - 14)
+    for lean_, more, part_ in ((l, m, p) for m in (0, .002, .004) for l in (0, .08, .16) for p in (.05, .07, .09)):  # between the two the faces pass each other without touching: the hips go back for it, but not so far that chests meet or a knee sinks
+        lean, part = start + lean_, part_; now = [one(x, r, first + more) for x, r in zip(people, rise)]; deep = max(v[0] for v in bodies(A, B, now, at, range(26, 82)).values()) + 4 * max(0, max(legs(x, c)[0] for x, c in zip(people, now)) - 15)
         if best is None or deep < best[0] - .05:
             best = deep, lean, first + more, part
-        if deep < .5:
+        if deep < .8:
             break
     _, lean, hi, part = best
     bare = [one(x, r, hi) for x, r in zip(people, rise)]; clips = []
