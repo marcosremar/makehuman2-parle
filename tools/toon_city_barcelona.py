@@ -72,7 +72,8 @@ def castell(p):
 def bairro(p):
     ink = one_of(p.who, "tee", (92, 104, 116), TERRACOTTA, NIGHT, (52, 120, 112))
     if p.her:
-        floor = pattern("panot", dict(cloth=lighter(ink, 0.80), ink=ink), repeat=0.090)
+        # (Light lines on the dark cloth, and small: big circles were cut by every fold of the skirt.)
+        floor = pattern("panot", dict(cloth=ink, ink=lighter(ink, 0.72)), repeat=0.056)
         return wears(*tucked(tee(MILK, trim=ink, front="barcelona-flor"), skirt(floor, longer=0.05, wider=0.20), band=ink), rope_soles(ink))
     return wears(tee(ink, front="barcelona-bairro"), one_of(p.who, "below", jeans("light"), jeans("dark")) if ink != NIGHT else jeans("light"), sneakers(MILK, detail=ink))
 

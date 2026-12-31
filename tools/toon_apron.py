@@ -17,6 +17,8 @@ ACROSS, ROUND = 92, 96
 BAND = ((0.02, 0.0002), (-0.05, 0.0018), (-0.04, 0.0040), (0.07, 0.0052), (0.50, 0.0047), (0.93, 0.0052), (1.04, 0.0040), (1.05, 0.0016), (0.96, 0.0002))
 # How far the cloth stays off what is under it, how much more at its hem (the knee that goes ahead comes there), and how thick its hem is, metres.
 CLEAR, AIR, HEM = 0.0105, 0.0105, 0.0056
+# How far the edge of the trousers goes in under the shirt over the band (metres).
+DRAWN_IN = 0.014
 
 
 # ---- the folds
@@ -104,6 +106,11 @@ def tied(cloth, m, how, hung, legs, follow, look):
     own = [number for number, bone in enumerate(bones) if bone.startswith(("Hips", "Spine", "LeftUpLeg", "RightUpLeg"))]
     skin = look.skin.triangles[(look.skin.weights[:, own].sum(axis=1) > 0.9)[look.skin.triangles].all(axis=1)]
     below = SimpleNamespace(points=np.concatenate([below.points, standing(look.skin.points, look.skin.weights, look)]), triangles=np.concatenate([below.triangles, skin + len(below.points)]))
+    # The edge of the trousers, which goes up under the shirt over the band, is drawn in there: at every step it goes with the thighs, and came out through the shirt as a dark line over the band.
+    stood, edged = standing(legs.at, follow, look), np.unique(legs.triangles())
+    edged = edged[stood[edged, 2] > top + 0.012]
+    away = (stood[edged] - origin) - ((stood[edged] - origin) @ axes[2])[:, None] * axes[2]
+    legs.at[edged] = at_rest(stood[edged] - DRAWN_IN * eased((stood[edged, 2] - top - 0.012) / 0.024)[:, None] * unit(away), follow[edged], look)
     low, base = top - told["long"] * (top - knee[2]), top - 0.010
     hung = drawn_under(cloth, trunk, below, hung, look, origin, axes, top, told["pinch"], hip)
     heights = np.arange(low - 0.036, top + 0.070, 0.006)
@@ -133,7 +140,8 @@ def tied(cloth, m, how, hung, legs, follow, look):
     air = CLEAR + AIR * np.clip((top - heights) / (top - low), 0, 1)
     for row in range(int(np.searchsorted(heights, base)) - 1, -1, -1):
         fresh = eased((base - heights[row]) / 0.024)
-        hang[row] = np.maximum(np.maximum(over[row], met[row]) + 0.0012 + (air[row] - 0.0012) * fresh, hang[row + 1] - 0.16 * ahead * (heights[row + 1] - heights[row]))
+        # (At the sides it lies nearer: there every finger of air is outline, and it stood out under the band like a barrel.)
+        hang[row] = np.maximum(np.maximum(over[row], met[row]) + 0.0012 + (air[row] - 0.0012) * fresh * (1 - 0.65 * np.abs(np.sin(ANGLES)) ** 3), hang[row + 1] - 0.16 * ahead * (heights[row + 1] - heights[row]))
     under = heights < base
     hang[under] = np.maximum(softened(hang, 12.0, 2.0)[under], hang[under] - 0.0010)
     around = Rounds(origin, axes, heights, hang)
@@ -155,7 +163,7 @@ def tied(cloth, m, how, hung, legs, follow, look):
         flat = 0.0
         if pocket:
             flat = 0.62 * eased((pocket[0] + 0.030 - np.abs(x)) / 0.045) * eased((down - pocket[2] + 0.045) / 0.050) * eased((pocket[2] + pocket[1] + 0.055 - down) / 0.090)
-        return falls(folds, x, down) * eased((down + 0.002) / 0.014) * (1 - flat) * (1 - 0.45 * eased((np.abs(x) / aside[-1] - 0.70) / 0.25))
+        return falls(folds, x, down) * eased((down + 0.002) / 0.014) * (1 - flat) * (1 - 0.80 * eased((np.abs(x) / aside[-1] - 0.52) / 0.30))
 
     fallen = waves(aside[None], down[:, None])
     # The hem follows the folds: it hangs lower where one comes out, goes up to the sides, where its corners are cut round, and is nowhere quite level.
