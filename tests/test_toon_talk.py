@@ -75,12 +75,51 @@ def test_a_hand_laid_on_the_body_lies_on_it():
 
 
 def test_the_palms_meet_at_every_clap():
-    c = made("parleClap"); d = np.linalg.norm(c["places"]["RightHand"] - c["places"]["LeftHand"], axis=1); low = [i for i in range(1, len(d) - 1) if d[i] <= d[i - 1] and d[i] < d[i + 1] and d[i] < d.min() + .03]; assert len(low) == 7 and np.ptp(d[low]) < .012, d[low]
+    c = made("parleClap"); d = np.linalg.norm(c["places"]["RightHand"] - c["places"]["LeftHand"], axis=1); low = [i for i in range(1, len(d) - 1) if d[i] <= d[i - 1] and d[i] < d[i + 1] and d[i] < d.min() + .03]; low = [i for i, j in zip(low, [-9] + low) if i - j > 8]; assert len(low) == 6 and np.ptp(d[low]) < .012, d[low]
     (p, F), (q, G) = (T.hand_at(BODY, c, s) for s in SIDES); palm = lambda o, W: o + W[:, :, 0] * BODY.knuckle * .8
     for i in low:  # the whole palms, not an edge or the tips of the fingers
         facing, go = np.degrees(np.arccos(np.clip(-F[i, :, 1] @ G[i, :, 1], -1, 1))), (palm(p, F) - palm(q, G))[i]; aside = go - (go @ F[i, :, 1]) * F[i, :, 1]; assert facing < 20 and np.linalg.norm(aside) < .03 and abs(go @ F[i, :, 1]) < .08, (i, facing, aside, go @ F[i, :, 1])
     for i, j in zip(low[:-1], low[1:]):
-        assert d[i:j].max() > d[i] + .015  # and part between
+        assert np.linalg.norm((palm(p, F) - palm(q, G))[i:j], axis=1).max() > np.linalg.norm((palm(p, F) - palm(q, G))[i]) + .10  # and are seen to part between
+    up = low[0], low[-1] + 1
+    for s in SIDES:  # before the chest, the elbows bent and low, not at arm's length
+        S, E, H = (c["places"][s + n][slice(*up)] for n in ("Arm", "ForeArm", "Hand")); bent = np.degrees(np.arccos(np.clip((T.unit(E - S) * T.unit(H - E)).sum(1), -1, 1))); assert bent.min() > 55 and (S[:, 1] - E[:, 1]).min() > .5 * BODY.arm[s][0] and (H[:, 1] < S[:, 1] + .06).all(), (s, bent.min(), (S[:, 1] - E[:, 1]).min())
+
+
+def tips(c, i, side="Right"):
+    """Where the ends of the fingers are at a picture: {finger: place}."""
+    p, F = T.hand_at(BODY, c, side); sk = T.grip.skin(BODY, side); q = sk.posed(np.asarray(c["shape"][side][i])) @ F[i].T + p[i]; return {f: q[sk.of(f + "3")] for f in (*T.grip.FINGERS, "Thumb")}
+
+
+def curled(c, side="Right"):
+    """How far the fingers are closed over time (radians, the mean of the four)."""
+    return np.asarray(c["shape"][side])[:, :12].reshape(-1, 4, 3).sum(2).mean(1)
+
+
+def test_the_chin_is_held_between_the_index_and_the_thumb():
+    c = made("parleThink"); i = int(2.1 * 30); turn = c["world"]["Head"][i] @ BODY.world[BODY.of["Head"]].T; at = c["places"]["Head"][i] + turn @ (T.chin(BODY) - BODY.at("Head")); q = tips(c, i)
+    for f in ("Index", "Thumb"):
+        assert np.linalg.norm(q[f] - at, axis=1).min() < .045, (f, np.linalg.norm(q[f] - at, axis=1).min())
+    assert max(v[:, 1].max() for v in q.values()) < at[1] + .045  # no finger stands up before the face
+    assert curled(c)[i] > 2
+
+
+def test_the_index_and_no_other_finger_points_at_the_own_chest():
+    c = made("parlePointSelf"); t = c["lies"]; assert t["Index"] < 2 and all(t[f] > t["Index"] + 4 for f in ("Middle", "Ring", "Pinky")), t
+    v = np.asarray(c["shape"]["Right"])[int(1.7 * 30)][:12].reshape(4, 3).sum(1); assert v[0] < v[1:].min() - 1, v
+
+
+def test_the_fingers_close_and_open_again_to_call_somebody():
+    c = made("parleComeHere"); x = curled(c)[25:95]; assert swings(x, 1.5) >= 4 and x.max() > 2.8 and x.min() < 1, (swings(x, 1.5), x.max(), x.min())
+
+
+def test_who_listens_leans_in_tilts_the_head_and_nods():
+    c = made("parleListen"); yaw, nod = head(c); up = np.einsum("tij,j->ti", c["world"]["Head"] @ BODY.world[BODY.of["Head"]].T, [0, 1.0, 0]); aside = np.degrees(np.arctan2(up[:, 0], up[:, 1])); assert np.ptp(aside) > 15 and swings(nod, .12) >= 5, (np.ptp(aside), swings(nod, .12))
+    chest = np.einsum("tij,j->ti", c["world"]["Spine2"] @ BODY.world[BODY.of["Spine2"]].T, [0, 1.0, 0]); assert np.degrees(np.arcsin(chest[:, 2])).max() > 5
+
+
+def test_a_hand_calls_the_waiter_from_as_high_as_the_head():
+    c = made("parleCallWaiter"); i = int(1.8 * 30); q = tips(c, i)["Index"]; assert q[:, 1].max() > c["places"]["Head"][i, 1] + .15, q[:, 1].max() - c["places"]["Head"][i, 1]
 
 
 def test_one_to_five_are_shown_one_after_the_other():
@@ -90,14 +129,14 @@ def test_one_to_five_are_shown_one_after_the_other():
 
 
 def test_yes_nods_and_no_shakes():
-    (yaw, nod), (side, down) = head(made("parleYes")), head(made("parleNo")); assert swings(nod, .06) >= 3 and np.ptp(yaw) < .15, (swings(nod, .06), np.ptp(yaw)); assert swings(side, .15) >= 3 and np.ptp(side) > .4 and np.ptp(down) < .3, (swings(side, .15), np.ptp(down))
+    (yaw, nod), (side, down) = head(made("parleYes")), head(made("parleNo")); assert swings(nod, .15) >= 3 and np.ptp(nod) > .35 and np.ptp(yaw) < .15, (swings(nod, .15), np.ptp(nod), np.ptp(yaw)); assert swings(side, .25) >= 3 and np.ptp(side) > .8 and np.ptp(down) < .3, (swings(side, .15), np.ptp(down))
 
 
 def test_the_shoulders_go_up_in_a_shrug_and_the_hand_in_a_hello():
     c = made("parleShrug")
     for s in SIDES:
-        y = c["places"][s + "Arm"][:, 1] - c["places"]["Spine2"][:, 1]; assert .010 < y.max() - y[0] < .06, y.max() - y[0]
-    c = made("parleWave"); hand, elbow, arm = (c["places"]["Right" + n] for n in ("Hand", "ForeArm", "Arm")); up = hand[:, 1] > elbow[:, 1] + .15; assert up.sum() > 30 and swings((hand - elbow)[up][:, 0], .02) >= 3 and (elbow[up, 1] < arm[up, 1]).all() and abs(elbow[up, 0] - arm[up, 0]).max() < .16
+        y = c["places"][s + "Arm"][:, 1] - c["places"]["Spine2"][:, 1]; assert .030 < y.max() - y[0] < .09, y.max() - y[0]
+    c = made("parleWave"); hand, elbow, arm = (c["places"]["Right" + n] for n in ("Hand", "ForeArm", "Arm")); up = hand[:, 1] > elbow[:, 1] + .15; assert up.sum() > 30 and swings((hand - elbow)[up][:, 0], .06) >= 3 and (abs(hand[up, 0]) > .16).all() and (elbow[up, 1] < arm[up, 1]).all() and abs(elbow[up, 0] - arm[up, 0]).max() < .16
 
 
 if __name__ == "__main__":
