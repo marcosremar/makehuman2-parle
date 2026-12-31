@@ -455,7 +455,7 @@ STOPPED = ("parleIntoBag", "parleGiveBag", "parleTakeBag", "parleShowId", "parle
 
 
 # finished as movements, but with a grip that does not keep the limits (four fingers on it, 1 mm, the wrist 21 degrees to the side); to be taken from people filmed doing them
-NOT_GOOD = ("parleBagFloor", "parleBagChair", "parleDoorPull", "parleDoorPush", "parleShakeHands")
+NOT_GOOD = ("parleDoorPull", "parleDoorPush", "parleShakeHands")
 
 
 def made(path, names=()):
