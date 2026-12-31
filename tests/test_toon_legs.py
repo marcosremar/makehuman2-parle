@@ -627,8 +627,9 @@ def test_sports_shorts_stand_off_at_the_sides():
     wide = {}
     for much in (0.0, 0.010):
         _, cloth, cut, _ = shorts("female", flare=much)
-        rows = [np.abs(cloth.at[cut.left][:, :, 2].mean(axis=1) - height).argmin() for height in (cut.crotch[2] + 0.03, cut.waist - 0.004)]
-        wide[much] = [cloth.at[cut.left[row]][:, 0].max() for row in rows] + [np.ptp(cloth.at[cut.left[rows[0]]][:, 1])]
+        # (Read between the rows: they lie two centimetres apart there, and the nearest one of either was another.)
+        level, out, deep = cloth.at[cut.left][:, :, 2].mean(axis=1), cloth.at[cut.left][:, :, 0].max(axis=1), np.ptp(cloth.at[cut.left][:, :, 1], axis=1)
+        wide[much] = [np.interp(height, level, out) for height in (cut.crotch[2] + 0.03, cut.waist - 0.004)] + [np.interp(cut.crotch[2] + 0.03, level, deep)]
     more = np.subtract(wide[0.010], wide[0.0])
     assert 0.005 < more[0] < 0.012 and abs(more[1]) < 0.0035 and abs(more[2]) < 0.004, more
 
@@ -793,8 +794,8 @@ def test_a_long_leg_falls_in_clean_lines():
             # Seen along the leg, which leans at rest: how far each side is from the line of its joints.
             top, low = knee[2] + 0.09, max(foot[2] + 0.13, cloth.at[cut.left[0]][:, 2].max() + 0.05)
             if shoe:
-                # (Over a shoe it breaks: from where that begins on, it goes out in front.)
-                low = max(low, cloth.at[cut.left[0]][:, 2].max() + toon_legs.COMES + 0.03)
+                # (Over a shoe it breaks: under that it goes out in front.)
+                low = max(low, cloth.at[cut.left[0]][:, 2].max() + 0.18)
             rows = [row for row in range(cut.low) if low < cloth.at[cut.left[row]][:, 2].mean() < top]
             line = {"outer": [cloth.at[cut.left[row]][:, 0].max() for row in rows], "front": [-cloth.at[cut.left[row]][:, 1].min() for row in rows], "back": [cloth.at[cut.left[row]][:, 1].max() for row in rows]}
             height = np.array([cloth.at[cut.left[row]][:, 2].mean() for row in rows])
@@ -849,13 +850,13 @@ def test_a_long_leg_is_measured_down_to_the_ankle():
 
 
 def test_the_pockets_of_jeans_lie_high_on_the_seat():
-    """Their points are at the joints of the hip, wherever the waist is: most of a pocket is under a shirt that hangs out, and what is seen of it begins right under that."""
+    """Their points are six centimetres under the joints of the hip, wherever the waist is: under a shirt that hangs out one sees half of a pocket at the least."""
     tips = []
     for upper in (0.0, 0.06):
         _, cloth, cut, _ = long_ones("jeans", "female", upper=upper)
         size, under = toon_legs.pocket_on(cloth, cut, "left", 3 * cut.left.shape[1] // 4)
         tips.append(cloth.at[cut.left[-1, 3 * cut.left.shape[1] // 4], 2] - under - size * 0.118 - cut.hip)
-    assert max(np.abs(np.array(tips) + 0.012)) < 0.003 and 0.7 < size < 0.95, tips
+    assert max(np.abs(np.array(tips) + 0.064)) < 0.003 and 0.7 < size < 0.95, tips
 
 
 def test_a_long_leg_of_the_body_alone_lets_nobody_look_in():
@@ -885,15 +886,17 @@ def test_trousers_have_their_stripe_and_their_bands():
         part, grid = made.sheet.part(name), made.cloth.pieces[name].grid
         got, uv = made.sheet.colour[part.box], made.cloth.pieces[name].uv
         knee = 0.55 * uv[made.cut.low, 0, 1]
-        over = toon_legs.beside(part, number, knee)
+        over = toon_legs.beside(part, number, True)
         some = (part.v > uv[..., 1].min() + 0.03) & (part.v < uv[..., 1].max() - 0.04)
         blue = hue(got, (60, 60, 200))
         green = hue(got, colours["side"])
         assert green[some & ~blue & (over < -0.1 * toon_legs.STRIPE)].mean() > 0.9, (name, "the stripe down the side")
         assert hue(got, colours["cloth"])[some & ~blue & (over > 0.5 * toon_legs.STRIPE) & (np.abs(part.u) < 0.07)].mean() > 0.85, (name, "and the cloth beside it")
-        # Who stands before somebody sees it: under the knee it lies before the seam at the side, towards the crease in front.
-        front = np.sign(uv[2, made.cloth.at[grid[2]][:, 1].argmin(), 0])
-        assert front * part.u[some & green & (part.v < 0.6 * knee)].mean() > 0.015, (name, "in sight from in front")
+        # It is one straight line all the way down: its middle lies on the seam at the side over the knee and under it, and that seam wavers by less than a centimetre on who wears it.
+        for high in (part.v < 0.6 * knee, part.v > knee):
+            assert abs(part.u[some & green & high].mean()) < 0.006, (name, "on the seam")
+        seam = np.array([made.cloth.at[grid[row], 1][np.abs(uv[row, :, 0]).argmin()] for row in range(1, int(0.8 * made.cut.low))])
+        assert np.abs(seam - np.polyval(np.polyfit(np.arange(len(seam)), seam, 1), np.arange(len(seam)))).max() < 0.010, (name, "straight", seam)
         # The band: level round the leg of who stands, between 27 and 33 cm over the floor they stand on in their shoes.
         up = np.interp(part.v[:, part.v.shape[1] // 2], uv[:, uv.shape[1] // 2, 1], made.cloth.at[grid[:, grid.shape[1] // 2], 2]) - look.skin.points[:, 2].min() + toon_legs.SOLE
         column = blue[:, np.abs(part.u[0]) < 0.05].mean(axis=1) > 0.5
