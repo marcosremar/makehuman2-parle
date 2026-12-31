@@ -943,6 +943,7 @@ def stood(look, how, _):
     if how.get("seen") and getattr(look, "whole", False):
         free = float(jaw_over(look, neck_rounds(look, look.collar))(0.0))
         if "stand" not in how:
+            how["band_behind"] = how["band"]
             how["band"] = float(np.clip(0.75 * (free - how["seen"]) - how["band_up"], 0.62 * how["band"], how["band"]))
         much = float(np.clip(how["seen"] + how["band_up"] + (how["band"] if "stand" not in how else 0.6 * how["stand"][0]) - free, 0, 0.045))
         look = SimpleNamespace(**{**vars(look), "collar": lowered(look.collar, much)})
@@ -1777,10 +1778,25 @@ def band_on(cloth, m, how, ring=None, more=lambda height: 0.0):
     grid[:, :-1] = cloth.piece("band", grid[:, :-1])
     grid[:, -1] = grid[:, 0]
     cloth.piece("band", grid)
+    tall = how["band"]
+    if ring is m.neck and "band_behind" in how:
+        # Low before the throat, for the jaw, but as high as it was cut at the sides and behind: as low as that all round, it went under between the shoulders and the neck of a stout woman, now a finger of it and now none.
+        front = np.abs((turn + np.pi) % (2 * np.pi) - np.pi)
+        free = m.jaw(turn) - 0.014 - how["band_up"] if m.whole else np.inf
+        tall = np.maximum(tall, np.minimum(tall + 0.5 * (how["band_behind"] - tall) * eased((front - np.radians(30)) / np.radians(75)), free))
     for row, (share, lift) in enumerate(profile, start=1):
-        height = base + share * (how["band"] - rise)
+        height = base + share * (tall - rise)
         there = m.collar.up(turn, base, height)
         cloth.at[grid[row]] = m.collar.at(height, there) + np.asarray(lift + more(height))[..., None] * m.collar.normal(height, there)
+        if ring is m.neck and "band_behind" in how and lift > 0.002:
+            # (A stiff collar goes out over what is thick there as one, all of its rows and in one round: with the upper ones pushed out over the neck and the lower ones left in it, it was a crumpled roll.)
+            place, normal = cloth.at[grid[row, :-1]], m.collar.normal(height, there)[:-1]
+            out = np.maximum(dot(off_skin(m.skin, place, lift) - place, normal), 0)
+            wall = np.max([np.roll(out, k) for k in (-1, 0, 1)], axis=0)
+            for _ in range(4):
+                wall = (np.roll(wall, 1) + 2 * wall + np.roll(wall, -1)) / 4
+            cloth.at[grid[row, :-1]] = place + np.maximum(wall, out)[:, None] * normal
+            continue
         if share < 0.5:
             # Down here the skin gives way (see `tucked`); from there on it is seen beside the band, and holds it.
             continue
