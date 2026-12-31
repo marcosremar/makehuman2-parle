@@ -25,6 +25,13 @@
         checks      broad bands up and across, a thin line between: `stripe`, `line`
         dots        round ones in rows: `dot`
         leopard     open rings round a heart: `spot`, `heart`
+        azulejo     the tiles of Lisbon, blue flowers on white: `ink`, `wash` (the paler one)
+        trencadis   broken tiles laid close: `first`, `second`, `third`, `fourth`
+        panot       the flower of the pavement of Barcelona: `ink`
+        houndstooth  broken checks with teeth: `stripe`
+        herringbone  slanting ribs that turn from column to column: `stripe`
+        plaid       crossing bands of two colours and a thin line: `stripe`, `other`, `line`
+        stitched    rows of small stitched crosses and flowers: `first`, `second`
 
     `top` (modules `toon_tops`, `toon_jackets`, `toon_dresses`)
       tee         a T-shirt of the people of Rio. Colours: `cloth`; may be told: `trim` (neck band and ends of the sleeves), `sleeves`
