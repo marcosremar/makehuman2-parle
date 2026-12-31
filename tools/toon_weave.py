@@ -125,6 +125,8 @@ FABRICS = {
     "jersey": made(jersey, 0.20, 0.035, 0.022), "knit": made(knit, 0.46, 0.110, 0.020), "twill": made(twill, 0.15, 0.025, 0.028), "poplin": made(poplin, 0.16, 0.030, 0.014),
     "linen": made(linen, 0.26, 0.060, 0.022), "wool": made(wool, 0.24, 0.065, 0.030), "suiting": made(suiting, 0.09, 0.030, 0.010), "sport": made(sport, 0.075, 0.020, 0.006), "fleece": made(fleece, 0.24, 0.040, 0.030), "leather": made(leather, 0.17, 0.045, 0.030),
     "nylon": made(nylon, 0.20, 0.020, 0.012), "quilt": made(quilt, 0.42, 0.100, 0.015),
+    # A heavy matt cotton: clear ribs, rubbed uneven, and no paler where it faces who looks, which made wax of a twill.
+    "drill": made(lambda part: 0.75 * twill(part) + 0.45 * rough(part, 0.0022, 0.0022, 5), 0.30, 0.080, 0.018),
     # Denim has its colours from its painter (`toon_legs.washed`); here it gets the relief alone. Satin is smooth.
     # Crepe has a fine grain and falls heavily: with the little it shines (`satin`) it is what an evening dress is made of; quite smooth it was latex.
     "crepe": made(crepe, 0.11, 0.030, 0.012),
@@ -164,6 +166,7 @@ def dye(pale, drawn, much, form, shine=0.0): return SimpleNamespace(pale=pale, d
 # much, to white next to nothing, and a pale cloth needs none of it.
 DYED = {
     "suiting": dye(0.026, herringbone, 0.026, 0.064), "twill": dye(0.030, mouline, 0.022, 0.072), "wool": dye(0.030, felted, 0.026, 0.060), "sport": dye(0.016, None, 0.0, 0.060, 0.100),
+    "drill": dye(0.040, felted, 0.024, 0.026),
 }
 
 

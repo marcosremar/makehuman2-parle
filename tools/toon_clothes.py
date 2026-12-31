@@ -23,6 +23,7 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import toon_drape  # noqa: E402
 import toon_finer  # noqa: E402
+import toon_sculpt  # noqa: E402
 import toon_dresses  # noqa: E402
 import toon_jackets  # noqa: E402
 import toon_layers  # noqa: E402
@@ -98,7 +99,7 @@ def cut_all(look):
         made["top"] = cloth, over, how
     if "bottom" in outfit:
         kind = GARMENTS["bottom"][outfit["bottom"]["kind"]]
-        how = measures(kind, outfit["bottom"])
+        how = toon_sculpt.asked(outfit["bottom"]["kind"], measures(kind, outfit["bottom"]))
         if over and getattr(look, "whole", False) and "waist_in" in how and not how.get("belted"):
             # A long shirt ends near the fork, and there is no hip to cut trousers on so low: under it they go up farther.
             # (What lies on the skin, as swimwear, says itself where it ends.)
@@ -195,6 +196,9 @@ def hung_on(look):
             toon_drape.simulated(*cuts[word], ways[word], look, below, None if band is None else below[0][0][np.unique(band.grid), 2].max())
         elif word in cuts and cuts[word][2].get("finer"):
             cuts[word][0].finer = toon_finer.parted(cuts[word][0])
+        elif word in cuts and cuts[word][2].get("sculpted"):
+            hem = cuts["top"][0].pieces["front"].grid[0] if "top" in cuts and "front" in cuts["top"][0].pieces else []
+            toon_sculpt.sculpted(*cuts[word], ways[word], look, standing(cuts["top"][0].at[hem], ways["top"][hem], look)[:, 2].min() if len(hem) else np.inf)
     around = np.concatenate([samples(look.skin, 1)] + [samples(SimpleNamespace(points=cloth.at, triangles=cloth.triangles())) for cloth, _, _ in cuts.values()])
     for word, (cloth, cut, how) in cuts.items():
         light = open_sky(cloth.at, cloth.normals(), around)[:, None]
@@ -243,6 +247,8 @@ def painted(hung, word, garment, sheet, colours, how=None):
     in_the_light(hung, word, garment, sheet, pattern)
     if hasattr(part.cloth, "fallen"):
         toon_drape.told_on(sheet, part.cloth)
+    if hasattr(part.cloth, "sculpted"):
+        toon_sculpt.told_on(sheet, part.cloth)
     edged(hung, word, sheet)
     return pattern
 
@@ -424,7 +430,7 @@ def covering(made):
             if getattr(part.cut, "seen_into", None):
                 # One looks into a wide leg, up to where it is closed inside: the skin there stays as well.
                 faces = faces[~np.isin(faces, np.concatenate(part.cut.seen_into)).any(axis=1)]
-            out.append((part.cloth.at, faces, np.concatenate([part.cloth.at[ring] for ring in part.cut.open]), bare, whole, hasattr(part.cloth, "fallen")))
+            out.append((part.cloth.at, faces, np.concatenate([part.cloth.at[ring] for ring in part.cut.open]), bare, whole, hasattr(part.cloth, "fallen") or hasattr(part.cloth, "sculpted")))
         if whole and hasattr(part.cloth, "stand"):
             # The neck goes in under the stand of a collar, from its rim down. (The faces of the stand look at the neck.)
             stand = part.cloth.stand

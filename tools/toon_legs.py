@@ -21,6 +21,7 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import toon_patterns  # noqa: E402
+import toon_sculpt  # noqa: E402
 from toon_tailor import (  # noqa: E402
     ANGLES, FLIP, UP, Cloth, Rounds, axes_of, bent, carried_up, coons, cover, dot, eased, even_steps, far_from, filled, flattened, fold_lines, folds, follows, heights_on,
     laid_on, larger, lifted, met_from_the_front, missing, mixed, mottled, near, no_wider, normals_of, off_skin, open_rings, ridge, rolled, rounds, seam_on, softened, spanned, standing, stitched, turned_in, unit)
@@ -1350,6 +1351,8 @@ def trousers(look, how, top=None, shoe=None):
         if top:
             look.bottom = raised(look, top, top.hem + how["waist_in"])
     cloth, m = cut_legs(look, how, top, shoe)
+    if how.get("sculpted"):
+        cloth, m = toon_sculpt.on_a_finer_net(cloth, m, halves)
     m.under = of_body and top is not None
     if how.get("folds") == "few" or m.short and of_body:
         # What little sky comes in between the legs drew a dark V at the fork: smooth jeans are light there as well, and short legs, whose seat goes in under who is stout, were smudged.
@@ -1598,11 +1601,12 @@ def paint_legs(sheet, cloth, m, how, colours, kind, printed=None, band_of=None):
             # (On plain cloth no stitches: of the colour of the cloth they broke up into dashes, some seen and some not.)
             stitched(sheet, part, np.abs(part.v - hem + 0.002) if denim or SEWN[sort][1] is None else np.ones(part.u.shape), part.u - part.u.min(), 0.0, thread, *(() if SEWN[sort][1] is None else (SEWN[sort][2], SEWN[sort][4], SEWN[sort][3])))
         pocket = bent(down(FRONT_POCKET["denim" if denim else "chino"]), 10)
-        sewn_on(sheet, part, pocket, 0.0024, 0.0030, thread, sort)
+        sculpted = bool(how.get("sculpted"))
+        sewn_on(sheet, part, pocket, *((0.0036, 0.0034) if sculpted else (0.0024, 0.0030)), thread, sort)
         if not denim and kind != "swim":
             # The mouth of a pocket is an edge that lies over the cloth: its shade is wider than that of a seam.
             far, _ = far_from(pocket, part, 0.02)
-            sheet.colour[part.box] *= (1 - 0.20 * ridge(np.where(np.isfinite(far), far, 1.0), 0.0060))[..., None].astype(np.float32)
+            sheet.colour[part.box] *= (1 - (0.42 if sculpted else 0.20) * ridge(np.where(np.isfinite(far), far, 1.0), 0.0060))[..., None].astype(np.float32)
         # Back pockets lie half way between the side and the middle of the back.
         half = abs(uv[-1, -1 if name == "left" else 0, 0])
         if denim:
@@ -1619,9 +1623,11 @@ def paint_legs(sheet, cloth, m, how, colours, kind, printed=None, band_of=None):
         if number == 0 and kind != "swim" and not easy:
             # The fly, a line that comes down beside the middle and turns into it.
             c, r = uv[-1, 0] - (0, drop), uv[m.low:, 0]
-            fly = np.array([(c[0] + FLY, c[1]), (c[0] + FLY, c[1] - 0.6 * FLY_LONG), (c[0] + 0.75 * FLY, c[1] - 0.86 * FLY_LONG),
-                            (np.interp(c[1] - FLY_LONG, r[:, 1], r[:, 0]), c[1] - FLY_LONG)])
-            sewn_on(sheet, part, bent(fly, 10), 0.0010, 0.0026, thread, sort, 0.0)
+            # (One that is `sculpted` goes down nearer to the fork, or a shirt that hangs out hid all of it.)
+            long = max(FLY_LONG, c[1] - uv[m.low, 0, 1] - 0.004) if sculpted else FLY_LONG
+            fly = np.array([(c[0] + FLY, c[1]), (c[0] + FLY, c[1] - (long - 0.054)), (c[0] + 0.75 * FLY, c[1] - (long - 0.0189)),
+                            (np.interp(c[1] - long, r[:, 1], r[:, 0]), c[1] - long)])
+            sewn_on(sheet, part, bent(fly, 10), *((0.0022, 0.0028) if sculpted else (0.0010, 0.0026)), thread, sort, 0.0)
         if m.trunk:
             # How far round the band a point is, by the thread it lies on; the folds begin at the band and die out down the cloth.
             ring = cloth.pieces["band"].uv[0, :, 0][m.left.shape[1] * number - number:][:m.left.shape[1]]
