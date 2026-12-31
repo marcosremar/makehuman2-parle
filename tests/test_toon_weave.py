@@ -31,7 +31,8 @@ def test_every_cloth_is_seen_and_none_is_coarse():
             assert not sheet.bump.any() and (sheet.colour == 0.5).all(), name
             continue
         lean = lean_of(sheet)
-        assert 0.04 < lean.mean() < 0.35, (name, lean.mean())
+        # (The jersey of a T-shirt is told by its yarn: stitches one sees tore the outline of a white shoulder.)
+        assert (fabric.seen > 0.01 and lean.mean() > 0.015 if name == "fine_jersey" else lean.mean() > 0.04) and lean.mean() < 0.35, (name, lean.mean())
         # Two and a half millimetres at the most, or it is no cloth but a carpet; nylon is crumpled, and a quilt padded.
         assert np.ptp(sheet.bump) < dict(quilt=0.012, nylon=0.006).get(name, 0.0025), (name, np.ptp(sheet.bump))
         # It stays the colour that was asked for.
@@ -71,7 +72,7 @@ def test_trousers_as_close_as_leggings_are_of_a_knit_that_stretches():
 def test_a_paler_thread_is_seen_on_dark_cloth_and_not_on_a_pale_one():
     for tone, least, most in ((0.13, 0.03, 0.12), (0.92, 0.0, 0.02)):
         sheet = SimpleNamespace(colour=np.full((8, 8, 3), tone, np.float32))
-        weave.dyed(sheet, np.full((8, 8), 0.10, np.float32))
+        weave.dyed(sheet, np.stack([np.full((8, 8), 0.10, np.float32), np.zeros((8, 8), np.float32)], axis=-1))
         assert least <= np.abs(sheet.colour - tone).max() <= most, tone
 
 

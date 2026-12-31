@@ -136,6 +136,10 @@ def inks(garment):
     own = garment["colours"]
     darker = lambda cloth: tuple((0.80 + 0.14 * (sum(cloth) / 765) ** 2) * part for part in cloth)
     colours = {"button": darker(own["cloth"]), "under": WHITE, **own}
+    drawn = sorted((sum(own[word]), word) for word in ("cloth", "dark", "light", "stripe", "line") if word in own)
+    if {"dark", "line"} & set(own) and drawn[-1][0] > 700 and sum(colours["button"]) > 600 and drawn[0][0] < 450:
+        # Pale buttons on a check with white in it were gone wherever one fell on that: there they are of its darkest thread.
+        colours["button"] = tuple(0.80 * part for part in own[drawn[0][1]])
     # (The thread a button is sewn on with, darker than that or, on a dark one, paler; the metal of a zip.)
     horn = colours["button"]
     colours["button thread"] = tuple(0.42 * part for part in horn) if sum(horn) > 210 else tuple(70 + 0.8 * part for part in horn)
@@ -179,6 +183,8 @@ def hung_on(look):
         toon_layers.gathered(*cuts["top"], cuts["bottom"][0] if "bottom" in cuts else None, look, ways["top"], ways.get("bottom"))
     if hangs(look, cuts) and "hem" in cuts["top"][0].pieces and not hasattr(cuts["top"][1], "lapel"):
         toon_tops.folded_again(*cuts["top"][:2], cuts["top"][2]["thick"])
+        if hasattr(cuts["bottom"][1], "left"):
+            ways["top"] = toon_tops.on_the_lap(*cuts["top"], ways["top"], cuts["bottom"][0], ways["bottom"], look)
     if "top" in cuts and "bottom" in cuts and cuts["top"][2].get("apron"):
         ways["top"] = toon_layers.tied_over(*cuts["top"], ways["top"], cuts["bottom"][0], ways["bottom"], look)
     if "top" in cuts and getattr(cuts["top"][1], "skirt", None):
@@ -378,6 +384,8 @@ def goings(look, cuts):
             # (A shirt over a belly hangs well before the thighs, and yet they lift it as they come forward.)
             ways["top"] = strongest(carried(cloth.at, ways["top"], low, *((0.030, 0.060) if getattr(look, "whole", False) else (0.016, 0.030))))
         if getattr(look, "whole", False):
+            if "thick" in cuts["top"][2] and hasattr(cuts["top"][1], "left"):
+                ways["top"] = toon_tops.with_the_arm(cloth, cuts["top"][2], ways["top"])
             hip = look.joints["LeftUpLeg"][0]
             ways["top"] = strongest(on_both_legs(cloth.at, ways["top"], look.bones, hip))
             if "bottom" in ways and not hasattr(below, "goes"):
@@ -581,9 +589,29 @@ def folded_in(look, top, step, ways, wide=0.10, under=0.0060, by=0.0060, times=1
     return step
 
 
+def with_their_folds(skin, step, rounds=4):
+    """The steps with the small folds of the skin that lie inside of what goes in: before the arm the skin turns in on itself, and what of it looks inwards does not look the way the cloth does and stayed. Its face was then
+    in front of those round it, and stood out through the chest of a coat as two pale specks. Skin beside an open edge looks the same way as what goes in next to it, and stays."""
+    faces, step = skin.triangles, step.copy()
+    pairs = np.unique(np.sort(np.concatenate([faces[:, [0, 1]], faces[:, [1, 2]], faces[:, [2, 0]]]), axis=1), axis=0)
+    pairs = np.concatenate([pairs, pairs[:, ::-1]])
+    far, outer = np.linalg.norm(step, axis=1), skin.normals.copy()
+    for _ in range(rounds):
+        some = pairs[(far[pairs[:, 0]] < 1e-5) & (far[pairs[:, 1]] > 0.008)]
+        count, normal, more = np.bincount(some[:, 0], minlength=len(step)), np.zeros_like(step), np.zeros_like(step)
+        np.add.at(normal, some[:, 0], outer[some[:, 1]])
+        np.add.at(more, some[:, 0], step[some[:, 1]])
+        fold = np.flatnonzero((count > 0) & (dot(skin.normals, normal) < 0))
+        if not len(fold):
+            break
+        step[fold], outer[fold] = more[fold] / count[fold][:, None], unit(normal[fold])
+        far = np.linalg.norm(step, axis=1)
+    return step
+
+
 def drawn_in(look, made):
     """How far each point of the skin goes in under these clothes (n x 3). Nothing of the head does: what stands high round a neck comes near a low chin, and drew it in."""
-    step = tucked(covering(made), look.skin, gives=giving(look, made))
+    step = with_their_folds(look.skin, tucked(covering(made), look.skin, gives=giving(look, made)))
     if "top" in made and getattr(look, "whole", False):
         step = round_the_armholes(look, made["top"], step) if getattr(made["top"].cut, "arm", None) else in_the_armpits(look.skin, made["top"].cloth, step)
         step = flakes_in(look, made["top"], step)

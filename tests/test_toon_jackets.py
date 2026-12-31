@@ -15,6 +15,7 @@ import toon_legs  # noqa: E402
 import toon_outfits  # noqa: E402
 import toon_tailor  # noqa: E402
 import toon_tops  # noqa: E402
+import toon_words  # noqa: E402
 from toon_dressed import JOINTS, person, run_all, standing_over  # noqa: E402
 from test_toon_tops_kinds import folded  # noqa: E402
 
@@ -118,6 +119,21 @@ def test_lapels_lie_on_the_chest():
         assert wide[tip] > wide[tip + 1] + 0.010 and wide[tip + 2] > wide[tip + 1] + 0.004, (kind, wide.round(4))
 
 
+def test_the_blouse_in_a_blazer_leaves_the_neck_bare():
+    """As `toon_words` cuts it: a V in front, unless who wears it asks for a polo neck; and the fold of the collar goes round level, with no point beside the neck."""
+    look, _ = worn("blazer")
+    lowest = {}
+    for name, more in (("open", {}), ("polo", dict(polo=(0.5, -0.046)))):
+        how = {**toon_jackets.JACKETS["blazer"]["female"], **toon_words.CUTS["female"]["blazer"], **more, "colours": {}}
+        cloth, m = toon_jackets.jacket(look, how)
+        band = cloth.at[cloth.pieces["band"].grid]
+        lowest[name] = band[..., 2].max(axis=0).min()
+        fold = cloth.at[m.lapel[5]]
+        side = np.degrees(np.abs(m.collar.angle(fold))) > 60
+        assert np.ptp(fold[side, 2]) < 0.030, (name, np.ptp(fold[side, 2]))
+    assert lowest["open"] < lowest["polo"] - 0.030, lowest
+
+
 def test_a_collar_stands_behind_the_neck():
     for kind in toon_jackets.KINDS:
         _, top = worn(kind)
@@ -178,7 +194,12 @@ def test_the_slit_behind_is_one_side_over_the_other():
         grid, back = cloth.pieces["vent"].grid, SimpleNamespace(points=cloth.at, triangles=cloth.triangles("back"))
         _, _, place = toon_tailor.near(cloth.at[grid].reshape(-1, 3), back)
         far = np.linalg.norm(cloth.at[grid] - place.reshape(grid.shape + (3,)), axis=2)
-        assert (far[1:4, 2] > 0.0022).all() and far.max() < 0.0060, (kind, far.round(4))
+        assert (far[1:4, 2] > 0.0022).all() and far[3:].max() < 0.0060, (kind, far.round(4))
+        # At the hem it stands open: the corner of the side under it is lifted, by no more than told.
+        hem = cloth.at[cloth.pieces["back"].grid[0]]
+        middle = len(hem) // 2
+        nick = hem[middle, 2] - (hem[middle - 1, 2] + hem[middle + 1, 2]) / 2
+        assert 0.008 < nick < worn(kind)[1].how["opens"] + 0.003 and far[:3].max() < 0.0060 + worn(kind)[1].how["opens"], (kind, nick, far.round(4))
 
 
 def test_buttons_are_darker_than_their_cloth_and_on_white_hardly():

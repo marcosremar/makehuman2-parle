@@ -34,16 +34,21 @@ SLOPES, FOLDS, MANY = (-0.12, 0.10, 0.30), (0.0, 0.004, 0.038), 9
 AHEAD = 0.7
 # Over how many metres from the joints of the hips up it begins to go with the thighs, and how often what one thread takes from each of them is evened out over those beside it.
 HIPS, BETWEEN = (0.075, 0.085), 40
+# How deep the cloth of who sits falls between the thighs (what is left of half of one over their middle), and how much of what hangs beside them stays with the hips.
+BETWEEN_THIGHS, BESIDE = 0.50, 0.16
 
 # The few calm folds in which it hangs from the hips, seen as the cloth lies round who stands: (angle from the middle in front, in degrees, to the left of who wears it; the share of the way up from the hem) from above
 # down, how far each stands out and how wide it is (metres). No two alike and none in the middle: cloth that hangs the same on both sides is a lampshade.
 HANGS = [([(58, 0.88), (45, 0.50), (37, 0.0)], 0.0080, 0.017), ([(-74, 0.76), (-56, 0.38), (-50, 0.0)], 0.0065, 0.018), ([(-14, 0.40), (-17, 0.0)], 0.0035, 0.015),
          ([(132, 0.84), (147, 0.42), (152, 0.0)], 0.0075, 0.018), ([(-122, 0.70), (-139, 0.32), (-143, 0.0)], 0.0060, 0.017)]
 
-# One that hangs from a belt has more cloth than the waist takes: it falls from there in soft folds, deep at the hem, none like the next.
-FALLS = [([(4, 1.0), (9, 0.5), (12, 0.0)], 0.0150, 0.022), ([(-31, 1.0), (-36, 0.5), (-38, 0.0)], 0.0190, 0.024), ([(42, 1.0), (50, 0.5), (54, 0.0)], 0.0200, 0.025), ([(-70, 1.0), (-78, 0.5), (-81, 0.0)], 0.0150, 0.023),
-         ([(84, 1.0), (93, 0.5), (97, 0.0)], 0.0165, 0.024), ([(124, 1.0), (130, 0.5), (133, 0.0)], 0.0190, 0.025), ([(166, 1.0), (170, 0.5), (172, 0.0)], 0.0160, 0.023), ([(-151, 1.0), (-147, 0.5), (-145, 0.0)], 0.0185, 0.024),
-         ([(-113, 1.0), (-113, 0.5), (-112, 0.0)], 0.0165, 0.023)]
+# One that hangs from a belt has more cloth than the waist takes: it falls from there in soft folds, deep at the hem, none like the next: broad ones with a narrow one beside them, and here and there a wider flat between.
+FALLS = [([(9, 1.0), (17, 0.5), (22, 0.0)], 0.0200, 0.031), ([(-19, 1.0), (-22, 0.5), (-21, 0.0)], 0.0110, 0.015), ([(-37, 1.0), (-47, 0.5), (-53, 0.0)], 0.0200, 0.029), ([(46, 1.0), (52, 0.5), (55, 0.0)], 0.0130, 0.016),
+         ([(66, 1.0), (79, 0.5), (86, 0.0)], 0.0165, 0.029), ([(-83, 1.0), (-88, 0.5), (-91, 0.0)], 0.0130, 0.019), ([(-113, 1.0), (-122, 0.5), (-127, 0.0)], 0.0185, 0.030), ([(121, 1.0), (125, 0.5), (126, 0.0)], 0.0140, 0.018),
+         ([(143, 1.0), (152, 0.5), (156, 0.0)], 0.0190, 0.029), ([(-158, 1.0), (-161, 0.5), (-162, 0.0)], 0.0140, 0.018)]
+# The small tucks right under the belt, where the cloth is taken in: (which way round half of the skirt, a share; how far down it goes, metres; how strong), for the front and for the back.
+TUCKS = {"front": [(0.17, 0.050, 0.7), (0.27, 0.095, 1.0), (0.345, 0.040, 0.6), (0.44, 0.075, 0.9), (0.575, 0.110, 1.0), (0.635, 0.045, 0.6), (0.74, 0.085, 0.9), (0.85, 0.055, 0.7)],
+         "back": [(0.13, 0.060, 0.7), (0.24, 0.100, 1.0), (0.33, 0.050, 0.7), (0.42, 0.080, 0.8), (0.60, 0.055, 0.7), (0.68, 0.105, 1.0), (0.80, 0.060, 0.8), (0.88, 0.040, 0.5)]}
 
 
 def falling(body, places, hem, waist, much=1.0):
@@ -59,6 +64,21 @@ def falling(body, places, hem, waist, much=1.0):
         spreads = wide * (1.0 - 0.62 * eased((height - 0.35) / 0.65))
         out += 0.92 * much * high * full * (np.exp(-0.5 * (beside / spreads) ** 2) - 0.27 * np.exp(-0.5 * ((np.abs(beside) - 2.1 * spreads) / (0.9 * spreads)) ** 2))
     return out * eased((waist - places[:, 2] - 0.002) / 0.05), away / far[:, None]
+
+
+def calmed(body, places, grids, hem, waist, least=0.0005, most=0.020):
+    """How far the hollows of the folds have to come out for the hem to be a calm line. In a hollow deeper than a trifle the edge of a hem goes out of sight behind the fold before it and comes out again a finger
+    higher: beside the skirt that was a step, with a corner sticking out like a torn thorn. So a hem goes nearly straight from fold to fold, as its own weight draws it, and the hollows get deeper over that."""
+    away, turn, out = np.linalg.norm((places - body.origin) * (1, 1, 0), axis=1), body.angle(places), np.zeros(len(places))
+    for row in range(len(grids[0])):
+        ring = np.concatenate([grid[row] for grid in grids])
+        order = ring[np.argsort(turn[ring])]
+        far = np.interp(ANGLES, turn[order], away[order], period=2 * np.pi)
+        height = np.clip((places[ring, 2].mean() - hem) / (waist - hem), 0, 1)
+        deepest = least + (most - least) * eased((height - 0.03) / 0.55)
+        dent = spanned(far[None])[0] - far
+        out[ring] = np.interp(turn[ring], ANGLES, dent - deepest * np.tanh(dent / deepest), period=2 * np.pi)
+    return out
 
 
 def hanging(body, places, hem, waist, much=1.0):
@@ -156,13 +176,15 @@ def skirt(look, how, top=None, shoe=None):
     m = SimpleNamespace(front=front, back=back, left=front, right=back, trunk=None, waist=waist, crotch=np.array([0.0, 0.0, fork]), hem=hem, skin=look.skin, body=body, short=True, whole=True, edges={},
                         lift=lambda angle: np.zeros(np.shape(angle)))
     m.stands = cloth.at.copy()
-    m.follow = hung_on_both(cloth, look, m.stands)
-    # (After what the two sides have in common, the weights among it: the folds are its own on either side.)
+    # (The weights are what the two sides have in common, the folds are its own on either side: those only say how far the cloth has to come down.)
     m.folds, way = falling(body, m.stands, hem, waist, np.clip(0.55 + (how.get("wider") or 0.0), 0.3, 1.2)) if how.get("belted") else hanging(body, m.stands, hem, waist, 1 - 0.6 * np.clip(how.get("wider") or 0.0, 0, 1))
+    m.follow = hung_on_both(cloth, look, m.stands, m.stands + m.folds[:, None] * way)
     m.stands = m.stands + m.folds[:, None] * way
     if how.get("belted"):
+        m.stands += calmed(body, m.stands, (front, back), hem, waist)[:, None] * way
+    if how.get("belted"):
         # Where it falls outwards it hangs a little lower: the hem is a soft line and no cut.
-        m.stands[:, 2] -= 0.15 * m.folds * eased((waist - m.stands[:, 2]) / (waist - hem))
+        m.stands[:, 2] -= 0.12 * m.folds * eased((waist - m.stands[:, 2]) / (waist - hem))
     cloth.at = at_rest(m.stands, m.follow, look, toon_legs.INWARD)
     ring, above = (np.concatenate([front[row], back[row, 1:]]) for row in (0, 1))
     turned_in(cloth, "hem", ring, above, how["thick"], how["folded"])
@@ -278,8 +300,8 @@ def trunk_of(look, body, waist, high):
     return Rounds(body.origin, body.axes, levels, spanned(softened(filled(met), 5.0, 1.0, even=False)))
 
 
-def hung_on_both(cloth, look, stands):
-    """The weights of the skirt: from the hips down it goes with the thighs under it, and what hangs between them half with each."""
+def hung_on_both(cloth, look, stands, folded=None):
+    """The weights of the skirt, drawn at `stands` and with its folds at `folded`: from the hips down it goes with the thighs under it, and what hangs between them half with each."""
     skin, joint = look.skin, look.joints["LeftUpLeg"][2]
     words = [bone in ("Hips", "Spine") or bone.endswith(("UpLeg", "Leg")) for bone in look.bones]
     lower = skin.weights[:, words].sum(axis=1) > 0.7
@@ -294,10 +316,7 @@ def hung_on_both(cloth, look, stands):
     follow, edges = (1 - share) * hips + share * own, cloth.edges("front", "back")
     for _ in range(BETWEEN):
         follow = follow + 0.5 * share * (cloth.mean(follow, edges) - follow)
-    # (Right between the legs once more, and nowhere else: going over from one thigh to the other within two threads, the hem had a notch there. On the thighs themselves it would have them come through at a step.)
-    middle = share * np.exp(-(stands[:, :1] / 0.028) ** 2)
-    for _ in range(60):
-        follow = follow + 0.5 * middle * (cloth.mean(follow, edges) - follow)
+    follow = laid_down(follow, stands if folded is None else folded, look, body.points, share[:, 0], lambda values: cloth.mean(values, edges))
     follow = strongest(follow)
     # The right side as the left.
     mirror = [look.bones.index(bone.replace("Left", "*").replace("Right", "Left").replace("*", "Right")) for bone in look.bones]
@@ -305,6 +324,49 @@ def hung_on_both(cloth, look, stands):
         grid = cloth.pieces[name].grid
         follow[grid] = (follow[grid] + follow[grid[:, ::-1]][:, :, mirror]) / 2
     return in_pairs(follow, mirror)
+
+
+def laid_down(follow, stands, look, points, share, mean, evened=24):
+    """The weights with which cloth that stands off the thighs comes down on them as they are lifted, and falls beside them. As stiff as the thigh it was a bell on who sat, and one looked in at its mouth: what stood
+    off in front of a thigh stood as far over it. A part of it that stays with the hips lets it down, the more the farther it stands off and just so much that it lies on a thigh that is level; between the two and
+    beside them it goes deeper. And the cloth behind, that hung under the seat, is held up by a part that goes with the shins."""
+    names, out = look.bones, follow.copy()
+    hip, knee = (standing(look.joints[bone][None], np.eye(len(names))[[names.index(bone)]], look, toon_legs.INWARD)[0] for bone in ("LeftUpLeg", "LeftLeg"))
+    thigh = points[look.skin.weights[:, [names.index("LeftUpLeg"), names.index("LeftLeg")]].sum(axis=1) > 0.9]
+    # The thigh as a round at every level: its middle and how thick it is.
+    slices = [(level, thigh[np.abs(thigh[:, 2] - level) < 0.025]) for level in np.linspace(knee[2], hip[2], 14)]
+    slices = np.array([(level, *(one.min(axis=0) + one.max(axis=0))[:2] / 2, np.ptp(one[:, 1]) / 2) for level, one in slices if len(one) > 12])
+    x, y, half = (np.interp(stands[:, 2], slices[:, 0], some) for some in slices[:, 1:].T)
+    aside = (np.abs(stands[:, 0]) - x) / half
+    # How far before its middle the cloth may lie, by where it is: on the round of the thigh, a little deep between the two, and down to the middle of it beside.
+    lies = half * np.maximum(np.sqrt(np.clip(1 - aside ** 2, 0, 1)), np.where(aside < 0, BETWEEN_THIGHS, 0.0)) + 0.010
+    down, up = hip[2] - stands[:, 2], np.maximum(stands[:, 2] - knee[2], 0)
+    off = y - stands[:, 1]
+    fore = np.maximum(off - lies, 0) / np.maximum(np.abs(off) + down, 0.05)
+    beside = BESIDE * eased((aside - 0.6) / 1.4) * eased((off + 1.2 * half) / (1.8 * half))
+    behind = np.maximum(-off - lies - 0.010, 0) / np.maximum(np.abs(off) + up, 0.05)
+    stay = (np.clip(np.maximum(fore, beside), 0, 0.5) * eased((down - 0.04) / 0.12) * share)[:, None]
+    held = (np.clip(behind, 0, 0.55) * eased((0.95 * (hip[2] - knee[2]) - up) / 0.12) * share)[:, None]
+    for _ in range(evened):
+        stay, held = (some + 0.5 * (mean(some) - some) for some in (stay, held))
+    # (Nothing of either where the other is all: four bones hold a place, and where a fifth had a trace of it one of the four was left out and the hem there stood out in a thorn.)
+    stay, held = (np.maximum(some - 0.03, 0) for some in (stay, held))
+    legs, hips = [names.index(side + "Leg") for side in ("Left", "Right")], names.index("Hips")
+    thighs = [names.index(side + "UpLeg") for side in ("Left", "Right")]
+    out = (1 - stay - held) * follow
+    out[:, hips] += stay[:, 0]
+    # (With the shin of that leg whose thigh it hangs on.)
+    of = follow[:, thighs] + follow[:, legs] + 1e-9
+    out[:, legs] += held * of / of.sum(axis=1, keepdims=True)
+    # Four bones hold a place. Where both thighs do there is room for the hips or for the shins, never for both: what the two have in common goes to the thighs, so that the one ends where the other begins. (Left out
+    # all at once, the one of them that was less made a thorn in the middle of the back.)
+    both = eased(out[:, thighs].min(axis=1) / 0.04)
+    shins = out[:, legs].sum(axis=1)
+    common = np.minimum(out[:, hips], shins) * both
+    out[:, hips] -= common
+    out[:, legs] *= (1 - common / np.maximum(shins, 1e-9))[:, None]
+    out[:, thighs] += 2 * common[:, None] * out[:, thighs] / np.maximum(out[:, thighs].sum(axis=1, keepdims=True), 1e-9)
+    return out
 
 
 def in_pairs(follow, mirror, most=4):
@@ -428,6 +490,13 @@ def paint_skirt(sheet, cloth, m, how, colours, denim=False):
             high = (part.v - uv[..., 1].min()) / max(np.ptp(uv[..., 1]), 1e-6)
             pale = 0.75 * np.exp(-0.5 * (((np.abs(part.u - middle) - 0.45 * half) / (0.30 * half)) ** 2 + ((high - 0.55) / 0.26) ** 2))
             sheet.colour[part.box] = sheet.colour[part.box] + pale[..., None] * (worn - sheet.colour[part.box])
+        for share, long, much in TUCKS[name] if how.get("belted") else ():
+            # (Each runs along the threads, deep at the belt and out into nothing, with a soft swell on the one side of it.)
+            middle = np.interp(part.v, uv[:, 0, 1], uv[:, :, 0] @ np.maximum(1 - np.abs(np.arange(uv.shape[1]) - share * (uv.shape[1] - 1)), 0))
+            fades = much * eased((long - (uv[-1, 0, 1] - part.v)) / long)
+            beside = (part.u - middle) / 0.0030
+            sheet.bump[part.box] += (0.0011 * fades * (0.8 * np.exp(-0.5 * ((beside - 2.0) / 1.3) ** 2) - np.exp(-0.5 * beside ** 2))).astype(np.float32)
+            sheet.colour[part.box] *= (1 - 0.20 * fades * np.exp(-0.5 * (beside / 1.2) ** 2))[..., None].astype(np.float32)
         for column in (0, -1):
             seam_on(sheet, part, uv[:, column], 0.0014, 0.0028, colour_deep=0.26)
         if name == "back" and not denim:
@@ -469,9 +538,9 @@ def paint_skirt(sheet, cloth, m, how, colours, denim=False):
             seam_on(sheet, part, pocket, 0.0012, 0.0022, colour_deep=0.45)
             stitch(sheet, part, pocket - (0, 0.006), thread)
     if "cloth" in sheet.plain:
-        # The inside, where hardly any light comes.
+        # The inside, where hardly any light comes: less and less from the hem up. (Dark all over, a black hole opened between the knees of who sits.)
         x, y = sheet.plain["cloth"]
-        sheet.colour[y - 5:y + 20, x - 5:x + 20] = 0.42 * ground
+        sheet.colour[y - 5:y + 20, x - 5:x + 20] = (np.interp(np.arange(-5, 20), (0, 5, 12), (0.66, 0.50, 0.40))[:, None, None] * ground).astype(np.float32)
     if "band" in cloth.pieces:
         band = sheet.part("band")
         sheet.colour[band.box] = np.array(colours["band"], np.float32) / 255 if "band" in colours else 0.97 * ground
