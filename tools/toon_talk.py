@@ -265,9 +265,9 @@ def beside(sk, v, far, ways):
 
 
 def sunk(b, c, side, meets=False):
-    """How deep (metres) an arm is in what is worn, over time: (seconds, depth evened out, the deepest, and how far the upper arm presses on the clothes more than when it hangs). `meets`: the hands are meant to be on each other, which is seen to elsewhere, and the elbows are where `palms_met` weighed them."""
+    """How deep (metres) an arm is in what is worn, over time: (seconds, depth evened out, the deepest, and how far the upper arm presses on the clothes more than when it hangs). `meets`: the hands are meant to be on each other, which is seen to elsewhere, and with both arms before the chest the pressing counts for no more than 2 cm: a wide shirt never lets go of them."""
     import toon_clear as clear
-    P, W = c["bones"] = bones(b, c); at = list(range(0, len(P), 2)); hit = clear.looked(b.worn, P, W, side, at); d = np.array([max([float(r[2].max()) for r in hit.get(i, []) if not (meets and r[0] == "other arm")] or [0.0]) for i in at]); press = 0 * d if meets else np.interp(at, at[::3], [pressed(b, c, i, side) for i in at[::3]])
+    P, W = c["bones"] = bones(b, c); at = list(range(0, len(P), 2)); hit = clear.looked(b.worn, P, W, side, at); d = np.array([max([float(r[2].max()) for r in hit.get(i, []) if not (meets and r[0] == "other arm")] or [0.0]) for i in at]); press = np.interp(at, at[::3], [min(pressed(b, c, i, side), .02 if meets else 1) for i in at[::3]])
     return np.array(at) / FPS, gaussian_filter1d(maximum_filter1d(np.maximum(d, press), 9, mode="nearest"), 3, mode="nearest"), float(d.max()), float(press.max())
 
 
