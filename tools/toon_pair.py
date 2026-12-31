@@ -99,8 +99,8 @@ def shake(A, B):
 ROUNDS = 16
 
 
-def settled(A, B, clips, gap, rounds=2, most=5, good=1.2):
-    """Leads the arms of both out of the other and of themselves, in turns, by `toon_clear`. What the arms do to clear oneself may bring them into the other again, so the end is looked at, and what is not good goes round again; the best is kept."""
+def settled(A, B, clips, gap, rounds=2, most=5, good=1.2, gain=None):
+    """Leads the arms of both out of the other and of themselves, in turns, by `toon_clear`. What the arms do to clear oneself may bring them into the other again, so the end is looked at, and what is not good goes round again; the best is kept. `gain`: a round that makes it better by less than this (mm) is the last."""
     clips = list(clips); begun = list(clips); best = None
     for r in range(most):
         for i, (me, you) in enumerate(((A, B), (B, A))):
@@ -108,9 +108,10 @@ def settled(A, B, clips, gap, rounds=2, most=5, good=1.2):
         if r < rounds - 1:
             continue
         clips = [windows.solved(x, c)[0] for x, c in zip((A, B), clips)]; clips = [hung(x, c, o) for x, c, o in zip((A, B), clips, begun)]; told = sure(A, B, clips, gap); worst = max([v[0] for k in "AB" for side in told[k]["hands"].values() for v in side.values()], default=0)
+        stuck = gain is not None and best is not None and worst > best[0] - gain
         if best is None or worst < best[0]:
             best = worst, list(clips)
-        if worst <= good:
+        if worst <= good or stuck:
             break
     return best[1]
 
@@ -239,36 +240,49 @@ def hug(A, B):
         for s in SIDES:
             deep = {n: max([1000 * float(v.max(initial=0)) for name, _, v, _ in rows if name.startswith("the other ")] or [0]) for n, rows in clear.looked(me, *K, s, frames, them, thin=2).items()}; told[s] = max([v for n, v in deep.items() if i <= n <= j] or [0]), max([v for n, v in deep.items() if not i <= n <= j] or [0])
         return told
+    row = [{side: [] for side in SIDES} for _ in people]
     for k in range(2):  # short arms do not come round a broad back, nor over a high shoulder down to the shoulder blade: each hand lies where this arm gets to without going through the other
-        best = {}
         for n in range(max(len(RIGHT), len(LEFT))):
             place = {"Right": RIGHT[min(n, len(RIGHT) - 1)], "Left": LEFT[min(n, len(LEFT) - 1)]}; told = into_other(k, held(k, place), bare[1 - k], range(24, 100, 3))
             for s in SIDES:
                 worth = told[s][0] + .7 * told[s][1] + .15 * n
-                if s not in best or worth < best[s][0]:
-                    best[s] = worth, place[s], told[s]
-        places[k] = {s: best[s][1] for s in SIDES}
-    for _ in range(4):  # a hand that lies in the other's clothes (short arms come to the shoulder at another slope) is laid higher, as much as it was in them
-        out = [held(k, places[k]) for k in range(2)]
-        worst = 0.0
-        for k, (me, you) in enumerate(((A, B), (B, A))):
-            m = len(out[k]["times"]); _, own, hips = clear.laid_out(me.body, out[k]); K = clear.walk(me.body, own, hips); them = sure_.person(you, out[1 - k], HUG, PI, m)
-            for s in SIDES:
-                hand = np.char.startswith(me.strong[me.arm[s]].astype(str), s + "Hand"); d = max((float(v[hand[r]].max()) for rows in clear.looked(me, *K, s, [i, (i + j) // 2, j], them).values() for name, r, v, _ in rows if name.startswith("the other") and "arm" not in name and hand[r].any()), default=0.0)
-                lift[k][s] += d + .002 if d > .0008 else 0; worst = max(worst, d)
-        if worst < .0008:
-            break
+                if place[s] not in [p for _, p in row[k][s]]:
+                    row[k][s].append((worth, place[s]))
+        for s in SIDES:
+            row[k][s].sort(key=lambda x: x[0])
+        places[k] = {s: row[k][s].pop(0)[1] for s in SIDES}
+
+    def laid():
+        for _ in range(4):  # a hand that lies in the other's clothes (short arms come to the shoulder at another slope) is laid higher, as much as it was in them
+            out = [held(k, places[k]) for k in range(2)]
+            worst = 0.0
+            for k, (me, you) in enumerate(((A, B), (B, A))):
+                m = len(out[k]["times"]); _, own, hips = clear.laid_out(me.body, out[k]); K = clear.walk(me.body, own, hips); them = sure_.person(you, out[1 - k], HUG, PI, m)
+                for s in SIDES:
+                    hand = np.char.startswith(me.strong[me.arm[s]].astype(str), s + "Hand"); d = max((float(v[hand[r]].max()) for rows in clear.looked(me, *K, s, [i, (i + j) // 2, j], them).values() for name, r, v, _ in rows if name.startswith("the other") and "arm" not in name and hand[r].any()), default=0.0)
+                    lift[k][s] += d + .002 if d > .0008 else 0; worst = max(worst, d)
+            if worst < .0008:
+                break
+        return out
+    out = laid()
     best = None
-    for turn in range(3):  # what leads the arms out of the other may leave a hand in the air over the back: it is laid as much nearer, and led out again
-        c = settled(A, B, out, HUG, 2); t = sure(A, B, c, HUG); deep = max([v[0] for k in "AB" for x in t[k]["hands"].values() for v in x.values()], default=0); off = [reached(A, B, c, HUG, k) for k in range(2)]; worst = max(max(0, deep - 1), .5 * max(0, max(v for o in off for v in o.values()) - .7 * NEAR["left hand on the other"]))
+    for turn in range(4):  # what leads the arms out of the other may leave a hand in the air over the back: it is laid as much nearer, and led out again; one that stays in the other where it lies goes to the next best place
+        c = settled(A, B, out, HUG, 2, gain=.3); t = sure(A, B, c, HUG); deep = max([v[0] for k in "AB" for x in t[k]["hands"].values() for v in x.values()], default=0); off = [reached(A, B, c, HUG, k) for k in range(2)]; worst = max(max(0, deep - 1), .5 * max(0, max(v for o in off for v in o.values()) - .7 * NEAR["left hand on the other"]))
         if best is None or worst < best[0]:
             best = worst, c
-        if worst == 0 or turn == 2 or max(v for o in off for v in o.values()) <= .7 * NEAR["left hand on the other"]:  # laying them nearer is all another turn can do
+        near = max(v for o in off for v in o.values()) <= .7 * NEAR["left hand on the other"]; moved = False
+        if worst == 0 or turn == 3:
             break
         for k in range(2):
             for s in SIDES:
-                lift[k][s] -= .001 * max(0, off[k][s] - 4)
-        out = [held(k, places[k]) for k in range(2)]
+                into_ = max([v[0] for what, v in t["AB"[k]]["hands"][s].items() if what.startswith("the other")], default=0)
+                if into_ > 1.2 and row[k][s]:
+                    places[k][s] = row[k][s].pop(0)[1]; lift[k][s] = 0.0; moved = True
+                elif off[k][s] > 4:
+                    lift[k][s] -= .001 * (off[k][s] - 4)
+        if near and not moved:  # nothing another turn could do
+            break
+        out = laid() if moved else [held(k, places[k]) for k in range(2)]
     return best[1], HUG
 
 
