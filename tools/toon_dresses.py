@@ -476,7 +476,8 @@ def paint_dress(sheet, cloth, m, how, colours):
     if how.get("sewn_waist"):
         # It is cut to the figure: in front a seam from the band over the bust down to the belt on either side, behind a dart on either side of a zip.
         shade = dict(deep=0.0013, wide=0.0024, colour_deep=0.34)
-        for name, top, places in (("front", low_ + 4, (0.270, 0.235, 0.300)), ("back", low_ - 5, (0.300, 0.290, 0.310))):
+        # (`gathered`: in front it falls from the knot at the neck in pleats, `toon_wrap`, and has no seams there.)
+        for name, top, places in (("front", low_ + 4, (0.270, 0.235, 0.300)), ("back", low_ - 5, (0.300, 0.290, 0.310)))[1 if how.get("gathered") else 0:]:
             part, uv = sheet.part(name), cloth.pieces[name].uv
             wide = uv.shape[1] - 1
             rows = np.arange(top + 1)

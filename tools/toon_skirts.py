@@ -531,7 +531,12 @@ def paint_skirt(sheet, cloth, m, how, colours, denim=False):
             near_ = np.exp(-0.5 * ((line - apart) / (0.0010 if denim else 0.0016)) ** 2)[..., None].astype(np.float32)
             sheet.bump[part.box] -= 0.0005 * near_[..., 0]
             sheet.colour[part.box] = sheet.colour[part.box] + near_ * ((thread if denim else 0.95 * sheet.colour[part.box]) - sheet.colour[part.box]) * (0.7 if denim else 1.0)
-        if how.get("belted"):
+        if how.get("belted") and how.get("blind"):
+            # Of one for the evening the hem is sewn from within: one sees the step of the cloth folded in, and no thread.
+            tone = 0.72 * ground
+            sheet.bump[part.box] += (0.0006 * eased(-line / 0.004 + 0.5)).astype(np.float32)
+            sheet.colour[part.box] *= (1 - 0.10 * np.exp(-0.5 * (line / 0.0022) ** 2))[..., None].astype(np.float32)
+        elif how.get("belted"):
             # The hem of a dress: the edge is bound with a narrow strip in the tone of its belt, and over it the cloth folded in is sewn down, a step and a row of stitches one sees.
             tone = next((np.array(colours[word], np.float32) / 255 for word in ("trim", "band") if word in colours), 0.6 * ground)
             strip = over_hem - 0.0060

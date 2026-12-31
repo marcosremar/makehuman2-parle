@@ -428,6 +428,12 @@ def side_of(sex, heavy, chest, belly):
                 thigh=rounded(tuple((at, much * (1 + 0.45 * min(stout, 1))) for at, much in ((0.0, 0.018), (0.15, 0.031), (0.55, 0.031), (0.85, 0.018)))), round=0.050)
 
 
+def neck_of(scale, girth, told_long):
+    """How long the neck of a woman is (`toon_figure.NECK_LONG`: least, most; here they are one): longest on who is tall and slim, shortest on who is short or stout. A word for the neck itself adds a little to that."""
+    long = 0.245 + 0.020 * np.clip((scale - 1) / 0.045, -1, 1) + 0.12 * (1 - girth) + 0.06 * told_long
+    return (rounded(np.clip(long, 0.21, 0.27)),) * 2
+
+
 def figure_of(sex, total):
     """An entry of `toon_figure.FIGURES`."""
     base, limits = FIGURE[sex], LIMITS["figure"]
@@ -463,8 +469,8 @@ def figure_of(sex, total):
         out["long"]["shoulder"] = rounded(out["long"]["shoulder"] * (1 - 0.13 * min(max(heavy, 0) + 0.5 * belly, 1)))
     # How far the head is let down on its neck.
     out["sink"] = base["sink"]
-    if total["long"].get("neck"):
-        out["neck"] = rounded(np.exp(total["long"]["neck"]))
+    if sex == "female":
+        out["neck"] = neck_of(said["scale"], said["girth"], total["long"].get("neck", 0.0))
     if sex == "male":
         # Narrow hips and a flat front are for who has no belly.
         lean = 1 - np.clip(max(heavy, 0) + 1.5 * belly, 0, 1)

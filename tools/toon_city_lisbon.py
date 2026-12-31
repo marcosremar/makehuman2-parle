@@ -48,7 +48,7 @@ def fado(p):
     if p.her:
         how = dict(belted=True, sleeved=True, band=(0.034, 0.0066, 0.0), longer=0.65, wider=0.35)
         shawl = one_of(p.who, "shawl", WINE_RED, (156, 36, 46), (34, 78, 74))
-        return wears(dict(dress((44, 44, 54)), cut=how), None, heels((34, 30, 32)), worn=with_on(p, shawl=dict(cloth=shawl, fringe=deep(shawl, 0.20), flowers=STITCHED)))
+        return wears(dict(dress((34, 34, 42)), cut=how), None, heels((34, 30, 32)), worn=with_on(p, shawl=dict(cloth=shawl, fringe=deep(shawl, 0.20), flowers=STITCHED)))
     # Who plays the guitar for her: a white shirt and a dark red tie, or the shirt itself in that red.
     jacket, below = with_a_tie(suit((66, 68, 84), MILK), WINE_RED) if one_of(p.who, "tie", True, False, True) else suit((66, 68, 84), (124, 30, 48))
     return wears(jacket, below, dress_shoes((34, 30, 30)))

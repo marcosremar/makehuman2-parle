@@ -300,6 +300,9 @@ def simulated(cloth, cut, how, follow, look, others, belt=None):
         np.minimum.at(least, both[:, 0], inner[both[:, 1]])
         inner = np.minimum(inner, least + 0.2)
     net.fine, net.high = inner * dot3(moved - coarse, outward), inner * dot3(moved, outward)
+    if not how.get("long"):
+        # (A short sleeve is no wider than the arm: what the net crumples there near its hem looked like a tear.)
+        net.fine, net.high = (np.where(arms, 0.15 * told, told) for told in (net.fine, net.high))
     aim, places = stood[every] + step[every], cloth.at[every]
     for _ in range(12):
         places = places + aim - standing(places, follow[every], look)

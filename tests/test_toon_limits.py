@@ -179,6 +179,31 @@ def test_neck_and_trunk_share_a_turn():
     assert told["moved"] < 40, "and the hands do not go with it"
 
 
+def test_a_neck_does_not_go_against_the_head():
+    """Who sits bent and looks up did it all with the uppermost joint, 28 degrees back, while the neck went on ahead by 13: now the neck goes nearly straight on, the head looks where it looked and hangs less far ahead, and
+    a hand at the face goes with it. A head that nods or turns alone, or with the neck, is let alone."""
+    clip = turned(turned(still(), "Neck", (1, 0, 0), comes_and_goes(13)), "Head", (1, 0, 0), comes_and_goes(-28))
+    # The left hand beside the mouth all the time, the right one hanging.
+    high, face = 30, BODY.at("Head") + (0.08, 0.0, 0.16)
+    arm = L.Pose(BODY, turned(turned(clip, "LeftArm", (0, 0, 1), 20), "LeftForeArm", ELBOW, 60))
+    for _ in range(60):
+        L.brought_back(arm, "LeftArm", "LeftForeArm", "LeftHand", np.repeat(face[None], arm.many, axis=0), np.zeros(arm.many))
+    clip = {**clip, "turns": {**clip["turns"], **{bone: Rotation.from_matrix(arm.own[:, BODY.of[bone]]).as_quat().tolist() for bone in ("LeftArm", "LeftForeArm")}}}
+    was = L.Pose(BODY, clip)
+    new, _ = L.repaired(BODY, clip)
+    now = L.Pose(BODY, new)
+    ahead = lambda pose, bone: np.degrees(Rotation.from_matrix(pose.since(bone)).as_rotvec()[high, 0])
+    went = now.at("Head") - was.at("Head")
+    assert ahead(was, "Neck") > 12.9 and 0 < ahead(now, "Neck") < 5 and -20 < ahead(now, "Head") < -15, (ahead(now, "Neck"), ahead(now, "Head"))
+    assert np.degrees(L.size_of(now.world("Head") @ np.swapaxes(was.world("Head"), 1, 2))).max() < 0.5, "the head looks where it looked"
+    assert went[high, 2] < -0.008, went[high]
+    print("    the head goes", went[high].round(3), "the hand", (now.at("LeftHand") - was.at("LeftHand"))[high].round(3), "off the head at rest", np.linalg.norm(was.at("LeftHand")[high] - was.at("Head")[high]).round(3))
+    assert np.linalg.norm((now.at("LeftHand") - was.at("LeftHand") - went)[high]) < 0.006, "the hand at the face goes with it"
+    assert np.linalg.norm(now.at("RightHand") - was.at("RightHand"), axis=1).max() < 0.002
+    for calm in (turned(still(), "Head", (1, 0, 0), comes_and_goes(-25)), turned(turned(still(), "Neck", (0, 1, 0), comes_and_goes(20)), "Head", (0, 1, 0), comes_and_goes(30))):
+        assert L.repaired(BODY, calm)[0] is calm
+
+
 def test_a_shoulder_past_its_range_keeps_the_hand_near():
     clip = turned(turned(still(), "LeftForeArm", ELBOW, 60), "LeftArm", (0, 1, 0), comes_and_goes(115))
     assert L.measured(BODY, clip)["LeftArm"] > 2

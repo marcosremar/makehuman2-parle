@@ -337,7 +337,9 @@ def aslant(how, m, heights):
     if not how.get("aslant"):
         return np.zeros_like(heights)
     shares, aside = (np.array(some)[::-1] for some in zip(*how["aslant"]))
-    return np.interp((heights - m.low) / (m.hole[0][2] - m.low), shares, aside)
+    # (`legs_apart`: how far aside a thigh goes for each metre down, at rest, and from what height on. An edge cut straight went to the middle with it as the legs come together.)
+    lean, hip = how.get("legs_apart", (0.0, 0.0))
+    return np.interp((heights - m.low) / (m.hole[0][2] - m.low), shares, aside) + lean * np.maximum(hip - heights, 0)
 
 
 def edge_line(how, m, top, rows, side=1):
@@ -426,7 +428,7 @@ def opened(cloth, m, how):
     m.nape = np.concatenate([left[-1, :shoulder + 1], back[1:-1], right[-1, shoulder::-1]])
     if min(aside for _, aside in how["gap"]) < 0:
         normals = cloth.normals("front", "back")
-        for grid, out in ((left, 0.0012), (right, -0.0056)):
+        for grid, out in ((left, 0.0012), (right, -0.0085 if how.get("aslant") else -0.0056)):
             some = np.unique(grid[grid >= 0])
             aside = (cloth.at[some][:, 0] + aslant(how, m, cloth.at[some][:, 2])) * (1 if out > 0 else -1)
             cloth.at[some] += (out * eased((0.034 - np.maximum(aside, 0)) / 0.024)
@@ -1045,7 +1047,7 @@ def welt_on(cloth, m, how, normals):
     sewn_on(cloth, "welt", "front", flat + at, high, normals)
 
 
-def buttoned(cloth, name, start, outside, wide, sides=12, rim=True):
+def buttoned(cloth, name, start, outside, wide, sides=18, rim=True):
     """A button of a jacket: a round plate with a rim that stands up round a hollow, or, as small as those of a sleeve, only domed."""
     button_at(cloth, name, start, outside, wide, 0.0004, sides=sides)
     if rim:

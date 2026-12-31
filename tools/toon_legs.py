@@ -447,7 +447,67 @@ FALLS_FROM, FALLS_OVER, NEAR_THE_LEG, FALLS_INSIDE = 0.62, 0.34, 0.0050, 0.55
 TAPERS = 0.56
 
 
-def tailored(wide, bare, centres, frames, over, level, much=1.0, least=0.60):
+# How deep somebody is from the navel to the small of the back, as a share of how tall, where being stout begins and where it is all there; how much of what the calf of such a one asks for at the hem is not
+# given there, and by how much less than others the hem is as wide as the thigh (`least`) and keeps of its air (`TAPERS`).
+STOUT, STOUT_NARROWS = (0.145, 0.180), (0.85, 0.08, 0.20)
+
+
+def stoutly(look):
+    """How stout somebody is (0..1), by the depth of the trunk at the navel."""
+    at, joints = look.skin.points, look.joints
+    tall, navel = np.ptp(at[:, 2]), joints["LeftUpLeg"][2] + 0.10 * (joints["LeftUpLeg"][2] - joints["LeftFoot"][2])
+    trunk = at[(np.abs(at[:, 0]) < 0.018 * tall) & (np.abs(at[:, 2] - navel) < 0.030 * tall)]
+    return float(eased((np.ptp(trunk[:, 1]) / tall - STOUT[0]) / (STOUT[1] - STOUT[0]))) if len(trunk) else 0.0
+
+
+# How much a long leg goes out with every metre down from the hem of what hangs over it, at the sides of somebody stout, and over how much of the top that is lost again.
+OUT_BELOW, LOST_ABOVE = 0.06, 0.16
+
+
+def one_side(legs, m, over, look, own, theirs):
+    """At the sides of somebody stout trousers and what hangs over them fall in one line. Under a belly the hips are narrow and the thighs stand out below them: a top that lay on the hips, and trousers in it, were
+    a waist pinched in over riding breeches. Both go out together there, so that neither comes through the other, as it is on who stands. (`own`, `theirs`: the weights of the legs and of the top.)"""
+    from toon_skirts import at_rest
+    much = stoutly(look)
+    if not much or m.short:
+        return
+    # First off the underside of the belly, in front: drawn in to be under a top that lies close there they went into it, and at the hem one saw the skin before the waistband.
+    trunk = np.unique(np.concatenate([over.pieces[name].grid.ravel() for name in ("front", "back")]))
+    trunk = trunk[trunk >= 0]
+    for cloth, some, gap in ((legs, np.unique(m.left[m.low:]), 0.0030), (legs, np.unique(m.right[m.low:]), 0.0030), (over, trunk, 0.0080)):
+        at = cloth.at[some]
+        ahead = eased((0.13 - np.abs(at[:, 0])) / 0.05) * (at[:, 1] < look.joints["LeftUpLeg"][1] - 0.04) * eased((m.waist + 0.02 - at[:, 2]) / 0.04)
+        cloth.at[some] = at + ahead[:, None] * (off_skin(look.skin, at, gap) - at)
+    stood, top = standing(legs.at, own, look), standing(over.at, theirs, look)
+    hem = float(np.median(top[np.unique(over.pieces["front"].grid[0])][:, 2]))
+    fork = float(stood[np.unique(m.left[m.low])][:, 2].min())
+    if hem < fork + 0.02:
+        return
+    heights = np.arange(fork - 0.10, hem + LOST_ABOVE + 0.01, 0.008)
+    turned = lambda at: np.arctan2(np.abs(at[:, 0]), -(at[:, 1] - middle))
+    middle = float(stood[np.unique(m.left[m.low:]), 1].mean())
+    # How far out they go at each height, one side as the other.
+    wide = np.array([np.abs(stood[(np.abs(stood[:, 2] - height) < 0.012), 0]).max(initial=0.0) for height in heights])
+    under = heights <= hem + 0.004
+    line = np.where(under, wide, 0.0)
+    for row in range(1, len(heights)):
+        line[row] = max(line[row], line[row - 1] - OUT_BELOW * (heights[row] - heights[row - 1]))
+    more = np.where(under, line - wide, 0.0)
+    last = int(np.flatnonzero(under)[-1])
+    more[last:] = more[last] * (1 - eased((heights[last:] - heights[last]) / LOST_ABOVE))
+    for _ in range(3):
+        more[1:-1] = (more[:-2] + 2 * more[1:-1] + more[2:]) / 4
+    for cloth, at, follow in ((legs, stood, own), (over, top, theirs)):
+        some = np.flatnonzero(np.isfinite(at).all(axis=1) & (at[:, 2] > heights[0]) & (at[:, 2] < heights[-1]))
+        some = np.intersect1d(some, trunk) if cloth is over else some
+        places = at[some]
+        beside = eased((np.sin(turned(places)) - 0.30) / 0.60)
+        moved = places.copy()
+        moved[:, 0] += much * np.sign(places[:, 0]) * beside * np.interp(places[:, 2], heights, more)
+        cloth.at[some] = at_rest(moved, follow[some], look)
+
+
+def tailored(wide, bare, centres, frames, over, level, much=1.0, least=0.60, stout=0.0):
     """The rounds of a long leg cut as a tailor does it: from the thigh to the hem every side of it is one clean line, that goes neither in at the knee nor out again at the calf. Cloth that kept
     everywhere the same air to the leg in it drew that leg after, and a trouser leg looked like a string of sausages. `wide` are the rounds from the hem up as they would lie, `bare` those of the leg
     alone, each about its place of `centres` in one of `frames`, `over` how far each is over the hem (metres), `level` how far down the leg (0 the hip, 1 the knee). Where the leg comes through the line the
@@ -462,9 +522,12 @@ def tailored(wide, bare, centres, frames, over, level, much=1.0, least=0.60):
     off = ((centres[:, None] - straight) * way).sum(axis=2)
     side, need = wide + off, bare + off + NEAR_THE_LEG
     # (And never so narrow against the thigh that the leg is a carrot, or that one swells over it at the hip as riding breeches do.)
-    side[0] = np.maximum(bare[0] + off[0] + TAPERS * (wide[0] - bare[0]), least * side[first])
+    side[0] = np.maximum(bare[0] + off[0] + (TAPERS - STOUT_NARROWS[2] * stout) * (wide[0] - bare[0]), (least - STOUT_NARROWS[1] * stout) * side[first])
     out = need[1:first] - side[first] * share[1:first]
     hem = np.maximum(side[0], np.minimum((out / (1 - share[1:first])).max(axis=0), need[1:first].max(axis=0)))
+    # A thick leg has a thick calf too: with the line led out over it the hem was half as wide again as told, and a stout man stood in two tubes. There it goes on in to the hem, and
+    # the calf lifts the cloth by itself (below).
+    hem = hem - STOUT_NARROWS[0] * stout * (hem - side[0])
     line = side.copy()
     line[:first + 1] = ((1 - share) * hem + share * side[first])[:first + 1]
     # Where the calf still stands out over it the cloth goes out in one long low hill, and not in a knob as short as that is.
@@ -608,7 +671,7 @@ def cut_legs(look, how, top=None, shoe=None):
         bare = wide - air_of(how, level)[:, None]
         wide = np.array([drawn_in(one + max(much / 2, how["thick"] + 0.0010), by) for one, much, by in zip(bare, wider, nearer)])
         if how.get("falls"):
-            wide = tailored(wide, bare, line[dense], [axes_of(way[step]) for step in dense], pace * (first - dense), level, how["falls"], how.get("least", 0.60))
+            wide = tailored(wide, bare, line[dense], [axes_of(way[step]) for step in dense], pace * (first - dense), level, how["falls"], how.get("least", 0.60), stoutly(look))
             wide = wide + bends(level, pace * (first - dense), how["falls"] * (0.6 if how.get("folds") == "broken" else 1.0))
         wide = wide[:, None]
     elif fall:

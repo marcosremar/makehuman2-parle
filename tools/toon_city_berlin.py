@@ -41,19 +41,31 @@ def inverno(p):
 
 def parque(p):
     """The old airfield in July: a T-shirt with the tower on it, short trousers."""
-    ink = one_of(p.who, "tee", MILK, SOOT, MUSTARD, (176, 200, 196))
+    ink = one_of(p.who, "tee", MILK, (170, 186, 150), MUSTARD, (176, 200, 196))
     return wears(tee(ink, front="berlin-turm"), shorts(one_of(p.who, "legs", (84, 88, 66), (70, 76, 92)) if light(ink) > 0.3 else (150, 140, 118)), sneakers(MILK, detail=ink if light(ink) < 0.8 else SOOT))
 
 
 def turm(b, ink, ball):
-    """The tower on the square: a shaft that grows thinner, a ball and its mast, over the roofs."""
-    b.shape([(0.475, 0.62), (0.488, 0.27), (0.512, 0.27), (0.525, 0.62)], ink)
-    b.shape([(0.492, 0.20), (0.4975, 0.0), (0.5025, 0.0), (0.508, 0.20)], ink)
-    b.disc(0.5, 0.235, 0.115, ball)
-    b.shape([(0.443, 0.226), (0.557, 0.226), (0.557, 0.244), (0.443, 0.244)], ink)
-    roofs = [(0.0, 0.62), (0.0, 0.50), (0.09, 0.50), (0.09, 0.455), (0.17, 0.455), (0.17, 0.53), (0.24, 0.53), (0.24, 0.42), (0.27, 0.39), (0.30, 0.42), (0.30, 0.54), (0.39, 0.54), (0.39, 0.50), (0.455, 0.50),
-             (0.455, 0.56), (0.55, 0.56), (0.55, 0.49), (0.64, 0.49), (0.64, 0.535), (0.71, 0.535), (0.71, 0.44), (0.80, 0.44), (0.80, 0.51), (0.90, 0.51), (0.90, 0.47), (1.0, 0.47), (1.0, 0.62)]
+    """The tower on the square in one piece: a shaft that grows thinner, a ball with its band and its light, the mast; before it the roofs, the dome and the gate with its columns."""
+    b.shape([(0.468, 0.62), (0.486, 0.24), (0.514, 0.24), (0.532, 0.62)], ink)
+    b.shape([(0.487, 0.20), (0.490, 0.115), (0.4965, 0.0), (0.5035, 0.0), (0.510, 0.115), (0.513, 0.20)], ink)
+    b.shape([(0.480, 0.150), (0.520, 0.150), (0.520, 0.164), (0.480, 0.164)], ink)
+    b.disc(0.5, 0.222, 0.128, ink)
+    b.disc(0.5, 0.222, 0.108, ball)
+    b.shape([(0.436, 0.216), (0.564, 0.216), (0.564, 0.232), (0.436, 0.232)], ink)
+    b.shape([(0.470, 0.330), (0.530, 0.330), (0.530, 0.342), (0.470, 0.342)], ink)
+    roofs = [(0.0, 0.62), (0.0, 0.51), (0.05, 0.51), (0.05, 0.47), (0.12, 0.47), (0.12, 0.53), (0.155, 0.53), (0.155, 0.455), (0.175, 0.435), (0.205, 0.420), (0.217, 0.385), (0.229, 0.420), (0.259, 0.435), (0.279, 0.455), (0.279, 0.53),
+             (0.32, 0.53), (0.32, 0.48), (0.39, 0.48), (0.39, 0.54), (0.60, 0.54), (0.60, 0.62)]
     b.shape(roofs, ink)
+    # The gate: a beam with what stands on it, six columns, and between them the cloth.
+    b.shape([(0.63, 0.455), (0.90, 0.455), (0.90, 0.495), (0.63, 0.495)], ink)
+    b.shape([(0.715, 0.455), (0.725, 0.432), (0.805, 0.432), (0.815, 0.455)], ink)
+    b.shape([(0.745, 0.432), (0.752, 0.402), (0.778, 0.402), (0.785, 0.432)], ink)
+    for column in range(6):
+        left = 0.635 + column * 0.0476
+        b.shape([(left, 0.495), (left + 0.022, 0.495), (left + 0.022, 0.62), (left, 0.62)], ink)
+    b.shape([(0.60, 0.598), (1.0, 0.598), (1.0, 0.62), (0.60, 0.62)], ink)
+    b.shape([(0.93, 0.62), (0.93, 0.49), (1.0, 0.49), (1.0, 0.62)], ink)
 
 
 def feira(p):
@@ -64,11 +76,11 @@ def feira(p):
     return wears(jacket, legs, sneakers(MILK, detail=SOOT), worn=with_on(p, scarf=dict(cloth=one_of(p.who, "found", MUSTARD, BRICK, PETROL), small=True)))
 
 
-CITY = dict(name="berlin", called="Berlim", draped=1.5, simulated=1.0, looks={
+CITY = dict(name="berlin", called="Berlim", draped=1.5, simulated=1.0, sculpted=1.0, slack=1.0, looks={
     "clube": dict(of=clube, called="club", formal=1, out=True, warm=1), "galeria": dict(of=galeria, called="gallery", formal=2, out=True, warm=2),
     "kreuzberg": dict(of=kreuzberg, called="street", formal=0, out=True, warm=1), "inverno": dict(of=inverno, called="winter", formal=1, out=True, warm=2),
     "parque": dict(of=parque, called="park", formal=0, out=True, warm=0),
     "feira": dict(of=feira, called="flea market", formal=0, out=True, warm=1)},
     prints={"berlin-costas": dict(lines=(("KREUZBERG", (240, 236, 226)), ("36", (232, 116, 40), 0.42)), font="narrow", wide=0.20, share_of_height=0.115),
-            "berlin-turm": dict(lines=(("BERLIN", (196, 60, 48)),), font="narrow", wide=0.195, drawing="turm", ink=(70, 78, 92), ball=(206, 152, 44), share=0.98, share_of_height=0.112)},
+            "berlin-turm": dict(lines=(("BERLIN", (196, 60, 48)),), font="narrow", wide=0.195, drawing="turm", ink=(70, 78, 92), ball=(196, 60, 48), share=0.98, share_of_height=0.112)},
     drawings={"turm": (0.62, turm)})

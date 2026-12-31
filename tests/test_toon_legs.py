@@ -692,6 +692,60 @@ def test_shorts_under_a_belly_have_no_waist():
     assert max(now) - now[0] < 0.6 * (max(before) - before[0]) and np.diff(now).max() < 0.004 and max(now) - max(before) < 0.008, (now, before, "straight down, and hardly wider than they were")
 
 
+def dressed_stout(thighs):
+    """Tee and trousers, hung, on a man with a deep belly whose hips go in and whose thighs stand out below them by `thighs` metres each: (the person, what `toon_clothes.hung_on` gives)."""
+    look = person("male", whole=True, stout=0.045)
+    points, hip = look.skin.points, look.joints["LeftUpLeg"][2]
+    points[:, 1] -= 0.09 * np.exp(-0.5 * (((points[:, 2] - hip - 0.13) / 0.075) ** 2 + (points[:, 0] / 0.11) ** 2)) * (points[:, 1] < look.joints["Hips"][1])
+    points[:, 0] += np.sign(points[:, 0]) * thighs * (np.exp(-0.5 * ((points[:, 2] - hip + 0.14) / 0.045) ** 2) - np.exp(-0.5 * ((points[:, 2] - hip - 0.02) / 0.060) ** 2)) * toon_tailor.eased(np.abs(points[:, 0]) / 0.12) * (np.abs(points[:, 0]) < 0.26)
+    look.skin.normals = toon_tailor.normals_of(points, look.skin.triangles)
+    look.collar, look.name = toon_clothes.neckline_of(look), "nobody"
+    plain = dict(pattern="plain", colours=dict(cloth=(200, 60, 60), trim=(240, 240, 240)))
+    toon_clothes.OUTFITS["nobody"] = dict(top=dict(plain, kind="tee"), bottom=dict(plain, kind="trousers"))
+    try:
+        return look, toon_clothes.hung_on(look)
+    finally:
+        del toon_clothes.OUTFITS["nobody"]
+
+
+def test_trousers_of_a_stout_man_have_no_waist_under_his_tee():
+    """Narrow hips under a belly and thighs that stand out below them: on who stands tee and trousers fall at the sides in one line, and neither comes through the other."""
+    def sides(plain):
+        real = toon_legs.one_side
+        toon_legs.one_side = (lambda *_: None) if plain else real
+        try:
+            look, hung = dressed_stout(0.030)
+        finally:
+            toon_legs.one_side = real
+        legs, own, tee, theirs = hung["bottom"].cloth, hung["bottom"].follow, hung["top"].cloth, hung["top"].follow
+        legs_at, tee_at = toon_tailor.standing(legs.at, own, look), toon_tailor.standing(tee.at, theirs, look)
+        hem = tee_at[tee.pieces["front"].grid[0]][:, 2].min()
+        width = lambda at, faces, height: across(at, faces, height)[1]
+        return look, [width(legs_at, legs.triangles(), hem - low) for low in np.arange(0.004, 0.20, 0.01)], width(tee_at, tee.triangles("front", "back"), hem + 0.012)
+
+    (look, before, _), (_, now, tee) = sides(True), sides(False)
+    assert toon_legs.stoutly(look) > 0.9 and toon_legs.stoutly(whole("male")) == 0
+    assert max(before) - before[0] > 0.008, ("what this test is about", np.round(before, 4))
+    assert max(now) - now[0] < 0.6 * (max(before) - before[0]) and max(now) - max(before) < 0.004, (np.round(now, 4), np.round(before, 4), "one line, and hardly wider than they were")
+    assert tee > now[0] - 0.002, ("the tee goes out with them", tee, now[0])
+
+
+def test_a_stout_leg_narrows_to_the_hem():
+    """The calf of a thick leg does not ask for a hem as wide as a tube; whoever is not stout has the leg as it was."""
+    real, wide = toon_legs.stoutly, {}
+    for stout in (0.0, 1.0):
+        toon_legs.stoutly = lambda _: stout
+        try:
+            look, how = whole("male"), toon_legs.LEGS["trousers"]["male"]
+            cloth, cut = toon_legs.KINDS["trousers"].cut(look, how)
+        finally:
+            toon_legs.stoutly = real
+        ring = cloth.at[cut.left[2, :-1]]
+        wide[stout] = np.ptp(ring[:, 0]) + np.ptp(ring[:, 1])
+        assert off_the_skin(look, cloth.at[cut.left[:cut.low]].reshape(-1, 3)).min() > 0.0010, stout
+    assert wide[1.0] < 0.93 * wide[0.0], wide
+
+
 def test_the_parts_of_shorts_have_their_colours():
     colours = dict(cloth=(200, 60, 60), cord=(250, 250, 250), side=(60, 200, 60), hem=(60, 60, 200), waistband=(200, 200, 40), stripe=(40, 200, 200), light=(40, 200, 200), dark=(200, 40, 200))
     look = whole("male")

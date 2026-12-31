@@ -23,7 +23,10 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import toon_drape  # noqa: E402
 import toon_finer  # noqa: E402
+import toon_hang  # noqa: E402
 import toon_sculpt  # noqa: E402
+import toon_slack  # noqa: E402
+import toon_wrap  # noqa: E402
 import toon_dresses  # noqa: E402
 import toon_jackets  # noqa: E402
 import toon_layers  # noqa: E402
@@ -238,6 +241,8 @@ def hung_on(look):
         toon_tops.folded_again(*cuts["top"][:2], cuts["top"][2]["thick"])
         if hasattr(cuts["bottom"][1], "left"):
             ways["top"] = toon_tops.on_the_lap(*cuts["top"], ways["top"], cuts["bottom"][0], ways["bottom"], look)
+    if hangs(look, cuts) and hasattr(cuts["bottom"][1], "left") and "front" in cuts["top"][0].pieces:
+        toon_legs.one_side(*cuts["bottom"][:2], cuts["top"][0], look, ways["bottom"], ways["top"])
     apron = cuts["top"][2].get("apron") if "top" in cuts and "bottom" in cuts else None
     tie = lambda: toon_layers.tied_over(*cuts["top"], ways["top"], cuts["bottom"][0], ways["bottom"], look)
     if apron and not apron.get("pleats"):
@@ -255,8 +260,13 @@ def hung_on(look):
                 below = [(places, faces[(places[faces, 2] < high).all(axis=1)])]
             band = cuts["bottom"][0].pieces.get("band") if word == "top" and below and cuts["bottom"][2].get("belted") else None
             toon_drape.simulated(*cuts[word], ways[word], look, below, None if band is None else below[0][0][np.unique(band.grid), 2].max())
+        elif word == "top" and word in cuts and cuts[word][2].get("slack"):
+            toon_slack.loosened(*cuts[word], ways[word], look)
         elif word in cuts and cuts[word][2].get("finer"):
-            cuts[word][0].finer = toon_finer.parted(cuts[word][0])
+            if hasattr(cuts[word][0], "hangs"):
+                toon_hang.hung(cuts[word][0], ways[word], look, cuts[word][2])
+            else:
+                cuts[word][0].finer = toon_finer.parted(cuts[word][0])
         elif word in cuts and cuts[word][2].get("sculpted"):
             hem = cuts["top"][0].pieces["front"].grid[0] if "top" in cuts and "front" in cuts["top"][0].pieces else []
             toon_sculpt.sculpted(*cuts[word], ways[word], look, standing(cuts["top"][0].at[hem], ways["top"][hem], look)[:, 2].min() if len(hem) else np.inf)
@@ -313,6 +323,14 @@ def painted(hung, word, garment, sheet, colours, how=None):
     sheet.colour = before * clean_shade(before, sheet.colour / np.maximum(before, 1e-4))
     if hasattr(part.cloth, "fallen"):
         toon_drape.told_on(sheet, part.cloth)
+    if part.how.get("gathered") and word == "top" and hasattr(part.cut, "knot"):
+        toon_wrap.from_the_knot(sheet, part)
+    if part.how.get("wrapped") and word == "top":
+        toon_wrap.told_on(sheet, part, hung.get("bottom"))
+    if hasattr(getattr(part.cloth, "hangs", None), "stood"):
+        toon_hang.told_on(sheet, part.cloth)
+    if hasattr(part.cloth, "slack"):
+        toon_slack.told_on(sheet, part.cloth)
     if hasattr(part.cloth, "sculpted"):
         toon_sculpt.told_on(sheet, part.cloth, part.how)
     edged(hung, word, sheet)
