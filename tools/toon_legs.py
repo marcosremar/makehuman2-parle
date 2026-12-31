@@ -443,7 +443,7 @@ def bends(level, height, much=1.0):
 # how much of the way to that straight line its inner side goes: all of it, and the two legs were one block down to the knees.
 FALLS_FROM, FALLS_OVER, NEAR_THE_LEG, FALLS_INSIDE = 0.62, 0.34, 0.0050, 0.55
 # How much of the air it is told to have at the hem such a leg has there: it narrows a little on its way down.
-TAPERS = 0.70
+TAPERS = 0.56
 
 
 def tailored(wide, bare, centres, frames, over, level, much=1.0, least=0.60):
@@ -636,7 +636,7 @@ def cut_legs(look, how, top=None, shoe=None):
             radius = radius + aired((first - step) / (first - last), how["air"])
         if how.get("close") and not short:
             # (One that ends over the ankle lies on nothing: with all of the rolls it was a bell.)
-            radius = radius + ((0.45 if how.get("over", 0) > 0.050 else 1.0) * settled(pace * (first - step)) if of_body else broken(pace * (first - step), rest))
+            radius = radius + ((0.35 if how.get("over", 0) > 0.050 else 0.60) * settled(pace * (first - step)) if of_body else broken(pace * (first - step), rest))
         ring = Rounds(centre, frame, [0.0, 1.0], np.repeat(radius, 2, axis=0))
         inner, outer = (np.pi / 2, -np.pi / 2) if short else seams_of(ring)
         if sides is not None:
@@ -739,6 +739,9 @@ def cut_legs(look, how, top=None, shoe=None):
             filled_in(cloth, left, low, standing(cloth.at, follows(cloth, look, "bottom"), look, INWARD), parts=2.0 if short else 0.9)
             cloth.at[right] = cloth.at[left[:, ::-1]] * FLIP
         one_sheet(cloth, left, low)
+        # (And once more together: on who is stout the first threads lay a centimetre off the middle again, and the sky came in between the legs.)
+        cloth.at[right] = cloth.at[left[:, ::-1]] * FLIP
+        shut_below(cloth, SimpleNamespace(left=left, right=right, low=low), standing(cloth.at, follows(cloth, look, "bottom"), look, INWARD), *((9.0, 0.0022) if short else (0.170, 0.0022)))
         if short:
             parted(cloth, left, low, standing(cloth.at, follows(cloth, look, "bottom"), look, INWARD), how.get("parted", 0.0140 if np.ndim(how["ease"]) and how["ease"][0] > 0.0105 else 0.0110))
             # (Never into a thigh that fills the leg.)
@@ -965,7 +968,9 @@ def filled_in(cloth, grid, low, stood, wide=0.058, hollow=0.013, above=0.075, pa
             slope = (there[last, 2] - there[3, 2]) / max(there[last, 0] - there[3, 0], 1e-3) if last > 3 else 0.0
             level = np.where(some < 3, there[3, 2] + slope * (x - there[3, 0]) - there[some, 2], 0) * (row > low)
             share = 1.0 if row >= low else eased(more.max() / 0.012)
-            cloth.at[ring[some]] += much * share * np.stack([x - there[some, 0], side * more, level], axis=1)
+            # (Aside also where nothing sinks in: on who is stout two full thighs ended a finger beside the middle, a black slit down from the fork.)
+            aside = max(share, eased(1.7 * (1 + high / 0.150)))
+            cloth.at[ring[some]] += much * np.stack([aside * (x - there[some, 0]), share * side * more, share * level], axis=1)
 
 
 def one_sheet(cloth, grid, low, times=10, threads=9):
@@ -1560,7 +1565,8 @@ def paint_legs(sheet, cloth, m, how, colours, kind, printed=None, band_of=None):
             hem = how["folded"]
             sheet.bump[part.box] += (0.0008 * eased((hem - part.v) / 0.002 + 0.5)).astype(np.float32)
             sheet.colour[part.box] *= (1 - 0.16 * ridge(np.abs(part.v - hem - 0.0012), 0.0034))[..., None].astype(np.float32)
-            stitched(sheet, part, np.abs(part.v - hem + 0.002), part.u - part.u.min(), 0.0, thread, *(() if SEWN[sort][1] is None else (SEWN[sort][2], SEWN[sort][4], SEWN[sort][3])))
+            # (On plain cloth no stitches: of the colour of the cloth they broke up into dashes, some seen and some not.)
+            stitched(sheet, part, np.abs(part.v - hem + 0.002) if denim or SEWN[sort][1] is None else np.ones(part.u.shape), part.u - part.u.min(), 0.0, thread, *(() if SEWN[sort][1] is None else (SEWN[sort][2], SEWN[sort][4], SEWN[sort][3])))
         pocket = bent(down(FRONT_POCKET["denim" if denim else "chino"]), 10)
         sewn_on(sheet, part, pocket, 0.0024, 0.0030, thread, sort)
         if not denim and kind != "swim":
