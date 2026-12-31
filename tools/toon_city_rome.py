@@ -23,9 +23,11 @@ def passeio(p):
 def noite(p):
     """The evening on the square: he in a light suit without a tie, she in a dress as red as the walls of Pompeii or as green as a bottle."""
     if p.her:
-        ink = one_of(p.who, "night", POMPEII, (28, 82, 66), (40, 34, 40), (120, 36, 78))
-        gown, straw = dress(ink), (214, 178, 116)
-        return wears(dict(gown, colours={**gown["colours"], "band": straw}, cut=dict(round=(0.0200, 0.0560, 2.1, 0.0112), sleeve_long=0.52, belted=True, sleeved=True, band=(0.034, 0.0066, 0.0), buckle=(236, 208, 150), longer=0.10, wider=-0.25)), None, heels((206, 160, 88)), worn=with_on(p, hoops=None, studs=dict(colour=straw)))
+        ink = one_of(p.who, "night", (120, 36, 78), POMPEII, (40, 34, 40), (28, 82, 66))
+        # A wide neckline and small sleeves, a sash of the same cloth, and a full skirt that swings.
+        cut = dict(round=(0.0235, 0.0600, 2.4, 0.0112), sleeve_long=0.34, belted=True, sleeved=True, band=(0.040, 0.0066, 0.0), longer=0.28, wider=0.55, fabric="crepe", satin=0.16)
+        gown = dress(ink)
+        return wears(dict(gown, colours={**gown["colours"], "band": darker(ink, 0.25)}, cut=cut), None, heels((206, 160, 88)), worn=with_on(p, hoops=None, studs=dict(colour=(214, 178, 116))))
     ink = one_of(p.who, "suit", (178, 160, 130), (70, 96, 138), (112, 118, 104), (52, 60, 86))
     jacket, below = suit(ink, MILK)
     return wears(jacket, below, dress_shoes((118, 70, 42)))
