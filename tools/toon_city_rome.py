@@ -63,7 +63,7 @@ def domingo(p):
 def gelato(p):
     """An ice cream by the fountain: a T-shirt with the old arches on it, short trousers, light shoes."""
     ink = one_of(p.who, "tee", LINEN, (238, 196, 150), (176, 206, 196), TERRACOTTA)
-    return wears(tee(ink, front="rome-arcos" if light(ink) > 0.35 else "rome-arcos-claro"), shorts(one_of(p.who, "legs", (92, 104, 78), (70, 84, 112), (150, 96, 66)) if light(ink) > 0.35 else (222, 206, 176)), sneakers(MILK, detail=TERRACOTTA))
+    return wears(tee(ink, front="rome-arcos" if light(ink) > 0.55 else "rome-arcos-claro"), shorts(one_of(p.who, "legs", (92, 104, 78), (70, 84, 112), (150, 96, 66)) if light(ink) > 0.35 else (222, 206, 176)), sneakers(MILK, detail=TERRACOTTA))
 
 
 def coliseu(b, ink, hollow):
