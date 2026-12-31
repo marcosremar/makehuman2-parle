@@ -8,7 +8,9 @@ from types import SimpleNamespace
 import numpy as np
 
 sys.path[:0] = [str(Path(__file__).resolve().parent), str(Path(__file__).resolve().parent.parent / "tools")]
+import toon_city  # noqa: E402
 import toon_clothes  # noqa: E402
+import toon_finer  # noqa: E402
 import toon_layers  # noqa: E402
 import toon_outfits  # noqa: E402
 import toon_tailor  # noqa: E402
@@ -155,6 +157,16 @@ def test_an_apron_hangs_before_the_legs():
         assert np.ptp(at[grid[0]][:, 2]) < 0.012, (sex, "level", np.ptp(at[grid[0]][:, 2]))
         thighs = top.follow[grid[0]][:, [look.bones.index("LeftUpLeg"), look.bones.index("RightUpLeg")]].sum(axis=1)
         assert thighs.min() > 0.9 and "apron band" in top.cloth.pieces, (sex, thighs.min())
+
+
+def test_a_cook_can_wear_a_pleated_apron():
+    """That is tied on when the jacket is told already how its mesh is parted (`toon_finer`): its pieces have to be told too, or there is no garment at all."""
+    look = person("male", whole=True)
+    look.collar, look.name = toon_clothes.neckline_of(look), "nobody"
+    toon_outfits.OUTFITS["nobody"] = {"top": toon_city.aproned(dict(kind="whites", pattern="plain", colours={word: COLOURS[word] for word in ("cloth", "trim", "button")}, cut=dict(finer=1.0)), (120, 30, 50)), "bottom": LEGS}
+    top = toon_clothes.hung_on(look)["top"]
+    assert set(top.cloth.pieces) <= set(top.cloth.finer), set(top.cloth.pieces) - set(top.cloth.finer)
+    assert all(np.isfinite(places).any() for places in toon_finer.parted_places(top.cloth, top.cloth.finer).values())
 
 
 def test_what_is_carried_back_to_rest_stands_where_it_was():

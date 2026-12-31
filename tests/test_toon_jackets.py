@@ -5,6 +5,7 @@ that lie on the chest and have a notch; a collar that stands behind the neck; an
 import sys
 from pathlib import Path
 from types import SimpleNamespace
+from unittest import mock
 
 import numpy as np
 
@@ -23,14 +24,19 @@ INNER = {"suit": dict(kind="shirt", pattern="stripes", colours=dict(cloth=(225, 
          "blazer": dict(kind="blouse", pattern="plain", colours=dict(cloth=(232, 214, 60))), "coat": dict(kind="blouse", pattern="plain", colours=dict(cloth=(232, 214, 60)))}
 SEX = {"suit": "male", "blazer": "female", "coat": "male"}
 MADE = {}
+COLOURS = dict(cloth=(50, 80, 220), tie=(180, 30, 40))
 
 
-def worn(kind, whole=False):
-    """The made-up person, of whole skin or not, in this jacket: (look, the top as `cut_and_painted` gives it)."""
+def worn(kind, whole=False, tie=True):
+    """The made-up person, of whole skin or not, in this jacket, a suit with a tie or not: (look, the top as `cut_and_painted` gives it)."""
+    if kind == "suit" and not tie:
+        with mock.patch.dict(MADE, clear=True), mock.patch.dict(COLOURS, clear=True, cloth=COLOURS["cloth"]):
+            made = worn("suit", whole)
+        return MADE.setdefault(("open", whole), made)
     if (kind, whole) not in MADE:
         look = person(SEX[kind], whole=whole)
         look.collar, look.name = toon_clothes.neckline_of(look), "nobody"
-        toon_outfits.OUTFITS["nobody"] = {"top": dict(kind=kind, pattern="plain", colours=dict(cloth=(50, 80, 220)), under=INNER[kind])}
+        toon_outfits.OUTFITS["nobody"] = {"top": dict(kind=kind, pattern="plain", colours={word: ink for word, ink in COLOURS.items() if word == "cloth" or kind == "suit"}, under=INNER[kind])}
         try:
             MADE[kind, whole] = look, toon_clothes.cut_and_painted(look, 512)["top"]
         finally:
@@ -46,7 +52,7 @@ def outside(cloth, *names):
 
 def test_a_jacket_can_be_sewn_and_painted():
     for kind in toon_jackets.KINDS:
-        look, top = worn(kind)
+        look, top = worn(kind, tie=False)
         cloth = top.cloth
         used = np.unique(np.concatenate([piece.grid[piece.grid >= 0] for piece in cloth.pieces.values()]))
         assert np.isfinite(cloth.at[used]).all() and np.isfinite(top.sheet.colour).all(), kind
@@ -263,7 +269,6 @@ def leaf_under_the_jacket(top):
 
 def tucked_in():
     """The suit with the points of the shirt's collar in the opening of the jacket and under its lapels, not over them."""
-    from unittest import mock
     if "in" not in MADE:
         with mock.patch.dict(MADE, clear=True), mock.patch.dict(toon_jackets.TAILORED, collar_out=False):
             made = worn("suit", True)
@@ -332,6 +337,25 @@ def test_the_first_button_holds_the_collar():
     assert height[0] > seam > height[1], (height, seam)
     apart = -np.diff(height)
     assert len(buttons) > 2 and apart.min() > 0.85 * apart.max(), (apart.round(4), "two of them stand close together")
+
+
+def test_without_a_tie_the_collar_falls_open():
+    """Skin in a V under the neck, the first button under its point; and each leaf begins beside that, its point farther out and well down, or the two were a bow tie."""
+    look, top = worn("suit", True, tie=False)
+    cloth, m = top.cloth, top.cut
+    line, tip = m.vee, m.vee[m.vee[:, 2].argmin()]
+    assert "tie" not in cloth.pieces and np.ptp(line[:, 2]) > 0.035 and abs(tip[0]) < 0.003, line.round(3)
+    buttons = [cloth.at[np.unique(cloth.pieces[name].grid)].mean(axis=0) for name in cloth.pieces if name.startswith("button shirt ")]
+    assert max(at[2] for at in buttons) < tip[2], "the first button is open"
+    leaf = cloth.at[m.collar_grid[: top.how["leaf_rows"] + 1]]
+    for side in (0, -1):
+        fold, point = leaf[-1, side], leaf[0, side]
+        assert abs(fold[0]) > 0.018 and abs(point[0]) > abs(fold[0]) and fold[2] - point[2] > 1.2 * (abs(point[0]) - abs(fold[0])), (fold.round(3), point.round(3))
+    under, front = leaf_under_the_jacket(top)
+    assert np.nanmax(under[:3, front < 55]) < 0.0005, (under[:3, front < 55].round(4), "it lies out on the lapels")
+    beside = cloth.at[np.unique(cloth.pieces["bib"].grid[:-1])]
+    skin = standing_over(beside[beside[:, 2] > tip[2] - 0.02], look.skin.points, look.skin.triangles)
+    assert np.nanmin(skin) > 0.0015, (np.nanmin(skin), "the skin beside the opening stays under the shirt")
 
 
 def test_a_blouse_goes_down_into_the_trousers():

@@ -16,6 +16,7 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import toon_apron  # noqa: E402
+import toon_finer  # noqa: E402
 import toon_legs  # noqa: E402
 import toon_tops  # noqa: E402
 import toon_weave  # noqa: E402
@@ -589,7 +590,11 @@ def tied_over(cloth, m, how, hung, legs, follow, look):
     what it hangs on. Comes after the hem of the top lies as it stays (`toon_clothes.hung_on`). Gives the weights of the whole garment: the band goes as the cloth it is tied on, the rest more and more as the
     thighs. All of it is drawn on who stands, where the thighs are side by side, and carried back from there (`at_rest`): drawn on legs that are apart it was in a fold as soon as they came together."""
     if how["apron"].get("pleats"):
-        return toon_apron.tied(cloth, m, how, hung, legs, follow, look)
+        follow = toon_apron.tied(cloth, m, how, hung, legs, follow, look)
+        if hasattr(cloth, "finer"):
+            # (It is tied on when the top has its finer mesh already, and its pieces have to be told there too: without that the jacket of a cook in one could not be made at all.)
+            cloth.finer = toon_finer.parted(cloth)
+        return follow
     told, before, bones = how["apron"], len(cloth.at), list(look.bones)
     trunk = SimpleNamespace(points=standing(cloth.at, hung, look), triangles=cloth.triangles("front", "back"))
     below = SimpleNamespace(points=standing(legs.at, follow, look), triangles=legs.triangles("left", "right") if "left" in legs.pieces else legs.triangles())

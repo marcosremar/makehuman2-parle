@@ -176,6 +176,11 @@ def herringbone(part, wide=0.0155, tall=0.0078):
     return 0.80 * np.sin(2 * np.pi * (part.v + 0.9 * zigzag) / tall) + 0.10 * np.sin(np.pi * row)
 
 
+def worsted(part):
+    """The cloth of a suit: that herringbone, seen through the soft flecks of a wool. (Clear and by itself it was printed on a skin of plastic.)"""
+    return 0.55 * herringbone(part) + 0.55 * felted(part)
+
+
 def mouline(part):
     """A yarn twisted of two tones: short soft streaks along the leg, and none across."""
     return 0.62 * rough(part, 0.034, 0.0030, 21) + 0.38 * rough(part, 0.011, 0.0022, 22)
@@ -186,14 +191,15 @@ def felted(part):
     return 0.70 * rough(part, 0.0050, 0.0042, 23) + 0.45 * rough(part, 0.022, 0.018, 24)
 
 
-def dye(pale, drawn, much, form, shine=0.0, gleam=0.0): return SimpleNamespace(pale=pale, drawn=drawn, much=much, form=form, shine=shine, gleam=gleam)
+def dye(pale, drawn, much, form, shine=0.0, gleam=0.0, bloom=0.0): return SimpleNamespace(pale=pale, drawn=drawn, much=much, form=form, shine=shine, gleam=gleam, bloom=bloom)
 
 
 # `pale`: how much of a paler thread the whole cloth has, that near black is dark cloth and no hole in the picture; `drawn` and `much`: what the two tones of the yarn draw, and how clearly; `form`: how much paler it is
-# where a body turns it up to the light or to the one who looks, and `shine` the narrow light down the middle of a limb, on what is stretched over it. `gleam`: how much stronger its own colour is there, which a clear red or blue needs in place of the grey. All of the others are shares of `PALE`: what they do to near black is
+# where a body turns it up to the light or to the one who looks, and `shine` the narrow light down the middle of a limb, on what is stretched over it. `gleam`: how much stronger its own colour is there, which a clear red or blue needs in place of the grey. `bloom`: how much paler it is where it turns away from who looks: the nap of a
+# matt wool, whose edges catch the light and whose middle does not. (Paler and stronger in the middle, with dark sides, a suit shone as plastic does, without any shine.) All of the others are shares of `PALE`: what they do to near black is
 # much, to white next to nothing, and a pale cloth needs none of it.
 DYED = {
-    "suiting": dye(0.024, herringbone, 0.026, 0.046, 0.0, 0.10), "twill": dye(0.030, mouline, 0.016, 0.066), "wool": dye(0.030, felted, 0.026, 0.060), "sport": dye(0.016, None, 0.0, 0.060, 0.100),
+    "suiting": dye(0.022, worsted, 0.017, 0.006, bloom=0.045), "twill": dye(0.030, mouline, 0.016, 0.066), "wool": dye(0.030, felted, 0.026, 0.060), "sport": dye(0.016, None, 0.0, 0.060, 0.100),
     "jersey": dye(0.0, None, 0.0, 0.016, 0.0, 0.07), "fine_jersey": dye(0.0, None, 0.0, 0.016, 0.0, 0.07), "crepe": dye(0.0, None, 0.0, 0.020, 0.030, 0.16),
     "drill": dye(0.040, felted, 0.024, 0.026),
 }
@@ -214,7 +220,7 @@ def dye_of(sheet, cloth, name):
     for piece in seen:
         part = sheet.part(piece)
         front, high = np.abs(ahead[part.box]), up[part.box]
-        share = dyed_.pale + dyed_.form * (0.75 * np.clip(front, 0, 1) ** 3 + 0.6 * np.clip(high, 0, 1)) + dyed_.shine * np.clip(front, 0, 1) ** 14
+        share = dyed_.pale + dyed_.form * (0.75 * np.clip(front, 0, 1) ** 3 + 0.6 * np.clip(high, 0, 1)) + dyed_.shine * np.clip(front, 0, 1) ** 14 + dyed_.bloom * (1 - np.clip(front, 0, 1)) ** 2
         if dyed_.drawn:
             share = share + dyed_.much * np.clip(dyed_.drawn(part), -1.6, 1.6)
         out[part.box] = np.stack([np.clip(share, 0, 0.35), dyed_.gleam * np.clip(front, 0, 1) ** 6], axis=-1)
