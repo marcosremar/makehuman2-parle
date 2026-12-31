@@ -61,15 +61,17 @@ def act(b, end, arms, look, hips=((0, (0, 0, 0)),), weight=((0, 0),), lifted=Non
     """The body doing what the arms do. `weight`: [(second, -1 on the right leg .. 1 on the left)]; `lifted`: {side: [(second, radians)]}, the collar bone raised, the arm going up with it; the rest as in `toon_moves.solve`."""
     n = int(round(end * FPS)) + 1; t = np.arange(n) / FPS; rest = hung(b); c = None; w = track(list(weight), t, .16)[:, 0]; h = track(list(hips), t, .10); lean = track(list(more.pop("tilt", [(0, 0)])), t, .10)[:, 0]; ends = "wrap" if loop else "nearest"
     line = lambda v: list(zip(t, v))
-    give = {s: np.zeros(n) for s in SIDES}; best = None
+    give = {s: np.zeros(n) for s in SIDES}; best, pace = None, 1.0
     for turn in range(rounds + 8):
         if turn >= rounds:  # an arm that does nothing hangs as far off, and one that does something has its elbow as far out, as the trunk asks for that comes to it
-            deep = {s: sunk(b, c, s) for s in SIDES} if getattr(b, "worn", None) else {}; worst = max([d[2] for d in deep.values()] or [0])
-            if best is None or worst < best[0]:
-                best = worst, c
-            if worst < .0008 or turn == rounds + 7:
+            deep = {s: sunk(b, c, s) for s in SIDES} if getattr(b, "worn", None) else {}; cost = max([3 * d[2] + d[3] for d in deep.values()] or [0])
+            if best is None or cost < best[0]:
+                best = cost, c, give, deep
+            else:
+                pace *= .5  # it went too far, or the wrong way: from the best there was, by less
+            if cost < .0024 or turn == rounds + 7:
                 c = best[1]; break
-            give = {s: give[s] + (2.0 / (.75 * b.arm[s][0]) if s in arms else 2.4) * np.interp(t, d[0], d[1] + .001 * np.minimum(1, d[1] / .0008)) for s, d in deep.items()}
+            give = {s: np.minimum(best[2][s] + pace * (2.0 / (.75 * b.arm[s][0]) if s in arms else 2.4) * np.interp(t, d[0], d[1] + .001 * np.minimum(1, d[1] / .0008)), .8) for s, d in best[3].items()}
             if not loop:  # as one stood at first one stands again
                 edge = 1 - soft(t / .45) * soft((end - t) / .45); give = {s: g + (min(g[0], g[-1]) - g) * edge for s, g in give.items()}
         chest = np.eye(3)[None].repeat(n, 0) if c is None else c["world"][CHEST] @ b.world[b.of[CHEST]].T; told = {}
@@ -242,10 +244,10 @@ def thumbed(sk, v, far):
 
 
 def sunk(b, c, side):
-    """How deep (metres) an arm is in what is worn, over time: (seconds, depth evened out, the deepest). The upper arm may press on the clothes as far as it does when it hangs."""
+    """How deep (metres) an arm is in what is worn, over time: (seconds, depth evened out, the deepest, and how far the upper arm presses on the clothes more than when it hangs)."""
     import toon_clear as clear
-    P, W = c["bones"] = bones(b, c); at = list(range(0, len(P), 2)); hit = clear.looked(b.worn, P, W, side, at); d = np.array([max([float(r[2].max()) for r in hit.get(i, [])] or [0.0]) for i in at]); d = np.maximum(d, np.interp(at, at[::3], [pressed(b, c, i, side) for i in at[::3]]))
-    return np.array(at) / FPS, gaussian_filter1d(maximum_filter1d(d, 9, mode="nearest"), 3, mode="nearest"), float(d.max())
+    P, W = c["bones"] = bones(b, c); at = list(range(0, len(P), 2)); hit = clear.looked(b.worn, P, W, side, at); d = np.array([max([float(r[2].max()) for r in hit.get(i, [])] or [0.0]) for i in at]); press = np.interp(at, at[::3], [pressed(b, c, i, side) for i in at[::3]])
+    return np.array(at) / FPS, gaussian_filter1d(maximum_filter1d(np.maximum(d, press), 9, mode="nearest"), 3, mode="nearest"), float(d.max()), float(press.max())
 
 
 def pressed(b, c, i, side, free=None):
