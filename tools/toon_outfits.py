@@ -104,7 +104,8 @@
       plimsolls   low, with laces: `shoe`, `rubber`, `sole` (what treads), `tab` (at the heel), `line` (round the sole), `sock`, `lace`
       sandals     a thick sole and two broad straps laid over each other: `strap`, `shoe`, `insole`
       slides      the same with one broad strap
-      boots       of rubber, up to the calf: `shoe`
+      boots       heavy ones up to the calf, under the trousers: `shoe`
+      wellingtons  of rubber, up to the calf, with the trousers in them: `shoe`
       sneakers    padded, with laces that cross; a woman's on a high sole: `shoe`, `detail`, `sole`
       dress_shoes  a man's to a suit, and heels, a woman's: `shoe`, all else in darker shades of it
       heels       with a pin of a heel: `shoe`

@@ -15,7 +15,7 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from toon_tailor import (  # noqa: E402
-    FLIP, UP, Cloth, Rounds, axes_of, bent, cover, creased, eased, even_steps, filled, laid_on, larger, met_from_the_front, mixed, near, off_skin, over_skin, rolled, rounds, seam_on, softened,
+    FLIP, UP, Cloth, Rounds, axes_of, bent, cover, creased, eased, even_steps, far_from, filled, laid_on, larger, met_from_the_front, mixed, near, off_skin, over_skin, rolled, rounds, seam_on, softened,
     spanned, stands_at, strongest, turned_in, unit)
 from toon_tops import ALL_OVER, all_round, hanging, lay_top, measured, neck_rounds, pressed, said, weave_on, without_arms  # noqa: E402
 
@@ -482,7 +482,14 @@ def paint_dress(sheet, cloth, m, how, colours):
             rows = np.arange(top + 1)
             for side in (1, -1):
                 at_ = wide * (0.5 + side * (np.interp(rows / top, (0, 0.62, 1), places) - 0.5))
-                seam_on(sheet, part, np.array([[np.interp(column, np.arange(wide + 1), uv[one, :, axis]) for axis in (0, 1)] for one, column in zip(rows, at_)]), **shade)
+                line = np.array([[np.interp(column, np.arange(wide + 1), uv[one, :, axis]) for axis in (0, 1)] for one, column in zip(rows, at_)])
+                if name == "front":
+                    # On over the bust and straight up, until it goes under the band: ended below that it was a line drawn in the middle of the cloth.
+                    line, edge = line[:low_ + 1], np.abs(uv[low_ + 1:, 0 if side < 0 else -1])
+                    inside = edge[:, 0] > abs(line[-1, 0]) - 0.012
+                    line = bent(np.concatenate([line, np.stack([line[-1, 0] * (1 - 0.10 * np.linspace(0, 1, inside.sum())), edge[inside, 1]], axis=1)]), 8)
+                    pulled(sheet, part, line, float(np.sign(line[-1, 0])))
+                seam_on(sheet, part, line, **shade)
         part, uv = sheet.part("back"), cloth.pieces["back"].uv
         line = uv[:low_ + 1, uv.shape[1] // 2]
         seam_on(sheet, part, line, **shade)
@@ -502,6 +509,27 @@ def paint_dress(sheet, cloth, m, how, colours):
     for name in m.knots:
         part = sheet.part(name)
         sheet.bump[part.box] += (0.0010 * np.cos(2 * np.pi * (part.v + 0.45 * part.u) / 0.0125)).astype(np.float32)
+
+
+# Where the cloth of a bodice that lies close is drawn: from the seam over the bust (a share of the way up it) out to the side, or in to the middle; how far, how much it rises over that (metres), how high.
+PULLS = [(0.66, 0.066, 0.034, 0.0042), (0.58, 0.072, 0.004, 0.0044), (0.47, 0.060, -0.030, 0.0036), (0.64, -0.056, -0.034, 0.0021), (0.50, -0.040, -0.046, 0.0019)]
+
+
+def pulled(sheet, part, line, side, wide=0.0058):
+    """The few soft folds in which a close bodice is drawn from the bust, deepest beside the seam and running out: without them it was a shell. No two sides alike."""
+    gone = np.append(0, np.cumsum(np.hypot(*np.diff(line, axis=0).T)))
+    for number, (share, far, rise, high) in enumerate(PULLS):
+        share, far = share + 0.03 * side * (-1) ** number, far * (1 + 0.12 * side * (-1) ** (number // 2))
+        start = np.array([np.interp(share * gone[-1], gone, line[:, axis]) for axis in (0, 1)])
+        t = np.linspace(0, 1, 9)[:, None]
+        way = start + t * (side * far, rise) + t * (1 - t) * (0, -0.012)
+        away, along = far_from(way, part, 5 * wide)
+        away = np.where(np.isfinite(away), away, 1.0)
+        reach = np.clip(along / abs(far), 0, 1)
+        much, broad = eased(reach / 0.18) * (1 - eased((reach - 0.35) / 0.65)), wide * (1 + 0.9 * reach)
+        fold = much * (np.exp(-0.5 * (away / broad) ** 2) - 0.45 * np.exp(-0.5 * ((away - 2.1 * broad) / broad) ** 2))
+        sheet.bump[part.box] += (high * fold).astype(np.float32)
+        sheet.colour[part.box] *= (1 + 0.08 * np.minimum(fold, 0) / 0.45 + 0.035 * np.maximum(fold, 0))[..., None].astype(np.float32)
 
 
 KINDS = {
