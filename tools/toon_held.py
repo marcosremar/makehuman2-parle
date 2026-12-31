@@ -20,6 +20,7 @@ License information: data/licenses/makehuman_license.txt
 from types import SimpleNamespace
 
 import numpy as np
+from scipy.optimize import minimize
 
 import toon_grip as grip
 
@@ -33,6 +34,8 @@ BACK = (6.0, 14.0)
 # The hand waits: so high (shares of the way from the shoulders, 0, to the hips, -1), its forearm so far from hanging (the height of its way), the thumb so far up: (not at all, wholly); and so long (seconds).
 WAITS, LEVEL, THUMB, LONG = (-0.95, -0.75), (-0.75, -0.55), (0.45, 0.75), 0.4
 TIPS = 28.0, 0.9, 78.0          # how far the cup tips at the lips: so many degrees, so much of every degree the head is back, and never more than the last
+# How the fingers go round it (radians, from the forefinger to the small one, and as much more or less as the hand asks); how far the hand slants to it; and how far (metres) the flesh of a palm gives way under it.
+ROUND_A_CUP, SLANT, FLESH = ((0.42, 0.62, 0.36), (0.50, 0.68, 0.40), (0.56, 0.70, 0.42), (0.60, 0.70, 0.42)), 0.30, 0.004
 ROOM = 0.022                    # metres between the cup and the body it waits before
 LOW = 0.70                      # it waits no lower than this under the shoulder (in lengths of the upper arm: about where the elbow is); of what the recording goes lower, `STILL` is left
 ON_LIPS = 0.004                 # the rim touches the lips from so far before them
@@ -167,8 +170,35 @@ def gripped(body, side, what):
 
 
 def cup(body, side):
+    """A cup in the crook of a hand that is round it: palm, both ends of the fingers and the thumb. The flesh of the palm gives way (`FLESH`). A cup that only lay on the skin stood on the ball of the thumb, an inch before the palm, and the
+    fingers of a chubby hand reached it with their tips alone: they were straight, spread and one of them stood over nothing."""
     if body.whole:
-        return grip.cup(body, side)
+        skin, sign, size = grip.skin(body, side), -SIDES[side], grip.GLASS
+        turn = grip.axes(y=[np.sin(SLANT), 0, sign * np.cos(SLANT)], z=[1.0, 0, 0])
+        rows = [[skin.of(finger + number) for number in "123"] for finger in grip.FINGERS]
+        palm, bare = skin.of(""), grip.flat(((0, 0, 0),) * 4 + ((0.45, 0.45, 0.9), (0.1, 0.2), 0.8))
+
+        def held(x):
+            shape = bare.copy()
+            shape[:12] = (np.array(ROUND_A_CUP) * np.asarray(x[2:])[:, None]).ravel()
+            at = np.array([x[0] * body.knuckle, x[1] * 0.05, 0])
+            return shape, at, grip.placed(grip.cone(*size), at, turn)
+
+        def cost(x):
+            shape, _, far = held(x)
+            away = far(skin.posed(shape))
+            total = (max(0, -1.5 * FLESH - away[palm].min()) / 0.002) ** 2 + (max(0, away[palm].min() + 0.5 * FLESH) / 0.003) ** 2
+            for finger in rows:
+                for number, piece in enumerate(finger):
+                    near = away[piece].min()
+                    total += (min(0, near + (0.0004 if number else FLESH)) / 0.0015) ** 2 + (max(0, near - 0.001) / (0.005 if number else 0.012)) ** 2
+            # (Fingers that do the same are bent alike.)
+            return total + 15 * ((x[2:] - np.mean(x[2:])) ** 2).sum() + ((x[2:] - 1) ** 2).sum()
+        best = min((minimize(cost, [along, 1.05] + [much] * 4, method="Nelder-Mead", options=dict(maxiter=500, xatol=2e-3, fatol=1e-2)) for along in (0.8, 1.0) for much in (0.75, 1.0)), key=lambda one: one.fun)
+        shape, at, far = held(best.x)
+        thumb = at + grip.unit([-0.25, 1, 0]) * (size[0] + size[1]) / 2 + [0, 0, 0.016 * sign]
+        shape = grip.oppose(skin, shape, far, thumb, (0.45, 0.35, 0.85, 0.1, 0.3), keep=0.02)
+        return grip.Grip(shape, at, turn, far, grip.judged(skin, shape, far))
     # (Of a hand without fingers: before the root of them, as thick as the palm away.)
     sign = -SIDES[side]
     turn = grip.axes(y=[0, 0, sign], z=[1.0, 0, 0])
@@ -177,8 +207,9 @@ def cup(body, side):
 
 # How a hand lies at a telephone, in the axes of the thing (x to the left of who looks at it, y out of the screen, z up along it), for the right hand: along the fingers, out of the palm; and how far up from
 # its lower end the hand has it.
-FINGERS_GO, PALM_LOOKS = (0.42, -0.10, 0.90), (0.42, 0.90, 0.0)
+FINGERS_GO, PALM_LOOKS = (0.58, -0.12, 0.80), (0.42, 0.90, 0.0)
 LOWER = 0.30
+UNDER_A_PHONE = ((0.10, 0.14, 0.10), (0.12, 0.18, 0.12), (0.14, 0.22, 0.14), (0.16, 0.24, 0.16))
 
 
 def phone(body, side, size=grip.PHONE):
@@ -194,10 +225,11 @@ def phone(body, side, size=grip.PHONE):
         return grip.Grip(None, at, turn)
     skin = grip.skin(body, side)
     shape = grip.flat(((0, 0, 0),) * 4 + ((0.5, 0.45, 0.9), (0.1, 0.2), 0.9))
-    palm = skin.of("") | skin.of("Index1") | skin.of("Middle1") | skin.of("Ring1") | skin.of("Pinky1")
-    at = grip.seat(skin, shape, grip.slab(size), turn, at, turn[:, 1], palm, deep=0.003, reach=0.03)
+    # (It lies on the fingers as much as on the palm: seated on the palm alone it was in the fingers, and they had to bend back to be under it.)
+    shape[:12] = np.ravel(UNDER_A_PHONE)
+    at = grip.seat(skin, shape, grip.slab(size), turn, at, turn[:, 1], ~skin.of("Thumb"), deep=0.003, reach=0.04)
     far = grip.leaf(skin, size, at, turn)               # (the thumb above it, the fingers below)
-    shape = grip.close(skin, shape, far, start=0.12, most=(0.95, 1.1, 0.7), pace=(1.0, 1.1, 0.7))
+    shape = grip.close(skin, shape, far, start=0.10, most=(0.95, 1.1, 0.7), pace=(1.0, 1.1, 0.7))
     over = at + turn @ np.array([sign * wide * 0.27, thick / 2, -0.06 * tall])
     shape = grip.oppose(skin, shape, far, over, (0.25, 0.55, 1.1, 0.1, 0.5), keep=0.008)
     return grip.Grip(shape, at, turn, far, grip.judged(skin, shape, far))
@@ -444,11 +476,11 @@ def marks_of(worn):
 
 
 def holding(worn, world):
-    """How much each hand has a cup in it (0 to 1, picture by picture), told from its fingers alone, for whoever comes after: {side: n}. `world`: the turns of all bones (n x bones x 3 x 3)."""
+    """How much each hand has a cup in it, or with the other one a telephone (0 to 1, picture by picture), told from its fingers alone, for whoever comes after: {side: n}. `world`: the turns of all bones (n x bones x 3 x 3)."""
     whole, many = worn.body, len(world)
-    out = {side: np.zeros(many) for side in SIDES}
+    out_ = {what: {side: np.zeros(many) for side in SIDES} for what in ("cup", "phone")}
     if not all(f"{side}Hand{finger}{number}" in whole.of for side in SIDES for finger in FINGERS for number in (1, 2, 3)):
-        return out
+        return out_["cup"]
     since = lambda bone: world[:, whole.of[bone]] @ whole.world[whole.of[bone]].T
     for side in SIDES:
         hand = np.swapaxes(since(side + "Hand"), 1, 2)
@@ -457,15 +489,17 @@ def holding(worn, world):
         # (Whoever holds a cup holds it for a while with quiet fingers; to work out how takes seconds, so nobody else is asked.)
         size = lambda one, other: np.degrees(np.arccos(np.clip((np.einsum("btij,btij->bt", one, other) - 1) / 2, -1, 1)))
         quiet = size(turns[:, 1:], turns[:, :-1]).max(axis=0) < 0.2
-        if many < 20 or quiet.sum() < 10 or size(turns, np.broadcast_to(np.eye(3), turns.shape)).max(axis=0)[:-1][quiet].max() < 30:
+        if many < 20 or quiet.sum() < 10 or size(turns, np.broadcast_to(np.eye(3), turns.shape)).max(axis=0)[:-1][quiet].max() < 20:
             continue
-        shape = gripped(marks_of(worn)["hands"], side, "cup").shape
-        if shape is None:
-            continue
-        wanted = grip.digits(marks_of(worn)["hands"], side, shape)
-        off = size(turns, np.broadcast_to(np.stack([wanted[bone][0] for bone in bones])[:, None], turns.shape)).max(axis=0)
-        out[side] = 1 - rising(off, 8.0, 20.0)
-    return out
+        for what in out_:
+            shape = gripped(marks_of(worn)["hands"], side, what).shape
+            if shape is None:
+                continue
+            wanted = grip.digits(marks_of(worn)["hands"], side, shape)
+            off = size(turns, np.broadcast_to(np.stack([wanted[bone][0] for bone in bones])[:, None], turns.shape)).max(axis=0)
+            out_[what][side] = 1 - rising(off, 8.0, 20.0)
+    typed = np.minimum(*out_["phone"].values())
+    return {side: np.maximum(cup_, typed) for side, cup_ in out_["cup"].items()}
 
 
 def cloth_of(worn, leg):

@@ -12,9 +12,11 @@ is held (`held`), so that no knee snaps. The feet stay where they stand, to the 
 It is done where both feet stand still and the trunk is upright, and goes over softly to what is before and after (a step, a walk, a stoop, a squat). Left alone are: who walks or sits, who stands well, who bends the knees much
 and lively (a dance), and who has a hand on a thigh or on something that stands still, for that would lose it.
 
+Hips that go so far to the side that the body is past the middle of the foot there come back over the feet (`BESIDES`): with both soles on the floor that is a fall, and no weight on one leg.
+
 Feet that look outwards like those of a duck are brought in by a part, with the knees, about the ankles.
 
-told: "knees" [was, is] degrees of the straighter knee at rest, "up" and "ahead" mm the hips went, "in" {side: degrees a foot was brought in}, "for" the share of the time. Or {"left": why}.
+told: "knees" [was, is] degrees of the straighter knee at rest, "up", "ahead" and "aside" (at most) mm the hips went, "in" {side: degrees a foot was brought in}, "for" the share of the time. Or {"left": why}.
 
 License information: data/licenses/makehuman_license.txt
 """
@@ -42,6 +44,8 @@ WELL, CROUCH, LIVELY = 3.0, 45.0, 32.0
 SQUATS, STOOPS = (40.0, 85.0), (22.0, 42.0)
 # How far the hips are before the ankles, in lengths of the leg (there they are over the middle of the feet), and the farthest they are brought.
 OVER, FARTHEST = 0.038, 0.06
+# So far to the side of the middle between the ankles the hips go as they like, and there it ends (in halves of the way between the ankles); less than `HARDLY` (m) of it is not worth a change.
+BESIDES, HARDLY = (0.5, 0.75), 0.006
 # A foot that goes no faster than this (m/s) and carries so much of what it can stands still. So long (s) both do it at least; feet that are shifted for no longer than that and go no farther and no higher (m) are a part of standing.
 STILL, CARRIES, LONG, STEP, NEAR, RISE = 0.12, 0.5, 0.8, 2.0, 0.25, 0.10
 # Over so long (s) it goes from one to the other.
@@ -135,9 +139,15 @@ def reach(long_, bend):
     a, b = long_; return np.sqrt(a * a + b * b + 2 * a * b * np.cos(np.radians(bend)))
 
 
-def raised(pose, much, rest, knee, ahead):
-    """Where the hips go (pictures, 3): `ahead` metres forward, and up until the leg that is stretched first is bent as it shall be. `much`: how much of it in each picture, `rest`: {side: how a knee is bent at rest}."""
-    by = ahead * pose.ahead; ups = []; down = going(np.minimum(*pose.knee.values()), *SQUATS)
+def back_over(pose):
+    """How far (m) the hips have to go to their left in each picture to be over the feet again."""
+    left = np.cross(UP, pose.ahead); a, b = pose.at("LeftFoot"), pose.at("RightFoot"); half = float(np.median(np.abs(((a - b) * left).sum(1)))) / 2; off = ((seat.middle(pose.P, pose.body.of) - (a + b) / 2) * left).sum(1)
+    first, most = (max(share_ * half, .02 + .01 * k) for k, share_ in enumerate(BESIDES)); far = np.abs(off); return np.sign(off) * np.where(far > first, first + (most - first) * np.tanh((far - first) / (most - first)) - far, 0)
+
+
+def raised(pose, much, rest, knee, ahead, aside=0.0):
+    """Where the hips go (pictures, 3): `ahead` metres forward and `aside` to their left, and up until the leg that is stretched first is bent as it shall be. `much`: how much of it in each picture, `rest`: {side: how a knee is bent at rest}."""
+    by = ahead * pose.ahead + np.reshape(aside, (-1, 1)) * np.cross(UP, pose.ahead); ups = []; down = going(np.minimum(*pose.knee.values()), *SQUATS)
     for s in SIDES:
         bend = pose.knee[s]; new = np.minimum(bend, bend + (held(bend, rest[s], knee) - bend) * down) if rest[s] > knee else bend
         hip = pose.at(s + "UpLeg") + by; far = pose.at(s + "Foot") - hip; ups.append(np.sqrt(np.maximum(reach(pose.long[s], new) ** 2 - (far[:, [0, 2]] ** 2).sum(1), 1e-6)) + far[:, 1])
@@ -178,18 +188,17 @@ def repaired(worn, clip, name=""):
     if len(t) < 5 or not on.any() or seat.sits(worn, pose.P, pose.W).any():
         return clip, {}
     rest = {s: float(np.median(bend[on])) for s, bend in pose.knee.items()}; lively = max(float(np.ptp(np.percentile(bend[on], (10, 90)))) for bend in pose.knee.values())
-    if min(rest.values()) <= KNEE[0] + WELL:
+    beside = back_over(pose); beside = beside if np.abs(beside[on]).max() > HARDLY else 0 * beside; well = min(rest.values()) <= KNEE[0] + WELL
+    if well and not beside.any():
         return clip, {}
     why = "they crouch" if min(rest.values()) > CROUCH else "the knees are lively" if lively > LIVELY else "things around" if any(k in clear.SOLID for k in clip.get("props", {})) else holds_on(pose, on)
     if why:
         return clip, {"left": why}
     much = share(on, loop) * going(pose.stoops, *STOOPS); of = body.of
-    long_ = np.mean([sum(v) for v in pose.long.values()]); feet = (pose.at("LeftFoot") + pose.at("RightFoot")) / 2; ahead = float(np.clip(OVER * long_ - np.median(((seat.middle(pose.P, of) - feet) * pose.ahead).sum(1)[on]), 0, FARTHEST))
+    long_ = np.mean([sum(v) for v in pose.long.values()]); feet = (pose.at("LeftFoot") + pose.at("RightFoot")) / 2; ahead = float(np.clip(OVER * long_ - np.median(((seat.middle(pose.P, of) - feet) * pose.ahead).sum(1)[on]), 0, 0 if well else FARTHEST))
     inward = {s: (1 - STAYS) * max(v - DUCK, 0) for s, v in outwards(pose, on).items()}; turned = {s: v * (much if on.sum() < len(on) else np.ones(len(on))) for s, v in inward.items()}; most, best = max(shaken(body, own, loop), 1.0), None
-    for knee in KNEE:
-        if knee >= min(rest.values()):
-            break
-        by = raised(pose, much, rest, knee, ahead * going(np.minimum(*pose.knee.values()), *SQUATS)[:, None]); new, place = legged(pose, by, turned); over = shaken(body, new, loop)
+    for knee in [min(rest.values())] if well else [k for k in KNEE if k < min(rest.values())]:
+        by = raised(pose, much, rest, knee, ahead * going(np.minimum(*pose.knee.values()), *SQUATS)[:, None], beside); new, place = legged(pose, by, turned); over = shaken(body, new, loop)
         if best is None or over < .98 * best[0]:
             best = over, new, place, by
         if over <= most:
@@ -197,6 +206,8 @@ def repaired(worn, clip, name=""):
     from toon_windows import written
     _, new, place, by = best; now = Pose(worn, new, place); names = {n for n in clip["turns"] if n in of} | {s + n for s in SIDES for n in ("UpLeg", "Leg", "Foot")}
     told = {"knees": [round(min(rest.values()), 1), round(min(float(np.median(bend[on])) for bend in now.knee.values()), 1)], "up": round(1000 * float(np.median(by[on, 1]))), "ahead": round(1000 * ahead), "for": round(float(much.mean()), 2)}
+    if beside.any():
+        told["aside"] = round(1000 * float(np.abs(beside * much).max()))
     if max(inward.values()) >= 1:
         told["in"] = {s: round(v, 1) for s, v in inward.items()}
     return {**clip, "times": np.round(t, 4).tolist(), "hips": np.round(place, 5).tolist(), "turns": {**clip["turns"], **{n: written(new[:, of[n]]) for n in names}}}, told

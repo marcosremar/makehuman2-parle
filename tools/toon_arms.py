@@ -55,11 +55,7 @@ AT_HEAD_AHEAD = 12.0
 # An arm that hangs may lie in the side of the trunk (`toon_free.GIVES`) till the ruler finds it deeper there than this (millimetres: its mark 9 is at 8): where it does, less is allowed there and
 # so many seconds about it, at the most so many times. `HANDS`: so deep (millimetres, by `toon_free`) a hand may be left in anything. And from `EXACT` (metres) on the exact way is worth its many minutes:
 # what is less and still seen by the ruler comes to `toon_windows` as a step of its own.
-CLEAN, AGAIN, ABOUT, HANDS, EXACT = 5.5, 4, 0.6, 9.0, 0.014
-# How an arm hangs that does nothing (`hung`): so far ahead and aside from the shoulder to the hand, and the elbow bent so much (degrees); one whose hand goes to and fro by less than the first of `SWINGS` only hangs, by more than
-# the second it swings. It comes there and goes from there within `SOON` seconds.
-# `DOWN`: how steep both its bones are (`toon_free.hanging`).
-HANGS, SWINGS, SOON, DOWN = np.array((3.0, 7.0, 12.0)), (10.0, 20.0), 0.3, (0.50, 0.62)
+CLEAN, AGAIN, ABOUT, HANDS, EXACT = 6.0, 4, 0.6, 9.0, 0.014
 TRUNK, ARM = ("Hips", "Spine", "UpLeg", "Leg"), ("ForeArm", "Hand")
 # In the axes of Blender (the face to -y): what turns the left arm out, and what brings either to the front.
 SIDE, FRONT = np.array((0.0, -1.0, 0.0)), np.array((-1.0, 0.0, 0.0))
@@ -387,66 +383,10 @@ def lying(measure, clip):
     return {side: np.interp(np.linspace(0, motion.many - 1, len(clip["times"])), pictures, rows) for side, rows in out.items()}
 
 
-def hung(worn, clip):
-    """An arm that only hangs hangs at the side: how it hung on the body the movement was made for is taken out of it, and all it does stays.
-
-    Somebody with a trunk that stands out more or less, or who leaned, has the hands before the thighs or away from them for as long as nothing happens; laid on another body that is no longer the trunk's doing but looks like
-    somebody who waits to be grabbed. So it is looked how the arm hangs on the mean of the time it does (`HANGS`: from the shoulder to the hand ahead and aside, and the bend of the elbow), and what is more than that is taken off,
-    evenly, as long as it hangs. An arm that swings, as of who walks, is left alone. The way round hips and belly is not looked at here: that is for `toon_free`.
-    """
-    import toon_clear
-    import toon_free
-
-    body, times = worn.body, np.asarray(clip["times"], float)
-    if len(times) < 4 or times[-1] - times[0] < 0.1:
-        return clip, {}
-    _, own, hips = toon_clear.laid_out(body, clip, (len(times) - 1) / times[-1])
-    places, world = toon_clear.walk(body, own, hips)
-    since = np.einsum("tbij,bkj->tbik", world, body.world)
-    # (Hanging is a matter of the ground; ahead and aside are the chest's.)
-    front = since[:, body.of["Spine2"], :, 2] * (1, 0, 1)
-    front /= np.linalg.norm(front, axis=1, keepdims=True)
-    left = np.cross((0.0, 1.0, 0.0), front)
-    loop = bool(np.linalg.norm((places[0] - places[0, 0]) - (places[-1] - places[-1, 0]), axis=1).max() < 0.02)
-    turns, told = dict(clip["turns"]), {}
-    for side, sign in (("Left", 1.0), ("Right", -1.0)):
-        shoulder, elbow, hand = (places[:, body.of[side + word]] for word in ("Arm", "ForeArm", "Hand"))
-        hangs = toon_free.even(toon_free.hanging(places, since, body.of, side, times, loop, DOWN), times, SOON, loop)
-        # (Beside a chair arms hang otherwise, and most hands lie on something.)
-        hangs = hangs * (1 - toon_free.even(toon_free.level(places, body.of).any(axis=1).astype(float), times, SOON, loop))
-        wholly = hangs > 0.9
-        if wholly.sum() < 4:
-            continue
-        way = hand - shoulder
-        upper, fore = (way_ / np.linalg.norm(way_, axis=1, keepdims=True) for way_ in (elbow - shoulder, hand - elbow))
-        down = -way[:, 1]
-        angles = np.degrees([np.arctan2((way * front).sum(axis=1), down), np.arctan2(sign * (way * left).sum(axis=1), down), np.arccos(np.clip((upper * fore).sum(axis=1), -1, 1))])
-        # (Of who bows the arm goes to and fro on the ground, but not on the chest; of who leans back and forth with loose arms the other way about.)
-        there = np.einsum("tji,tj->ti", since[:, body.of["Spine2"]], way)
-        goes = min(np.ptp(np.percentile(one[wholly], (10, 90))) for one in (angles[0], np.degrees(np.arctan2(there[:, 2], -there[:, 1]))))
-        still = 1 - np.clip((goes - SWINGS[0]) / (SWINGS[1] - SWINGS[0]), 0, 1)
-        ahead, out, bent = np.radians(still * np.maximum(np.median(angles[:, wholly], axis=1) - HANGS, 0))
-        if max(ahead, out, bent) < np.radians(0.5):
-            continue
-        told[side.lower()] = dict(ahead=round(float(np.degrees(ahead)), 1), out=round(float(np.degrees(out)), 1), elbow=round(float(np.degrees(bent)), 1))
-        hinge = np.cross(upper, fore)
-        hinge /= np.maximum(np.linalg.norm(hinge, axis=1, keepdims=True), 1e-9)
-        about = lambda axis, much: Rotation.from_rotvec(axis * (much * hangs)[:, None]).as_matrix()
-        # A straighter elbow brings the hand back or forward by itself: half of it is the upper arm's.
-        whole = about(left, ahead) @ about(front, -sign * out)
-        spread = {side + "Arm": whole @ about(hinge, bent / 2), side + "ForeArm": whole @ about(hinge, -bent / 2)}
-        above = world[:, body.of[side + "Shoulder"]]
-        for bone in (side + "Arm", side + "ForeArm", side + "Hand"):
-            now = spread.get(bone, whole) @ world[:, body.of[bone]]
-            keys = Rotation.from_matrix(np.swapaxes(above, 1, 2) @ now).as_quat()
-            keys *= np.cumprod(np.concatenate([[1.0], np.where((keys[1:] * keys[:-1]).sum(axis=1) < 0, -1.0, 1.0)]))[:, None]
-            turns[bone], above = np.round(keys, 6).tolist(), now
-    return ({**clip, "turns": turns}, told) if told else (clip, told)
-
-
 def repaired(worn, clip, name=""):
     """The step of `toon_motion`: both arms out of clothes, body and each other over the whole movement (`toon_free`), and what is still in something afterwards exactly (`toon_windows`)."""
     import toon_free
+    import toon_rest
     import toon_ruler
     import toon_windows
 
@@ -455,21 +395,21 @@ def repaired(worn, clip, name=""):
         worn._ruler = measure
     else:
         measure = None
-    clip, rests = hung(worn, clip)
+    clip, rests = toon_rest.repaired(worn, clip, name, measure)
     clip, laps = toon_held.on_thighs(worn, clip)
     gives, best, begin = None, None, None
     for last in np.arange(1 + AGAIN) == AGAIN:
         if last:  # (nothing helped: then the body gives way nowhere, and the arm is looked for anew)
             gives, begin = {side: np.zeros(len(clip["times"])) for side in ("Left", "Right")}, None
         new, told = toon_free.freed(worn, clip, told_all=True, gives=gives, begin=begin)
-        if new is clip:
+        if new is clip and (best or not measure or not rests):
             best = best or (0.0, new, told)
             break
         lies = lying(measure, new) if measure else {"Left": np.zeros(1), "Right": np.zeros(1)}
         deep = max(float(one.max()) for one in lies.values())
         begin = told.get("knots")
         # (And hands that are deeper in something than `toon_windows` lets pass would cost minutes there: another turn here costs seconds.)
-        wrong = max(deep - CLEAN, 0) + max(max(told["deep"][1], default=0) - HANDS, 0)
+        wrong = max(deep - CLEAN, 0) + max(max(told.get("deep", ((), ()))[1], default=0) - HANDS, 0)
         if best is None or wrong < best[0]:
             best = wrong, new, {key: value for key, value in told.items() if key not in ("each", "worst", "q", "knots")} | {"lies": round(deep, 1)}
         if not wrong:
@@ -479,7 +419,7 @@ def repaired(worn, clip, name=""):
         gives = {side: (1.0 if gives is None else gives[side]) * (1 - less[side]) for side in lies}
     _, new, told = best
     exact, rest = toon_windows.repaired(worn, new, name, EXACT)
-    return exact, told | {"windows": rest} | ({"hung": rests} if rests else {}) | ({"on_thighs": laps} if laps else {})
+    return exact, told | {"windows": rest} | ({"rest": rests} if rests else {}) | ({"on_thighs": laps} if laps else {})
 
 
 def main(words):

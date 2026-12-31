@@ -165,6 +165,21 @@ def test_a_foot_rises_as_recorded_and_only_as_much_more_as_the_floor_asks():
         new, told = S.repaired(WORN, clip); assert highest(new) < highest(clip) + .01 and soles(WORN, new)["Right"][..., 1].min() > -.002, (when, highest(clip), highest(new), told)
 
 
+def test_who_walks_does_not_kick_up_the_foot_behind():
+    """The recorded shin was thrown up level with the sole upright, like that of who jogs; and an upright sole asked for its whole length over the floor besides."""
+    foot, long_ = {s: WORN.body.of[s + "Foot"] for s in S.SIDES}, sum(S.Leg(WORN, "Left").long)
+
+    def kicked(speed, seconds, stands):
+        clip = running(WORN, speed, .0, seconds, stands); t = np.array(clip["times"]) / seconds
+        for s, shift in (("Left", 0), ("Right", .5)):
+            u = (t + shift) % 1; much = np.exp(-.5 * ((u - stands - .13) / .07) ** 2); knee = Rotation.from_quat(clip["turns"][s + "Leg"]); ankle = Rotation.from_quat(clip["turns"][s + "Foot"])
+            clip["turns"][s + "Leg"] = (knee * Rotation.from_rotvec(np.radians(28 * much)[:, None] * (1, 0, 0))).as_quat().tolist(); clip["turns"][s + "Foot"] = (ankle * Rotation.from_rotvec(np.radians(14 * much)[:, None] * (1, 0, 0))).as_quat().tolist()
+        return clip
+    high = lambda clip: max(np.ptp(C.walk(WORN.body, *C.laid_out(WORN.body, clip)[1:])[0][:, k, 1]) for k in foot.values()) / long_
+    clip = kicked(1.3, 1.05, .6); new, told = S.repaired(WORN, clip); assert high(clip) > .22 and high(new) < .185 and min(q[..., 1].min() for q in soles(WORN, new).values()) > -.002, (high(clip), high(new), told)
+    clip = kicked(3.0, .7, .3); new, told = S.repaired(WORN, clip); assert high(new) > .9 * high(clip), ("who runs does", high(clip), high(new), told)
+
+
 def test_a_foot_counts_for_nothing_when_thighs_touch():
     """The many points of a sandal made the few of a thigh that lies in the other fewer still."""
     worn = person(.085); both = S.Both(worn); body = worn.body; own, hips = C.laid_out(body, made(worn, lambda t: np.array([0, .90, 0]), {s: (lambda t, x=x: np.array([x, .08, 0])) for s, x in (("Left", .06), ("Right", -.06))}, {s: (lambda t: 0.0) for s in S.SIDES}, 1.0))[1:]; deep = both.deep(own, hips)

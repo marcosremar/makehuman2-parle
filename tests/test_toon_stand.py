@@ -73,6 +73,18 @@ def test_the_sway_and_the_bending_of_the_knees_stay():
     deeper = [np.ptp(np.percentile(np.mean([pose.knee[s] for s in S.SIDES], axis=0), (50, 99))) for pose in (was, now)]; assert deeper[0] > 7 and deeper[1] > .75 * deeper[0], ("who goes deeper than at rest does it by about as much as before", deeper)
 
 
+def test_hips_past_the_foot_come_back_over_the_feet():
+    """With both soles on the floor and the hips farther to the side than the ankle there somebody falls. Who has the weight on one leg, and who only sways, keeps it."""
+    def leaning(off, bend=26.0):
+        ankles = {s: (lambda x: lambda t: np.array([x, FLOOR, 0.0]))(x) for s, x in zip(S.SIDES, (.10, -.10))}
+        return feet.made(WORN, lambda t: np.array([off + .012 * np.sin(np.pi * t / 2), high(bend) - .02, -.03]), ankles, {s: lambda t: 0.0 for s in S.SIDES}, 4.0)
+    middle = lambda pose: (pose.at("LeftUpLeg") + pose.at("RightUpLeg") - pose.at("LeftFoot") - pose.at("RightFoot"))[:, 0] / 2
+    for bend in (26.0, 12.0):
+        was, now, told = after(leaning(-.13, bend)); assert np.abs(middle(was)).max() > .12 and np.abs(middle(now)).max() < .08 and told["aside"] > 45, (bend, told, middle(now).round(3))
+        assert np.median(middle(now)) < -.04, "she still has the weight on that side"
+    was, now, told = after(leaning(.03)); assert np.abs(middle(now) - middle(was)).max() < .002 and "aside" not in told, told
+
+
 def test_a_squat_stays_a_squat():
     """Who stands and goes down on their knees for a moment comes as low as recorded."""
     def deep(t):

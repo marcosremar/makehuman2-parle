@@ -12,6 +12,7 @@ import toon_arms  # noqa: E402
 import toon_clear as C  # noqa: E402
 import toon_free as F  # noqa: E402
 import toon_held  # noqa: E402
+import toon_rest  # noqa: E402
 from toon_dressed import run_all  # noqa: E402
 from toon_limits import joints_of  # noqa: E402
 
@@ -216,26 +217,25 @@ def waits(sway=.05, up=0.0):
 
 def test_an_arm_that_only_waits_hangs_at_the_side_and_what_it_does_it_still_does():
     clip = waits()
-    new, told = toon_arms.hung(WORN, clip)
+    new, told = toon_rest.repaired(WORN, clip)
     was, now = angles(clip), angles(new)
-    assert (np.median(was, axis=1) > np.array(toon_arms.HANGS) + 5).all(), np.median(was, axis=1)
-    assert (np.median(now, axis=1) < np.array(toon_arms.HANGS) + 4).all(), (np.median(was, axis=1), np.median(now, axis=1))
-    # It sways as far as before.
+    ahead, out, bent = np.median(now, axis=1)
+    assert np.median(was[0]) > 12 and np.median(was[2]) > 25, np.median(was, axis=1)
+    assert -2 < ahead < 9 and 10 < out < 22 and 9 < bent < 21, (np.median(was, axis=1), np.median(now, axis=1))
+    # It sways about as far as before.
     assert np.ptp(was[0]) > 2 and abs(np.ptp(now[0]) - np.ptp(was[0])) < .35 * np.ptp(was[0]), (np.ptp(was[0]), np.ptp(now[0]))
-    assert set(told) == {"left"} and new["turns"]["RightArm"] is clip["turns"]["RightArm"]
+    assert set(told["hangs"]) == {"Left", "Right"}
     # Lifted in between, it is lifted as high, and goes there and back without a jump.
     clip = waits(up=1.6)
-    new, _ = toon_arms.hung(WORN, clip)
+    new, _ = toon_rest.repaired(WORN, clip)
     (_, was, _), (_, now, _) = angles(clip), angles(new)
-    assert abs(now[48] - was[48]) < 1 and now[4] < was[4] - 5 and abs(np.diff(now)).max() < 1.5 * abs(np.diff(was)).max(), (was.round(), now.round())
+    assert abs(now[48] - was[48]) < 3 and now[4] < was[4] and abs(np.diff(now)).max() < 1.5 * abs(np.diff(was)).max(), (was.round(), now.round())
 
 
-def test_an_arm_that_swings_or_that_belongs_to_who_sits_is_left_as_it_is():
-    clip = waits(sway=.45)
-    assert toon_arms.hung(WORN, clip) == (clip, {})
+def test_the_arm_of_who_sits_is_left_as_it_is():
     clip = waits()
     clip["turns"] |= clip_of(4, LeftUpLeg=lambda t: (-1.5, 0, 0), RightUpLeg=lambda t: (-1.5, 0, 0))["turns"]
-    assert toon_arms.hung(WORN, clip) == (clip, {})
+    assert "hangs" not in toon_rest.repaired(WORN, clip)[1]
 
 
 def test_only_the_arm_lies_on_the_body_and_no_hand():
@@ -260,12 +260,12 @@ def test_where_an_arm_lies_too_deep_less_is_allowed():
         deep[10:14] = 12.0 if len(asked) == 1 else 5.0
         return {"Left": deep, "Right": np.ones(many)}
     import toon_windows
-    old = F.freed, toon_arms.lying, toon_windows.repaired
-    F.freed, toon_arms.lying, toon_windows.repaired, worn._ruler = freed, lying, lambda worn, clip, name, over: (clip, {}), object()
+    old = F.freed, toon_arms.lying, toon_windows.repaired, toon_rest.repaired
+    F.freed, toon_arms.lying, toon_windows.repaired, toon_rest.repaired, worn._ruler = freed, lying, lambda worn, clip, name, over: (clip, {}), lambda worn, clip, *_: (clip, {}), object()
     try:
         _, told = toon_arms.repaired(worn, clip)
     finally:
-        F.freed, toon_arms.lying, toon_windows.repaired = old
+        F.freed, toon_arms.lying, toon_windows.repaired, toon_rest.repaired = old
     assert len(asked) == 2 and asked[0] == (None, None) and asked[1][1] == 1, asked
     left, right = asked[1][0]["Left"], asked[1][0]["Right"]
     assert (right == 1).all() and left[12] < .7 and left[-5:].min() > .97 and abs(np.diff(left)).max() < .1, left
