@@ -1206,7 +1206,8 @@ def apply(scene):
         arms = np.asarray(look.skin.weights)[:, [number for number, bone in enumerate(look.bones) if "Arm" in bone or "Hand" in bone or "Wrist" in bone or "Elbow" in bone]].sum(axis=1) > 0.5
         if "top" in made and hasattr(made["top"].cut, "lapel"):
             # (Under a jacket nobody looks in under the cloth: between its edge and the blouse there is skin that did not go in, and held back what is beside it it came out through the blouse.)
-            arms |= look.skin.points[:, 2] > look.pit - 0.05
+            # (But round the neck one sees the skin go in: in one step its shade ran up over the collar, dark cracks in the throat of who has a full one.)
+            arms |= (look.skin.points[:, 2] > look.pit - 0.05) & (made["top"].cut.collar.height(look.skin.points) < made["top"].how["band_up"] - 0.010)
         step = np.where(arms[:, None], step, gently(look.skin.points, step))
     if getattr(look, "stood_out", (0,))[0]:
         scene.say("skin that stood over the cloth beside the neckline: {} places by up to {:.1f} mm, now {}".format(look.stood_out[0], 1000 * look.stood_out[1], look.stood_out[2]))
