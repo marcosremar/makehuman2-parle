@@ -122,6 +122,44 @@ def test_no_shelf_in_the_nape():
         assert fold < 0.10, (head, fold)
 
 
+def test_a_shoulder_keeps_its_room_with_the_arms_ahead_and_up():
+    """The skin that the shares are found for was evened out and so smaller than at rest: with the arms ahead 19 to 21 in a hundred of what is round the joint were gone on the two men, and with them overhead 21 to 26."""
+    for name, ahead, up in (("bruno", 0.85, 0.83), ("tiao", 0.84, 0.79), ("marta", 0.92, 0.85)):
+        one = person(name)
+        full = [room(one, now, joint) / room(one, one.points, one.joints["LeftArm"]) for now, joint in (posed(one, AHEAD), posed(one, (75, 0)))]
+        print(f"    {name}: {full[0]:.2f} of the room at rest with the arms ahead, {full[1]:.2f} overhead")
+        assert full[0] > ahead and full[1] > up, (name, full)
+
+
+def test_no_bone_is_lost_from_one_point_to_the_next_down_the_back():
+    """Down the nape and the middle of the back a point had a little of both shoulders, more than four bones, and lost all it had of the lower spine, or the last of the neck, beside one that had kept them: a step
+    in the nape of who turned the head, and one across the back of who bent."""
+    for name in PEOPLE:
+        one = person(name)
+        edges = np.unique(np.sort(np.concatenate([one.faces[:, [0, 1]], one.faces[:, [1, 2]], one.faces[:, [2, 0]]]), axis=1), axis=0)
+        middle = one.points[edges].mean(axis=1)
+        back = edges[(np.abs(middle[:, 0]) < 0.06) & (middle[:, 2] < one.joints["Neck"][2]) & (middle[:, 1] > one.joints["Spine2"][1] - 0.02) & (middle[:, 1] < one.joints["Head"][1])]
+        low = one.weights[:, [NUMBER[bone] for bone in ("Hips", "Spine", "Spine1")]].sum(axis=1)
+        step = np.abs(low[back[:, 0]] - low[back[:, 1]]).max()
+        # (With the arms down in both, so that only the head moves.)
+        neck, centre = one.joints["Neck"], one.points[one.faces].mean(axis=1)
+        nape = one.faces[(centre[:, 2] < neck[2]) & (centre[:, 1] > neck[1] - 0.07) & (centre[:, 1] < one.joints["Head"][1] + 0.05) & (np.abs(centre[:, 0]) < 0.08)]
+        fold = folds(one, posed(one, HANGS, head=(60, 0))[0], 12.0, nape)
+        print(f"    {name}: the lower spine goes over by at most {step:.2f} a point; {1000 * fold:.0f} mm of ledge with the head turned")
+        assert step < 0.45, (name, step)
+        # (The one out of the whole character: the nape of the others is not finished here.)
+        assert name != "bruno" or fold < 0.04, (name, fold)
+
+
+def test_four_bones_a_point_by_degrees():
+    """`on_four` gives nearly the same for nearly the same, where the fifth bone is just more or just less than the fourth, and leaves alone who has no more than four."""
+    one, other = np.array([[0.4, 0.3, 0.1, 0.101, 0.099]]), np.array([[0.4, 0.3, 0.1, 0.099, 0.101]])
+    out = [toon_shoulders.on_four(rows) for rows in (one, other)]
+    assert all((rows > 0).sum() <= 4 and np.isclose(rows.sum(), 1) for rows in out) and np.abs(out[0] - out[1]).max() < 0.01, out
+    few = np.array([[0.5, 0.3, 0.1, 0.1, 0.0]])
+    assert np.allclose(toon_shoulders.on_four(few), few)
+
+
 def test_both_sides_hang_alike_and_on_four_bones():
     for name in PEOPLE:
         one = person(name)

@@ -12,8 +12,9 @@
        the helper of the shoulder, which turns half as far as the arm.
     2. The body is posed in FAN: arms down, straight out, ahead, across, behind and overhead, turned in and out.
     3. In each pose the bent skin is evened out, and what lay on it at rest (muscles, folds) is laid on again as it lay against the surface there: where the guess pulled the skin together or
-       folded it, this does not, but it is no longer something bones alone can do.
+       folded it, this does not, but it is no longer something bones alone can do. Evened out, a bent shoulder is a smaller one, so what came nearer to the joint than it was is put back out (`filled`).
     4. Each point then gets the shares of trunk, collarbone, helper and arm that come nearest to that in all poses at once (`nearest`).
+    5. A file holds four bones a point. What has to go for that goes by degrees over the skin (`settled`, `on_four`), never from one point to the next.
 
     The poses are told here by rule, in degrees; no clip is read. Numpy alone.
 """
@@ -33,6 +34,12 @@ EVENED, MUSH, SOFTENED = 0.16, 0.13, 0.05
 # so far (a share of the way from the middle to the joint) the skin there is asked to rise with an arm that hangs, and to go in with one that is straight out.
 ROUND = 0.05
 REACH = (1.25, 1.80)    # of the way from the middle to the joint of the arm: so far round that joint new shares are looked for, and from there on none
+# How much of what the evened skin lost of its distance to the joint of the arm is put back (more than all of it: the shares found give about half of what they are asked for), and how far round that joint
+# (a share of the way from the middle to it). Below the joint less and less of it, down to nothing as far under it as the last says: what is put out of the armpit comes through the seam of a shirt.
+FILLED = 1.5, 0.75, 0.80
+# Shares over which something is let go little by little, from none of it to all: what so much of a point hangs on a shoulder is too little to be worth a bone; with so much on the arms its lower spine goes to the
+# upper one; with so much on neck and head the helper of the shoulder goes to the collarbone.
+DUST, ONE_SPINE, NO_HELPER = (0.08, 0.03), (0.02, 0.15), (0.10, 0.40)
 KEEP = 1e-3             # metres that a pose may be worse for each whole share a point keeps of the first guess
 
 
@@ -183,23 +190,34 @@ def calm_chest(points, triangles, weights, bones, joints, times=14):
     return np.where((np.abs(new - weights) > 1e-4).any(axis=1)[:, None], new, weights)
 
 
-def on_four(weights, bones, most=4):
-    """No more bones a point than a file holds. What is too much of the spine goes from its least bone to its strongest, which moves nearly alike, and so does a little of the neck far from the head: simply
-    left out, a tenth of a point was missing there and not on the one beside it, and that alone was half of all folds. Only who has nothing of the kind loses the least of all."""
-    neck, head = (np.array([bone.startswith(word) for bone in bones]) for word in ("Neck", "Head"))
-    spine = np.array([bone.startswith(("Hips", "Spine")) for bone in bones])
-    out = np.where(weights > 1e-4, weights, 0)
-    while True:
-        full = np.flatnonzero((out > 0).sum(axis=1) > most)
-        if not len(full):
-            return out / out.sum(axis=1, keepdims=True)
-        rows, at = out[full], np.arange(len(full))
-        own = np.where(spine | neck & ((rows[:, head].sum(axis=1) < 1e-4) & (rows[:, neck].sum(axis=1) < 0.08))[:, None], rows, 0)
-        two = ((own > 0).sum(axis=1) > 1)[:, None]
-        least = np.where(two & (own > 0) | ~two & (rows > 0), rows, np.inf).argmin(axis=1)
-        gone, rows[at, least] = rows[at, least], 0
-        rows[at, own.argmax(axis=1)] += gone * two[:, 0]
-        out[full] = rows
+def settled(weights, bones):
+    """The weights with fewer bones a point, each let go little by little over the skin. A hundredth of either shoulder down the middle of the back took two of the four places there: from one ring of points to the
+    next the neck lost its last eighth and the lower spine all it had, a step in the nape of who turned the head and one across the back of who bent."""
+    out, bones = np.array(weights, float), list(bones)
+    told = lambda *words: np.array([bone.startswith(words) for bone in bones])
+    share = lambda much, ends: eased((much - ends[0]) / (ends[1] - ends[0]))
+    trunk, neck = told("Hips", "Spine", "Neck"), told("Neck", "Head")
+    for side, _ in SIDES:
+        limb, own = told(*(side + word for word in ("Shoulder", "Arm", "ForeArm", "Hand", "Elbow", "Wrist"))), out[:, trunk].sum(axis=1)
+        much = out[:, limb].sum(axis=1)
+        gone = np.where(own > 0.5, share(much, DUST), 0)
+        out[:, trunk] *= 1 + (much * gone / np.maximum(own, 1e-9))[:, None]
+        out[:, limb] *= 1 - gone[:, None]
+    arms = 1 - out[:, trunk | neck].sum(axis=1)
+    moves = [(low, "Spine2", share(arms, ONE_SPINE)) for low in ("Hips", "Spine", "Spine1") if low in bones]
+    moves += [(side + "ShoulderHelper", side + "Shoulder", share(out[:, neck].sum(axis=1), NO_HELPER)) for side, _ in SIDES]
+    for one, other, much in moves:
+        going = much * out[:, bones.index(one)]
+        out[:, bones.index(one)] -= going
+        out[:, bones.index(other)] += going
+    return out
+
+
+def on_four(weights, most=4):
+    """No more bones a point than a file holds: all give up as much as the first that has no place holds. So a bone is at nothing where it is left out, and the skin beside it, that has one bone less, goes the same way."""
+    out = np.maximum(weights, 0)
+    out = np.maximum(out - np.sort(out, axis=1)[:, -most - 1][:, None], 0)
+    return out / out.sum(axis=1, keepdims=True)
 
 
 def parted(weights, bones, side):
@@ -247,6 +265,20 @@ def bent(points, weights, bones, joints, pose):
     return out
 
 
+def filled(points, goal, joints, pose, wide):
+    """How far the points of a `goal` (n x 3) have to go out again from the joint of the arm to be as far from it as they were at rest. Nothing said so before: the evened skin cut the corner that a bent shoulder
+    makes, and with the arms ahead a fifth of what is round the joint was gone, the more the farther they went."""
+    out = np.zeros_like(goal)
+    for side, sign in SIDES:
+        turn, step = standing(joints, pose, sign)[2]
+        away = goal - (turn @ joints[side + "Arm"] + step)
+        far, was = np.linalg.norm(away, axis=1), np.linalg.norm(points - joints[side + "Arm"], axis=1)
+        lost = np.maximum(was / np.maximum(far, 0.3 * was) - 1, 0)
+        over = eased(1 + (points[:, 1] - joints[side + "Arm"][1]) / (FILLED[2] * wide))
+        out += (FILLED[0] * np.exp(-(was / (FILLED[1] * wide)) ** 4) * over * lost)[:, None] * away
+    return out
+
+
 def hung(points, triangles, joints, weights, bones, between):
     """The `weights` (n x bones) of the skin with new ones round the shoulders. `points` in metres, y up and the face to +z; `joints` by name; `between`: how much of each point hangs on the bone
     between collarbone and arm in MakeHuman's rig (n x 2, left and right)."""
@@ -277,6 +309,7 @@ def found(points, triangles, joints, weights, bones, between, near, wide):
         now = net.evened(bent(points, out, bones, joints, pose), MUSH * wide)
         goal = now + np.einsum("nab,nb->na", net.frames(now), laid) - points
         goal[:, 1] += ROUND * wide * crest * np.interp(pose[0], (-78, -48, 0), (1, 0, -1))
+        goal += filled(points, goal + points, joints, pose, wide)
         for at, (side, sign) in enumerate(SIDES):
             # (Near the breastbone the trunk's share of the one side holds a little of the other.)
             columns = [bent(points, parts[at][1], bones, joints, pose) - points, *(points @ turn.T + step - points for turn, step in standing(joints, pose, sign))]
@@ -288,4 +321,4 @@ def found(points, triangles, joints, weights, bones, between, near, wide):
         shares, own, limb = parts[at]
         best = nearest(grams[at] + keep * np.eye(4), aims[at] + keep * shares)
         new += near[:, at:at + 1] * (together(best, own, limb, bones, side) - out)
-    return on_four(net.evened(on_four(np.maximum(new, 0), bones), SOFTENED * wide), bones)
+    return on_four(settled(net.evened(settled(np.maximum(new, 0), bones), SOFTENED * wide), bones))
