@@ -56,7 +56,7 @@ def noite(p):
         ink = one_of(p.who, "noite", (190, 34, 44), (34, 34, 40), (190, 34, 44), (24, 84, 96), (214, 96, 60))
         # As the dresses of those who dance.
         cloth = dots(ink, MILK, repeat=0.044)
-        how = dict(cloth["cut"], belted=True, sleeved=True, band=(0.034, 0.0066, 0.0), longer=0.30, wider=0.70)
+        how = dict(cloth["cut"], belted=True, sleeved=True, round=(0.0235, 0.0600, 2.4, 0.0112), sleeve_long=0.34, band=(0.040, 0.0066, 0.0), longer=0.34, wider=0.90)
         return wears(dict(dress({**cloth, "colours": {**cloth["colours"], "band": (34, 30, 34) if ink != (34, 34, 40) else (190, 34, 44)}}), cut=how), None, heels(deep(ink, 0.16)))
     ink = one_of(p.who, "jacket", (206, 190, 160), (74, 92, 120), (46, 52, 66), (150, 84, 62))
     jacket, below = suit(ink, one_of(p.who, "under", MILK, (40, 44, 56)))

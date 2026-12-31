@@ -44,11 +44,12 @@ def cafe(p):
 def noite(p):
     if p.her:
         ink = one_of(p.who, "noite", (30, 30, 36), (30, 30, 36), BORDEAUX, (28, 40, 72), (26, 66, 58))
-        cloth = dots(ink, ECRU, repeat=0.030)
-        how = dict(belted=True, sleeved=True, band=(0.034, 0.0066, 0.0), longer=0.10 if p.years >= 50 else -0.05, wider=0.40 if one_of(p.who, "wide", True, False) else -0.35)
-        gown = dress(cloth)
-        gown = dict(gown, colours={**gown["colours"], "band": ECRU if ink != ECRU else MARINE})
-        return wears(dict(gown, cut={**(cloth["cut"] if isinstance(cloth, dict) else {}), **how}), None, heels((34, 30, 32) if ink != BORDEAUX else (70, 24, 32)), worn=with_on(p, hoops=None, studs=dict(colour=(246, 242, 234))))
+        # Bare shoulders and one heavy crepe from the neck to a narrow hem; or a wide neckline, small sleeves and a skirt that swings.
+        full = one_of(p.who, "wide", True, False) or p.years >= 50
+        cut = dict(belted=True, band=(0.024, 0.0052, 0.0), fabric="crepe", satin=0.18, longer=0.16 if p.years >= 50 else 0.06)
+        cut.update(dict(sleeved=True, round=(0.0235, 0.0600, 2.4, 0.0112), sleeve_long=0.34, wider=0.45) if full else dict(sleeved=False, wider=-0.40))
+        gown = dress(ink)
+        return wears(dict(gown, colours={**gown["colours"], "band": deep(ink, 0.10)}, cut=cut), None, heels((34, 30, 32) if ink != BORDEAUX else (70, 24, 32)), worn=with_on(p, hoops=None, studs=dict(colour=(246, 242, 234))))
     ink = one_of(p.who, "suit", (34, 36, 46), (30, 40, 70), (58, 60, 68), (70, 32, 42))
     jacket, below = suit(ink, one_of(p.who, "under", MILK, (40, 42, 50), (206, 216, 232)))
     if one_of(p.who, "tie", True, False):
