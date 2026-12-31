@@ -460,7 +460,7 @@ def falls_straight(cloth, look, follow, flare=0.035, much=(0.30, 0.85, 0.60)):
     cloth.at[some] = at_rest(stood[some], follow[some], look)
 
 
-def tucked_flat(cloth, look, follow, below, room=0.0050):
+def tucked_flat(cloth, look, follow, below, room=0.0080):
     """The blouse goes in behind the front of the waistband all along its edge, as one stands: a row of its own close under that edge and one right over it, so the edge one sees is that of the trousers.
     (Its rows lay anywhere, and a face that began before the waistband and ended behind it came through that in a torn corner.)"""
     grid, hem = cloth.pieces["bib"].grid, cloth.pieces["under hem"].grid
@@ -492,8 +492,8 @@ def tucked_flat(cloth, look, follow, below, room=0.0050):
         met = met_from_the_front(front, at[:3, 0], np.minimum(up[:3], edge - 0.004))[:, 1]
         # (Behind the waistband by `room`, or by half the way to the skin where there is less; and over it no farther out than that is.)
         bare = met_from_the_front(skin, at[:3, 0], up[:3])[:, 1]
-        at[:2, 1] = (met + np.clip(0.6 * (bare - met), 0.0020, room))[:2]
-        at[2, 1] = min(met[2] + 0.0015, bare[2] - 0.0045)
+        at[:2, 1] = (met + np.clip(0.75 * (bare - met), 0.0036, room))[:2]
+        at[2, 1] = min(met[2] + 0.0036, bare[2] - 0.0030)
         stood[thread[:-1]] = at[:-1]
         moved.append(thread[:-1])
     if not moved:
