@@ -11,10 +11,17 @@
 """
 import numpy as np
 
+import toon_shoulders  # (its folder is on the path of whoever has this file from there)
+
 # What hangs on the neck by this share goes with no upper arm.
 ON_NECK = 0.40
-# As long as the head has less than the first of these shares of what head and neck hold together, it holds nothing; from the second on it holds all it has.
+# Where the skin has lost the head from one point to the next (this much at one end of an edge, nothing at the other), and up to so far from there (metres: all of it, none of it): there, as
+# long as the head has less than the first of these shares of what head and neck hold together, it holds nothing; from the second on it holds all it has.
+LOST, NEAR = 0.12, (0.03, 0.06)
 OF_HEAD = (0.25, 0.60)
+# `by_degrees`, in lengths of the neck (its joint to that of the head): how far things are evened out; from where to where over the joint of the neck; how far to either side; and from where ahead of that joint
+# (nothing) to where behind it (all of it).
+SOFT, NAPE, ASIDE, BEHIND = 0.35, (-1.2, 2.2), 1.5, (0.1, -0.35)
 
 
 def eased(share):
@@ -22,12 +29,46 @@ def eased(share):
     return share * share * (3 - 2 * share)
 
 
-def rooted(weights, bones):
+def by_degrees(points, triangles, weights, bones, joints):
+    """The `weights` (n x bones) of our own people with neck, head and chest going over into each other softly over the whole of the nape; throat and jaw stay as they are (evened out too, the
+    skin beside the throat lay in folds as soon as a head moved). MakeHuman's shares are those of a longer neck: on a short one, and more so with a large head on it, the nape was bent at two places and
+    straight between them. `joints` by name; y up, the face to +z."""
+    neck, head = np.asarray(joints["Neck"]), np.asarray(joints["Head"])
+    long = head[1] - neck[1]
+    level = (points[:, 1] - neck[1]) / long
+    much = eased((BEHIND[0] - (points[:, 2] - neck[2]) / long) / (BEHIND[0] - BEHIND[1]))
+    much *= eased((level - NAPE[0]) / 0.5) * eased((NAPE[1] - level) / 0.6) * eased((ASIDE - np.abs(points[:, 0]) / long) / 0.5)
+    here = much > 0
+    faces = triangles[here[triangles].any(axis=1)]
+    some, faces = np.unique(faces, return_inverse=True)
+    out = np.array(weights, float)
+    out[some] = toon_shoulders.Net(points[some], faces.reshape(-1, 3), much[some]).evened(out[some], SOFT * long)
+    out[here] += much[here, None] * (toon_shoulders.settled(out[here], bones) - out[here])
+    out[here] = toon_shoulders.on_four(out[here])
+    return out
+
+
+def torn(points, triangles, head):
+    """How near each point (0..1) is to a place where the skin has lost the `head` (its share in each point) from one point to the next. The skin of our own people (`toon_shoulders.on_four`) has none: its head goes over
+    to the neck by degrees, and where it was taken away all the same the whole bend of a nape came onto three centimetres, and a square ledge stood out behind every skull that was laid back."""
+    sides = np.concatenate([triangles[:, [0, 1]], triangles[:, [1, 2]], triangles[:, [2, 0]]])
+    share = np.sort(head[sides], axis=1)
+    lost = points[np.unique(sides[(share[:, 0] < 1e-5) & (share[:, 1] > LOST)])]
+    if not len(lost):
+        return np.zeros(len(points))
+    far = np.full(len(points), np.inf)
+    some = np.flatnonzero(head > 0)
+    for few in np.array_split(some, len(some) // 500 + 1):
+        far[few] = np.sqrt(((points[few, None] - lost[None]) ** 2).sum(axis=2).min(axis=1))
+    return 1 - eased((far - NEAR[0]) / (NEAR[1] - NEAR[0]))
+
+
+def rooted(weights, bones, near=1.0):
     """The `weights` (n x bones) of skin without the step at the root of the neck: the arm leaves its share to the shoulder the more a point hangs on the neck, and the head its own to the neck
-    where that has the most of the two. A rule for each point by itself, so it asks nothing of where the skin comes from or how it is meshed."""
+    where that has the most of the two, as far as there is a step to take away (`near`: `torn`). A rule for each point by itself, so it asks nothing of where the skin comes from or how it is meshed."""
     out, neck, head = weights.copy(), bones.index("Neck"), bones.index("Head")
     both = out[:, neck] + out[:, head]
-    gone = out[:, head] * (1 - eased((out[:, head] / np.maximum(both, 1e-9) - OF_HEAD[0]) / (OF_HEAD[1] - OF_HEAD[0])))
+    gone = near * out[:, head] * (1 - eased((out[:, head] / np.maximum(both, 1e-9) - OF_HEAD[0]) / (OF_HEAD[1] - OF_HEAD[0])))
     out[:, head], out[:, neck] = out[:, head] - gone, out[:, neck] + gone
     for side in ("Left", "Right"):
         arm, shoulder = bones.index(side + "Arm"), bones.index(side + "Shoulder")
@@ -50,7 +91,7 @@ def apply(scene):
     for vertex in body.data.vertices:
         for group in vertex.groups:
             had[vertex.index, group.group] = group.weight
-    now = rooted(had, bones)
+    now = rooted(had, bones, torn(scene.points(body), scene.triangles(body)[0], had[:, bones.index("Head")]))
     points, changed = np.nonzero(np.abs(now - had) > 1e-5)
     for point, bone in zip(points.tolist(), changed.tolist()):
         if now[point, bone] > 1e-5:

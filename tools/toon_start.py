@@ -42,6 +42,7 @@ import toon_eyes  # noqa: E402
 import toon_figure  # noqa: E402
 import toon_glb  # noqa: E402
 import toon_heads  # noqa: E402
+import toon_neck  # noqa: E402
 import toon_reach  # noqa: E402
 import toon_relief  # noqa: E402
 import toon_shoulders  # noqa: E402
@@ -352,9 +353,18 @@ def neck_hung(points, out):
     for _ in range(4):
         mean = np.stack([np.bincount(pairs[:, 0], out[pairs[:, 1], bone], len(points)) + np.bincount(pairs[:, 1], out[pairs[:, 0], bone], len(points)) for bone in range(out.shape[1])], axis=1) / many
         out[here] = 0.5 * (out[here] + mean[here])
-    least = np.sort(out, axis=1)[:, -MOST][:, None]
-    out = np.where(out >= least, out, 0)
-    return out / out.sum(axis=1, keepdims=True)
+    # (By degrees: cut off at the fourth, a stout man lost a fifth of the head from one point to the next beside the throat.)
+    out[here] += soft[here, None] * (toon_shoulders.settled(out[here], NAMES) - out[here])
+    return toon_shoulders.on_four(out)
+
+
+def hang_of(points, joints, sex, variant):
+    """How a whole person hangs on the bones: shoulders, throat and nape as each of those finds them."""
+    out = skin_hung(points, joints, toon_figure.scale_of(variant, np.ptp(points[:SKIN, 1])))
+    if "neck_tube" in toon_heads.told(sex, variant)[0]:
+        out = neck_hung(points, out)
+    out[:SKIN] = toon_neck.by_degrees(points[:SKIN], triangles_of("body")[0], out[:SKIN], NAMES, joints)
+    return out
 
 
 # ---- the shape keys
@@ -783,9 +793,7 @@ def made(sex, variant=None):
     points, paint = shaped(sex, variant=variant), paint_for(sex, variant)
     joints, moves = upright(joints_of(points), sex), keys_of(points, toon_heads.told(sex, variant)[0]["head"], toon_heads.jaw_share(points, plain),
                                          toon_heads.mouth_share(points, plain))
-    hang = skin_hung(points, joints, toon_figure.scale_of(variant, np.ptp(points[:SKIN, 1])))
-    if "neck_tube" in toon_heads.told(sex, variant)[0]:
-        hang = neck_hung(points, hang)
+    hang = hang_of(points, joints, sex, variant)
     on_head = lambda count: np.eye(len(NAMES))[np.full(count, NUMBER["Head"])]
     parts = []
 

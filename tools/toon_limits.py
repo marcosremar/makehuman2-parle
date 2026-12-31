@@ -13,7 +13,7 @@ a range along it and a small one across), the twist one to each side. Each range
 gets past the second. So a limb that swings past the edge slows down there and does not strike a wall: no jolt where a movement touches it (`pressed`).
 
 What was taken from a joint is given to those that can take it, so that the movement still arrives where it was going:
-    trunk, neck, head   what one of them cannot do the others do, as far as they can (`shared`)
+    trunk, neck, head   what one of them cannot do the others do, as far as they can (`shared`); and a neck does not go one way while the head goes the other (`straightened`)
     elbow, knee         a forearm that bends sideways is really an upper arm that is turned wrongly: that one turns, and hand and forearm stay where they are (`hinged`)
     forearm             a hand turned farther than a forearm can turn lifts or lowers the elbow, as people do; the skin takes the turn in two halves, by the helper of the wrist (`helped`)
     shoulder, hip       hand and foot are brought back to their place with what elbow and knee have left (`brought_back`)
@@ -79,6 +79,9 @@ TURNS_OVER = np.radians(150)  # a turn past this one is about as near to its far
 UNDER, ROUND_IT = np.radians((14, 28)), 0.10  # an elbow that comes bent backwards is bent forwards instead. Between the two it stays so far from straight (more when it goes quickly), for so many seconds about it
 LEAP = 7  # so many pictures past an end by some angle are as bad as one leap by that angle
 EVEN, EVENED = 0.06, 3  # seconds over which a change is made even, and how often that and the ranges take turns
+# How much (degrees) neck and head may bend against each other, as `straightened` counts it: nothing is touched up to the first, and little is left past the second. With what of the rest both are turned back. And a hand whose
+# wrist is so near (m) to the face goes with it, all the way and not at all.
+AGAINST, TURNED_BACK, AT_FACE = (1, 2), 1.4, (0.20, 0.34)
 SWIVEL = 35.0     # so far (degrees) an elbow is lifted or lowered for the sake of the forearm
 
 
@@ -394,6 +397,31 @@ def shared(pose, chain, wanted):
             pose.hold(bone, again=True)
 
 
+def straightened(pose):
+    """Neck and head do not bend against each other, and the head lies as it lay; gives how far it went by that (n x 3, metres). The recording of who sits bent and looks up has the neck go on ahead with the back and the head
+    laid back on it by more than that: on our people, with less neck and more head, it hung before the chest on a nape bent like a pipe. Both are turned back by the same, up to where the neck goes about straight on; where
+    they go the same way, or one alone, nothing is touched."""
+    neck, head = NECK
+    if neck not in pose.joints or head not in pose.joints:
+        return np.zeros((pose.many, 3))
+    lies, stood = pose.world(head), pose.at(head)
+    first, then = (Rotation.from_matrix(pose.since(bone)).as_rotvec() for bone in NECK)
+    one, other = (np.maximum(np.linalg.norm(turn, axis=1), 1e-9) for turn in (first, then))
+    # (Half of what it is when both are the same, and all of the smaller when the other is much larger.)
+    against = np.maximum(-(first * then).sum(axis=1), 0) / (one + other)
+    free, end = np.radians(AGAINST)
+    more = against - pressed(against, free + AGAIN * (end - free) if pose.again else free, end)
+    some = more > SAME
+    if not some.any():
+        return np.zeros((pose.many, 3))
+    own = pose.own.copy()
+    pose.put(neck, Rotation.from_rotvec(first + then * (TURNED_BACK * more / other)[:, None]).as_matrix())
+    pose.lie(head, lies)
+    for bone in NECK:
+        pose.own[~some, pose.body.of[bone]] = own[~some, pose.body.of[bone]]
+    return pose.at(head) - stood
+
+
 def hinged(pose, upper, lower, again=False):
     """Takes the sideways bend out of an elbow or a knee by turning the bone above it round itself: what comes after the joint stays where it is."""
     joint = pose.joints[lower]
@@ -578,16 +606,25 @@ def repaired(worn, clip, name="", again=False):
     was = pose.own.copy()
     ends = {s + word: (pose.at(s + word), pose.world(s + word)) for s in SIDES for word in ("Hand", "Foot") if s + word in body.of}
     wanted = {bone: pose.world(bone) for bone in (TRUNK[-1], NECK[-1]) if bone in body.of}
+    went = straightened(pose)
+    if np.abs(went).max(initial=0.0) > SAME:
+        face = pose.at(NECK[-1]) - went + pose.world(NECK[-1]) @ swapped(body.world[body.of[NECK[-1]]]) @ (0, 0.04, 0.08)
+        for bone in [bone for bone in ends if bone.endswith("Hand")]:
+            place, lay = ends[bone]
+            near = np.clip((AT_FACE[1] - np.linalg.norm(place - face, axis=1)) / (AT_FACE[1] - AT_FACE[0]), 0, 1)
+            ends[bone] = place + (near * near * (3 - 2 * near))[:, None] * went, lay
+    # (That goes over softly by itself: what is evened in time below is only what the ranges changed.)
+    softly = pose.own.copy()
     within(pose, wanted, {bone: (place, lay, lay) for bone, (place, lay) in ends.items()})
     for _ in range(EVENED):
-        if np.abs(pose.own - was).max() < SAME:
+        if np.abs(pose.own - softly).max() < SAME:
             break
         # The same changes, even in time; and from there once more, which now has little left to do.
         ways = {bone: in_time(pose, pose.world(bone) @ swapped(lay)) @ lay for bone, (_, lay) in ends.items()}
-        rows = np.flatnonzero(np.abs(pose.own - was).max(axis=(0, 2, 3)) > SAME)
+        rows = np.flatnonzero(np.abs(pose.own - softly).max(axis=(0, 2, 3)) > SAME)
         own = pose.own.copy()
         for row in rows:
-            own[:, row] = was[:, row] @ in_time(pose, swapped(was[:, row]) @ pose.own[:, row])
+            own[:, row] = softly[:, row] @ in_time(pose, swapped(softly[:, row]) @ pose.own[:, row])
         pose.own, pose.again = own, True
         within(pose, {bone: pose.world(bone) for bone in wanted}, {bone: (place, ways[bone], lay) for bone, (place, lay) in ends.items()})
     turns, touched, changed = dict(clip["turns"]), np.zeros(pose.many, bool), set()
