@@ -144,7 +144,7 @@ def two_kisses(A, B):
     for _ in range(6):
         own = [daily.two_kisses(x.body, (.05, .05), away, lean, None, r)["high"] for x, r in zip(people, rise)]; low = int(np.argmin(own)); high = own[low]
         if abs(own[0] - own[1]) > .08 and not any(rise):  # far apart in height: the shorter one goes up on the toes
-            rise[low] = .22; continue
+            rise[low] = .34; continue
         one = lambda x, r, o: daily.two_kisses(x.body, tuple(o), away, lean, high, r, part)
         lo, hi = np.zeros(2), np.full(2, .09)
         for _ in range(6):
@@ -187,8 +187,8 @@ def hug(A, B):
     for _ in range(7):  # in as far as the clothes just touch, and as the knees go along
         mid = (lo + hi) / 2; clips = [body(x, mid) for x in people]; deep = max(v[0] for v in bodies(A, B, clips, HUG, range(i - 3, j + 5, 4)).values()); lo, hi = (mid, hi) if deep < .8 and max(legs(x, c)[0] for x, c in zip(people, clips)) < 15 else (lo, mid)
     ahead = lo; whole = range(0, int(end * FPS) + 1, 2); best = None
-    for part, out in ((1.0, .02), (1.0, .05), (.85, .02), (.85, .05), (1.0, -.01), (.70, .02), (.70, .05), (.55, .03)):  # on the way in and out the legs pass each other: the foot is set where they do so without touching
-        stride[:] = part, out; d = max(v[0] for v in bodies(A, B, [body(x, ahead) for x in people], HUG, whole).values())
+    for part, out in ((1.0, .02), (1.0, .05), (.85, .02), (.85, .05), (1.0, .08), (.90, .08), (.85, .08), (.90, .11), (1.0, -.01), (.70, .02), (.70, .05), (.55, .03)):  # on the way in and out the legs pass each other: the foot is set where they do so without touching, and without a knee that sinks
+        stride[:] = part, out; now = [body(x, ahead) for x in people]; d = max(v[0] for v in bodies(A, B, now, HUG, whole).values()) + max(0, max(legs(x, c)[0] for x, c in zip(people, now)) - 14)
         if best is None or d < best[0] - .05:
             best = d, part, out
         if d < .8:
@@ -349,6 +349,14 @@ def sure(A, B, clips, gap, clasp=False):
     for k, (me, you) in enumerate(((A, B), (B, A))):
         w = {"partner": {"at": list(gap), "turn": PI}}; t = sure_.sure(me, {**clips[k], **w, "props": {n: x for n, x in clips[k].get("props", {}).items() if "flat" in x or n in sure_.FAR}}, (you, clips[1 - k])); slide, jolt = stands(me, clips[k]); out["AB"[k]] = {"hands": {s: {x: v for x, v in t["hands"][s].items()} for s in SIDES}, "wrist": t["wrist"], "slide": slide, "jolt": jolt, "legs": legs(me, clips[k]), **{n: t[n] for n in clips[k].get("props", {}) if n in t}}
     d = bodies(A, B, clips, gap); i = max(d, key=lambda x: d[x][0]); out["bodies"] = [*d[i], round(i / FPS, 2)]; return out
+
+
+def wrong(told):
+    """What is not good in what `sure` and `meeting` measured, by the limits of tests/test_toon_pair.py."""
+    out = [f"{k} {side} hand {v[0]} mm in {what}" for k in "AB" for side, x in told[k]["hands"].items() for what, v in x.items() if v[0] > 1.7]
+    for k in "AB":
+        t = told[k]; out += [f"{k} {side} wrist {v}" for side, v in t["wrist"].items() if v > 45] + ([f"{k} foot slides {t['slide']}"] if t["slide"] > 10 else []) + ([f"{k} knee {t['legs'][0]}"] if t["legs"][0] > 15 else [])
+    return out + ([f"{told['bodies'][0]} mm: {told['bodies'][1]}"] if told["bodies"][0] > 1 else []) + [f"{what} {v} mm apart" for what, v in told.get("meet", {}).items() if v > NEAR.get(what, 1e9)]
 
 
 def main(argv):

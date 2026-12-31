@@ -142,7 +142,7 @@ def tongs_grip(b, side="Right"):
             return best
         best = None
         for _, _, v, at, turn, far in sorted(tried, key=lambda x: (-x[0], x[1]))[:6]:
-            cost, w = thumbed(v, at, turn, far, WIDE, ((.5, .7, .8, .1, .2), (.1, .7, 1.0, .1, .3), (-.2, .6, 1.1, .1, .1))); cost += 0 if far(s.posed(w))[s.of("Index")].min() < .002 else 4  # no forefinger left in the air
+            cost, w = thumbed(v, at, turn, far, WIDE, ((.5, .7, .8, .1, .2), (.1, .7, 1.0, .1, .3), (-.2, .6, 1.1, .1, .1))); d = far(s.posed(w)); cost += (0 if d[s.of("Index")].min() < .002 else 4) + 1.5 * sum(d[s.of(f)].min() > .0013 for f in ("Index", "Middle", "Ring"))  # no forefinger left in the air, and three fingers that carry it
             if best is None or cost < best[0]:
                 best = (cost, w, at, turn, far)
             if cost < 1.2:

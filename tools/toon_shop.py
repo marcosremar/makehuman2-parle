@@ -173,7 +173,11 @@ def winged(b, clip, sides):
 def idle_by(b, clip, side):
     """How deep (metres) the arm that does nothing is in what is worn, over time: (seconds, depth), smooth."""
     import toon_clear as clear
-    t, own, hips = clear.laid_out(b, clip); P, W = clear.walk(b, own, hips); at = list(range(0, len(t), 3)); hit = clear.looked(b.worn, P, W, side, at, (), {}, thin=2); d = np.array([max([float(r[2].max()) for r in hit.get(i, [])] or [0.0]) for i in at])
+    t, own, hips = clear.laid_out(b, clip); P, W = clear.walk(b, own, hips)
+    for thin, step in ((2, 3), (1, 2)):  # a quick look first; that it is clear is only said after a full one
+        at = list(range(0, len(t), step)); hit = clear.looked(b.worn, P, W, side, at, (), {}, thin=thin); d = np.array([max([float(r[2].max()) for r in hit.get(i, [])] or [0.0]) for i in at])
+        if d.max() >= .0008:
+            break
     return t[at], gaussian_filter1d(maximum_filter1d(d, 7, mode="nearest"), 2.5, mode="nearest"), float(d.max())
 
 
