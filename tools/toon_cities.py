@@ -41,7 +41,7 @@ DRAWINGS = {name: drawn for city in CITIES.values() for name, drawn in city.get(
 toon_prints.WIDE.update({name: about["share_of_height"] for name, about in PRINTS.items()})
 # Free fonts (the first that is there): those of Windows, which the prints of Rio are drawn with, are not on every machine.
 FONTS = {"hand": ("Lobster Two:bold", "Kaushan Script", "FreeSerif:bold:italic"), "narrow": ("Yanone Kaffeesatz:bold", "Liberation Sans Narrow:bold"),
-         "heavy": ("Montserrat:black", "Inter Display:black", "DejaVu Sans:bold"), "serif": ("Quattrocento:bold", "Caladea:bold", "DejaVu Serif:bold"), "sign": ("League Spartan:semibold", "Inter:medium", "DejaVu Sans")}
+         "letter": ("Caladea:bold", "DejaVu Serif:bold"), "heavy": ("Montserrat:black", "Inter Display:black", "DejaVu Sans:bold"), "serif": ("Quattrocento:bold", "Caladea:bold", "DejaVu Serif:bold"), "sign": ("League Spartan:semibold", "Inter:medium", "DejaVu Sans")}
 
 
 # What falls in folds.

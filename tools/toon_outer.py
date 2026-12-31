@@ -20,11 +20,11 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import toon_jackets  # noqa: E402
 import toon_layers  # noqa: E402
 import toon_legs  # noqa: E402
-from toon_prints import on_the_breast, sewn_on  # noqa: E402
+from toon_prints import on_the_breast, sewn_on, upon  # noqa: E402
 from toon_skirts import at_rest  # noqa: E402
 from toon_tailor import (  # noqa: E402
     ANGLES, blurred,
-    UP, Rounds, alike, axes_of, cover, dot, eased, far_from, filled, met_from_the_front, mixed, mottled, near, normals_of, off_skin, rolled, rounds, seam_on, softened, spanned, standing, strongest, turned_in, unit)
+    UP, Rounds, alike, axes_of, cover, dot, eased, far_from, filled, met_from_the_front, mixed, mottled, near, normals_of, off_skin, ridge, rolled, rounds, seam_on, softened, spanned, standing, strongest, turned_in, unit)
 from toon_tops import ALL_OVER, BAND_LIT, ELBOW_FOLDS, LONG_CREASES, TOPS, banded, button_at, cut_top, ends_of, into_the_armholes, lay_top, level_for, long_sleeves, measured, off_arm, over_all_skin, pressed, pulls, said, settled, taken_in, without_arms  # noqa: E402
 
 # The measures of the short ones, as in `toon_layers.OF`. `quilts`: (how many rows of the grid one of them is high, how far it stands out in metres), `leaf_of`: the collar that is turned down (how broad behind
@@ -198,8 +198,18 @@ def welts_on(cloth, m, how, normals):
         sewn_on(cloth, "welt left" if side > 0 else "welt right", "front", flat, high, normals)
 
 
-def on_the_chest(cloth, m, how, normals):
-    """The two pockets on the breast, each with a flap that ends in a point and a button."""
+def stretched(cloth, name, at, half):
+    """How much longer than on the map a piece is about the place `at` of it, across and up."""
+    out = []
+    for way in ((1, 0), (0, 1)):
+        three, shares = upon(cloth, name, np.array([at - np.multiply(half, way), at, at + np.multiply(half, way)]))
+        there = (shares[..., None] * cloth.at[three]).sum(axis=1)
+        out.append(np.linalg.norm(np.diff(there, axis=0), axis=1).sum() / (2 * half))
+    return np.array(out)
+
+
+def on_the_chest(cloth, m, how, outside, normals):
+    """The two pockets on the breast, each with a flap that ends in a point and a button. They are as large on everybody: laid on the map alone they were drawn wide over a bust."""
     aside, share, half, deep, flap = how["chest"]
     uv = cloth.pieces["front"].uv
     middle, low = uv.shape[1] // 2, how["low"]
@@ -208,18 +218,43 @@ def on_the_chest(cloth, m, how, normals):
     m.chest = []
     for name, side in (("chest left", 1), ("chest right", -1)):
         at = np.array([np.interp(top, uv[:, middle, 1], uv[:, middle, 0]) + side * aside * wide, top])
-        across = np.array([-1.0, -0.96, 0.0, 0.96, 1.0]) * half
-        bag = np.stack(np.broadcast_arrays(across[None], np.array([-deep, -deep + 0.0016, -0.5 * deep, -0.0016, 0.0])[:, None]), axis=-1).copy()
-        bag[:2, (0, 1, 3, 4), 1] += 0.014
-        high = np.zeros((5, 5))
-        high[1:-1, 1:-1] = 0.0040
-        sewn_on(cloth, name, "front", bag + at, high, normals)
-        lid = np.stack(np.broadcast_arrays(across[None] * 1.05, np.array([-flap, -flap + 0.0016, -0.5 * flap, 0.0, 0.0016])[:, None]), axis=-1).copy()
-        lid[:2, (0, 1, 3, 4), 1] += 0.012
-        high = np.zeros((5, 5))
-        high[1:-1, 1:-1] = np.array([0.0064, 0.0062, 0.0056])[:, None]
-        sewn_on(cloth, name + " flap", "front", lid + at, high, normals)
-        m.chest.append((bag + at, lid + at))
+        real = 1 / np.clip(stretched(cloth, "front", at - (0, 0.4 * deep), 0.8 * half), 0.9, 1.8)
+        across = np.array([-1.0, -0.95, -0.5, 0.0, 0.5, 0.95, 1.0])
+        tip = 1 - np.minimum(np.abs(across) / 0.95, 1)
+        rows = lambda heights, wider, point: np.stack(np.broadcast_arrays(across[None] * half * wider, np.array(heights)[:, None] - point * np.where(np.arange(5) < 2, 1.0, 0.0)[:, None] * tip), axis=-1) * real + at
+        bag = rows([0.014 - deep, 0.0158 - deep, -0.5 * deep, -0.0016, 0.0], 1.0, 0.014)
+        high = np.zeros((5, 7))
+        high[1:-1, 1:-1] = 0.0042
+        sewn_on(cloth, name, "front", bag, high, normals)
+        lid = rows([0.012 - flap, 0.0138 - flap, -0.5 * flap, 0.0, 0.0016], 1.06, 0.012)
+        high = np.zeros((5, 7))
+        high[1:-1, 1:-1] = np.array([0.0088, 0.0076, 0.0058])[:, None]
+        sewn_on(cloth, name + " flap", "front", lid, high, normals)
+        three, shares = upon(cloth, "front", (lid[1, 3] + (0, 0.0100) * real)[None])
+        button_at(cloth, "button " + name.replace(" ", "-"), (shares[..., None] * cloth.at[three]).sum(axis=1)[0], outside, 0.0062, 0.0084, sides=14, sewn=False)
+        m.chest.append((bag, lid))
+
+
+# How much of the hollow under the breast a jacket hangs over, and of that between the two.
+HANGS, SPANS = 0.80, 0.85
+
+
+def off_the_bust(cloth, m, how):
+    """The front of a jacket hangs from where the breast stands out farthest and is spanned from the one side of it to the other: heavy cloth does not follow it in again, and laid on it all round it was a balloon."""
+    trunk = np.unique(np.concatenate([grid[grid >= 0] for grid in (m.front, m.back)]))
+    middle = np.array([0.0, float(cloth.at[trunk, 1].mean()), 0.0])
+    low, high = m.hem + how.get("ribbed", 0.0) + 0.004, m.hole[:, 2].min() + 0.045
+    heights = np.arange(low, high, 0.006)
+    surface = SimpleNamespace(points=cloth.at, triangles=cloth.triangles("front", "back"))
+    far = softened(filled(rounds(surface, middle, axes_of(UP), heights)), 5.0, 1.0)
+    across = np.where(np.cos(ANGLES) > 0, far + SPANS * np.maximum(spanned(far) - far, 0), far)
+    down = across + HANGS * np.maximum(toon_jackets.taut(across, np.repeat(heights[:, None], far.shape[1], axis=1)) - across, 0)
+    # In front alone, less and less towards the sides and up to where the arms begin.
+    ahead = eased((np.cos(ANGLES) - 0.10) / 0.45)
+    more = softened((down - far) * ahead * eased((heights[-1] - heights) / 0.035)[:, None], 6.0, 1.5)
+    more = Rounds(middle, axes_of(UP), heights, np.maximum(more, 0))
+    some = trunk[(cloth.at[trunk, 2] > low) & (cloth.at[trunk, 2] < high)]
+    cloth.at[some] += more.far(cloth.at[some, 2], more.angle(cloth.at[some]))[:, None] * unit((cloth.at[some] - middle) * (1, 1, 0))
 
 
 def shut(look, how):
@@ -238,6 +273,7 @@ def shut(look, how):
     off_arm(cloth, m, how)
     over_all_skin(cloth, m, look)
     toon_layers.off_the_body(cloth, m, how["over"])
+    off_the_bust(cloth, m, how)
     into_the_armholes(cloth, m)
     if how.get("ribbed"):
         toon_layers.drawn_by_ribs(cloth, m, how["ribbed"], *how["drawn_in"])
@@ -272,7 +308,7 @@ def shut(look, how):
     if how.get("welts"):
         welts_on(cloth, m, how, normals)
     if how.get("chest"):
-        on_the_chest(cloth, m, how, normals)
+        on_the_chest(cloth, m, how, outside, normals)
     if how.get("leaf_of"):
         leaf_on(cloth, m, how, outside)
     m.open = ends_of(cloth)
@@ -1022,13 +1058,44 @@ def paint_short(sheet, cloth, m, how, colours):
                 much = cover(np.abs(part.v - low - share * (high - low)) - (0.0022 if name == "band" else 0.0036), part.px)
                 sheet.colour[part.box] = mixed(sheet.colour[part.box], stripe, much)
     if how.get("patch"):
-        on_the_breast(sheet, cloth, m, how["patch"])
+        letter_on(sheet, cloth, m, how["patch"])
     if "leaf" in cloth.pieces:
         part, flat = sheet.part("leaf"), cloth.pieces["leaf"].uv
         sheet.colour[part.box] = ground * (0.97 + 0.05 * mottled(part.u.shape, 5, (9, 9)))[..., None].astype(np.float32)
         ring = np.concatenate([flat[-1:0:-1, 0], flat[0], flat[1:, -1]])
         seam_on(sheet, part, ring, 0.0, 0.0022, thread if thread is not None else 0.75 * ground, 0.0060, 0.0)
         m.over.append(cloth.at[cloth.pieces["leaf"].grid[0]])
+
+
+# The letter on a jacket of a team: how broad the felt is that looks out round it (metres), its colour, how high the loops of the letter stand and the felt under them, and how large a loop is.
+FELT = SimpleNamespace(wide=0.0036, colour=(0.80, 0.55, 0.16), loops=0.0026, high=0.0010, loop=0.0021)
+
+
+def letter_on(sheet, cloth, m, name):
+    """The letter on the breast of such a jacket, of thick loops of wool on a piece of felt that looks out all round it: printed flat it was a sticker."""
+    part = sheet.part("front")
+    ground = sheet.colour[part.box].copy()
+    on_the_breast(sheet, cloth, m, name)
+    ink = sheet.colour[part.box].copy()
+    way = np.abs(ink - ground).sum(axis=2)
+    letter = np.clip(way / max(way.max(), 1e-6), 0, 1).astype(np.float32)
+    if letter.max() < 0.5 or way.max() < 0.05:
+        return
+    soft = lambda field, metres: blurred(field, max(int(round(metres / part.px)), 1))
+    under = letter.copy()
+    reach = max(int(round(FELT.wide / part.px)), 1)
+    for down, along in ((down, along) for down in range(-reach, reach + 1) for along in range(-reach, reach + 1) if down * down + along * along <= reach * reach + 1):
+        under = np.maximum(under, np.roll(letter, (down, along), (0, 1)))
+    chance = np.random.default_rng(5)
+    loops = 0.5 + 0.5 * np.cos(2 * np.pi * (part.u + 0.0004 * np.sin(part.v / 0.0011)) / FELT.loop) * np.cos(2 * np.pi * part.v / FELT.loop)
+    loops = 0.75 * loops + 0.25 * soft(chance.random(part.u.shape, dtype=np.float32), 0.0006)
+    felt = np.asarray(FELT.colour, np.float32) * (0.94 + 0.10 * chance.random(part.u.shape, dtype=np.float32))[..., None]
+    shade = 1 - 0.45 * np.clip(soft(under, 0.0020) - under, 0, 1)
+    out = mixed(ground * shade[..., None], felt * (1 - 0.40 * np.clip(soft(letter, 0.0014) - letter, 0, 1))[..., None], under)
+    full = ink[np.unravel_index(way.argmax(), way.shape)]
+    sheet.colour[part.box] = mixed(out, full * (0.84 + 0.18 * loops)[..., None], letter).astype(np.float32)
+    round_ = np.clip(soft(letter, 0.0012) * 2 - 1, 0, 1) ** 0.5
+    sheet.bump[part.box] += (FELT.high * under + FELT.loops * round_ * letter * (0.75 + 0.25 * loops)).astype(np.float32)
 
 
 def denim(sheet, cloth, m, how, ground, thread):
@@ -1058,8 +1125,14 @@ def denim(sheet, cloth, m, how, ground, thread):
             seam_on(sheet, part, cuff, 0.0016, 0.0028, thread, 0.0036, 0.30)
     part = sheet.part("front")
     for bag, lid in m.chest:
-        for flat, much in ((bag, 0.26), (lid, 0.40)):
-            ring = np.concatenate([flat[-1, :1], flat[1:-1, 0][::-1], flat[0], flat[1:-1, -1], flat[-1, -1:]])
+        # (The bag from under the flap on: sewn up to its top the two rows of thread met on the corners of the flap in a clot.)
+        sides = [np.array([(bag[2, k, 0], lid[1, 0, 1] + 0.001), bag[1, k]]) for k in (0, -1)]
+        bag = np.concatenate([sides[0], bag[0], sides[1][::-1]])
+        lid = np.concatenate([lid[1:-2, 0][::-1], lid[0], lid[1:-2, -1]])
+        for ring, much, rubbed in ((bag, 0.26, 0.14), (lid, 0.40, 0.24)):
+            far = np.abs(far_from(ring, part, 0.02)[0])
+            # Where it stands up the blue is rubbed off.
+            sheet.colour[part.box] = np.minimum(sheet.colour[part.box] * (1 + rubbed * ridge(np.abs(np.where(np.isfinite(far), far, 1.0) - 0.0022), 0.0034) * (1 + 0.6 * mottled(part.u.shape, 7, (5, 5))))[..., None], 1).astype(np.float32)
             seam_on(sheet, part, ring, 0.0014, 0.0028, thread, 0.0040, much)
 
 
