@@ -405,6 +405,23 @@ def test_saved_and_opened_again():
     assert EDITOR.open(path) and Person(before.words).shape() == EDITOR.person.shape() == EDITOR.view.values and EDITOR.path == path
 
 
+def test_who_types_on_after_saving_is_asked():
+    DESK.name.setText("")
+    QTest.keyClicks(DESK.name, "Maria")
+    press("Ctrl+S")
+    assert not EDITOR.history.unsaved and not WINDOW.isWindowModified()
+    QTest.keyClicks(DESK.name, " Clara")
+    assert EDITOR.person.get("name") == "Maria Clara" and EDITOR.history.unsaved and WINDOW.isWindowModified()
+    asked, exec_, clicked = [], window.QMessageBox.exec, window.QMessageBox.clickedButton
+    window.QMessageBox.exec = lambda box: asked.append(box.text())
+    window.QMessageBox.clickedButton = lambda box: next(one for one in box.buttons() if one.text() == window.say("keep"))
+    try:
+        assert DESK.may_go() and len(asked) == 1 and "Maria Clara" in asked[0]
+    finally:
+        window.QMessageBox.exec, window.QMessageBox.clickedButton = exec_, clicked
+    assert "Maria Clara" in EDITOR.path.read_text(encoding="utf-8") and not EDITOR.history.unsaved
+
+
 def test_everybody_there_is():
     """The first tab: one's own people and those to start from, a press away."""
     from gui.toon import people
