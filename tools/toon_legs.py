@@ -723,6 +723,8 @@ def cut_legs(look, how, top=None, shoe=None):
             evened_down(cloth, left, low)
             cloth.at[right] = cloth.at[left[:, ::-1]] * FLIP
             shut_sheets(cloth, left, low, standing(cloth.at, follows(cloth, look, "bottom"), look, INWARD))
+        cloth.at[right] = cloth.at[left[:, ::-1]] * FLIP
+        filled_in(cloth, left, low, standing(cloth.at, follows(cloth, look, "bottom"), look, INWARD))
     if not short:
         # The hem is a little higher in front, and no part of the end of the leg is in the shoe.
         out, slant, soft = 0.0, how["slant"], 0.09 + 0.03 * rest
@@ -911,6 +913,34 @@ def shut_sheets(cloth, grid, low, stood, over=0.0008, most=0.030, deep=0.030, wi
             more = np.clip(least + (over if row < low else 0.0), 0, most) * much
             share = np.where(seen, np.clip(1 - (there[:, 0] - least) / wide, 0, 1) ** 1.5, 0)
             cloth.at[ring, 0] -= more * share
+
+
+def filled_in(cloth, grid, low, stood, wide=0.058, hollow=0.013, above=0.075, below=0.070):
+    """The cloth goes straight across the fork, in front and behind: closed at the middle, the two sheets still sank in there by a hand's breadth, and one saw a black hole in the shape of a kite. Within
+    `wide` metres of the middle each round lies no more than `hollow` behind the line that its front (its seat) has beside that, its threads at even steps up to the middle; the more the nearer a round is
+    to the fork, up to `above` metres over it and `below` under it."""
+    fork, half = stood[grid[low, 0], 2], grid.shape[1] // 2
+    for row in range(max(low - 8, 1), len(grid) - 1):
+        high = stood[grid[row]][:, 2].mean() - fork
+        much = eased(1.8 * (1 - abs(high) / (above if high > 0 else below)))
+        if much <= 0:
+            continue
+        for side, ring in ((-1, grid[row][:half]), (1, grid[row][:half:-1])):
+            # From the seam in the middle out: thread 0 of a leg is deep inside, and stays there; over the fork it is the seam that one sees.
+            there = stood[ring]
+            out = np.flatnonzero(there[:, 0] > wide)
+            if not len(out) or out[0] < 3:
+                continue
+            last, first = int(out[0]), 1 if row <= low else 0
+            some = np.arange(first, last)
+            x = np.linspace(-0.0012 if row <= low else there[0, 0], there[last, 0], last - first + 1)[:-1]
+            ahead = side * there[last, 1]
+            # (As it goes on from beside, so it comes in: with that slope, and no edge.)
+            want = ahead - hollow * (1 - np.clip(x / there[last, 0], 0, 1)) ** 2
+            move = np.zeros((len(some), 3))
+            move[:, 0] = x - there[some, 0]
+            move[:, 1] = side * np.maximum(want - side * there[some, 1], 0)
+            cloth.at[ring[some]] += much * move
 
 
 def spread_out(cloth, grid, low, most=3.0):
@@ -1420,7 +1450,9 @@ def paint_legs(sheet, cloth, m, how, colours, kind, printed=None, band_of=None):
     sheet.bump += fold
     if m.of_body and not m.short:
         # (Counted as cloth that stands higher as well: its hollows get a little shade. In the bump alone, lit from in front, the legs were bare tubes.)
-        sheet.relief += 0.45 * fold
+        # (`draped`: folds told more loudly.)
+        sheet.relief += (0.45 + 0.30 * (how.get("draped") or 0.0)) * fold
+        sheet.bump += 0.20 * (how.get("draped") or 0.0) * fold
     around = m.left.shape[1] - 1
     for number, name in enumerate(("left", "right")):
         part, uv, front = sheet.part(name), cloth.pieces[name].uv, -1.0 if name == "left" else 1.0

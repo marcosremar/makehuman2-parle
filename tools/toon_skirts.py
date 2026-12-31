@@ -148,7 +148,7 @@ def skirt(look, how, top=None, shoe=None):
     cloth.at = at_rest(m.stands, m.follow, look, toon_legs.INWARD)
     ring, above = (np.concatenate([front[row], back[row, 1:]]) for row in (0, 1))
     turned_in(cloth, "hem", ring, above, how["thick"], how["folded"])
-    lined(cloth, m, fork, every=1 if between(FOLDS, how.get("wider")) > 0.004 else 2)
+    lined(cloth, m, fork)
     floored(cloth, m, look, draped=bool(how.get("draped")))
     m.follow = np.concatenate([m.follow, np.zeros((len(cloth.at) - len(m.follow), m.follow.shape[1]))])
     # (Laid flat as it hangs on who stands. As it lies at rest, its cloth is pushed together between the legs, and the squares of a check were drawn out into wedges there.)
