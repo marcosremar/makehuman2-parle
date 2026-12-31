@@ -30,6 +30,8 @@ SKIRTS = {"skirt": {sex: dict(across=44, step=0.024, air=(0.0022, 0.0050), thick
 HEMS = 0.150, 0.018, 0.060
 # How far the cloth goes out on its way down, metres a metre, for `wider` at -1, 0 and 1; and how far its folds stand out at the hem then (shares of the way down from the waist), how many there are.
 SLOPES, FOLDS, MANY = (-0.12, 0.10, 0.30), (0.0, 0.004, 0.038), 9
+# Of a dress: how far over the joints of the hips its width begins (metres), and how much steeper than those slopes it goes out at the hem.
+HIP_LINE, FLARED = 0.010, 1.10
 # How much less it goes out in front (a share).
 AHEAD = 0.7
 # Over how many metres from the joints of the hips up it begins to go with the thighs, and how often what one thread takes from each of them is evened out over those beside it.
@@ -66,7 +68,7 @@ def falling(body, places, hem, waist, much=1.0):
     return out * eased((waist - places[:, 2] - 0.002) / 0.05), away / far[:, None]
 
 
-def calmed(body, places, grids, hem, waist, least=0.0005, most=0.020):
+def calmed(body, places, grids, hem, waist, least=0.0045, most=0.022):
     """How far the hollows of the folds have to come out for the hem to be a calm line. In a hollow deeper than a trifle the edge of a hem goes out of sight behind the fold before it and comes out again a finger
     higher: beside the skirt that was a step, with a corner sticking out like a torn thorn. So a hem goes nearly straight from fold to fold, as its own weight draws it, and the hollows get deeper over that."""
     away, turn, out = np.linalg.norm((places - body.origin) * (1, 1, 0), axis=1), body.angle(places), np.zeros(len(places))
@@ -105,10 +107,11 @@ def between(ends, told):
 
 
 def fallen(far, levels, slope):
-    """How far cloth lies from the middle, by level (from below up) and angle, that lies on `far` where that stands out and falls from there: out by `slope` metres a metre."""
+    """How far cloth lies from the middle, by level (from below up) and angle, that lies on `far` where that stands out and falls from there: out by `slope` metres a metre (one for all, or by level and angle)."""
+    slope = np.broadcast_to(slope, far.shape)
     out = far.copy()
     for row in range(len(levels) - 2, -1, -1):
-        out[row] = np.maximum(far[row], out[row + 1] + slope * (levels[row + 1] - levels[row]))
+        out[row] = np.maximum(far[row], out[row + 1] + slope[row] * (levels[row + 1] - levels[row]))
     return out
 
 
@@ -135,6 +138,10 @@ def drawn(look, how, waist):
     # (In front it falls nearly straight from the belly: the more it stood off the thighs there, the higher over them it stood on who sits.)
     slope = between(SLOPES, how.get("wider"))
     slope = slope * (1 - AHEAD * np.maximum(np.cos(ANGLES), 0)) if slope > 0 else slope
+    if how.get("belted") and np.max(slope) > 0:
+        # A dress is cut close over the hips and has its width from there down, the more the lower. As wide at once under the belt, its sides ran straight from there to the hem: a cone, with nothing in it that hangs.
+        under = (look.joints["LeftUpLeg"][2] + HIP_LINE - levels) / max(look.joints["LeftUpLeg"][2] + HIP_LINE - hem, 1e-6)
+        slope = np.outer(FLARED * eased(np.clip(under, 0, 1) / 0.75), np.broadcast_to(slope, len(ANGLES)))
     out = np.maximum(far, softened(fallen(far, levels, slope), 7.0, 2.0, even=False))
     # What is wider than what it hangs on falls in folds, the deeper the farther down.
     down = np.clip((waist - levels) / max(waist - hem, 1e-6), 0, 1)

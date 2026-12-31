@@ -10,6 +10,7 @@ import toon_heads  # noqa: E402
 import toon_start  # noqa: E402
 import toon_tone  # noqa: E402
 import toon_whiskers  # noqa: E402
+import toon_words  # noqa: E402
 
 PEOPLE = {"larissa": "female", "gabriela": "female", "rafael": "male", "tiao": "male"}
 made = {name: toon_start.shaped(sex, True, name) for name, sex in PEOPLE.items()}
@@ -42,6 +43,33 @@ def test_who_is_broad_where():
         some = points[(np.abs(points[:, 1] - level) < 0.02) & (np.abs(points[:, 0]) < 0.08)]
         return np.ptp(some[:, 2])
     assert deep("tiao") > 1.5 * deep("rafael"), "the belly carries the shirt"
+
+
+def test_a_woman_has_a_neck():
+    """From the chin to the pit of the throat a quarter to a third of a head (chin and collar met), a word makes it longer or shorter, and chest and shoulders know nothing of it."""
+    def neck(points):
+        at = toon_heads.marks_of(toon_start.to_blender(points))
+        foot = toon_heads.shape.known(at).foot
+        _, pit, high = toon_figure.throat_of(points, at, foot)
+        return (foot[2] - pit) / high
+    for name in ("larissa", "gabriela", "rafael"):
+        assert 0.25 < neck(made[name]) < 0.34, (name, neck(made[name]))
+    short = made["larissa"].copy()
+    under = np.full(toon_start.SKIN, -1.0)
+    assert toon_figure.raised(short, under, 0.5 * neck(short)) is short, "none is made shorter"
+    # (By nothing but heights: what is over the foot of the chin is head, and under it hangs the neck.)
+    at = toon_heads.marks_of(toon_start.to_blender(short))
+    foot = at.middle[2] + toon_heads.shape.known(at).foot[2] * at.unit
+    longer = toon_figure.raised(short, (foot - short[:toon_start.SKIN, 1]) / at.unit, 0.32)
+    pit = at.middle[2] + toon_figure.throat_of(short, at, toon_heads.shape.known(at).foot)[1] * at.unit
+    low = short[:toon_start.SKIN, 1] < pit
+    assert np.array_equal(longer[:toon_start.SKIN][low], short[:toon_start.SKIN][low]) and abs(neck(longer) - 0.32) < 0.01, neck(longer)
+    head = short[:toon_start.SKIN, 1] > foot
+    assert np.ptp((longer - short)[:toon_start.SKIN][head & (np.abs(short[:toon_start.SKIN, 0]) < 0.08), 1]) < 1e-6, "the head goes up as one"
+    was, now = (toon_start.joints_of(points) for points in (short, longer))
+    assert np.allclose(was["LeftArm"], now["LeftArm"]) and np.allclose(was["LeftShoulder"], now["LeftShoulder"]) and now["Head"][1] > was["Head"][1] + 0.005
+    words = [toon_words.figure_of("female", toon_words.summed([(toon_words.WORDS[word], 1.0)])).get("neck", 1.0) for word in ("short neck", "long neck")]
+    assert words[0] < 1 < words[1], words
 
 
 def test_a_limb_tapers():

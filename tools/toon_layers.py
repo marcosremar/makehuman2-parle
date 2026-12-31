@@ -24,7 +24,7 @@ from toon_skirts import at_rest  # noqa: E402
 from toon_tailor import (  # noqa: E402
     ANGLES, UP, Rounds, axes_of, cover, eased, filled, flattened, laid_on, met_from_the_front, mixed, near, normals_of, off_skin, rolled, rounds, seam_on, softened, spanned, standing, stitched, strongest, turned_in, unit)
 from toon_tops import (  # noqa: E402
-    ALL_OVER, BAND_LIT, ELBOW_FOLDS, LONG_CREASES, SLEEVE_CREASES, SLEEVE_FOLDS, TOPS, TRUNK_LIT, banded, button_at, cut_top, drawn_near, ends_of, evened_caps, into_the_armholes, lay_top, level_for, long_sleeves, measured, off_arm, over_all_skin, paint_print,
+    ALL_OVER, BAND_LIT, ELBOW_FOLDS, LONG_CREASES, SLEEVE_CREASES, SLEEVE_FOLDS, TOPS, TRUNK_LIT, banded, button_at, cut_top, drawn_near, ends_of, evened_caps, fallen, into_the_armholes, lay_top, level_for, long_sleeves, measured, of_this_body, off_arm, over_all_skin, paint_print,
     pressed, pulls, said, seam_at_the_cloth, set_sleeves, settled, sunk, taken_in)
 
 # The measures, as in `toon_tops.TOPS`, and those only these have. In metres: `over`, how far the cloth goes off the body for what is under it; `ribbed`, how deep the ribs at the hem and at the cuffs are, and
@@ -373,10 +373,10 @@ def layered(look, how):
     soft = how.get("soft", 1.0)
     trunk, creases = pulls(cloth, m, look, float(kind_of_coat(how)))
     m.folds = [(name, line, high * soft, *rest) for name, line, high, *rest in trunk + SLEEVE_FOLDS if name in ("front", "back") or not how.get("long")]
-    m.folds += [(name, line, high * (1.25 if how.get("ribbed") else 1.0), *rest) for name, line, high, *rest in ELBOW_FOLDS] if how.get("long") else []
+    m.folds += [(name, line, high * (1.25 if how.get("ribbed") else 1.0), *rest) for name, line, high, *rest in of_this_body(m, "elbow", ELBOW_FOLDS, 0.70)] if how.get("long") else []
     thick = 1.15 if how.get("ribbed") else 0.9
     # Thick cloth lies in the same creases, broader ones.
-    m.soft = [(name, line, thick * high, thick * wide, way) for name, line, high, wide, way in (LONG_CREASES + creases if how.get("long") else creases + SLEEVE_CREASES)
+    m.soft = [(name, line, thick * high, thick * wide, way) for name, line, high, wide, way in (of_this_body(m, "long", LONG_CREASES, 0.50, 1.25) + creases if how.get("long") else creases + of_this_body(m, "short", SLEEVE_CREASES, 0.45, 1.25))
               if not (how.get("ribbed") and line[0][1] == 0.0)]
     if how.get("crisp"):
         # Stiff thin cloth does not flow: it breaks in narrow folds with a sharp edge.
@@ -390,6 +390,8 @@ def layered(look, how):
     off_the_body(cloth, m, how["over"])
     if how.get("seen") and getattr(look, "whole", False):
         seam_at_the_cloth(cloth, m, how)
+    if not how.get("long") and getattr(look, "whole", False):
+        fallen(cloth, m, look, how)
     if how.get("long"):
         into_the_armholes(cloth, m)
         if getattr(look, "whole", False):
@@ -502,7 +504,13 @@ def paint_layer(sheet, cloth, m, how, colours):
     elif how.get("closes") == "double":
         # The upper half is cut over to the one side: its edge runs down beside the outer row of buttons.
         top = uv[-1, middle, 1]
-        edge = np.array([(line_at + aside, high) for high, aside in ((0.0, 0.074), (0.55 * top, 0.076), (0.90 * top, 0.084), (top + 0.010, 0.060)) for line_at in [np.interp(high, uv[:, middle, 1], uv[:, middle, 0])]])
+        # (In one soft bow, and up to where the collar is sewn on there: it had a corner beside the second button and ended a finger under the collar on who has a bust.)
+        end = float(np.interp(uv[-1, middle, 0] + 0.062, uv[-1, middle:, 0], uv[-1, middle:, 1])) + 0.006
+        share = np.linspace(0, 1, 25)
+        aside = np.interp(share, (0, 0.55, 0.86, 1), (0.074, 0.077, 0.078, 0.062))
+        for _ in range(8):
+            aside[1:-1] = (aside[:-2] + 2 * aside[1:-1] + aside[2:]) / 4
+        edge = np.stack([np.interp(share * end, uv[:, middle, 1], uv[:, middle, 0]) + aside, share * end], axis=1)
         seam_on(sheet, part, edge, 0.0020, 0.0032, thread, 0.0050, 0.30)
     for flat, open_ in ((getattr(m, "pouch", None), "sides"), (getattr(m, "breast", None), "top"), *((flat, "under") for flat in getattr(m, "flaps", []))):
         if flat is not None:

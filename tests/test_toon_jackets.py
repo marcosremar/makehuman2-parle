@@ -119,6 +119,23 @@ def test_lapels_lie_on_the_chest():
         assert wide[tip] > wide[tip + 1] + 0.010 and wide[tip + 2] > wide[tip + 1] + 0.004, (kind, wide.round(4))
 
 
+def test_the_edge_of_a_collar_is_one_line():
+    """`cut_straight`: over a lapel that goes up and down the edge of the leaf lies in one plane and bends one way only."""
+    side = np.linspace(0, 0.06, 41)
+    grid = np.arange(41 * 41).reshape(41, 41)
+    x, z = np.meshgrid(np.linspace(-0.02, 0.08, 41), np.linspace(-0.05, 0.05, 41))
+    points = np.stack([x, -0.002 * np.sin(x * 300), z], axis=-1).reshape(-1, 3)
+    a, b, c, d = (part.ravel() for part in (grid[:-1, :-1], grid[:-1, 1:], grid[1:, 1:], grid[1:, :-1]))
+    under = SimpleNamespace(points=points, triangles=np.concatenate([np.stack([a, b, c], 1), np.stack([a, c, d], 1)]))
+    under.normals = toon_tailor.normals_of(points, under.triangles)
+    edge = np.stack([side[::4], -0.004 - 0.002 * np.sin(side[::4] * 300), 0 * side[::4]], axis=1)
+    rows = np.stack([edge + (0, 0, 0.01 * k) for k in range(3)])
+    made = toon_jackets.cut_straight(np.concatenate([rows, rows[:, ::-1] + (0, 0, 0.0)], axis=1), len(edge) - 1, under, 0.003)[0, :len(edge)]
+    bend = np.diff(made[:, 1], 2)
+    assert (bend > -1e-9).all() or (bend < 1e-9).all(), bend
+    assert (made[1:-1, 1] < -0.002 * np.sin(made[1:-1, 0] * 300) - 0.0005).all(), made
+
+
 def test_the_blouse_in_a_blazer_leaves_the_neck_bare():
     """As `toon_words` cuts it: a V in front, unless who wears it asks for a polo neck; and the fold of the collar goes round level, with no point beside the neck."""
     look, _ = worn("blazer")
