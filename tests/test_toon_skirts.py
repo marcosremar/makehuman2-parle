@@ -2,6 +2,7 @@
 import functools
 import sys
 from pathlib import Path
+from types import SimpleNamespace
 
 import numpy as np
 
@@ -51,6 +52,19 @@ def test_a_skirt_falls_in_a_few_calm_folds_that_no_two_sides_have_alike():
         assert 0.005 < low.max() < 0.010 and low.min() > -0.004, (belted, low.min(), low.max())
         assert np.abs(high).max() < 0.001, (belted, "out of the band it comes smooth", np.abs(high).max())
         assert np.abs(low - low[::-1]).max() > 0.004, (belted, "the same on both sides")
+
+
+def test_the_belt_lies_on_the_waist():
+    """A strap on the body and no ring round it: nowhere does its inner side stand a finger's breadth off the skin, and its buckle sits on it in front."""
+    look, hung = worn(True)
+    part = hung["bottom"]
+    cloth, strap = part.cloth, part.cut.strap
+    trunk = SimpleNamespace(points=look.skin.points, triangles=look.skin.triangles, normals=look.skin.normals)
+    out = np.linalg.norm(cloth.at[strap].reshape(-1, 3) - toon_tailor.near(cloth.at[strap].reshape(-1, 3), trunk)[2], axis=1)
+    assert out.max() < 0.024, out.max()
+    buckle = np.unique(cloth.triangles("buckle"))
+    assert (cloth.at[buckle, 1] < 0).all(), "in front"
+    assert np.linalg.norm(cloth.at[buckle].mean(axis=0) - cloth.at[strap].reshape(-1, 3), axis=1).min() < 0.015, "on the strap"
 
 
 def test_a_sheet_inside_closes_a_skirt_from_the_front_to_the_back():

@@ -22,7 +22,7 @@ from types import SimpleNamespace
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from toon_tailor import mottled  # noqa: E402
+from toon_tailor import blurred, larger, mixed, mottled, spread  # noqa: E402
 
 # No rib is drawn narrower than so many points of the map: finer ones beat with its points in broad false waves.
 FINEST = 3.6
@@ -66,6 +66,9 @@ def poplin(part):
     return 0.55 * rough(part, 0.022, 0.0016) + 0.55 * rough(part, 0.0016, 0.022, 7)
 
 
+def crepe(part): return 0.7 * rough(part, 0.0022, 0.0022, 9) + 0.4 * rough(part, 0.010, 0.0030, 4)
+
+
 def linen(part): return 0.60 * rough(part, 0.040, 0.0024) + 0.60 * rough(part, 0.0024, 0.034, 7)
 
 
@@ -74,6 +77,17 @@ def wool(part, wide=0.030):
     wide = max(wide, 12 * part.px)
     zigzag = np.abs((part.u / wide) % 1.0 - 0.5) * wide
     return 0.65 * np.sin(2 * np.pi * (part.v + 1.0 * zigzag) / period(part, 0.0056)) + 0.35 * rough(part, 0.003, 0.003)
+
+
+def suiting(part):
+    """A worsted, pressed smooth: fine ribs that slant steeply, clear and all alike. (Broad herringbone under a felt was the cloth of a winter coat, and a suit of it looked like foam.)"""
+    line = 4.6 * part.px
+    return 0.9 * np.sin(2 * np.pi * (part.u + 0.5 * part.v) / line) + 0.1 * rough(part, 0.003, 0.003)
+
+
+def sport(part):
+    """Knit that stretches with who wears it: fine even ribs upright, nearly smooth."""
+    return 0.85 * np.sin(2 * np.pi * part.u / (4.2 * part.px)) + 0.15 * rough(part, 0.003, 0.003, 2)
 
 
 def fleece(part): return 0.6 * rough(part, 0.0040, 0.0040) + 0.4 * rough(part, 0.009, 0.009, 3)
@@ -109,16 +123,82 @@ def made(form, lean, dark, cloudy): return SimpleNamespace(form=form, lean=lean,
 
 FABRICS = {
     "jersey": made(jersey, 0.20, 0.035, 0.022), "knit": made(knit, 0.46, 0.110, 0.020), "twill": made(twill, 0.15, 0.025, 0.028), "poplin": made(poplin, 0.16, 0.030, 0.014),
-    "linen": made(linen, 0.26, 0.060, 0.022), "wool": made(wool, 0.24, 0.065, 0.030), "fleece": made(fleece, 0.24, 0.040, 0.030), "leather": made(leather, 0.24, 0.045, 0.030),
+    "linen": made(linen, 0.26, 0.060, 0.022), "wool": made(wool, 0.24, 0.065, 0.030), "suiting": made(suiting, 0.09, 0.030, 0.010), "sport": made(sport, 0.075, 0.020, 0.006), "fleece": made(fleece, 0.24, 0.040, 0.030), "leather": made(leather, 0.24, 0.045, 0.030),
     "nylon": made(nylon, 0.20, 0.020, 0.012), "quilt": made(quilt, 0.42, 0.100, 0.015),
     # Denim has its colours from its painter (`toon_legs.washed`); here it gets the relief alone. Satin is smooth.
+    # Crepe has a fine grain and falls heavily: with the little it shines (`satin`) it is what an evening dress is made of; quite smooth it was latex.
+    "crepe": made(crepe, 0.11, 0.030, 0.012),
     "denim": made(twill, 0.26, 0.030, 0.0), "satin": None, "smooth": None,
 }
+
+# ---- what a cloth is dyed like: seen from across a room, where no weave is
+
+# What a paler thread goes towards.
+# (Grey, not blue: a red cloth went pink with that.)
+PALE = np.float32((0.80, 0.79, 0.80))
+
+
+def herringbone(part, wide=0.017, tall=0.0085):
+    """Broad stripes of ribs that slant one way and then the other, tone on tone, each stripe as a whole a breath paler or darker than the next."""
+    wide, tall = max(wide, 9 * part.px), max(tall, 6 * part.px)
+    row = part.u / wide
+    zigzag = np.abs(row % 2.0 - 1.0) * wide
+    return 0.62 * np.sin(2 * np.pi * (part.v + 0.9 * zigzag) / tall) + 0.38 * np.sin(np.pi * row)
+
+
+def mouline(part):
+    """A yarn twisted of two tones: short soft streaks along the leg, and none across."""
+    return 0.62 * rough(part, 0.034, 0.0030, 21) + 0.38 * rough(part, 0.011, 0.0022, 22)
+
+
+def felted(part):
+    """A wool of many tones, felted: small soft flecks, and none of them a line."""
+    return 0.70 * rough(part, 0.0050, 0.0042, 23) + 0.45 * rough(part, 0.022, 0.018, 24)
+
+
+def dye(pale, drawn, much, form, shine=0.0): return SimpleNamespace(pale=pale, drawn=drawn, much=much, form=form, shine=shine)
+
+
+# `pale`: how much of a paler thread the whole cloth has, that near black is dark cloth and no hole in the picture; `drawn` and `much`: what the two tones of the yarn draw, and how clearly; `form`: how much paler it is
+# where a body turns it up to the light or to the one who looks, and `shine` the narrow light down the middle of a limb, on what is stretched over it. All of them are shares of `PALE`: what they do to near black is
+# much, to white next to nothing, and a pale cloth needs none of it.
+DYED = {
+    "suiting": dye(0.026, herringbone, 0.026, 0.064), "twill": dye(0.030, mouline, 0.022, 0.072), "wool": dye(0.030, felted, 0.026, 0.060), "sport": dye(0.016, None, 0.0, 0.060, 0.100),
+}
+
+
+def dye_of(sheet, cloth, name):
+    """How much of a paler thread shows at every place of the map (size x size, a share), None for a cloth that is dyed evenly. No colour changes it: the paint of a garment is a sum of its colours
+    (`toon_clothes.taken_apart`)."""
+    dyed_, own = DYED.get(name), UNDER_A_JACKET if "lapel" in cloth.pieces else {}
+    if dyed_ is None:
+        return None
+    seen = [piece for piece in cloth.pieces if piece not in cloth.hidden and piece not in cloth.upon and piece not in own and not any(word in piece for word in OWN_FORM)]
+    normals = cloth.normals(*seen)
+    ways, _ = spread(sheet, normals)
+    # (As round as the body under it, not as its folds: these have a shade of their own.)
+    ahead, up = (blurred(larger(ways[..., axis]), 9) for axis in (1, 2))
+    out = np.zeros(sheet.colour.shape[:2], np.float32)
+    for piece in seen:
+        part = sheet.part(piece)
+        front, high = np.abs(ahead[part.box]), up[part.box]
+        share = dyed_.pale + dyed_.form * (0.75 * np.clip(front, 0, 1) ** 3 + 0.6 * np.clip(high, 0, 1)) + dyed_.shine * np.clip(front, 0, 1) ** 14
+        if dyed_.drawn:
+            share = share + dyed_.much * np.clip(dyed_.drawn(part), -1.6, 1.6)
+        out[part.box] = np.clip(share, 0, 0.35)
+    return out
+
+
+def dyed(sheet, share):
+    """The colours a painter left, with the paler thread in them (`dye_of`)."""
+    if share is not None:
+        sheet.colour = mixed(sheet.colour, PALE, share).astype(np.float32)
+
 
 # What each kind of garment is made of, if the outfit does not say.
 BY_KIND = {
     "shirt": "poplin", "camp_shirt": "poplin", "blouse": "poplin", "dress": "linen", "sundress": "linen", "skirt": "twill", "apron": "linen",
-    "suit": "wool", "blazer": "wool", "suit_trousers": "wool", "coat": "wool", "overcoat": "wool", "trench": "twill", "whites": "twill", "scrubs": "poplin",
+    "suit": "suiting", "blazer": "suiting", "suit_trousers": "suiting", "coat": "wool", "overcoat": "wool", "trench": "twill", "whites": "twill", "scrubs": "poplin",
     "trousers": "twill", "slacks": "twill", "shorts": "twill", "bermudas": "twill", "trunks": "nylon", "jeans": "denim", "denim_shorts": "denim", "denim_skirt": "denim", "denim_jacket": "denim",
     "jumper": "knit", "hoodie": "fleece", "track_top": "nylon", "raincoat": "smooth", "puffer": "nylon", "bomber": "twill", "leather": "leather",
 }
@@ -132,7 +212,10 @@ UNDER_A_JACKET = {"bib": "poplin", "collar": "poplin", "tie": "smooth"}
 
 def fabric_of(kind, how):
     """The name of the cloth of a garment, from its kind and its measures (`how`), in which an outfit may have named one."""
-    if how.get("satin"):
+    # Trousers cut as close as leggings are no twill: nobody could put them on.
+    if kind == "trousers" and (how.get("wider") or 0) <= -0.5 and not how.get("fabric"):
+        return "sport"
+    if how.get("satin") and not how.get("fabric"):
         return "satin"
     name = how.get("fabric") or ("denim" if how.get("wash") else BY_KIND.get(kind, "jersey"))
     if name not in FABRICS:

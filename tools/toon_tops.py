@@ -20,12 +20,14 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import toon_patterns  # noqa: E402
 import toon_prints  # noqa: E402
+import toon_weave  # noqa: E402
 from toon_prints import SHIELD, STAR, badge, blossom, diamond, leaflet, palm, placed, printed, round_, sewn_on, shape_of, smaller  # noqa: E402
 from toon_tailor import (  # noqa: E402
+    beside, on,
     larger,
     ANGLES, FLIP, LEVEL, UP, Cloth, Rounds, axes_of, bands, bent, blurred, but_the_chin, carried_up, coons, cover, creased, curve, dot, eased, even_steps, far_from, filled, flattened, nearest_few,
     calmer, fold_lines, folds, heights_on, laid_on, least, levelled, lifted, met_from_the_front, met_near, missing, mixed, near, no_less, no_wider, normals_of, off_skin, open_rings, over_skin, places_of, rolled, rounds,
-    seam_on, softened, spanned, standing, stands_at, stitched, turned_in, unfolded, unit)
+    seam_on, softened, spanned, spread, standing, stands_at, stitched, turned_in, unfolded, unit)
 
 # ---- the measures
 
@@ -84,7 +86,7 @@ TOPS = {
 }
 # The shirt of Rio: longer, open on the skin, its sleeves turned up to below the elbow.
 # Cloth with no lines in it, only things that lie strewn over it.
-STREWN = ("foliage", "slivers", "chintz", "tiedye", "dots", "leopard")
+STREWN = ("foliage", "slivers", "chintz", "tiedye", "dots", "confetti", "leopard")
 TOPS["shirt"] = {"male": {**TOPS["camp_shirt"]["male"], "under_hips": 0.050, "long": 0.28, "cuff": 0.042, "rolled": 0.0060, "close": 0.0110,
                           "stand": (0.030, 0.056), "leaf": (0.042, 0.007), "leaf_to": 0.50, "uneven": (5.0, 0.08), "thread": 0.35, "off": (0.0085, 0.0045), "tail": (0.032, 8), "open_from": 28.0,
                           "slant": 20.0, "point_to": 10.0, "soft": 0.55, "bare": True, "bend": 0.0012,
@@ -561,6 +563,93 @@ def drawn_near(cloth, m, legs, look, off, much, high):
     return some, up, turn
 
 
+def taut(heights, far):
+    """The rounds of a body as cloth hangs on them that is drawn straight from what stands out higher up to what stands out lower down (the hull of each line that goes up it)."""
+    out = far.copy()
+    for low in range(len(heights) - 2):
+        for high in range(low + 2, len(heights)):
+            share = ((heights[low + 1:high] - heights[low]) / (heights[high] - heights[low]))[:, None]
+            out[low + 1:high] = np.maximum(out[low + 1:high], far[low] + share * (far[high] - far[low]))
+    return out
+
+
+# The jersey of a T-shirt: so fine that from two steps away one sees none of it. With the stitches of the common one, darker in their hollows, a white tee was streaked with grey from the chest to the hem, and with the
+# clouds of that it looked unwashed.
+toon_weave.FABRICS["fine_jersey"] = toon_weave.made(toon_weave.jersey, 0.09, 0.004, 0.007)
+
+# How much of the hollow between chest and hips a top goes straight over, at the sides, in front and behind: the rest it follows.
+OVER_THE_WAIST = (0.30, 0.55, 0.50)
+# And how far off the hips its hem lies there, beside its own thickness.
+ON_THE_HIPS = (0.0005, 0.0070, 0.0050)
+
+
+def to_the_figure(cloth, m, how, legs, look, own, theirs):
+    """A top that hangs on the figure under it: between the chest and the hips it goes a part of the way into the waist, farther off there than at the hem, and comes to rest on the hips. Led straight from under the
+    arms to the hem it was a bell on who has a waist and a box on who has none, and nobody saw a body in it. What is moved are the smoothed rounds, so the folds stay. All of it on who stands (`own`, `theirs`: the
+    weights of the cloth and of what is worn under it): as the legs come together the hips grow narrower, and a hem that lay on them at rest stood out beside them in two corners."""
+    from toon_skirts import at_rest
+    swing = how.get("swing")
+    wide = (swing[0][1] if np.ndim(swing[0]) else swing[0]) if swing else 0.0
+    much = 1 - 0.6 * eased((wide - 0.050) / 0.020)
+    more, ease = 0.010 if how.get("closes") in ("snaps", "double") else 0.0, 0.012
+    if how.get("ribbed") or how.get("long"):
+        ease += 0.007
+    body, stood = m.body, SimpleNamespace(points=standing(cloth.at, own, look), triangles=cloth.triangles("front", "back"))
+    hem = float(np.median(stood.points[np.concatenate([m.front[0], m.back[0]])][:, 2]))
+    high = m.hole[:, 2].min() - hem
+    heights = np.arange(hem - 0.024, hem + high + 0.004, 0.012)
+    ring = lambda surface: rounds(surface, body.origin, body.axes, heights)
+    skin = without_arms(look)
+    under = filled(ring(SimpleNamespace(points=standing(skin.points, look.skin.weights, look), triangles=skin.triangles)))
+    worn = ring(SimpleNamespace(points=standing(legs.at, theirs, look), triangles=legs.triangles()))
+    under = softened(spanned(np.fmax(under, np.where(np.isfinite(worn).mean(axis=1)[:, None] > 0.6, worn, np.nan))), 12.0, 1.0)
+    side, front, back = np.abs(np.sin(ANGLES)) ** 2, np.maximum(np.cos(ANGLES), 0) ** 2, np.maximum(-np.cos(ANGLES), 0) ** 2
+    over, off = OVER_THE_WAIST[0] * side + OVER_THE_WAIST[1] * front + OVER_THE_WAIST[2] * back, how["thick"] + more + ON_THE_HIPS[0] * side + ON_THE_HIPS[1] * front + ON_THE_HIPS[2] * back
+    # Beside the hips it lies nearer than in front and behind: there the outline is, and what stands off in it is seen as a box.
+    ease = ease * (1 - 0.6 * side)
+    up = (heights - hem)[:, None]
+    # Just over the hem it falls out a little and in again: so one sees that it rests on the hips, and its edge does not go on as the side of a cone.
+    near_ = under + over * (taut(heights, under) - under) + off + (ease + more) * eased((up - 0.012) / 0.050) + 0.4 * ease * np.exp(-0.5 * ((up - 0.052) / 0.022) ** 2)
+    now = softened(filled(ring(stood)), 9.0, 2.0, even=False)
+    step = np.minimum(near_ - now, 0) * much * (1 - eased((up - high + 0.110) / 0.090))
+    # The edge itself goes in as far as what is just over it: smoothed with nothing below it, it kept half of its corners.
+    first = int(np.argmax(heights >= hem + 0.010))
+    step[:first] = np.minimum(step[:first], step[first])
+    some = of_the_trunk(cloth)
+    some = some[stood.points[some, 2] < heights[-1]]
+    places = stood.points[some]
+    gone = Rounds(body.origin, body.axes, heights, softened(step, 14.0, 1.0, even=False)).far(body.height(places), body.angle(places))
+    before = cloth.at[some].copy()
+    after = at_rest(places + gone[:, None] * unit((places - body.origin) * (1, 1, 0)), own[some], look)
+    # But with the legs apart it lies over the trousers as well: there it goes back as far as they need, and no farther out than it was.
+    heights = np.arange(m.hem - 0.024, m.hem + high + 0.004, 0.012)
+    under = rounds(SimpleNamespace(points=legs.at, triangles=legs.triangles()), body.origin, body.axes, heights)
+    some_worn = np.isfinite(under).mean(axis=1) > 0.6
+    if some_worn.any():
+        under[~some_worn] = 0.0
+        under[some_worn] = softened(spanned(filled(under[some_worn])), 9.0, 0.0)
+        # (Behind a trifle more: there the seat goes out as soon as somebody bends.)
+        turn = body.angle(after)
+        need = Rounds(body.origin, body.axes, heights, under).far(body.height(after), turn) + how["thick"] * 0.5 + 0.0030 + 0.0030 * eased((np.abs((turn + np.pi) % (2 * np.pi) - np.pi) - np.radians(95)) / np.radians(30))
+        far = lambda at: np.linalg.norm((at - body.origin) * (1, 1, 0), axis=1)
+        back = np.clip(need - far(after), 0, np.maximum(far(before) - far(after), 0))
+        after = after + back[:, None] * unit((after - body.origin) * (1, 1, 0))
+    cloth.at[some] = after
+    if not how.get("ribbed"):
+        cloth.at[some] += waved(cloth, m, some)
+
+
+def waved(cloth, m, some, high=0.075):
+    """How far each of `some` places of a top goes with the wave of its hem: the edge of cloth that hangs is no ring, it goes out and hangs lower where a fold runs into it and lies on between. Broad ones, no two
+    alike, flat beside the hips, where the outline is."""
+    at = cloth.at[some]
+    turn, chance = m.body.angle(at), np.random.default_rng(int(round(1e4 * (m.hem + np.ptp(at[:, 0])))))
+    wave = sum(share * np.sin(many * turn + chance.uniform(0, 2 * np.pi)) for many, share in ((3, 0.45), (5, 0.45), (8, 0.25)))
+    fades = 1 - eased((at[:, 2] - m.hem) / high)
+    out = 0.0050 * np.maximum(wave, 0) * np.cos(turn) ** 2
+    return (fades * out)[:, None] * unit((at - m.body.origin) * (1, 1, 0)) - (fades * 0.0036 * np.maximum(wave, 0))[:, None] * UP
+
+
 def on_the_seat(cloth, m, how, legs, look):
     """A top falls from the bust, the belly and the seat and comes in softly under them: led on in the straight line it stood off at the hem by a hand's breadth, a bell with a corner on each hip from in front,
     a tent from the side, and a stiff tail behind who sits. At the hem it lies near to what is under it, a little farther off in front, where it falls from the belly; one that swings out with a will (`swing` over
@@ -599,6 +688,14 @@ def folded_again(cloth, m, thick):
         up = np.array([np.interp(deep, far, at[line, axis]) for axis in range(3)])
         out = unit(np.array([np.interp(deep, far, normal[line, axis]) for axis in range(3)]))
         at[grid[0, number]] = up - (thick + 0.0006) * out
+        # And its lip as it was made: each place of it was drawn in by its own way, and the edge had steps where one row came out under the next.
+        down = unit(at[line[0]] - at[line[1]])
+        out = unit(normal[line[0]] - dot(normal[line[0]], down) * down)
+        at[grid[2, number]], at[grid[1, number]] = at[line[0]] - 0.45 * thick * out + 0.42 * thick * down, at[line[0]] - thick * out + 0.05 * thick * down
+    # The strip of the hem stands as far off the cloth again as it was sewn: carried along place by place it had sunk into it here and there, and its edge swallowed the stitches and left a grey notch behind.
+    normal = cloth.normals("front", "back")
+    for name, high in getattr(cloth, "rolls", {}).items():
+        sewn_on(cloth, f"{name} hem roll", name, cloth.pieces[f"{name} hem roll"].uv, high, normal)
 
 
 def of_the_trunk(cloth):
@@ -1677,7 +1774,7 @@ def collar_on(cloth, m, how, outside, lift=None):
     roll = frame(base + stand, inner + 0.0030, 1.0)
     up = m.collar.axes[2]
     out_ = unit(frame(base + stand, inner + 0.01, 1.0) - frame(base + stand, inner, 1.0))
-    leaves = unit(0.35 * out_ - up)
+    leaves = unit(how.get("soft_roll", 0.35) * out_ - up)
     leaf = curve(roll, edge, leaves, arrive, how["leaf_rows"] + 1)
     rows = [leaf[::-1]]
     rows.append((roll + 0.0028 * up - 0.0022 * out_)[None])
@@ -1738,22 +1835,47 @@ def collar_on(cloth, m, how, outside, lift=None):
     cloth.like.append((folded.ravel(), np.broadcast_to(np.stack([ring, inside], axis=1), folded.shape + (2,)).reshape(-1, 2), np.stack([1 - part, part], axis=-1).reshape(-1, 2)))
 
 
-def button_at(cloth, name, start, outside, wide, lift, plain="button", sides=10):
-    """A button on the place of a surface nearest to `start`, `lift` metres off it: a small round plate, a little domed."""
-    turn = np.linspace(0, 2 * np.pi, sides + 1)
+def plate_at(cloth, name, start, outside, outline, rings, lift, plain, tilt=0.0):
+    """A small hard thing on the place of a surface nearest to `start`, `lift` metres off it: an `outline` (n x 2, metres, once round to the left as seen from outside) drawn together by
+    `rings`, (share of the outline, metres off its ground) from its foot to its middle. `tilt`: how much its lower end stands off (metres a metre)."""
     triangle, shares, place = near(np.asarray(start, float)[None], outside)
     normal = unit((shares[:, :, None] * outside.normals[outside.triangles[triangle]]).sum(axis=1))[0]
     place = place[0] + lift * normal
     right = unit(np.array([1.0, 0, 0]) - normal[0] * normal)
     up = np.cross(normal, right)
-    rings = [(1.0, 0.0002), (1.0, 0.0016), (0.80, 0.0024), (0.0, 0.0022)]
-    grid = cloth.piece(name, np.full((len(rings), sides), -1))
+    grid = cloth.piece(name, np.full((len(rings), len(outline)), -1))
     grid = np.concatenate([grid, grid[:, :1]], axis=1)
     cloth.pieces[name].grid = grid
+    outline = np.concatenate([outline, outline[:1]])
     for row, (share, high) in enumerate(rings):
-        cloth.at[grid[row]] = place + high * normal + share * wide * (np.cos(turn)[:, None] * right + np.sin(turn)[:, None] * up)
+        flat = share * (outline - outline[:-1].mean(axis=0)) + outline[:-1].mean(axis=0)
+        cloth.at[grid[row]] = place + (high - tilt * flat[:, 1:]) * normal + flat[:, :1] * right + flat[:, 1:] * up
     cloth.hidden.add(name)
     cloth.plain[name] = plain
+
+
+def button_at(cloth, name, start, outside, wide, lift, plain="button", sides=10, sewn=None):
+    """A button on the place of a surface nearest to `start`, `lift` metres off it: a rim all round a dish, and in that the two threads it is `sewn` on with. (A press stud and a button of metal
+    have none; nor have those too small to see it.)"""
+    turn = np.linspace(0, 2 * np.pi, sides + 1)[:-1]
+    ring = np.stack([np.cos(turn), np.sin(turn)], axis=1)
+    sewn = wide > 0.0078 and plain == "button" if sewn is None else sewn
+    rim = 0.30 * wide
+    # (A shirt has many of the small ones, and nobody sees a dish in them.)
+    rings = [(1.0, 0.0002), (1.0, 0.65 * rim), (0.78, rim), (0.64, 0.50 * rim), (0.0, 0.46 * rim)] if sewn else [(1.0, 0.0002), (1.0, 0.55 * rim), (0.74, 1.05 * rim), (0.0, 1.16 * rim)]
+    plate_at(cloth, name, start, outside, ring * wide, rings, lift, plain)
+    if sewn:
+        for word, aside in (("one", -0.17), ("two", 0.17)):
+            bar = np.array([(-0.30, -0.055), (0.30, -0.055), (0.30, 0.055), (-0.30, 0.055)]) + (0.0, aside)
+            plate_at(cloth, f"{name} thread {word}", start, outside, bar * wide, [(1.0, 0.44 * rim), (0.0, 0.84 * rim)], lift, "button thread")
+
+
+def slider_at(cloth, start, outside, lift):
+    """What a zip is drawn up by: the slider over the teeth, and its pull, that hangs down from it."""
+    body = np.array([(-0.0044, -0.0070), (0.0044, -0.0070), (0.0062, 0.0035), (0.0046, 0.0072), (-0.0046, 0.0072), (-0.0062, 0.0035)]) * 1.45
+    plate_at(cloth, "zip slider", start, outside, body, [(1.0, 0.0), (1.0, 0.0026), (0.78, 0.0038), (0.0, 0.0040)], lift, "zip metal")
+    pull = np.array([(-0.0030, -0.0270), (0.0030, -0.0270), (0.0042, -0.0235), (0.0026, -0.0030), (-0.0026, -0.0030), (-0.0042, -0.0235)]) * 1.45
+    plate_at(cloth, "zip pull", start, outside, pull, [(1.0, 0.0030), (1.0, 0.0048), (0.70, 0.0056), (0.0, 0.0056)], lift, "zip metal", tilt=0.05)
 
 
 def buttons_on(cloth, m, how, outside):
@@ -1798,12 +1920,21 @@ def pieces_on(cloth, m, how):
         sewn_on(cloth, "pocket", "front", *pocket_on(tip), normals)
     # The hem of a shirt is two layers of thin cloth: three millimetres high all round it was a tube.
     high = high * (0.35 if how.get("bare") else 1.0)
-    for name in ("front", "back") if how.get("rolled") else ("front", "back", "left", "right"):
+    hem_rolls(cloth, how, ("front", "back") if how.get("rolled") else ("front", "back", "left", "right"), high, normals)
+
+
+def hem_rolls(cloth, how, names, high, normals):
+    """The hem as two layers of cloth: a strip that stands `high` metres up from the rest, down to the edge."""
+    inner = STEP[1][0]
+    for name in names:
         uv, wide = cloth.pieces[name].uv, how["cuff"] if how.get("long") and name in ("left", "right") else how["folded"]
         way = uv[1] - uv[0]
         way = way / np.linalg.norm(way, axis=1, keepdims=True)
         along = np.array([0.0, 0.0008, wide - inner, wide + 0.0008])
-        sewn_on(cloth, f"{name} hem roll", name, uv[0][None] + along[:, None, None] * way[None], np.array([0.0, high, high, 0.0])[:, None] + np.zeros(len(way)), normals)
+        strip = np.array([0.0, high, high, 0.0])[:, None] + np.zeros(len(way))
+        sewn_on(cloth, f"{name} hem roll", name, uv[0][None] + along[:, None, None] * way[None], strip, normals)
+        if name in ("front", "back"):
+            cloth.rolls = {**getattr(cloth, "rolls", {}), name: strip}
 
 
 def sunk(cloth, m):
@@ -1927,9 +2058,15 @@ def tee(look, how):
     set_sleeves(cloth, m, look, how)
     settled(cloth, m, look, how)
     lay_top(cloth, m, level_for(how))
-    m.folds = (TEE_FOLDS if getattr(look, "whole", False) else JERSEY_FOLDS)[look.sex] + (GATHERS if how.get("puff") else []) + (HIP_FOLDS if how.get("folds") == "hips" else []) + draped(how)
+    more = (GATHERS if how.get("puff") else []) + (HIP_FOLDS if how.get("folds") == "hips" else [])
+    m.folds = JERSEY_FOLDS[look.sex] + more
     if getattr(look, "whole", False):
-        m.soft = SOFT_FOLDS[look.sex]
+        folds_, creases = pulls(cloth, m, look)
+        m.folds = folds_ + SLEEVE_FOLDS + more
+        m.soft = creases + SLEEVE_CREASES
+        how.setdefault("fabric", "fine_jersey")
+        # The thin cloth of sport is of nylon, and shines a little.
+        m.gleam = 0.17 if how.get("sport") else 0
     pressed(cloth, m.folds, m.neck)
     taken_in(cloth, m)
     off_arm(cloth, m, how)
@@ -1941,6 +2078,8 @@ def tee(look, how):
         lay_top(cloth, m, level_for(how))
     m.inside = measured(cloth, m)
     banded(cloth, m, how)
+    if getattr(look, "whole", False):
+        hem_rolls(cloth, how, ("front", "back"), 0.0016, cloth.normals("front", "back", "left", "right"))
     hem, above = (np.concatenate([m.front[row], m.back[row, 1:]]) for row in (0, 1))
     turned_in(cloth, "hem", hem, above, how["thick"], how["folded"])
     for name in ("left", "right"):
@@ -1974,7 +2113,7 @@ def tank(look, how):
 
 
 # The collar of a shirt that is worn open, laid over the one of the table: a stand of two or three centimetres, a leaf of four that covers it behind and lies on the collar bones with its two points.
-TURNED_DOWN = dict(stand=(0.021, 0.030), leaf=(0.047, 0.014), leaf_to=0.7, point_to=30.0, open_from=22.0, uneven=(1.0, 0.02), off=(0.0030, 0.0030), clear=0.0024, collar_columns=34)
+TURNED_DOWN = dict(stand=(0.015, 0.028), leaf=(0.042, 0.015), leaf_to=0.7, point_to=36.0, open_from=17.0, soft_roll=1.1, uneven=(1.0, 0.02), off=(0.0026, 0.0008), clear=0.0024, collar_columns=34)
 # How deep the creases are on the woven cloth of a shirt, against those of a T-shirt.
 CRISP = 0.85
 
@@ -1992,7 +2131,12 @@ def shirt(look, how):
     edge, beside = open_edge(m.front, how)
     m.folds = [row for row in SHIRT_FOLDS if row[0] in ("front", "back")] + ELBOW_FOLDS if how.get("long") else SHIRT_FOLDS
     # `soft`: by how much less deep than on the shirt of the cast of before.
-    m.folds = [(name, line, high * (how.get("soft", 1.0) if name in ("front", "back") else 1.0), *rest) for name, line, high, *rest in m.folds] + draped(how)
+    m.folds = [(name, line, high * (how.get("soft", 1.0) if name in ("front", "back") else 1.0), *rest) for name, line, high, *rest in m.folds]
+    creases = None
+    if getattr(look, "whole", False):
+        # The trunk of a shirt on somebody's own figure is held where a T-shirt is, and by its buttons.
+        trunk, creases = pulls(cloth, m, look, 0.55)
+        m.folds = [(name, line, 0.85 * high, *rest) for name, line, high, *rest in trunk] + [row for row in m.folds if row[0] not in ("front", "back")]
     pressed(cloth, m.folds, np.concatenate([m.neck, edge]))
     sunk(cloth, m)
     m.bend = swayed(cloth, m, how)
@@ -2000,8 +2144,7 @@ def shirt(look, how):
     off_arm(cloth, m, how)
     over_all_skin(cloth, m, look)
     if getattr(look, "whole", False):
-        m.soft = [(name, line, CRISP * high, wide, way) for name, line, high, wide, way in (LONG_CREASES if how.get("long") else []) + SOFT_FOLDS[look.sex]
-                  if not (how.get("long") and name in ("left", "right") and (name, line, high, wide, way) in SLEEVE_CREASES)]
+        m.soft = [(name, line, CRISP * high, wide, way) for name, line, high, wide, way in creases + (LONG_CREASES if how.get("long") else SLEEVE_CREASES)]
         m.lit = dict(TRUNK_LIT)
     m.inside = measured(cloth, m)
     hem, above = (np.concatenate([m.front[row], m.back[row, 1:]]) for row in (0, 1))
@@ -2088,68 +2231,114 @@ GATHERS = [("left", ((x, 0.985), (0.5 + 1.12 * (x - 0.5), y)), high, 0.0042, "pu
 # A T-shirt is thin and lies smooth over the chest and the belly: all of its folds are short and low, a few that the hips push up from the two ends of the hem and one from each
 # armpit. Two broad ones from the chest to the hem, that a shirt has, hung down a man's belly like curtains. A woman's falls from the waist to the hem in two soft flutes a side.
 SLEEVE_FOLDS = [("left", [(0.10, 0.95), (0.17, 0.66), (0.22, 0.30)], 0.0062, 0.0085, "pulled"), ("left", [(0.90, 0.95), (0.83, 0.62), (0.78, 0.26)], 0.0062, 0.0085, "pulled")]
-TEE_FOLDS = {
-    # (No side is like the other, and none begins at the hem: the same pinch over it on each hip, before and behind, was on everybody.)
-    "male": [
-        ("front", [(0.965, 0.600), (0.880, 0.530), (0.760, 0.450)], 0.0072, 0.0125, "pulled", "alone"), ("front", [(0.035, 0.600), (0.110, 0.500), (0.170, 0.370)], 0.0040, 0.0120, "pulled", "alone"),
-        ("front", [(0.985, 0.300), (0.880, 0.245), (0.740, 0.260)], 0.0036, 0.0120, "pulled", "alone"), ("front", [(0.015, 0.215), (0.120, 0.175), (0.240, 0.190)], 0.0032, 0.0115, "pulled", "alone"),
-        ("back", [(0.040, 0.600), (0.150, 0.510), (0.300, 0.440)], 0.0072, 0.0135, "pulled", "alone"), ("back", [(0.960, 0.600), (0.880, 0.500), (0.810, 0.370)], 0.0044, 0.0125, "pulled", "alone"),
-        ("back", [(0.015, 0.320), (0.160, 0.260), (0.380, 0.280)], 0.0044, 0.0125, "pulled", "alone"), ("back", [(0.985, 0.250), (0.850, 0.210), (0.680, 0.215)], 0.0038, 0.0120, "pulled", "alone"),
-        ("right", [(0.880, 0.920), (0.800, 0.600), (0.760, 0.340)], 0.0055, 0.0090, "pulled", "alone"),
-    ] + SLEEVE_FOLDS,
-    "female": [
-        ("front", [(0.965, 0.600), (0.890, 0.540), (0.800, 0.480)], 0.0070, 0.0115, "pulled", "alone"), ("front", [(0.035, 0.600), (0.100, 0.520), (0.150, 0.410)], 0.0036, 0.0110, "pulled", "alone"),
-        ("front", [(0.715, 0.500), (0.735, 0.370), (0.700, 0.200)], 0.0036, 0.0140, "pulled", "alone"), ("front", [(0.330, 0.400), (0.345, 0.250), (0.365, 0.090)], 0.0020, 0.0140, "pulled", "alone"),
-        ("front", [(0.985, 0.350), (0.880, 0.300), (0.740, 0.315)], 0.0036, 0.0115, "pulled", "alone"), ("front", [(0.015, 0.270), (0.120, 0.225), (0.250, 0.240)], 0.0032, 0.0110, "pulled", "alone"),
-        ("back", [(0.040, 0.600), (0.150, 0.510), (0.310, 0.450)], 0.0070, 0.0125, "pulled", "alone"), ("back", [(0.960, 0.600), (0.880, 0.510), (0.820, 0.400)], 0.0040, 0.0120, "pulled", "alone"),
-        ("back", [(0.015, 0.370), (0.160, 0.315), (0.390, 0.335)], 0.0044, 0.0120, "pulled", "alone"), ("back", [(0.985, 0.300), (0.850, 0.255), (0.680, 0.260)], 0.0038, 0.0115, "pulled", "alone"),
-    ] + SLEEVE_FOLDS,
-}
 # And the creases, drawn on the map alone: few, each with one soft back and one narrow hollow, and each from where something holds the cloth. From the armpit over to the chest, short ones over the
 # hip where the cloth sinks together, a flute or two up from the hem, and two on a sleeve. No side is like the other. They were broad shades with no edge before, and looked like smudges.
 SLEEVE_CREASES = [
-    ("left", [(0.05, 0.95), (0.17, 0.78), (0.36, 0.68)], 0.0026, 0.0072, DOWN), ("left", [(0.95, 0.93), (0.84, 0.72), (0.68, 0.58)], 0.0028, 0.0076, DOWN),
-    ("left", [(0.97, 0.62), (0.87, 0.44), (0.74, 0.37)], 0.0018, 0.0058, DOWN), ("left", [(0.40, 0.93), (0.44, 0.70), (0.41, 0.45)], 0.0013, 0.0064, OVER),
-    ("right", [(0.95, 0.95), (0.82, 0.76), (0.64, 0.64)], 0.0028, 0.0076, DOWN), ("right", [(0.05, 0.92), (0.15, 0.73), (0.30, 0.61)], 0.0024, 0.0068, DOWN),
-    ("right", [(0.03, 0.58), (0.13, 0.43), (0.25, 0.37)], 0.0018, 0.0058, DOWN), ("right", [(0.56, 0.90), (0.53, 0.72), (0.57, 0.52)], 0.0012, 0.0060, BACK),
+    # (From under the arm, three together on the one side and two on the other; the rest of the sleeve lies still.)
+    ("left", [(0.05, 0.94), (0.17, 0.80), (0.42, 0.66)], 0.0043, 0.0097, DOWN), ("left", [(0.05, 0.88), (0.13, 0.68), (0.27, 0.48)], 0.0034, 0.0088, DOWN), ("left", [(0.05, 0.98), (0.16, 0.92), (0.30, 0.88)], 0.0022, 0.0072, DOWN),
+    ("left", [(0.95, 0.90), (0.86, 0.66), (0.72, 0.46)], 0.0036, 0.0093, DOWN), ("left", [(0.95, 0.96), (0.86, 0.84), (0.74, 0.76)], 0.0026, 0.0077, DOWN),
+    ("right", [(0.95, 0.92), (0.84, 0.74), (0.62, 0.56)], 0.0043, 0.0097, DOWN), ("right", [(0.95, 0.97), (0.85, 0.88), (0.70, 0.80)], 0.0031, 0.0083, DOWN),
+    ("right", [(0.05, 0.92), (0.14, 0.74), (0.32, 0.58)], 0.0037, 0.0093, DOWN), ("right", [(0.05, 0.86), (0.11, 0.62), (0.21, 0.42)], 0.0027, 0.0080, DOWN),
 ]
-SOFT_FOLDS = {
-    "male": [
-        # The chest: from the one armpit far over it, from the other steeply down; and a short one that falls from each shoulder.
-        ("front", [(0.975, 0.610), (0.860, 0.545), (0.640, 0.480)], 0.0036, 0.0088, DOWN), ("front", [(0.930, 0.680), (0.850, 0.665), (0.720, 0.625)], 0.0024, 0.0070, DOWN),
-        ("front", [(0.025, 0.605), (0.110, 0.500), (0.200, 0.350)], 0.0034, 0.0086, DOWN), ("front", [(0.080, 0.700), (0.160, 0.665), (0.270, 0.655)], 0.0020, 0.0064, DOWN),
-        ("front", [(0.760, 0.950), (0.735, 0.830), (0.690, 0.710)], 0.0016, 0.0076, OVER), ("front", [(0.255, 0.900), (0.285, 0.800), (0.300, 0.700)], 0.0013, 0.0070, BACK),
-        # Where it sinks together over the hip.
-        ("front", [(0.995, 0.330), (0.870, 0.270), (0.640, 0.300)], 0.0032, 0.0084, DOWN), ("front", [(0.995, 0.205), (0.905, 0.165), (0.790, 0.170)], 0.0022, 0.0066, DOWN),
-        ("front", [(0.005, 0.245), (0.110, 0.195), (0.300, 0.215)], 0.0028, 0.0078, DOWN),
-        ("back", [(0.030, 0.600), (0.170, 0.505), (0.420, 0.440)], 0.0036, 0.0090, DOWN), ("back", [(0.970, 0.605), (0.875, 0.505), (0.790, 0.370)], 0.0030, 0.0084, DOWN),
-        ("back", [(0.005, 0.345), (0.190, 0.280), (0.520, 0.315)], 0.0036, 0.0090, DOWN), ("back", [(0.995, 0.290), (0.820, 0.235), (0.590, 0.225)], 0.0032, 0.0086, DOWN),
-        ("back", [(0.290, 0.190), (0.430, 0.165), (0.640, 0.190)], 0.0020, 0.0074, DOWN), ("back", [(0.300, 0.870), (0.350, 0.730), (0.365, 0.580)], 0.0015, 0.0080, OVER),
-        ("back", [(0.995, 0.170), (0.905, 0.135), (0.790, 0.140)], 0.0020, 0.0062, DOWN),
-    ] + SLEEVE_CREASES,
-    "female": [
-        ("front", [(0.975, 0.605), (0.890, 0.550), (0.760, 0.520)], 0.0030, 0.0076, DOWN), ("front", [(0.930, 0.680), (0.860, 0.672), (0.760, 0.635)], 0.0020, 0.0062, DOWN),
-        ("front", [(0.025, 0.605), (0.090, 0.520), (0.150, 0.420)], 0.0028, 0.0074, DOWN), ("front", [(0.080, 0.690), (0.150, 0.670), (0.230, 0.655)], 0.0017, 0.0058, DOWN),
-        # The chest: drawn from the shoulders to the bust, and from under it down in two falls that are not alike.
-        ("front", [(0.780, 0.940), (0.765, 0.830), (0.720, 0.720)], 0.0016, 0.0072, OVER), ("front", [(0.235, 0.890), (0.255, 0.800), (0.280, 0.710)], 0.0013, 0.0066, BACK),
-        ("front", [(0.690, 0.470), (0.725, 0.330), (0.700, 0.130)], 0.0022, 0.0094, OVER), ("front", [(0.375, 0.330), (0.345, 0.210), (0.365, 0.060)], 0.0015, 0.0086, BACK),
-        ("front", [(0.995, 0.375), (0.870, 0.315), (0.640, 0.345)], 0.0032, 0.0078, DOWN), ("front", [(0.995, 0.255), (0.905, 0.210), (0.790, 0.215)], 0.0022, 0.0062, DOWN),
-        ("front", [(0.005, 0.300), (0.110, 0.245), (0.290, 0.265)], 0.0028, 0.0074, DOWN),
-        ("back", [(0.030, 0.600), (0.170, 0.510), (0.420, 0.455)], 0.0032, 0.0082, DOWN), ("back", [(0.970, 0.605), (0.880, 0.515), (0.790, 0.395)], 0.0027, 0.0076, DOWN),
-        ("back", [(0.005, 0.395), (0.190, 0.330), (0.510, 0.365)], 0.0034, 0.0084, DOWN), ("back", [(0.995, 0.340), (0.820, 0.285), (0.600, 0.280)], 0.0030, 0.0080, DOWN),
-        ("back", [(0.300, 0.250), (0.440, 0.222), (0.630, 0.245)], 0.0019, 0.0068, DOWN), ("back", [(0.310, 0.870), (0.350, 0.740), (0.360, 0.600)], 0.0014, 0.0074, OVER),
-        ("back", [(0.760, 0.020), (0.735, 0.110), (0.750, 0.210)], 0.0020, 0.0080, OVER),
-    ] + SLEEVE_CREASES,
-}
 # On a long sleeve: from under the armpit (at it the cloth is so drawn together that a crease from there came out as a dent behind the shoulder), and pushed together inside the elbow and over the cuff.
 LONG_CREASES = [
-    ("left", [(0.06, 0.745), (0.16, 0.690), (0.30, 0.665)], 0.0019, 0.0056, DOWN), ("left", [(0.94, 0.725), (0.85, 0.665), (0.74, 0.640)], 0.0019, 0.0056, DOWN),
-    ("left", [(0.06, 0.585), (0.20, 0.555), (0.37, 0.575)], 0.0021, 0.0058, DOWN), ("left", [(0.05, 0.500), (0.20, 0.475), (0.33, 0.480)], 0.0019, 0.0054, DOWN),
-    ("left", [(0.94, 0.545), (0.84, 0.520), (0.73, 0.530)], 0.0016, 0.0052, DOWN), ("left", [(0.62, 0.285), (0.75, 0.255), (0.89, 0.270)], 0.0015, 0.0050, DOWN),
-    ("right", [(0.94, 0.740), (0.84, 0.685), (0.70, 0.660)], 0.0020, 0.0058, DOWN), ("right", [(0.06, 0.720), (0.14, 0.660), (0.25, 0.635)], 0.0017, 0.0054, DOWN),
-    ("right", [(0.94, 0.570), (0.80, 0.540), (0.64, 0.555)], 0.0021, 0.0058, DOWN), ("right", [(0.95, 0.485), (0.82, 0.460), (0.70, 0.470)], 0.0018, 0.0054, DOWN),
-    ("right", [(0.06, 0.525), (0.17, 0.500), (0.27, 0.515)], 0.0015, 0.0052, DOWN), ("right", [(0.38, 0.270), (0.26, 0.245), (0.13, 0.260)], 0.0014, 0.0050, DOWN),
+    # From the armpit, two or three; and at the crook one zigzag, each from where the last one ended. Over the cuff the sleeve sinks on itself.
+    ("left", [(0.05, 0.800), (0.18, 0.745), (0.40, 0.700)], 0.0043, 0.0100, DOWN), ("left", [(0.05, 0.765), (0.13, 0.690), (0.26, 0.640)], 0.0032, 0.0088, DOWN), ("left", [(0.95, 0.780), (0.86, 0.715), (0.74, 0.680)], 0.0032, 0.0088, DOWN),
+    ("left", [(0.06, 0.590), (0.22, 0.560), (0.42, 0.535)], 0.0051, 0.0095, DOWN), ("left", [(0.44, 0.538), (0.26, 0.512), (0.08, 0.500)], 0.0043, 0.0085, DOWN), ("left", [(0.05, 0.492), (0.20, 0.462), (0.35, 0.440)], 0.0041, 0.0088, DOWN),
+    ("left", [(0.95, 0.545), (0.86, 0.520), (0.76, 0.512)], 0.0031, 0.0077, DOWN), ("left", [(0.60, 0.270), (0.74, 0.245), (0.92, 0.250)], 0.0031, 0.0075, DOWN), ("left", [(0.66, 0.230), (0.78, 0.212), (0.88, 0.214)], 0.0022, 0.0065, DOWN),
+    ("right", [(0.95, 0.785), (0.84, 0.720), (0.66, 0.672)], 0.0041, 0.0100, DOWN), ("right", [(0.05, 0.795), (0.13, 0.730), (0.28, 0.690)], 0.0034, 0.0090, DOWN),
+    ("right", [(0.94, 0.578), (0.78, 0.552), (0.56, 0.520)], 0.0051, 0.0095, DOWN), ("right", [(0.54, 0.523), (0.72, 0.492), (0.90, 0.486)], 0.0041, 0.0085, DOWN), ("right", [(0.95, 0.474), (0.84, 0.450), (0.72, 0.436)], 0.0032, 0.0080, DOWN),
+    ("right", [(0.05, 0.555), (0.14, 0.528), (0.23, 0.524)], 0.0029, 0.0075, DOWN), ("right", [(0.36, 0.262), (0.24, 0.238), (0.10, 0.242)], 0.0029, 0.0075, DOWN),
 ]
+
+
+def pulls(cloth, m, look, coat=0.0):
+    """Where the cloth of a top is held on this body, and the folds that come of it: (those in the mesh, their creases on the map), rows as in the tables above. Each begins where something holds the cloth, at an
+    armpit, on the point of the bust, where a belly or the hips push it out, and dies out on its way; how deep it is, and whether it is there at all, comes from how far that stands out. So no two bodies have the
+    same ones, and no side is like the other: which one is drawn more is told by the measures of the body as well. (With one table for all of them, five women had the same two dents before the belly.)
+    A `coat` (1.0) is held by the studs down its front as well, and stiff cloth breaks from them across to the armpits; a shirt by its buttons, less of it."""
+    pit, hem = m.hole[:, 2].min(), m.hem
+    heights = np.arange(hem, pit + 0.021, 0.008)
+    far = filled(rounds(without_arms(look), m.body.origin, m.body.axes, heights))
+    side, front, back = ((far * way).max(axis=1) for way in (np.abs(np.sin(ANGLES)), np.cos(ANGLES), -np.cos(ANGLES)))
+    among = lambda low, high: (heights >= low) & (heights <= high)
+    at = lambda values, some, best: heights[some][best(values[some])]
+    chance = np.random.default_rng(int(round(1e4 * (side.sum() + 3 * front.sum() + 7 * back.sum()))))
+    waist = at(side, among(hem + 0.10, pit - 0.05), np.argmin) if np.ptp(side[among(hem, pit - 0.05)]) > 0.012 else hem + 0.55 * (pit - hem)
+    value = lambda values, height: float(np.interp(height, heights, values))
+    hips = float(np.clip((side[among(hem, waist)].max() - value(side, waist)) / 0.07, 0.25, 1.0))
+    hollow = float(np.clip((back[among(hem, waist)].max() - back[among(hem + 0.05, pit)].min()) / 0.07, 0.3, 1.0))
+    belly = at(front, among(hem, pit - 0.13), np.argmax)
+    stout = float(np.clip((value(front, belly) - value(front, pit - 0.04)) / 0.03, 0, 1))
+    mesh, map_ = [], []
+
+    def share(name, x, z):
+        """The place `x` (-1 one side seam .. 1 the other) at a height, as shares of the grid of a piece."""
+        grid = cloth.pieces[name].grid
+        across = 0.5 + 0.5 * np.clip(x, -0.97, 0.97)
+        column = int(round(across * (grid.shape[1] - 1)))
+        beside = [int(np.floor(across * (grid.shape[1] - 1))) + step for step in (0, 1)]
+        rows = np.flatnonzero((grid[:, [column, *beside]] >= 0).all(axis=1))
+        # (Not in the last row of all: past that there is none to go on to, and the whole fold was lost.)
+        return across, min(float(np.interp(z, cloth.at[grid[rows, column], 2], rows)), rows[-1] - 0.01) / (len(grid) - 1)
+
+    def fan(name, start, ends, high, wide=0.0085, sag=0.012, form=0.0):
+        """Folds that go out from one place that holds the cloth, `start` (x, height), to each of `ends`: no two as long, the first the deepest, all on one side of a slope down to the next. Each hangs through by
+        `sag`; `form`: how high the broad low swelling under the first of them is, in the mesh."""
+        for number, end in enumerate(ends):
+            share_ = (1.0, 0.72, 0.55, 0.42)[number]
+            out = np.array(end, float) + (chance.uniform(-0.04, 0.04), chance.uniform(-0.006, 0.006))
+            # (They do not all begin in one point, but side by side at it, a finger's breadth apart.)
+            first_ = np.array(start, float) + (0.0, 0.0120 * (1 - number))
+            down = -sag * chance.uniform(0.6, 1.3)
+            points = [(1 - t) ** 2 * first_ + 2 * t * (1 - t) * (0.5 * (first_ + out) + (0, down)) + t ** 2 * out for t in (0.0, 0.33, 0.67, 1.0)]
+            line = [share(name, x, max(z, hem + 0.002)) for x, z in points]
+            falls = abs(out[1] - start[1]) > 1.2 * abs(out[0] - start[0]) * 0.5 * value(side, 0.5 * (out[1] + start[1]))
+            if form and number == 0:
+                # (It has died out before the crease has: down to the hem it bore the cloth off the hips.)
+                mesh.append((name, line[:3] if falls else line, 1.6 * form, 0.0210, "pulled", "alone"))
+            way = (OVER if start[0] + out[0] > 0 else BACK) if falls else DOWN
+            map_.append((name, line, 3.3 * high * share_, 1.75 * wide * (1.0, 0.85, 0.75, 0.65)[number], way))
+
+    one = 1 if chance.random() < 0.5 else -1
+    u = chance.uniform
+    # In front, held at the armpit of the one side alone: over the chest, and one steep beside it. On the other the cloth lies still up there.
+    if look.sex == "female":
+        chest = at(front, among(pit - 0.10, pit + 0.02), np.argmax)
+        tip = min(0.62 * 0.5 * value(side, chest) / 0.075, 0.62)
+        swells = float(np.clip((value(front, chest) - np.min(front[among(waist - 0.02, chest)], initial=value(front, chest))) / 0.030, 0.70, 1.0))
+        fan("front", (one * 0.97, pit - 0.018), [(one * 0.24, chest + 0.026), (one * (tip - 0.14), chest - 0.032), (one * 0.62, chest - 0.064)], 0.0026, 0.0080, 0.006, 0.0040)
+        # From under the bust on the other side it falls, a long one to the hips and two that die out before the waist.
+        fan("front", (-one * tip, chest - 0.034), [(-one * (tip + 0.12), hem + 0.026), (-one * (tip - 0.30), waist - 0.034), (-one * (tip + 0.30), waist - 0.012)], 0.0026 * swells, 0.0105, 0.0, 0.0058)
+        # And the waist gathers a few over the hip of the first.
+        fan("front", (one * 0.97, waist - 0.004), [(one * u(0.04, 0.18), waist - 0.036), (one * 0.36, waist - 0.074), (one * 0.52, waist + 0.016)], 0.0024 * hips, 0.0080, 0.010, 0.0036 * hips)
+    else:
+        fan("front", (one * 0.97, pit - 0.020), [(one * u(0.06, 0.18), pit - 0.070), (one * 0.36, pit - 0.120), (one * 0.46, pit - 0.012)], 0.0026, 0.0085, 0.008, 0.0034)
+        if not coat:
+            fan("front", (-one * 0.97, pit - 0.030), [(-one * 0.58, pit - 0.120), (-one * 0.62, pit - 0.070)], 0.0018, 0.0075, 0.004)
+        if stout > 0.3:
+            # A belly holds the cloth: under it that comes in from the one side in a bow, on the other it falls from it to the hem, two together.
+            fan("front", (one * 0.97, belly - 0.034), [(one * 0.14, belly - 0.104), (one * 0.44, belly - 0.066), (one * 0.52, belly - 0.132)], 0.0026 * stout, 0.0090, 0.016, 0.0052 * stout)
+            if not coat:
+                fan("front", (-one * 0.52, belly - 0.006), [(-one * 0.66, hem + 0.006), (-one * 0.44, hem + 0.030), (-one * 0.80, hem + 0.050)], 0.0024 * stout, 0.0115, 0.0, 0.0056 * stout)
+        else:
+            rest = hem + 0.42 * (waist - hem)
+            fan("front", (-one * 0.97, rest), [(-one * u(0.04, 0.18), rest + 0.034), (-one * 0.38, rest + 0.074), (-one * 0.48, rest - 0.012)], 0.0025 * max(hips, 0.7), 0.0085, 0.012, 0.0042 * hips)
+    # (On who has no waist the narrowest place is right under the arms: there both met in one knot, and the back below was blank.)
+    small = min(waist, hem + 0.68 * (pit - hem))
+    # Behind the small of the back holds it, from the one side nearly across, over the seat; higher up on the other side the shoulder blade.
+    fan("back", (one * 0.97, small + 0.016), [(-one * u(0.10, 0.30), small - 0.020), (one * u(0.10, 0.24), small - 0.046), (one * 0.44, small + 0.006), (one * 0.52, small - 0.066)], 0.0028 * max(hollow, 0.85), 0.0090, 0.018, 0.0060 * hollow)
+    # (These are creases alone: a swelling in the mesh so near over the hips, however low, bore the hem off them.)
+    fan("back", (-one * 0.97, small - 0.022), [(-one * u(0.18, 0.30), small - 0.072), (-one * 0.54, small - 0.022)], 0.0021 * max(hollow, 0.8), 0.0080, 0.010)
+    fan("back", (-one * 0.97, pit - 0.014), [(-one * u(0.10, 0.24), pit - 0.078), (-one * 0.40, pit - 0.126), (-one * 0.46, pit - 0.016)], 0.0025, 0.0085, 0.006, 0.0050)
+    if coat:
+        # Held by a stud as well, the cloth goes from there to the armpit, and lower down to the other side.
+        fan("front", (-one * 0.12, pit - u(0.075, 0.110)), [(-one * 0.86, pit - 0.028), (-one * 0.60, pit - 0.066), (-one * 0.46, pit - 0.120)], 0.0028 * coat, 0.0085, 0.010, 0.0050 * coat)
+        low = hem + u(0.36, 0.44) * (pit - hem)
+        fan("front", (one * 0.12, low), [(one * 0.70, low + 0.030), (one * 0.48, low - 0.012)], 0.0026 * coat, 0.0085, 0.010, 0.0044 * coat)
+    return mesh, map_
+
+
 # How much of the shade of the folds that are in the mesh is painted on it as well, on our own figures: the light of the scene draws them by itself, and all of it again on the map was a stain.
 MESH_SHADE = 0.50
 
@@ -2190,23 +2379,97 @@ def creased_apart(sheet, cloth, table):
     sheet.there = there
 
 
+def draped(places, there, lines):
+    """How high the cloth stands (metres) at each place for folds as they are modelled: (points of a line, how high, how wide, the way it sinks to). From behind the cloth comes up to each in a long slope, breaks over a
+    narrow crest and drops into a hollow under it. It is narrow and high where it is held, and dies out broad and flat; where two meet the higher one is seen. (Ridges round on both sides looked like tubes under the
+    cloth, and added up they crossed like sticks.)"""
+    up, down = np.zeros(there.shape, np.float32), np.zeros(there.shape, np.float32)
+    rows, columns = np.nonzero(there)
+    points = places[rows, columns]
+    for line, high, wide, way in lines:
+        some, far, along = beside(points, line, 5.0 * wide)
+        gone = np.append(0.0, np.cumsum(np.linalg.norm(np.diff(line, axis=0), axis=1)))
+        on_it = np.stack([np.interp(along * gone[-1], gone, line[:, axis]) for axis in range(3)], axis=1)
+        # How far along it a place is goes by the straight way from end to end, and which side it is on by what lies square to that: by the nearest place of a line that sags, what lies over its bow jumped from one half
+        # of it to the other, and beside the end of a steep one the height alone told the wrong side. Both were torn edges on the chest.
+        chord = unit(line[-1] - line[0])
+        along = np.clip((points[some] - line[0]) @ chord / np.linalg.norm(line[-1] - line[0]), 0, 1)
+        t = np.where((points[some] - on_it) @ (way - (way @ chord) * chord) > 0, 1.0, -1.0) * far / (wide * (0.60 + 0.80 * along))
+        share = high * eased(along / 0.16) * (1 - along ** 1.5)
+        behind, before = np.exp(-(np.abs(np.minimum(t, 0)) / 1.9) ** 1.5), np.exp(-(np.maximum(t, 0) / 0.62) ** 2)
+        crest, hollow = share * np.where(t < 0, behind, before), share * 0.46 * np.exp(-((t - 1.15) / 0.62) ** 2)
+        at = rows[some], columns[some]
+        up[at], down[at] = np.maximum(up[at], crest), np.maximum(down[at], hollow)
+    return up - down
+
+
+def crease_lines(cloth, rows):
+    """The creases of a table as lines on the map, flat (metres, the third way 0): (line, high, wide, way), where `way` too is turned from the world into the map. On a belly the straight way between the ends of a
+    line runs under the cloth and the height tells nothing of which side of a steep fold a place is on: measured in the room, folds had torn edges on every chest."""
+    out = []
+    for name, shares, high, wide, way in rows:
+        line = on(cloth, name, bent(np.asarray(shares, float), 12), "uv")
+        middle = np.clip(np.mean(shares, axis=0), 0.05, 0.95)
+        steps = middle + np.array([(-0.04, 0), (0.04, 0), (0, -0.04), (0, 0.04)])
+        room, flat = on(cloth, name, steps), on(cloth, name, steps, "uv")
+        turned = sum(float(np.dot(way, unit(room[k + 1] - room[k]))) * unit(flat[k + 1] - flat[k]) for k in (0, 2))
+        out.append((np.pad(line, ((0, 0), (0, 1))), high, wide, np.append(unit(turned), 0.0)))
+    return out
+
+
+# How much of the light its paint says a cloth throws back (see there).
+COTTON = np.float32((0.925, 0.920, 0.905))
+
+
 def softly_folded(sheet, cloth, m):
     """The creases of a top on its painted map: in the relief, and their hollows a little darker, or nobody sees them in even light."""
-    # Each lies on the cloth all the way: over a belly the straight pieces of a line ran under it, and where its two sides met was a row of teeth.
     # And each piece of cloth has its own: at the armpit a sleeve lies a finger from the trunk as they are cut, and the end of what is drawn from there over the chest was a dent behind the shoulder of the sleeve.
     fold = np.zeros(sheet.there.shape, np.float32)
     for name in ("front", "back", "left", "right"):
         rows = [row for row in m.soft if row[0] == name]
         if rows and name in cloth.pieces:
-            triangles = cloth.triangles(*(("front", "back") if name in ("front", "back") else (name,)))
-            around = SimpleNamespace(points=cloth.at, triangles=triangles)
+            piece, flat = cloth.pieces[name], np.zeros((len(cloth.at), 3))
+            flat[piece.grid[piece.grid >= 0], :2] = piece.uv[piece.grid >= 0]
             # (One that begins past the edge of the cloth, in a deeper armhole than most, has no place there and is left out.)
-            lines = [(laid_on(around, even_steps(line, 48), 0.0), *rest) for line, *rest in fold_lines(cloth, rows) if np.isfinite(line).all()]
-            fold += folds(sheet.places, sheet.there & where_lie(sheet, cloth, ("front", "back") if name in ("front", "back") else (name,)), lines)
+            lines = [row for row in crease_lines(cloth, rows) if np.isfinite(row[0]).all() and np.isfinite(row[3]).all()]
+            places, there = spread(sheet, flat, names=[name])
+            fold += draped(places, sheet.there & there & where_lie(sheet, cloth, (name,)), lines)
     fold = larger(fold)
     sheet.bump += fold
     sheet.relief *= MESH_SHADE
-    sheet.colour *= (1 - 0.17 * np.clip(-fold / 0.0013, 0, 1) + 0.03 * np.clip(fold / 0.0030, 0, 1))[..., None]
+    # (A shade between folds of cloth has light from the cloth beside it, warm: grey ones were smears on a white tee.)
+    sheet.colour *= 1 - np.clip(-fold / 0.0030, 0, 1)[..., None] * np.float32((0.20, 0.24, 0.27)) + 0.03 * np.clip(fold / 0.0050, 0, 1)[..., None]
+    # And nothing is as light as the paint of it says: white cotton throws back nine tenths. With all of it whatever looks up to the light was one white without shape, and a tee was wet porcelain.
+    sheet.colour *= COTTON
+    if getattr(m, "gleam", 0):
+        gleaming(sheet, cloth, m)
+
+
+def gleaming(sheet, cloth, m):
+    """The gleam of cloth that throws the light back, rubber and nylon (`m.gleam`, 0..1), painted: where it looks up to the light from in front or from behind, and along every fold, for the relief of the map turns it.
+    A shine of the material itself was a grey sheet on whichever shoulder one looked along, cut off sharply where the shade of a hood began."""
+    names = [name for name in ("front", "back", "left", "right", "hood", "band") if name in cloth.pieces]
+    whole = SimpleNamespace(points=m.stood, triangles=cloth.triangles(*names))
+    out = np.zeros(m.stood.shape)
+    for corner in range(3):
+        a, b, c = (whole.points[whole.triangles[:, way]] for way in range(3))
+        np.add.at(out, whole.triangles[:, corner], np.cross(b - a, c - a))
+    out = unit(out + (0, 0, 1e-12))
+    normal, there = spread(sheet, out, names=names)
+    normal, there = unit(np.stack([larger(normal[..., axis]) for axis in range(3)], axis=-1) + (0, 0, 1e-12)), larger(there.astype(np.float32))
+    up = unit(UP - dot(normal, UP)[..., None] * normal + (0, 1e-6, 0))
+    aside = np.cross(up, normal)
+    high = sheet.bump + 0.6 * sheet.relief
+    lean = lambda axis: (np.roll(high, -2, axis=axis) - np.roll(high, 2, axis=axis)) / (4 * sheet.texel)
+    normal = unit(normal - np.clip(lean(0), -0.8, 0.8)[..., None] * up - np.clip(lean(1), -0.8, 0.8)[..., None] * aside)
+    glow = np.zeros(there.shape)
+    for light, much in (((-0.42, -0.62, 0.66), 1.0), ((0.50, -0.70, 0.50), 0.45), ((0.25, 0.70, 0.66), 0.80)):
+        turned = np.maximum(dot(normal, unit(np.array(light))), 0)
+        glow += much * (0.30 * turned ** 7 + 0.70 * turned ** 38)
+    here = np.zeros(there.shape, np.float32)
+    for name in names:
+        here[sheet.part(name).box] = 1
+    sheet.colour[:] = mixed(sheet.colour, np.float32((0.88, 0.93, 1.0)), (m.gleam * np.clip(glow, 0, 1) * there * here).astype(np.float32))
 
 
 def stripes_of(cloth, m, how):
@@ -2380,10 +2643,32 @@ def paint_print(sheet, cloth, m, how, colours):
         sheet.colour[part.box] = arms if own else weave_on(sheet, cloth, m, part, (how["pattern"], colours, how))
         if "bands" in how:
             bands_on(sheet, cloth, m, how, part)
+    if how.get("sport") and trim is not None:
+        in_panels(sheet, cloth, m, how, trim)
     for word in ("front", "back"):
         if word in how:
             toon_prints.on_the_trunk(sheet, cloth, m, word, how[word])
     finished(sheet, cloth, m, how, ground, trim, arms)
+
+
+def for_sport(outfit):
+    """Whether a T-shirt is one to do sport in: plain, with ends of another colour, over shorts or leggings with a stripe down their sides. With a print on it, it is one to go out in."""
+    top, below = outfit.get("top", {}), outfit.get("bottom", {})
+    return top.get("kind") == "tee" and "trim" in top["colours"] and "side" in below.get("colours", {}) and not {"front", "back", "bands"} & {*top, *top.get("cut", {})}
+
+
+def in_panels(sheet, cloth, m, how, trim):
+    """The sides of a top for sport, cut from the colour of its ends: narrow at the waist and broader to the hem and to the armpit, each sewn on with a flat seam."""
+    for name in ("front", "back"):
+        part, uv = sheet.part(name), cloth.pieces[name].uv
+        for column, way in ((0, 1), (uv.shape[1] - 1, -1)):
+            edge = uv[:how["low"] + 1, column]
+            up = np.linspace(0, 1, len(edge))
+            line = edge + np.stack([way * (0.017 + 0.026 * np.abs(up - 0.52) ** 1.6), np.zeros(len(edge))], axis=1)
+            off = way * (part.u - np.interp(part.v, line[:, 1], line[:, 0]))
+            here = part.v < edge[-1, 1] + 0.012
+            sheet.colour[part.box] = mixed(sheet.colour[part.box], trim, cover(off, part.px) * here)
+            seam_on(sheet, part, line, 0.0010, 0.0024, 0.80 * trim, 0.0032, 0.16)
 
 
 def paint_palms(sheet, cloth, m, how, colours):
@@ -2436,32 +2721,6 @@ SHIRT_FOLDS = [
 HIP_FOLDS = [
     ("front", [(0.900, 0.000), (0.865, 0.200), (0.790, 0.390), (0.700, 0.520)], 0.0060, 0.0230, OVER), ("front", [(0.120, 0.000), (0.150, 0.170), (0.230, 0.330), (0.330, 0.430)], 0.0050, 0.0230, (1.0, 0.0, -0.35)),
 ]
-# The large ones, for a garment whose cut says `draped` (how much of them, 1 for all): each a clear shape one sees from across the street, from where something holds the cloth. From the armpits over to the
-# chest, from the sides down over the hips, where the cloth sinks together, up from the hem in a flute; on a sleeve from under the arm and, on a long one, inside the elbow. No side is like the other.
-DRAPED = [
-    ("front", [(0.955, 0.600), (0.860, 0.520), (0.720, 0.410)], 0.0085, 0.0135, DOWN), ("front", [(0.045, 0.600), (0.150, 0.500), (0.310, 0.430)], 0.0075, 0.0135, DOWN),
-    ("front", [(0.990, 0.310), (0.860, 0.205), (0.660, 0.175)], 0.0048, 0.0200, DOWN), ("front", [(0.010, 0.250), (0.160, 0.140), (0.360, 0.120)], 0.0044, 0.0200, DOWN),
-    ("front", [(0.800, 0.000), (0.790, 0.130), (0.745, 0.290)], 0.0036, 0.0230, OVER), ("front", [(0.235, 0.000), (0.250, 0.110), (0.300, 0.240)], 0.0034, 0.0230, BACK),
-    ("back", [(0.045, 0.600), (0.180, 0.490), (0.380, 0.420)], 0.0090, 0.0145, DOWN), ("back", [(0.955, 0.600), (0.840, 0.510), (0.680, 0.460)], 0.0080, 0.0140, DOWN),
-    ("back", [(0.010, 0.330), (0.190, 0.240), (0.430, 0.230)], 0.0095, 0.0150, DOWN), ("back", [(0.990, 0.270), (0.830, 0.180), (0.620, 0.160)], 0.0090, 0.0150, DOWN),
-    ("back", [(0.260, 0.000), (0.270, 0.130), (0.320, 0.270)], 0.0040, 0.0230, BACK), ("back", [(0.760, 0.000), (0.745, 0.110), (0.700, 0.230)], 0.0040, 0.0230, OVER),
-]
-DRAPED_SLEEVES = [("left", [(0.050, 0.900), (0.220, 0.700), (0.420, 0.600)], 0.0060, 0.0110, DOWN), ("right", [(0.950, 0.900), (0.780, 0.680), (0.590, 0.600)], 0.0060, 0.0110, DOWN)]
-DRAPED_LONG = [
-    ("left", [(0.050, 0.940), (0.200, 0.850), (0.400, 0.810)], 0.0070, 0.0115, DOWN), ("right", [(0.950, 0.940), (0.800, 0.860), (0.610, 0.800)], 0.0070, 0.0115, DOWN),
-    ("left", [(0.040, 0.590), (0.220, 0.545), (0.430, 0.570)], 0.0085, 0.0115, DOWN), ("right", [(0.960, 0.590), (0.780, 0.540), (0.560, 0.560)], 0.0085, 0.0115, DOWN),
-    ("left", [(0.040, 0.470), (0.200, 0.440), (0.380, 0.445)], 0.0070, 0.0105, DOWN), ("right", [(0.960, 0.460), (0.800, 0.430), (0.620, 0.445)], 0.0070, 0.0105, DOWN),
-]
-
-
-def draped(how, sleeves=True):
-    """The large folds a cut asks for, rows of a table of folds."""
-    # (Straight stripes down a shirt tell every fold twice: on them it is few.)
-    much = (how.get("draped") or 0.0) * (0.3 if how.get("pattern") == "stripes" and not how.get("level") else 1.0)
-    table = DRAPED + ((DRAPED_LONG if how.get("long") else DRAPED_SLEEVES) if sleeves else [])
-    return [(name, line, much * high, *rest) for name, line, high, *rest in table] if much else []
-
-
 # Those of the shirts of the old cast.
 JERSEY_FOLDS = {"male": SHIRT_FOLDS, "female": [
     ("front", [(0.955, 0.60), (0.870, 0.53), (0.800, 0.41)], 0.0090, 0.0105, "pulled"), ("front", [(0.735, 0.50), (0.700, 0.34), (0.710, 0.12)], 0.0080, 0.0140, "pulled"),
