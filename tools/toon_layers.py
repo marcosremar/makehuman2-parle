@@ -17,13 +17,14 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import toon_legs  # noqa: E402
 import toon_tops  # noqa: E402
+import toon_weave  # noqa: E402
 from toon_prints import sewn_on  # noqa: E402
 from toon_skirts import at_rest  # noqa: E402
 from toon_tailor import (  # noqa: E402
     ANGLES, UP, Rounds, axes_of, cover, eased, filled, flattened, laid_on, met_from_the_front, mixed, near, normals_of, off_skin, rolled, rounds, seam_on, softened, spanned, standing, stitched, strongest, turned_in, unit)
 from toon_tops import (  # noqa: E402
-    ALL_OVER, BAND_LIT, ELBOW_FOLDS, LONG_CREASES, SOFT_FOLDS, TEE_FOLDS, TOPS, TRUNK_LIT, banded, button_at, cut_top, drawn_near, ends_of, evened_caps, into_the_armholes, lay_top, level_for, long_sleeves, measured, off_arm, over_all_skin, paint_print,
-    pressed, said, set_sleeves, settled, sunk, taken_in)
+    ALL_OVER, BAND_LIT, ELBOW_FOLDS, LONG_CREASES, SLEEVE_CREASES, SLEEVE_FOLDS, TOPS, TRUNK_LIT, banded, button_at, cut_top, drawn_near, ends_of, evened_caps, into_the_armholes, lay_top, level_for, long_sleeves, measured, off_arm, over_all_skin, paint_print,
+    pressed, pulls, said, set_sleeves, settled, sunk, taken_in)
 
 # The measures, as in `toon_tops.TOPS`, and those only these have. In metres: `over`, how far the cloth goes off the body for what is under it; `ribbed`, how deep the ribs at the hem and at the cuffs are, and
 # `drawn_in`, how far they draw the cloth in and how far it stands out over them; `closes`: "zip", "snaps" (a flap with press studs), "double" (two rows of buttons, crossed over), None; `hood`, how far it
@@ -31,7 +32,7 @@ from toon_tops import (  # noqa: E402
 SLEEVE = dict(arm_out=0.006, arm_lean=6.0, close=0.0070, long=0.95, cuff=0.045, fuller=0.0055, slim=0.0170)
 COLLAR = ((0.04, 0.0046), (0.30, 0.0066), (0.66, 0.0076), (0.92, 0.0074), (1.0, 0.0058), (0.97, 0.0036), (0.74, 0.0014), (0.55, -0.0018))
 OF = {
-    "jumper": dict(over=0.0030, thick=0.0046, folded=0.018, ribbed=0.044, drawn_in=(0.0060, 0.0040), rib=0.0088, soft=0.8),
+    "jumper": dict(fabric="ribs", over=0.0030, thick=0.0046, folded=0.018, ribbed=0.044, drawn_in=(0.0060, 0.0040), rib=0.0088, soft=0.8),
     "hoodie": dict(over=0.0040, thick=0.0048, folded=0.018, ribbed=0.048, drawn_in=(0.0060, 0.0050), rib=0.0082, hood=0.125, pouch=(0.112, 0.076, 0.130), soft=0.8),
     "long_tee": dict(over=0.0012, thick=0.0034, folded=0.018, cuff=0.026, fuller=0.002, soft=1.0),
     "track_top": dict(over=0.0035, thick=0.0040, folded=0.016, ribbed=0.034, drawn_in=(0.0050, 0.0045), rib=0.0070, closes="zip", neck="high", band=0.036, band_up=-0.004, band_profile=COLLAR, inside=0.25, soft=0.7),
@@ -42,6 +43,8 @@ OF = {
 }
 LAYERS = {kind: {sex: {**{word: value for word, value in TOPS["tee"][sex].items() if kind == "scrubs" or word != "sleeve_long"}, **({} if kind == "scrubs" else SLEEVE), **own} for sex in ("female", "male")}
           for kind, own in OF.items()}
+# A jumper has ribs from the neck to the hem, plain furrows without a row across them: those of the common knit were a blurred grid on a belly, where the cloth is drawn over it.
+toon_weave.FABRICS["ribs"] = toon_weave.made(lambda part: 1 - 2 * (0.5 - 0.5 * np.cos(2 * np.pi * part.u / toon_weave.period(part, 0.0105))) ** 1.6 + 0.06 * toon_weave.rough(part, 0.004, 0.004), 0.40, 0.100, 0.010)
 # What is told of a T-shirt for somebody's own figure (`toon_words.cut_of`) holds for these as well, but not this.
 NOT_OF_A_TEE = ("puff", "sleeve_long", "folded", "thick")
 
@@ -314,11 +317,12 @@ def layered(look, how):
             share = (flat[5, :, 0] - flat[5, 0, 0]) / (flat[5, -1, 0] - flat[5, 0, 0])
             flat[:5, :, 0] = flat[:5, :1, 0] + share * (flat[:5, -1:, 0] - flat[:5, :1, 0])
     soft = how.get("soft", 1.0)
-    m.folds = [(name, line, high * soft, *rest) for name, line, high, *rest in TEE_FOLDS[look.sex] if name in ("front", "back") or not how.get("long")]
+    trunk, creases = pulls(cloth, m, look)
+    m.folds = [(name, line, high * soft, *rest) for name, line, high, *rest in trunk + SLEEVE_FOLDS if name in ("front", "back") or not how.get("long")]
     m.folds += [(name, line, high * (1.25 if how.get("ribbed") else 1.0), *rest) for name, line, high, *rest in ELBOW_FOLDS] if how.get("long") else []
     thick = 1.15 if how.get("ribbed") else 0.9
     # Thick cloth lies in the same creases, broader ones.
-    m.soft = [(name, line, thick * high, thick * wide, way) for name, line, high, wide, way in (LONG_CREASES + [row for row in SOFT_FOLDS[look.sex] if row[0] in ("front", "back")] if how.get("long") else SOFT_FOLDS[look.sex])
+    m.soft = [(name, line, thick * high, thick * wide, way) for name, line, high, wide, way in (LONG_CREASES + creases if how.get("long") else creases + SLEEVE_CREASES)
               if not (how.get("ribbed") and line[0][1] == 0.0)]
     pressed(cloth, m.folds, m.neck)
     taken_in(cloth, m)

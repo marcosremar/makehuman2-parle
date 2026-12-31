@@ -160,6 +160,8 @@ def hung_on(look):
         if hasattr(cuts["bottom"][1], "left"):
             toon_tops.on_the_seat(*cuts["top"], cuts["bottom"][0], look)
         toon_tops.over_the_legs(*cuts["top"], cuts["bottom"][0])
+        if getattr(look, "whole", False) and hasattr(cuts["bottom"][1], "left"):
+            toon_tops.to_the_figure(*cuts["top"], cuts["bottom"][0], look, ways["top"], ways["bottom"])
         if cuts["bottom"][2].get("bow") == "over":
             own, beside = toon_legs.tied_over(cuts["bottom"][0], cuts["top"][0])
             ways["bottom"][own] = ways["top"][beside]
