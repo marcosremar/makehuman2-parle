@@ -66,6 +66,9 @@ def poplin(part):
     return 0.55 * rough(part, 0.022, 0.0016) + 0.55 * rough(part, 0.0016, 0.022, 7)
 
 
+def crepe(part): return 0.7 * rough(part, 0.0022, 0.0022, 9) + 0.4 * rough(part, 0.010, 0.0030, 4)
+
+
 def linen(part): return 0.60 * rough(part, 0.040, 0.0024) + 0.60 * rough(part, 0.0024, 0.034, 7)
 
 
@@ -112,6 +115,8 @@ FABRICS = {
     "linen": made(linen, 0.26, 0.060, 0.022), "wool": made(wool, 0.24, 0.065, 0.030), "fleece": made(fleece, 0.24, 0.040, 0.030), "leather": made(leather, 0.24, 0.045, 0.030),
     "nylon": made(nylon, 0.20, 0.020, 0.012), "quilt": made(quilt, 0.42, 0.100, 0.015),
     # Denim has its colours from its painter (`toon_legs.washed`); here it gets the relief alone. Satin is smooth.
+    # Crepe has a fine grain and falls heavily: with the little it shines (`satin`) it is what an evening dress is made of; quite smooth it was latex.
+    "crepe": made(crepe, 0.11, 0.030, 0.012),
     "denim": made(twill, 0.26, 0.030, 0.0), "satin": None, "smooth": None,
 }
 
@@ -132,7 +137,7 @@ UNDER_A_JACKET = {"bib": "poplin", "collar": "poplin", "tie": "smooth"}
 
 def fabric_of(kind, how):
     """The name of the cloth of a garment, from its kind and its measures (`how`), in which an outfit may have named one."""
-    if how.get("satin"):
+    if how.get("satin") and not how.get("fabric"):
         return "satin"
     name = how.get("fabric") or ("denim" if how.get("wash") else BY_KIND.get(kind, "jersey"))
     if name not in FABRICS:

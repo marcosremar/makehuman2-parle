@@ -84,7 +84,7 @@ TOPS = {
 }
 # The shirt of Rio: longer, open on the skin, its sleeves turned up to below the elbow.
 # Cloth with no lines in it, only things that lie strewn over it.
-STREWN = ("foliage", "slivers", "chintz", "tiedye", "dots", "leopard")
+STREWN = ("foliage", "slivers", "chintz", "tiedye", "dots", "confetti", "leopard")
 TOPS["shirt"] = {"male": {**TOPS["camp_shirt"]["male"], "under_hips": 0.050, "long": 0.28, "cuff": 0.042, "rolled": 0.0060, "close": 0.0110,
                           "stand": (0.030, 0.056), "leaf": (0.042, 0.007), "leaf_to": 0.50, "uneven": (5.0, 0.08), "thread": 0.35, "off": (0.0085, 0.0045), "tail": (0.032, 8), "open_from": 28.0,
                           "slant": 20.0, "point_to": 10.0, "soft": 0.55, "bare": True, "bend": 0.0012,

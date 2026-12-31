@@ -24,6 +24,7 @@
         stripes     as broad as each other: `stripe`
         checks      broad bands up and across, a thin line between: `stripe`, `line`
         dots        round ones in rows: `dot`
+        confetti    spots of three sizes strewn about: `dot`, `fleck`
         leopard     open rings round a heart: `spot`, `heart`
 
     `top` (modules `toon_tops`, `toon_jackets`, `toon_dresses`)
