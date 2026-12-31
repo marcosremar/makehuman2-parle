@@ -3,7 +3,7 @@
 
     What people wear in Rome, for `toon_cities`: linen in the heat, a suit without a tie in the evening, leather on the scooter, a trench coat when the plane trees turn, Sunday lunch.
 """
-from toon_city import with_on
+from toon_city import curly, in_the_pocket, with_on
 from toon_city_newyork import CAMEL, STEEL, long_over
 from toon_people import NAVY, WHITE, checks, dots, dress, dress_shoes, heels, jeans, made, sandals, shirt, shorts, sneakers, stripes, suit, tee, trousers, wears
 from toon_wardrobe import MILK, STONE, apart_from, calm, darker, deep, jeans_for, layer, light, lighter, one_of, skirt
@@ -18,7 +18,8 @@ def passeio(p):
         # A round neckline that shows the collarbones, a slim belt of the leather of the sandals, a hem without a seam one sees.
         gown = dress(cloth)
         cut = dict(round=(0.0200, 0.0560, 2.1, 0.0090), belted=True, sleeved=True, band=(0.024, 0.0056, 0.0), longer=0.12, wider=0.30, blind=True, cuff=0.009)
-        return wears(dict(gown, colours={**gown["colours"], "band": (120, 70, 42), "button": (226, 192, 124)}, cut=cut), None, sandals((104, 60, 38)))
+        return wears(dict(gown, colours={**gown["colours"], "band": (120, 70, 42), "button": (226, 192, 124)}, cut=cut), None, sandals((104, 60, 38)),
+                     worn=with_on(p, **({} if curly(p) else dict(hat=dict(shape="straw", colour=(232, 206, 152), band=(120, 70, 42))))))
     ink = one_of(p.who, "shirt", SKY_, MILK, (222, 186, 160), stripes((MILK, 3), (SKY_, 2), repeat=0.018))
     return wears(shirt(ink), trousers(one_of(p.who, "legs", (202, 182, 146), (180, 160, 128), (62, 78, 104))), dress_shoes((128, 78, 46)))
 
@@ -33,6 +34,8 @@ def noite(p):
         return wears(dict(gown, colours={**gown["colours"], "band": (190, 150, 84), "button": (242, 212, 142)}, cut=cut), None, heels((206, 160, 88)), worn=with_on(p, hoops=None, studs=dict(colour=(214, 178, 116))))
     ink = one_of(p.who, "suit", (178, 160, 130), (70, 96, 138), (112, 118, 104), (52, 60, 86))
     jacket, below = suit(ink, MILK)
+    # (No tie, but a square of silk.)
+    jacket = in_the_pocket(jacket, one_of(p.who, "silk", POMPEII, (236, 200, 120), (222, 214, 196)))
     return wears(jacket, below, dress_shoes((118, 70, 42)))
 
 

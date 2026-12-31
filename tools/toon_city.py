@@ -25,6 +25,11 @@ def with_on(p, **things):
     return {word: how for word, how in worn.items() if how is not None}
 
 
+def in_the_pocket(jacket, silk):
+    """A jacket with a square of silk in its breast pocket."""
+    return {**jacket, "colours": {**jacket["colours"], "square": silk}}
+
+
 def shirt(cloth, **cut):
     """A shirt of the city: its collar is turned down all round, close to the neck, where that of Rio stands open behind. (`firm`: words of its cut that hold on everybody.)"""
     neat = dict(stand=(0.017, 0.017), leaf=(0.048, 0.034), leaf_to=0.90, uneven=(0.0, 0.0), slant=8.0, even=True, off=(0.0060, 0.0045))
