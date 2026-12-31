@@ -2324,10 +2324,10 @@ def pulls(cloth, m, look, coat=0.0):
             rest = hem + 0.42 * (waist - hem)
             fan("front", (-one * 0.97, rest), [(-one * u(0.04, 0.18), rest + 0.034), (-one * 0.38, rest + 0.074), (-one * 0.48, rest - 0.012)], 0.0025 * max(hips, 0.7), 0.0085, 0.012, 0.0042 * hips)
     # (On who has no waist the narrowest place is right under the arms: there both met in one knot, and the back below was blank.)
-    small = min(waist, hem + 0.62 * (pit - hem))
+    small = min(waist, hem + 0.68 * (pit - hem))
     # Behind the small of the back holds it, from the one side nearly across, over the seat; higher up on the other side the shoulder blade.
     fan("back", (one * 0.97, small + 0.016), [(-one * u(0.10, 0.30), small - 0.020), (one * u(0.10, 0.24), small - 0.046), (one * 0.44, small + 0.006), (one * 0.52, small - 0.066)], 0.0028 * max(hollow, 0.85), 0.0090, 0.018, 0.0060 * hollow)
-    fan("back", (-one * 0.97, small - 0.022), [(-one * u(0.18, 0.30), small - 0.072), (-one * 0.54, small - 0.022)], 0.0021 * max(hollow, 0.8), 0.0080, 0.010, 0.0030 * hollow)
+    fan("back", (-one * 0.97, small - 0.022), [(-one * u(0.18, 0.30), small - 0.072), (-one * 0.54, small - 0.022)], 0.0021 * max(hollow, 0.8), 0.0080, 0.010, 0.0018 * hollow)
     fan("back", (-one * 0.97, pit - 0.014), [(-one * u(0.10, 0.24), pit - 0.078), (-one * 0.40, pit - 0.126), (-one * 0.46, pit - 0.016)], 0.0025, 0.0085, 0.006, 0.0050)
     if coat:
         # Held by a stud as well, the cloth goes from there to the armpit, and lower down to the other side.
