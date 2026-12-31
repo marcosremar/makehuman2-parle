@@ -235,7 +235,7 @@ def at_rest(b):
     """Fits the hanging arms to what is worn: as near to the body as leaves hands and elbows outside of it."""
     told = []
     for rest in ((0, .35), (0, .7), (.01, .9), (.02, 1.2), (.03, 1.6), (.045, 2.0), (.06, 2.5), (.08, 2.5)):
-        b.rest = rest; told.append((into(b, solve(b, 1.0, {}), 3), rest))
+        b.rest = rest; c = solve(b, 1.0, {}); deep = into(b, c, 3); full = into(b, c, 40) if deep < .2 else 0; told.append((full if full > .8 else deep, rest))  # a quick look, and a full one before it is said to be clear
         if told[-1][0] < .2:
             break
     b.rest = min(told, key=lambda x: x[0])[1]; return min(told, key=lambda x: x[0])
