@@ -492,7 +492,13 @@ def test_the_strap_of_a_slide_lies_tight_over_the_ball():
     # The rim of the sole in the colour of the strap, the footbed and the tread in their own.
     high = lambda low, up: lambda places: (places[..., 2] > floor + low * m.high) & (places[..., 2] < floor + up * m.high)
     inner = lambda places: (places[..., 2] > floor + m.high - 0.0012) & (toon_shoes.from_edge(m, places) > 0.006)
-    assert like(shoe, "strap", PLAIN["strap"]) > 0.95 and like(shoe, "sole", PLAIN["strap"], high(0.40, 0.85)) > 0.9
+    # (Since 2026-12-31 the strap has a thread along its edges, a second layer of cloth lies over its middle, and a layer in the colour of the footbed goes round the side of the sole.)
+    assert like(shoe, "strap", PLAIN["strap"]) > 0.88 and like(shoe, "sole", PLAIN["strap"], high(0.66, 0.85)) > 0.9 and like(shoe, "sole", PLAIN["insole"], high(0.46, 0.58)) > 0.9
+    second = m.flat[cloth.pieces["band"].grid]
+    under = SimpleNamespace(points=m.flat, triangles=cloth.triangles("strap"))
+    under.normals = toon_tailor.normals_of(under.points, under.triangles)
+    over = off_the_skin(SimpleNamespace(skin=under), second[2:-2, 1:-1].reshape(-1, 3))
+    assert over.min() > 0.0008, ("over the strap and not in it", np.round(1000 * over.reshape(len(second) - 4, -1), 1))
     assert like(shoe, "sole", PLAIN["insole"], inner) > 0.95 and like(shoe, "sole", PLAIN["shoe"], high(0.02, 0.15)) > 0.9
 
 
@@ -617,7 +623,17 @@ def test_the_opening_of_a_pump_ends_before_the_toes():
         at = toon_shoes.share_of(m, m.collar[:-1])
         front = m.collar[:-1][at > m.first - 0.02]
         assert m.first - 0.03 < at.max() < m.first + 0.045, (thick, "where told", at.max(), m.first)
-        assert np.ptp(front @ np.append(m.aside, 0)) > 0.030, (thick, "straight across, not round one toe", np.ptp(front @ np.append(m.aside, 0)))
+        assert np.ptp(front @ np.append(m.aside, 0)) > 0.026, (thick, "nearly straight across (its corners are round), not round one toe", np.ptp(front @ np.append(m.aside, 0)))
+
+
+def test_the_heel_of_a_laced_shoe_ends_upright():
+    """Behind the arch the sole stands on the floor as the block of a heel, and right before it is off it: spread over a finger's width that was a wave."""
+    look = SimpleNamespace(**{**vars(LOOK["toed"]), "sex": "male"})
+    cloth, m = toon_shoes.cut_shoe(look, dict(kind="dress_shoes"))
+    side = cloth.pieces["sole"].grid[2]
+    share, high = toon_shoes.share_of(m, m.flat[side]), (cloth.at[side, 2] - m.flat[side, 2])
+    at, _, up = toon_shoes.SHOES["dress_shoes"]["arch"]
+    assert high[(share > 0.05) & (share < at + 0.003)].max() < 0.0010 and high[(share > at + 0.012) & (share < 0.42)].min() > 0.8 * up, high
 
 
 def test_no_toe_comes_out_beside_a_pump():
@@ -655,8 +671,9 @@ def test_no_toe_comes_out_beside_a_pump():
 
 
 def test_dark_leather_is_painted_darker_than_told():
-    """The top of a shoe looks up into the lights: black leather painted as told comes out grey. White stays nearly as it is."""
-    for kind, sex in (("dress_shoes", "male"), ("sneakers", "male")):
+    """The top of a shoe looks up into the lights: black leather painted as told comes out grey. White stays nearly as it is.
+    (Those that go with a suit are painted paler than told since 2026-12-31: so near to black one saw neither cap nor seam nor heel of them, only a lump.)"""
+    for kind, sex, (least, most) in (("dress_shoes", "male", (1.0, 1.8)), ("sneakers", "male", (0.60, 0.80))):
         look = SimpleNamespace(**{**vars(LOOK["toed"]), "sex": sex})
         top = {}
         for word, colour in (("dark", (34, 28, 26)), ("white", (240, 238, 232))):
@@ -664,7 +681,7 @@ def test_dark_leather_is_painted_darker_than_told():
             shoe = toon_shoes.shod(look, dict(kind=kind, colours=told))
             part = shoe.sheet.part("upper")
             top[word] = np.percentile(shoe.sheet.colour[part.box].max(axis=-1), 90) * 255 / colour[0]
-        assert 0.60 < top["dark"] < 0.80 < 0.86 < top["white"] < 1.02, (kind, top)
+        assert least < top["dark"] < most and 0.86 < top["white"] < 1.02, (kind, top)
     assert np.allclose(toon_shoes.toned(np.float32((0.2, 0.3, 0.4)), (1.0, 1.0)), (0.2, 0.3, 0.4)), "whoever says nothing of it gets the colour told"
 
 
@@ -717,6 +734,7 @@ def test_all_of_somebody_goes_up_on_heels():
         if kind != "heels":
             assert 0.010 < up[2] < 0.025 and all(np.allclose(step, up) for step in moved.values()) and all(np.allclose(joints[name], look.joints[name] + up) for name in joints), up
             continue
+        # (Fewer of them than before its toe got longer.)
         # The toes in it went straight under its wall, and nothing else: whatever they do in the clips, they do together.
         full = points + 0.0025 * look.skin.normals
         within = toon_shoes.toes_in(shoe, full)
@@ -724,13 +742,21 @@ def test_all_of_somebody_goes_up_on_heels():
         wall.normals = toon_tailor.normals_of(wall.points, wall.triangles)
         front = (points[:, 0] > 0) & (points[:, 2] < shoe.cut.floor + 0.09) & (toon_shoes.share_of(shoe.cut, points) > shoe.cut.first + 0.04)
         before, after = (off_the_skin(SimpleNamespace(skin=wall), places[front]) for places in (full, full + within))
-        assert (before > 0.0005).sum() > 10 and after.max() < 0.0003, ("the toes are in the shoe", (before > 0.0005).sum(), after.max())
+        assert (before > 0.0005).sum() > 5 and after.max() < 0.0003, ("the toes are in the shoe", (before > 0.0005).sum(), after.max())
         assert not within[(points[:, 2] > shoe.cut.floor + 0.12) | (toon_shoes.share_of(shoe.cut, points) < 0.5)].any()
         assert np.allclose(moved["Hair"], up) and np.allclose(moved["Body"][feet == 0], up) and len(moved["Body"]) == count
         assert np.allclose(joints["Hips"], look.joints["Hips"] + up) and set(joints) == {"Hips", "LeftToeBase", "RightToeBase"}
         toe = look.joints["LeftToeBase"]
         assert np.allclose(joints["LeftToeBase"], toe + toon_shoes.stood_up(shoe.cut, toe[None], np.ones(1))[0]) and joints["LeftToeBase"][2] < toe[2] + 0.6 * up[2], "the toes stay down"
         assert abs((at["Footwear"] + moved["Footwear"])[:, 2].min() - at["Footwear"][:, 2].min()) < 0.004, "and the shoes on the floor"
+
+
+def test_laces_stand_out_from_the_shoe():
+    """Laces and the tab at the heel told nearly in the colour of the shoe are painted as its rubber is, or at least paler or darker."""
+    far = lambda one, two: float(np.linalg.norm(one - two))
+    for shoe, detail, sole in (((120, 78, 50), (140, 94, 62), (230, 222, 206)), ((40, 40, 46), (40, 40, 46), (60, 60, 66)), ((250, 250, 250), (250, 250, 250), (250, 250, 250))):
+        inks = toon_shoes.inks(dict(kind="sneakers", colours=dict(shoe=shoe, detail=detail, sole=sole)), "male")
+        assert min(far(inks["lace"], inks["shoe"]), far(inks["tab"], inks["shoe"])) > toon_shoes.APART, (shoe, inks)
 
 
 def test_the_laces_of_a_sneaker_cross_on_its_upper():

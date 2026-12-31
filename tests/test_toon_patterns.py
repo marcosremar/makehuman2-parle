@@ -23,6 +23,7 @@ CLOTHS = {
     "stripes": (dict(cloth=(16, 104, 84), stripe=WHITE, other=YELLOW), dict(repeat=0.07, order=(("cloth", 4), ("stripe", 1), ("cloth", 4), ("other", 1)))),
     "checks": (dict(cloth=(150, 186, 214), stripe=WHITE, line=(60, 96, 140)), dict(repeat=0.05)),
     "dots": (dict(cloth=(206, 38, 48), dot=WHITE), dict(repeat=0.032)),
+    "confetti": (dict(cloth=(120, 20, 50), dot=(240, 190, 200), fleck=(70, 10, 30)), dict(repeat=0.15)),
     "leopard": (dict(cloth=(222, 170, 104), spot=(58, 38, 28), heart=(186, 122, 66)), dict(repeat=0.13)),
 }
 TILES = {word: patterns.tile(word, *told) for word, told in CLOTHS.items()}

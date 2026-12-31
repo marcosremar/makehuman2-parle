@@ -205,50 +205,75 @@ def strapped(cloth, m, look, how):
 
 
 def banded(cloth, m, look, how):
-    """The two broad bands: each along an edge of the front, over it, from the bust, where it comes out of the cloth, up to the knot at the neck. They end in the cloth or on the skin beside it."""
+    """The two broad bands, and the binding they go over into: each comes out from under the knot at the neck, lies over the edge of the front all the way down to under the arm, narrower and narrower, and goes on
+    from there as the binding of the edge behind, to the middle of the back, where the two meet. (They ended on the bust: a sash cut off in the middle of nowhere, and beside the armpit the bare edge stood off.)"""
     wide, narrow, thick = how["bands"]
-    low, front = how["low"], m.front
-    triangles = cloth.triangles("front")
-    under = SimpleNamespace(points=np.concatenate([cloth.at, m.skin.points]), triangles=np.concatenate([triangles, without_arms(look, SHOULDER).triangles + len(cloth.at)]))
-    # Seen from in front it goes in one slanting line from beside the armpit to the throat.
-    share, side = np.linspace(0, 1, 24), cloth.at[front[low, -1]]
-    start = np.array([0.80 * side[0], side[2] - 0.010])
-    x, z = (start[:, None] + (np.array([0.004, m.knot[2]]) - start)[:, None] * share)
-    # And nowhere so far inside of the edge of the front that this looks out beside it: there it was a second, ragged one.
-    edge = cloth.at[front[low:, -1]]
-    out = np.maximum(np.interp(z, edge[:, 2], edge[:, 0], left=0) - 0.62 * (wide + (narrow - wide) * share ** 0.8) - x, 0)
-    # (Up at the knot both go in under it.)
-    x = x + out * eased((1 - share) / 0.35)
-    for _ in range(6):
-        x[1:-1] = (x[:-2] + 2 * x[1:-1] + x[2:]) / 4
-    line = even_steps(met_from_the_front(under, x, z), 19)
-    for _ in range(4):
+    low, front, back = how["low"], m.front, m.back
+    # The skin of both sides, on each of them: it is not quite the same left and right, and came through the band of one side.
+    skin = without_arms(look, SHOULDER)
+    triangles = np.concatenate([cloth.triangles("front", "back"), skin.triangles + len(cloth.at), skin.triangles[:, ::-1] + len(cloth.at) + len(skin.points)])
+    under = SimpleNamespace(points=np.concatenate([cloth.at, skin.points, skin.points * FLIP]), triangles=triangles)
+    bare = SimpleNamespace(points=np.concatenate([skin.points, skin.points * FLIP]), triangles=np.concatenate([skin.triangles, skin.triangles[:, ::-1] + len(skin.points)]))
+    own = SimpleNamespace(points=cloth.at.copy(), triangles=cloth.triangles("front", "back"))
+    half = back.shape[1] // 2
+    behind, before = back[low, half:0:-1], front[low:, -1]
+    line = np.concatenate([cloth.at[behind], cloth.at[before]])
+    inner = np.concatenate([cloth.at[back[low - 2, half:0:-1]], np.where((np.arange(len(before)) < 3)[:, None], cloth.at[front[np.maximum(low - 3 + np.arange(len(before)), 0), -4]], cloth.at[front[low:, -5]])])
+    way = np.linalg.norm(np.diff(line, axis=0), axis=1)
+    along = np.append(0.0, np.cumsum(way))
+    turn = along[len(behind)]
+    # Closer together in front, where it is broad and bends.
+    steps = np.concatenate([np.linspace(0, turn, 9)[:-1], np.linspace(turn, along[-1] - 0.006, 21)])
+    at = lambda values: np.stack([np.interp(steps, along, values[:, axis]) for axis in range(3)], axis=1)
+    line, inner = at(line), at(inner)
+    for _ in range(3):
         line[1:-1] = (line[:-2] + 2 * line[1:-1] + line[2:]) / 4
-    share = np.linspace(0, 1, len(line))
-    half = (wide + (narrow - wide) * share ** 0.8) * (1 - 0.22 * eased((share - 0.86) / 0.14))
     way = unit(np.gradient(line, axis=0))
-    normal = unit(laid_on(under, line, 0.01) - laid_on(under, line, 0.0))
-    for _ in range(6):
-        normal[1:-1] = unit(normal[:-2] + 2 * normal[1:-1] + normal[2:])
-    aside = unit(np.cross(normal, way))
-    # It ends on the bust as a sash does, cut aslant, with an edge as thick as the rest: coming out of the cloth little by little it melted into it.
-    comes = eased(share / 0.045)
-    profile = ((-1.00, -0.0030), (-0.95, 0.40), (-0.55, 0.92), (0.0, 1.0), (0.55, 0.92), (0.95, 0.40), (1.00, -0.0030))
+    way[0] = unit(way[0] * (1, 0, 0))
+    normal = unit(laid_on(own, inner, 0.01) - laid_on(own, inner, 0.0))
+    aside = inner - line
+    for some in (normal, aside):
+        for _ in range(4):
+            some[1:-1] = (some[:-2] + 2 * some[1:-1] + some[2:]) / 4
+    share = (steps - turn) / (along[-1] - turn)
+    # (Right at the knot the threads of the front are drawn together to a point, and say nothing of which way it goes in.)
+    aside[share > 0.88] = aside[np.flatnonzero(share <= 0.88)[-1]]
+    # Behind it is level, and lies on the cloth as this does.
+    aside[share < 0] = -UP
+    normal = unit(normal)
+    normal[share < 0] = unit(normal[share < 0] * (1, 1, 0))
+    aside = unit(aside - (aside * way).sum(axis=1)[:, None] * way)
+    # How broad it is: a finger behind, broadest over the bust, and drawn together at the knot.
+    broad = np.interp(share, (-1.0, 0.0, 0.18, 0.45, 0.72, 1.0), (0.0055, 0.0060, 0.0100, 0.92 * wide, 0.80 * wide, narrow))
+    high = np.interp(share, (-1.0, 0.0, 0.30, 1.0), (0.0026, 0.0028, 0.80 * thick, thick))
+    # (Its sides go straight down into the cloth: where they went in aslant, the line in which the two nets met was ragged.)
+    profile = ((-1.00, -1), (-0.98, 0.45), (-0.58, 0.94), (0.0, 0.86), (0.58, 0.94), (0.965, 0.50), (0.975, -1))
     grid = cloth.piece("band left", np.full((len(profile), len(line)), -1))
-    for row, (across, high) in enumerate(profile):
-        out = line + (across * half * (0.86 + 0.14 * eased(share / 0.25)))[:, None] * aside + (0.32 * across * half * (1 - share) ** 6)[:, None] * way
-        there = laid_on(under, out + 0.02 * normal, 0.0)
-        lift = np.full(len(line), high) if row in (0, len(profile) - 1) else (0.0010 + high * thick) * comes - 0.0025 * (1 - comes)
-        cloth.at[grid[row]] = there + lift[:, None] * normal
-    # Its two edges are cut: they run in one line over what the band lies on.
-    for _ in range(6):
+    for row, (across, up) in enumerate(profile):
+        # (Its outer edge lies over the edge of the cloth, on the skin.)
+        out = line + ((1 + across) * broad - np.interp(share, (0.0, 0.3), (0.0030, 0.0045)))[:, None] * aside
+        # In the middle the two come to each other, and neither goes over to the other side.
+        out[:, 0] = np.maximum(out[:, 0], np.where(share > 0, 0.0008 + 0.0004 * (6 - row), 0.0))
+        there = np.where((share < 0)[:, None], laid_on(own, out + 0.015 * normal, 0.0), laid_on(under, out + 0.015 * normal, 0.0))
+        cloth.at[grid[row]] = there + (np.where(up > 0, 0.0012 + up * high, -0.0045))[:, None] * normal
+    for _ in range(4):
         some = cloth.at[grid[1:-1]]
         some[:, 1:-1] = (some[:, :-2] + 2 * some[:, 1:-1] + some[:, 2:]) / 4
         cloth.at[grid[1:-1]] = some
-    some = grid[1:-1, 1:].ravel()
-    triangle, shares, place = near(cloth.at[some], under)
-    out = unit(laid_on(under, cloth.at[some], 0.01) - laid_on(under, cloth.at[some], 0.0))
-    cloth.at[some] += np.maximum(0.0024 - ((cloth.at[some] - place) * out).sum(axis=1), 0)[:, None] * out
+    some = grid[1:-1].ravel()
+    # (Off the cloth and off the skin, each asked by itself: under cloth that stands off the skin what is nearest is the skin, and there the band lay inside of the dress.)
+    for _ in range(2):
+        for surface, gap in ((own, 0.0026), (under, 0.0018)):
+            triangle, shares, place = near(cloth.at[some], surface)
+            out = unit(laid_on(surface, cloth.at[some], 0.01) - laid_on(surface, cloth.at[some], 0.0))
+            far = ((cloth.at[some] - place) * out).sum(axis=1)
+            # (What is far from the cloth lies beside its edge.)
+            cloth.at[some] += (np.maximum(gap - far, 0) * (far > -0.016))[:, None] * out
+    # Its outer side goes down to the skin: from beside one looked between the two and through the dress.
+    outer = cloth.at[grid[1]]
+    lies = laid_on(bare, outer, -0.0025)
+    cloth.at[grid[0]] = np.where((np.linalg.norm(lies - outer, axis=1) < 0.030)[:, None], lies, cloth.at[grid[0]])
+    cloth.at[grid[:, 0], 0] = 0.0
     other = cloth.piece("band right", np.full(grid.shape, -1))
     cloth.at[other] = cloth.at[grid[::-1]] * FLIP
     cloth.pair(grid, other[::-1])
@@ -400,15 +425,17 @@ BANDS = ("strap", "band left", "band right")
 
 def paint_dress(sheet, cloth, m, how, colours):
     """Its cloth, plain or with a pattern all over it, with the folds the knots pull; the line where its two sides meet in front."""
-    ground, = said(colours, "cloth")
+    trim, = said(colours, "trim")
     creased(sheet, cloth, m.folds, 0.55, 0.20)
     creased(sheet, cloth, m.fine, 0.8, 0.28)
     for name in ("front", "back", *BANDS, *m.knots):
         part = sheet.part(name)
-        sheet.colour[part.box] = weave_on(sheet, cloth, m, part, (how["pattern"], colours, how))
+        sheet.colour[part.box] = trim if trim is not None and name not in ("front", "back") else weave_on(sheet, cloth, m, part, (how["pattern"], colours, how))
     part, uv = sheet.part("front"), cloth.pieces["front"].uv
     middle, row = uv.shape[1] // 2, m.waist_row
-    seam_on(sheet, part, uv[0 if m.bodice else row:, middle], 0.0008, 0.0020, colour_deep=0.10)
+    if not how.get("sewn_waist"):
+        # (Drawn from the neck to the belt of one for a party it cut its pattern in two.)
+        seam_on(sheet, part, uv[0 if m.bodice else row:, middle], 0.0008, 0.0020, colour_deep=0.10)
     for name in ("front", "back"):
         part, uv = sheet.part(name), cloth.pieces[name].uv
         for column in (0, -1):
@@ -435,5 +462,5 @@ def paint_dress(sheet, cloth, m, how, colours):
 
 KINDS = {
     "dress": SimpleNamespace(how=DRESSES["dress"], cut=dress, goes=goes, sewn=True, colours=("cloth",), patterns={
-        name: SimpleNamespace(paint=paint_dress, colours=names, rough=0.92, hollow=0.14, back=0.4) for name, names in ALL_OVER.items()}),
+        name: SimpleNamespace(paint=paint_dress, colours=names, may=("trim",), rough=0.92, hollow=0.14, back=0.4) for name, names in ALL_OVER.items()}),
 }

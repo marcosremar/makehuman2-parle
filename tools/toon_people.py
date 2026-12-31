@@ -110,6 +110,7 @@ def tiedye(cloth, leaf, other, third, **cut): return pattern("tiedye", dict(clot
 def promenade(cloth=PAVEMENT, wave=WHITE, **cut): return pattern("promenade", dict(cloth=cloth, wave=wave), **cut)
 def checks(cloth, stripe, line, **cut): return pattern("checks", dict(cloth=cloth, stripe=stripe, line=line), **cut)
 def dots(cloth, dot, **cut): return pattern("dots", dict(cloth=cloth, dot=dot), **cut)
+def confetti(cloth, dot, fleck, **cut): return pattern("confetti", dict(cloth=cloth, dot=dot, fleck=fleck), **cut)
 def leopard(**cut): return pattern("leopard", dict(cloth=(222, 170, 104), spot=(58, 38, 28), heart=(186, 122, 66)), **cut)
 
 
@@ -156,7 +157,7 @@ def shorts(cloth, side=None, waistband=None, hem=None): return made("shorts", cl
 def trousers(cloth, side=None, bands=None): return made("trousers", cloth, dict(side=side, button=(90, 60, 40)), bands=bands)
 def denim_shorts(wash): return dict(kind="denim_shorts", pattern="denim", colours=WASHES[wash])
 def jeans(wash): return dict(kind="jeans", pattern="denim", colours=WASHES[wash])
-def slides(strap): return dict(kind="slides", colours=dict(strap=strap, shoe=(70, 56, 46), insole=(70, 56, 46)))
+def slides(strap): return dict(kind="slides", colours=dict(strap=strap, shoe=(92, 74, 60), insole=(188, 156, 118)))
 def sandals(strap): return dict(kind="sandals", colours=dict(strap=strap, shoe=(70, 56, 46), insole=(70, 56, 46)))
 def flipflops(strap, insole): return dict(kind="flipflops", colours=dict(strap=strap, shoe=strap, insole=insole))
 def sneakers(shoe, detail=None, sole=WHITE): return dict(kind="sneakers", colours=dict(shoe=shoe, detail=detail or shoe, sole=sole))
