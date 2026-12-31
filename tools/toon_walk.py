@@ -333,7 +333,7 @@ def walk(b, g=Gait()):
 
 def hurry(b):
     """In a hurry: longer and quicker steps, the trunk a little ahead, the elbows bent and swinging, the hands half closed."""
-    return walk(b, Gait(pace=1.88, long=1.76, stance=.56, land=.34, off=-1.10, flat=.11, heel=.205, sway=.013, roll=.07, yaw=.15, counter=.19, lean=.34, swing=(.05, .43), bend=(1.04, .24), lift=.022, hand=.75, wrist=.24))
+    return walk(b, Gait(pace=1.88, long=1.82, stance=.56, land=.34, off=-1.10, flat=.11, heel=.215, sway=.013, roll=.07, yaw=.15, counter=.19, lean=.34, swing=(.05, .43), bend=(1.04, .24), lift=.022, hand=.75, wrist=.24))
 
 
 BAG = (.085, .30, .28)  # a shopping bag: across, high, long; its handles end so far over it:
@@ -493,7 +493,7 @@ def turn(b, side="Left"):
     """A quarter turn: the eyes, the near foot opens, the far one comes round before it, the near one closes up."""
     k, o = SIDES[side], OTHER[side]; q = np.pi / 2 * k; L = 2.1; b.soles = getattr(b, "soles", None) or {s: Foot(b, s) for s in SIDES}; mid = on_floor(b, side, .56 * q); own = b.soles[side].B; near = tuple(v - .05 * (v + o) for v, o in zip(mid, (own[0], own[2] - b.soles[side].A[2])))  # drawn in, or the legs would stand wide apart in the middle
     stands = {side: [Stand(-1, .38, off=-.20, heel=.14), Stand(.74, 1.38, near, .56 * q, .08, -.34, .08, .20), Stand(1.72, L + 1, on_floor(b, side, q), q, -.08, 0, .08)], o: [Stand(-1, .82, off=-.34, heel=.22), Stand(1.28, L + 1, on_floor(b, o, q), q, .10, 0, .10)]}
-    c = moved(b, L, stands, [(0, 0), (.08, 0), (.42, -.70 * k), (.60, -.45 * k), (.96, .72 * k), (1.16, .40 * k), (1.48, -.70 * k), (1.66, -.55 * k), (1.96, 0), (L, 0)], [(0, 0), (.10, 0), (.62, .72 * q), (1.15, 1.06 * q), (1.6, q), (L, q)], lift=.008); c["went"], c["turned"] = [0.0, 0.0], round(q, 5); return c
+    c = moved(b, L, stands, [(0, 0), (.08, 0), (.42, -.70 * k), (.60, -.45 * k), (.96, .72 * k), (1.16, .40 * k), (1.48, -.70 * k), (1.66, -.55 * k), (1.96, 0), (L, 0)], [(0, 0), (.10, 0), (.62, .72 * q), (1.15, 1.06 * q), (1.6, q), (L, q)], lift=.011); c["went"], c["turned"] = [0.0, 0.0], round(q, 5); return c
 
 
 # ---- a chair
