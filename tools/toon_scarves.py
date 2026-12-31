@@ -407,7 +407,7 @@ def sash(waist, body, style):
     # (Of the levels one over the other too: the trunk is even there.)
     far = without_spikes(far)
     far = np.minimum(far, np.median(far, axis=0) + 0.030)
-    far = np.maximum(smoothed(spanned(np.minimum(far, np.median(far) * 1.8), turn, 0.45), 1), far) + 1.6 * OFF
+    far = np.maximum(smoothed(spanned(np.minimum(far, np.median(far) * 1.8), turn, 0.45), 1), far) + (1.6 if belt else 1.0) * OFF
     if belt:
         far = np.maximum(far, far.max(axis=0) - 0.004)
     share = np.linspace(0, 1, 9)
@@ -417,7 +417,7 @@ def sash(waist, body, style):
         z = np.interp(share, np.linspace(0, 1, 7), heights) + (0 if belt else 0.006 * np.sin(angle * style["side"] + 0.8))
         lobes = 3.0 * share + 0.35 * np.sin(angle) + 0.2 * np.sin(2 * angle + 1)
         fold = np.ones(9) if belt else 0.30 + 0.70 * np.abs(np.sin(np.pi * lobes)) ** 0.6
-        out = (0.0050 if belt else 0.0115) * np.clip(1 - (2 * share - 1) ** (8 if belt else 4), 0, 1) ** 0.5 * fold
+        out = (0.0050 if belt else 0.0085) * np.clip(1 - (2 * share - 1) ** (8 if belt else 4), 0, 1) ** 0.5 * fold
         base = np.interp(share, np.linspace(0, 1, 7), far[:, column])
         place = lambda r, up: waist + ways[column] * r + np.array([0, 0, up])
         rings.append([place(b + o, up) for b, o, up in zip(base, out, z)] + [place(b - 0.002, up) for b, up in zip(base[[6, 2]], z[[6, 2]])])

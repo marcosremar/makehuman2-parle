@@ -320,7 +320,7 @@ def dress(look, how):
     knotted(cloth, "knot neck", m.knot + 0.0050 * unit(out), unit(out), neck)
     place = cloth.at[front[row, front.shape[1] // 2]] * (0, 1, 1)
     m.knots = {"knot neck": front[-1, front.shape[1] // 2]}
-    if not (how.get("sewn_waist") or m.bodice):
+    if not m.bodice and not how.get("sewn_waist"):
         # (Over a belt the end of the knot looked like a button left there.)
         knotted(cloth, "knot waist", place + (0, 0.0025, 0), np.array([0.0, -1.0, 0.0]), waist)
         m.knots["knot waist"] = front[row, front.shape[1] // 2]
