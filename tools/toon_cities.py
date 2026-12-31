@@ -43,7 +43,7 @@ FONTS = {"hand": ("Lobster Two:bold", "Kaushan Script", "FreeSerif:bold:italic")
 
 
 # What falls in folds.
-DRAPES = ("tee", "long_tee", "shirt", "jumper", "dress", "skirt", "suit", "blazer", "coat")
+DRAPES = ("tee", "long_tee", "shirt", "jumper", "dress", "skirt", "suit", "blazer", "coat", "hoodie", "bomber", "denim_jacket", "overcoat", "trench", "leather")
 
 
 def look_of(who, look):
