@@ -618,7 +618,20 @@ def to_the_figure(cloth, m, how, legs, look, own, theirs):
     some = some[stood.points[some, 2] < heights[-1]]
     places = stood.points[some]
     gone = Rounds(body.origin, body.axes, heights, softened(step, 14.0, 1.0, even=False)).far(body.height(places), body.angle(places))
-    cloth.at[some] = at_rest(places + gone[:, None] * unit((places - body.origin) * (1, 1, 0)), own[some], look)
+    before = cloth.at[some].copy()
+    after = at_rest(places + gone[:, None] * unit((places - body.origin) * (1, 1, 0)), own[some], look)
+    # But with the legs apart it lies over the trousers as well: there it goes back as far as they need, and no farther out than it was.
+    heights = np.arange(m.hem - 0.024, m.hem + high + 0.004, 0.012)
+    under = rounds(SimpleNamespace(points=legs.at, triangles=legs.triangles()), body.origin, body.axes, heights)
+    some_worn = np.isfinite(under).mean(axis=1) > 0.6
+    if some_worn.any():
+        under[~some_worn] = 0.0
+        under[some_worn] = softened(spanned(filled(under[some_worn])), 9.0, 0.0)
+        need = Rounds(body.origin, body.axes, heights, under).far(body.height(after), body.angle(after)) + how["thick"] * 0.5 + 0.0030
+        far = lambda at: np.linalg.norm((at - body.origin) * (1, 1, 0), axis=1)
+        back = np.clip(need - far(after), 0, np.maximum(far(before) - far(after), 0))
+        after = after + back[:, None] * unit((after - body.origin) * (1, 1, 0))
+    cloth.at[some] = after
 
 
 def on_the_seat(cloth, m, how, legs, look):
@@ -1996,10 +2009,11 @@ def tee(look, how):
     set_sleeves(cloth, m, look, how)
     settled(cloth, m, look, how)
     lay_top(cloth, m, level_for(how))
-    m.folds = (TEE_FOLDS if getattr(look, "whole", False) else JERSEY_FOLDS)[look.sex] + (GATHERS if how.get("puff") else []) + (HIP_FOLDS if how.get("folds") == "hips" else [])
+    more = (GATHERS if how.get("puff") else []) + (HIP_FOLDS if how.get("folds") == "hips" else [])
+    m.folds = JERSEY_FOLDS[look.sex] + more
     if getattr(look, "whole", False):
         folds_, creases = pulls(cloth, m, look)
-        m.folds = folds_ + SLEEVE_FOLDS + m.folds[len(TEE_FOLDS[look.sex]):]
+        m.folds = folds_ + SLEEVE_FOLDS + more
         m.soft = creases + SLEEVE_CREASES
         how.setdefault("fabric", "fine_jersey")
         # The thin cloth of sport is of nylon, and shines a little.
@@ -2164,23 +2178,6 @@ GATHERS = [("left", ((x, 0.985), (0.5 + 1.12 * (x - 0.5), y)), high, 0.0042, "pu
 # A T-shirt is thin and lies smooth over the chest and the belly: all of its folds are short and low, a few that the hips push up from the two ends of the hem and one from each
 # armpit. Two broad ones from the chest to the hem, that a shirt has, hung down a man's belly like curtains. A woman's falls from the waist to the hem in two soft flutes a side.
 SLEEVE_FOLDS = [("left", [(0.10, 0.95), (0.17, 0.66), (0.22, 0.30)], 0.0062, 0.0085, "pulled"), ("left", [(0.90, 0.95), (0.83, 0.62), (0.78, 0.26)], 0.0062, 0.0085, "pulled")]
-TEE_FOLDS = {
-    # (No side is like the other, and none begins at the hem: the same pinch over it on each hip, before and behind, was on everybody.)
-    "male": [
-        ("front", [(0.965, 0.600), (0.880, 0.530), (0.760, 0.450)], 0.0072, 0.0125, "pulled", "alone"), ("front", [(0.035, 0.600), (0.110, 0.500), (0.170, 0.370)], 0.0040, 0.0120, "pulled", "alone"),
-        ("front", [(0.985, 0.300), (0.880, 0.245), (0.740, 0.260)], 0.0036, 0.0120, "pulled", "alone"), ("front", [(0.015, 0.215), (0.120, 0.175), (0.240, 0.190)], 0.0032, 0.0115, "pulled", "alone"),
-        ("back", [(0.040, 0.600), (0.150, 0.510), (0.300, 0.440)], 0.0072, 0.0135, "pulled", "alone"), ("back", [(0.960, 0.600), (0.880, 0.500), (0.810, 0.370)], 0.0044, 0.0125, "pulled", "alone"),
-        ("back", [(0.015, 0.320), (0.160, 0.260), (0.380, 0.280)], 0.0044, 0.0125, "pulled", "alone"), ("back", [(0.985, 0.250), (0.850, 0.210), (0.680, 0.215)], 0.0038, 0.0120, "pulled", "alone"),
-        ("right", [(0.880, 0.920), (0.800, 0.600), (0.760, 0.340)], 0.0055, 0.0090, "pulled", "alone"),
-    ] + SLEEVE_FOLDS,
-    "female": [
-        ("front", [(0.965, 0.600), (0.890, 0.540), (0.800, 0.480)], 0.0070, 0.0115, "pulled", "alone"), ("front", [(0.035, 0.600), (0.100, 0.520), (0.150, 0.410)], 0.0036, 0.0110, "pulled", "alone"),
-        ("front", [(0.715, 0.500), (0.735, 0.370), (0.700, 0.200)], 0.0036, 0.0140, "pulled", "alone"), ("front", [(0.330, 0.400), (0.345, 0.250), (0.365, 0.090)], 0.0020, 0.0140, "pulled", "alone"),
-        ("front", [(0.985, 0.350), (0.880, 0.300), (0.740, 0.315)], 0.0036, 0.0115, "pulled", "alone"), ("front", [(0.015, 0.270), (0.120, 0.225), (0.250, 0.240)], 0.0032, 0.0110, "pulled", "alone"),
-        ("back", [(0.040, 0.600), (0.150, 0.510), (0.310, 0.450)], 0.0070, 0.0125, "pulled", "alone"), ("back", [(0.960, 0.600), (0.880, 0.510), (0.820, 0.400)], 0.0040, 0.0120, "pulled", "alone"),
-        ("back", [(0.015, 0.370), (0.160, 0.315), (0.390, 0.335)], 0.0044, 0.0120, "pulled", "alone"), ("back", [(0.985, 0.300), (0.850, 0.255), (0.680, 0.260)], 0.0038, 0.0115, "pulled", "alone"),
-    ] + SLEEVE_FOLDS,
-}
 # And the creases, drawn on the map alone: few, each with one soft back and one narrow hollow, and each from where something holds the cloth. From the armpit over to the chest, short ones over the
 # hip where the cloth sinks together, a flute or two up from the hem, and two on a sleeve. No side is like the other. They were broad shades with no edge before, and looked like smudges.
 SLEEVE_CREASES = [
@@ -2273,7 +2270,7 @@ def pulls(cloth, m, look, coat=False):
             chest = at(front, among(pit - 0.10, pit + 0.02), np.argmax)
             half = value(side, chest)
             tip = min(0.62 * 0.5 * half / 0.075, 0.62)
-            swells = float(np.clip((value(front, chest) - front[among(waist - 0.02, chest)].min()) / 0.030, 0.70, 1.0))
+            swells = float(np.clip((value(front, chest) - np.min(front[among(waist - 0.02, chest)], initial=value(front, chest))) / 0.030, 0.70, 1.0))
             fold("front", [(turn, pit - 0.012), (turn * 0.80, pit - 0.022), (turn * tip, chest - 0.018)], 0.0080 * much * swells, 0.0110)
             # And from its point down: long and soft, wider as it falls, all the way to the hips on the one side and to the waist on the other.
             ends = hem + 0.03 if turn == first else waist - 0.02
