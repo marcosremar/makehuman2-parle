@@ -176,5 +176,39 @@ def test_the_box_of_the_seller_hangs_from_the_other_shoulder():
     turn = Rotation.from_quat(lid[:, 3:]); assert np.degrees(turn.magnitude()).max() > 4 and np.ptp(lid[:, 1]) > .02  # which swings and bounces
 
 
+def test_a_seated_hand_lies_as_much_on_its_first_finger_as_on_its_last():
+    made("parleSit"); t = np.arange(2) / W.FPS; go, _, tip = B.sits; lean = B.sit_lean; bare = W.laid(B, W.Pose(t, np.repeat(go[None], 2, 0), np.array([[0, tip, 0]] * 2), np.array([[.03, lean - .02, .01], [-.03, lean + .02, -.01]]), np.zeros((2, 3)), W.stood(B, t), {s: dict(fore=W.FORE) for s in W.SIDES}))
+    for s in W.SIDES:
+        at_, F, told = B.laps[s]; P, T = (x[0] for x in bare["all"]); j = B.of[s + "UpLeg"]; lap = W.Lap(B, bare, s); first, last = (np.sort(lap.far(p @ (T[j] @ F).T + P[j] + T[j] @ at_))[:4].mean() for p in G.skin(B, s).pads[:2]); assert abs(first - last) < .009 and max(first, last) < .012, (s, first, last)
+        assert np.ptp(told[3][[0, 3, 6, 9]]) < .75, (s, told[3][:12].round(2))  # no finger stands up by itself
+
+
+def test_a_load_is_seen_in_the_trunk_and_the_shoulder():
+    free = made("parleWalk"); lean = lambda c: np.degrees(np.arctan2(*(at(c, "Neck") - at(c, "Hips"))[:, :2].T)); low = lambda c: float((np.einsum("tji,tj->ti", c["all"][1][:, B.of["Spine2"]] @ B.world[B.of["Spine2"]].T, at(c, "RightArm") - at(c, "LeftArm"))[:, 1]).mean())
+    for name, away in (("parleWalkCarry", 1), ("parleWalkBeach", -1)):
+        c = made(name); assert (away * lean(c)).mean() > 5, (name, lean(c).mean()); assert c["told"]["stride"] < .95 * free["told"]["stride"], name
+    assert low(made("parleWalkCarry")) < low(free) - .02, (low(made("parleWalkCarry")), low(free))
+
+
+def test_in_a_turn_the_shoes_keep_their_distance_and_a_leg_that_follows_bends():
+    from scipy.spatial import cKDTree
+    for name in ("parleTurnLeft", "parleTurnRight"):
+        c = made(name); P, T = c["all"]; rows = [np.flatnonzero(np.isin(WORN.strong, (s + "Foot", s + "ToeBase"))) for s in W.SIDES]; near = min(cKDTree(WORN.posed(P, T, i, rows[0])[:, [0, 2]]).query(WORN.posed(P, T, i, rows[1])[:, [0, 2]])[0].min() for i in range(len(P))); assert near > .03, (name, near)
+    for name, side in (("parleStepLeft", 1), ("parleStepRight", 0)):
+        bent = [b for b, _ in bends(made(name))][side]; assert bent.max() > bent[0] + 22, (name, bent.max(), bent[0])
+
+
+def test_a_step_back_throws_no_hand_ahead():
+    c = made("parleStepBack"); T = c["all"][1]
+    for s in W.SIDES:
+        own = np.einsum("tji,tj->ti", T[:, B.of["Spine2"]] @ B.world[B.of["Spine2"]].T, at(c, s + "Hand") - at(c, s + "Arm")); assert (own[:, 2] - own[0, 2]).max() < .10, (s, (own[:, 2] - own[0, 2]).max())
+
+
+def test_who_waits_puts_the_weight_on_one_leg_with_open_hands():
+    c = made("parleStand"); hips = at(c, "Hips")[:, 0]; feet = at(c, "LeftFoot")[0, 0] - at(c, "RightFoot")[0, 0]; assert np.ptp(hips) > .30 * feet, (np.ptp(hips), feet)
+    for s in W.SIDES:
+        v = c["shape"][s]; assert v[:, [0, 3, 6, 9]].max() < .50 and v[:, [1, 4, 7, 10]].max() < .62, (s, v.max(0)[:12].round(2))
+
+
 if __name__ == "__main__":
     run_all(globals(), "people stand, walk, step, turn and sit")
