@@ -3,7 +3,7 @@
 
     What people wear in New York, for `toon_cities`: the street in autumn, the snow, the office in Manhattan, Brooklyn on a Saturday, a night out.
 """
-from toon_city import curly, with_on
+from toon_city import curly, in_the_pocket, with_on
 from toon_outer import BELTED
 from toon_people import BLACK, NAVY, WHITE, dots, dress, dress_shoes, heels, jeans, made, sneakers, suit, tee, trousers, wears
 from toon_wardrobe import CHARCOAL, MILK, STONE, apart_from, boots, calm, darker, deep, jeans_for, layer, light, lighter, one_of, with_a_tie
@@ -58,6 +58,7 @@ def noite(p):
         return wears(dict(gown, colours={**gown["colours"], "band": (190, 150, 84), "button": (242, 212, 142)}, cut=cut), None, heels((214, 172, 96)), worn=with_on(p, hoops=None, studs=dict(colour=gold)))
     ink = one_of(p.who, "suit", (34, 36, 44), (32, 40, 66), (74, 26, 36))
     jacket, below = with_a_tie(suit(ink, MILK), one_of(p.who, "tie", (26, 26, 32), (108, 26, 42)))
+    jacket = in_the_pocket(jacket, (244, 242, 236))
     return wears(jacket, below, dress_shoes((30, 26, 26)))
 
 

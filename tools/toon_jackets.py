@@ -980,8 +980,9 @@ def square_on(cloth, m, how, normals):
     foot = np.stack([np.interp(along, np.linspace(0, 1, len(low)), low[:, axis]) for axis in (0, 1)], axis=1)
     tall = np.array([0.0030, 0.0190, 0.0100, 0.0075, 0.0150, 0.0025])
     rows = foot[None] + np.array([-0.0040, 0.35, 0.94, 1.0])[:, None, None] * np.where(np.arange(4) == 0, 1, tall[:, None]).T[..., None] * (0.12, 1.0)
-    high = np.array([0.0006, 0.0030, 0.0022, -0.0010])[:, None] * np.ones(len(along))
-    high[:, (0, -1)] = -0.0010
+    # (Its foot nearly as far out as the strip it comes from: lower, the cloth of the chest lay over it, and it stood in the air above the pocket.)
+    high = np.array([0.0020, 0.0036, 0.0022, -0.0010])[:, None] * np.ones(len(along))
+    high[1:, (0, -1)] = -0.0010
     sewn_on(cloth, "square", "front", rows, high, normals)
     cloth.plain["square"] = "square"
     cloth.hidden.add("square")
@@ -1020,7 +1021,7 @@ def welt_on(cloth, m, how, normals):
     flat = np.stack(np.broadcast_arrays(across[None], up[:, None]), axis=-1).copy()
     flat[..., 1] += 0.16 * flat[..., 0]
     high = np.full(flat.shape[:2], -0.0012)
-    high[1:3, 1:-1] = 0.0030
+    high[1:3, 1:-1] = 0.0046
     sewn_on(cloth, "welt", "front", flat + at, high, normals)
 
 
