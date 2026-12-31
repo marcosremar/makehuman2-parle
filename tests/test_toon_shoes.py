@@ -404,7 +404,9 @@ def test_a_flip_flop_has_a_sole_of_its_own():
         some = np.array([[0.1, 0.0, 1.2], [0.12, -0.1, 0.02]])
         for share in (0.0, 1.0):
             assert np.allclose(toon_shoes.stood_up(m, some, np.full(2, share)), (0, 0, m.up)), "the foot goes up as the rest does"
-    assert not hasattr(shoe_cut(near, "slides"), "up"), "a slide is as thin as the room it has"
+    # A slide has one too, a finger thick: cut into the room there was it was as thin as paper.
+    slide = shoe_cut(near, "slides")
+    assert 0.8 * toon_shoes.SHOES["slides"]["lift"] * slide.long < slide.high - toon_shoes.SHOES["slides"]["soft"] and slide.up > 0.006, (slide.high, slide.up)
 
 
 def test_a_flip_flop_hangs_between_the_first_two_toes():
@@ -698,7 +700,7 @@ def test_a_dress_shoe_has_a_heel_and_a_sock():
 def test_all_of_somebody_goes_up_on_heels():
     look = whole("female")
     points, count = look.skin.points, len(look.skin.points)
-    for kind, much in (("heels", True), ("slides", False), ("flipflops", True), ("sneakers", True)):
+    for kind, much in (("heels", True), ("cross_straps", False), ("slides", True), ("flipflops", True), ("sneakers", True)):
         shoe = SimpleNamespace(**dict(zip(("cloth", "cut"), toon_shoes.cut_shoe(look, dict(kind=kind)))))
         body, hair, shoes = (SimpleNamespace(name=name) for name in ("Body", "Hair", "Footwear"))
         at, moved, joints = {"Body": points, "Hair": np.array([[0.0, 0.0, 1.5], [0.1, 0.1, 1.6]]), "Footwear": points[points[:, 2] < points[:, 2].min() + 0.05]}, {}, {}
