@@ -248,6 +248,24 @@ def test_the_seams_of_a_quilted_jacket_are_puckered():
     assert np.abs(form[off > 1.1 * toon_outer.PUCKERS.long]).max() == 0, "gone before the middle of the quilt"
 
 
+def test_the_cloth_is_gathered_beside_the_belt():
+    """Drawn in without a fold it was a box with a strap round it."""
+    look, hung = worn("trench", "female")
+    cloth = hung["top"].cloth
+    belt = cloth.at[np.unique(cloth.pieces["belt"].grid)][:, 2]
+    sheet = toon_clothes.laid_out(hung["top"], toon_clothes.inks(told("trench")), 512)
+    for name in ("front", "back"):
+        lines = toon_outer.beside_the_belt(cloth, name)
+        assert len(lines) == 2 and lines[0][:, 1].mean() < lines[1][:, 1].mean(), name
+        assert abs(np.diff([line[:, 1].mean() for line in lines])[0] - np.ptp(belt)) < 0.03, name
+        part, before = sheet.part(name), sheet.bump.copy()
+        toon_outer.puckered(sheet, part, lines, 3, toon_outer.GATHERED)
+        form = (sheet.bump - before)[part.box]
+        assert 0.5 * toon_outer.GATHERED.high < form.max() <= toon_outer.GATHERED.high + 1e-6
+        off = np.abs(part.v[..., None] - [line[:, 1].mean() for line in lines]).min(axis=2)
+        assert np.abs(form[off > 1.3 * toon_outer.GATHERED.long]).max(initial=0) == 0, "gone before the breast and the hem"
+
+
 def test_a_belt_never_cuts_into_who_wears_it():
     """On a fat man the coat was drawn in at its belt closer than his belly allows: skin and what is worn under it lay outside, over the belt and below it."""
     for sex in SEXES:
