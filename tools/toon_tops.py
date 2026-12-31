@@ -90,7 +90,7 @@ STREWN = ("foliage", "slivers", "chintz", "tiedye", "dots", "confetti", "leopard
 TOPS["shirt"] = {"male": {**TOPS["camp_shirt"]["male"], "under_hips": 0.050, "long": 0.28, "cuff": 0.042, "rolled": 0.0060, "close": 0.0110,
                           "stand": (0.030, 0.056), "leaf": (0.042, 0.007), "leaf_to": 0.50, "uneven": (5.0, 0.08), "thread": 0.35, "off": (0.0085, 0.0045), "tail": (0.032, 8), "open_from": 28.0,
                           "slant": 20.0, "point_to": 10.0, "soft": 0.55, "bare": True, "bend": 0.0012,
-                          "broad": (0.188, 0.180)}}
+                          "broad": (0.188, 0.180), "seen": 0.030}}
 # A woman's: the same collar, buttons and turned-up sleeves on the trunk of her T-shirt.
 TOPS["shirt"]["female"] = {**{word: value for word, value in TOPS["shirt"]["male"].items() if word not in ("box", "broad", "fall", "waist", "tail")},
                            **{word: TOPS["tee"]["female"][word] for word in ("arm_out", "ease", "hang", "swing", "off_legs", "drape")}, "under_hips": 0.035, "tail": (0.024, 8), "sleeve_more": 0.014, "open": 0.090}
@@ -464,6 +464,10 @@ def beside_the_neck(stands, look, out, wide, step=0.002):
     return float(np.interp(np.interp(half[slim] + out, line, along) - wide, along, down))
 
 
+# How much of the neck is seen at its sides between the jaw and the band of a T-shirt, at the least (metres).
+SEEN_BESIDE = 0.035
+
+
 def rounded(look, how, tip):
     """A round neckline close to the neck at the sides and down in front like a U, as on every tee of the owner's cast: `round` = how far aside of the neck its band ends on the shoulders
     (see `beside_the_neck`) and how far under that its free edge lies in front, as shares of how tall one is, how full the U is, how wide the band is in metres. (At the same shares of the
@@ -473,6 +477,11 @@ def rounded(look, how, tip):
     stands = SimpleNamespace(points=standing(look.skin.points, look.skin.weights, look), triangles=look.skin.triangles)
     neck, tall = neck_rounds(SimpleNamespace(**{**vars(look), "skin": stands}), look.collar), stands_at(look, 1.0) - stands_at(look, 0.0)
     top = beside_the_neck(stands, look, aside * tall, wide)
+    if getattr(look, "whole", False):
+        # On who has a short neck the sides of the band ended right under the jaw, and the head sat on the shirt: there it goes out on the shoulders until so much of the neck is seen beside it, and in front half as much down.
+        jaw = float(np.mean([neck.at(jaw_over(look, neck)(side), side)[2] for side in np.radians((-85.0, 85.0))]))
+        short = float(np.clip(SEEN_BESIDE - (jaw - top), 0, 0.022))
+        top, deep = top - short, deep - 0.5 * short / tall
     low = top - deep * tall
     # From the sides of the neck down over the chest: on every way out from the axis the first place that lies outside of the U, behind it as high along the neck as at the sides.
     heights = (top - neck.origin[2]) / neck.axes[2][2] + np.arange(0.0, -0.150, -0.002)
@@ -639,7 +648,10 @@ def to_the_figure(cloth, m, how, legs, look, own, theirs):
 def no_sharp_bend(cloth, m, most=(np.radians(7), np.radians(14)), times=12):
     """Where the cloth goes from the chest out over a belly it does so over a hand's breadth. In one row of the mesh, that where the armholes begin, it bent by five and twenty degrees, and in the light from the side that
     edge was a short dark dash on the chest. Only out, for under it is somebody: what lies in between its neighbours comes out itself, beside an edge the rows over and under it do (`most`: how much either may bend).
-    Evenly along the row, and never at the hem or near the neck."""
+    Evenly along the row, and never at the hem or near the neck: the bend from a bust up to the root of a low collar is no fold in the cloth. What is sewn on goes along: a button stayed where it was, under the cloth."""
+    was, throat = cloth.at.copy(), cloth.at[m.neck]
+    far = np.sqrt(((cloth.at[:, None] - throat[None]) ** 2).sum(axis=2)).min(axis=1)
+    may = eased((far - 0.030) / 0.060)
     for grid in (m.front, m.back):
         inner = grid[2:-5, 1:-1]
         # (Over the armpit the rows are narrower than below it.)
@@ -656,7 +668,14 @@ def no_sharp_bend(cloth, m, most=(np.radians(7), np.radians(14)), times=12):
             out[:-1] = np.maximum(out[:-1], 0.5 * edge[1:])
             out = np.pad(out, ((0, 0), (1, 1)), mode="edge")
             out = 0.25 * out[:, :-2] + 0.5 * out[:, 1:-1] + 0.25 * out[:, 2:]
-            cloth.at[inner[there]] += 0.6 * out[there][:, None] * normal[inner[there]]
+            cloth.at[inner[there]] += 0.6 * (may[inner] * out)[there][:, None] * normal[inner[there]]
+    panels = np.unique(np.concatenate([grid[grid >= 0] for grid in (m.front, m.back)]))
+    sewn = np.setdiff1d(of_the_trunk(cloth), panels)
+    if len(sewn):
+        off = np.sqrt(((was[sewn][:, None] - was[panels][None]) ** 2).sum(axis=2))
+        some = np.argpartition(off, 3, axis=1)[:, :4]
+        share = 1 / (np.take_along_axis(off, some, axis=1) + 1e-5) ** 2
+        cloth.at[sewn] += ((share / share.sum(axis=1, keepdims=True))[..., None] * (cloth.at - was)[panels[some]]).sum(axis=1)
 
 
 def waved(cloth, m, some, high=0.075):
@@ -909,8 +928,33 @@ def into_the_skin(skin, line, outward, deep):
     return line + np.minimum(far, 0.025)[:, None] * way
 
 
+def lowered(ring, much):
+    """The neckline of who has a short neck: in front `much` metres farther down, a quarter of it all round, the rest by leaning forward about the nape, as a collar lies on somebody stout."""
+    back, front = ring[ring[:, 1].argmax()], ring[ring[:, 1].argmin()]
+    angle = np.arctan2(0.75 * much, np.linalg.norm((front - back)[1:]))
+    c, s, at = np.cos(angle), np.sin(angle), ring - back
+    return back + np.stack([at[:, 0], c * at[:, 1] - s * at[:, 2], s * at[:, 1] + c * at[:, 2]], axis=1) - (0, 0, 0.25 * much)
+
+
 def stood(look, how, _):
-    """A band that stands on the neck itself."""
+    """A band that stands on the neck itself. (`seen`: how much of the neck shows in front between the jaw and its upper edge, at the least, in metres. All stand-up collars were as high on who has hardly a neck:
+    they ended at the jaw, nobody saw a neck in them, and on a stout man the cloth before the throat went up over his chin. The neckline goes down for it, and the band is a little lower as well.)"""
+    if how.get("seen") and getattr(look, "whole", False):
+        free = float(jaw_over(look, neck_rounds(look, look.collar))(0.0))
+        if "stand" not in how:
+            how["band"] = float(np.clip(0.75 * (free - how["seen"]) - how["band_up"], 0.62 * how["band"], how["band"]))
+        much = float(np.clip(how["seen"] + how["band_up"] + (how["band"] if "stand" not in how else 0.6 * how["stand"][0]) - free, 0, 0.045))
+        look = SimpleNamespace(**{**vars(look), "collar": lowered(look.collar, much)})
+        neck = neck_rounds(look, look.collar)
+        if "stand" not in how:
+            # Over a bust the plane of so low a neckline lies nearly along the breast: there the seam goes up to where the neck begins, out of the bend between the two, and the upper edge stays.
+            ahead, step = np.radians(np.arange(-60, 61, 10.0)), 0.003
+            tries = how["band_up"] + np.arange(0, 0.36 * how["band"], 0.001)
+            goes_out = np.array([(neck.far(up, ahead) - neck.far(up + step, ahead)).max() / step for up in tries])
+            still = np.flatnonzero(goes_out < 4.0)
+            seam = float(tries[still[0]] if len(still) else tries[-1])
+            how["hood_up"], how["band_up"], how["band"] = how["band_up"], seam, max(how["band"] - (seam - how["band_up"]), 0.0135)
+        return neck, np.radians(96)
     return neck_rounds(look, look.collar, how["polo"][1] - 0.008 if how.get("polo") else -0.03), np.radians(96)
 
 
@@ -1492,6 +1536,17 @@ def settled(cloth, m, look, how):
     off_arm(cloth, m, how)
 
 
+def below_the_neckline(cloth, m, look, neck, over=0.004):
+    """Which places of the skin the trunk of a top has to go over: those of the neck and the head (`neck`: how much each goes with them) only as far up as the neckline. Over a short neck the chin and what hangs under it
+    come near to the breast, and the cloth before the throat was lifted over them, in two peaks beside the collar or in a bag up to the mouth."""
+    ring, at = cloth.at[m.neck], look.skin.points
+    middle = ring.mean(axis=0)
+    about = lambda places: np.arctan2(places[:, 0] - middle[0], middle[1] - places[:, 1])
+    order = np.argsort(about(ring))
+    line = np.interp(about(at), about(ring)[order], ring[order, 2], period=2 * np.pi)
+    return (neck < 0.5) | (at[:, 2] < line + over)
+
+
 def over_all_skin(cloth, m, look, air=0.0050, times=4):
     """The top of who has a whole skin nowhere nearer to it than `air`, trunk and sleeves. The rows between an armhole and the hem of a sleeve know nothing of the arm in between: one as
     thick as that of a heavy man, pressed against the trunk, stood through them. Lifted and evened out by turns, so that no dent stays round a place that was lifted."""
@@ -1501,7 +1556,7 @@ def over_all_skin(cloth, m, look, air=0.0050, times=4):
         return over_arm_and_trunk(cloth, m, look, air)
     share = lambda *words: look.skin.weights[:, [number for number, bone in enumerate(look.bones) if any(word in bone for word in words)]].sum(axis=1)
     arms, hands = share("Arm", "Hand"), share("Hand")
-    parts = [(("front", "back"), look.skin.points[arms < 0.5]), (("left", "right"), look.skin.points[(arms >= 0.5) & (hands < 0.5)])]
+    parts = [(("front", "back"), look.skin.points[(arms < 0.5) & below_the_neckline(cloth, m, look, share("Head", "Neck"))]), (("left", "right"), look.skin.points[(arms >= 0.5) & (hands < 0.5)])]
     for names, skin in parts:
         if any(name not in cloth.pieces for name in names):
             continue
@@ -1537,7 +1592,7 @@ def over_arm_and_trunk(cloth, m, look, air, times=6, wide=0.07):
     share = lambda *words: look.skin.weights[:, [number for number, bone in enumerate(look.bones) if any(word in bone for word in words)]].sum(axis=1)
     arms, hands = share("Arm", "Hand"), share("Hand")
     trunk, sleeves = ("front", "back"), ("left", "right")
-    parts = [(trunk, look.skin.points[arms < 0.5]), (sleeves, look.skin.points[(arms >= 0.5) & (hands < 0.5)])]
+    parts = [(trunk, look.skin.points[(arms < 0.5) & below_the_neckline(cloth, m, look, share("Head", "Neck"))]), (sleeves, look.skin.points[(arms >= 0.5) & (hands < 0.5)])]
     free = np.zeros(len(cloth.at))
     for name in trunk + sleeves:
         grid = cloth.pieces[name].grid
@@ -1691,6 +1746,22 @@ def over_a_throat(skin, collar, turn, how, steep=0.5):
     return lambda height: np.maximum((need - steep * np.abs(heights - height)[:, None]).max(axis=0), 0)
 
 
+def seam_at_the_cloth(cloth, m, how, rows=3):
+    """The seam of a low stand-up collar as high as the cloth that comes to it. So far down its plane lies nearly along the breast, and the cloth, off the skin by what is worn under it, passed over the seam and
+    went back down to it: a ledge with a torn edge before the collar. The seam goes up to the cloth (`m.rise`, for each place of `m.neck`), the upper edge of the collar stays where it is."""
+    ring = m.neck[:-1]
+    high = {}
+    for grid in (m.front, m.back):
+        for places in grid[-1 - rows:].T:
+            if (places >= 0).all():
+                high[int(places[-1])] = float(m.collar.height(cloth.at[places[:-1]]).max()) - how["band_up"]
+    rise = np.clip([high.get(int(place), 0.0) for place in ring], 0, 0.3 * how["band"])
+    rise = np.minimum(no_less(rise), 0.3 * how["band"])
+    rise = 0.5 * (rise + rise[cloth_mirror(cloth, ring)])
+    cloth.at[ring] = m.collar.at(how["band_up"] + rise, m.collar.angle(cloth.at[ring]), 0.0034)
+    m.rise = np.append(rise, rise[0])
+
+
 def band_on(cloth, m, how, ring=None, more=lambda height: 0.0):
     """The band of a T-shirt on the skin of the neck: it steps up off the panels, is a little round, and its upper edge ends inside the skin,
     so there is no gap to look into in any pose. `more` gives how much farther out than the rounds of the neck it is at a height, for each place of the ring."""
@@ -1698,14 +1769,16 @@ def band_on(cloth, m, how, ring=None, more=lambda height: 0.0):
     turn = np.unwrap(m.collar.angle(cloth.at[ring[:-1]]))
     turn = np.append(turn, turn[0] + 2 * np.pi * np.sign(turn[-1] - turn[0]))
     profile = how.get("band_profile", BAND)
+    rise = m.rise if ring is m.neck and hasattr(m, "rise") else 0.0
+    base = how["band_up"] + rise
     grid = np.full((len(profile) + 1, len(ring)), -1)
     grid[0] = ring
     grid[:, :-1] = cloth.piece("band", grid[:, :-1])
     grid[:, -1] = grid[:, 0]
     cloth.piece("band", grid)
     for row, (share, lift) in enumerate(profile, start=1):
-        height = how["band_up"] + share * how["band"]
-        there = m.collar.up(turn, how["band_up"], height)
+        height = base + share * (how["band"] - rise)
+        there = m.collar.up(turn, base, height)
         cloth.at[grid[row]] = m.collar.at(height, there) + np.asarray(lift + more(height))[..., None] * m.collar.normal(height, there)
         if share < 0.5:
             # Down here the skin gives way (see `tucked`); from there on it is seen beside the band, and holds it.
@@ -1865,6 +1938,9 @@ def collar_on(cloth, m, how, outside, lift=None):
     lean = np.radians(how.get("slant", 0.0)) * (1 - behind) ** 1.5 * np.sign(np.pi - turn)
     if m.whole:
         stand = np.clip(how.get("to_jaw", 0.88) * (m.jaw(turn + lean) - how["band_up"] + 0.004), 0.6 * how["stand"][0], stand)
+        if how.get("seen"):
+            # (Beside a short neck its roll was at the ears.)
+            stand = np.minimum(stand, np.maximum(m.jaw(turn) - how["band_up"] + 0.004 - 0.020, 0.55 * stand))
     front = np.minimum(turn, 2 * np.pi - turn)
     wide = how["leaf"][0] + (how["leaf"][1] - how["leaf"][0]) * eased(behind / how.get("leaf_to", 0.75))
     # Worn open the two leaves do not fall alike: one points `uneven` degrees farther out than the other and is by a share longer.
