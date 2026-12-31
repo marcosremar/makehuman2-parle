@@ -18,6 +18,7 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import toon_jackets  # noqa: E402
+import toon_slack  # noqa: E402
 import toon_layers  # noqa: E402
 import toon_legs  # noqa: E402
 from toon_prints import on_the_breast, sewn_on, upon  # noqa: E402
@@ -997,7 +998,7 @@ def rows_of(cloth, name, row):
 # The little creases at the seams of a quilted jacket: how far apart (metres), how far they run out at the most, how high they are, how much darker beside them.
 PUCKERS = SimpleNamespace(apart=0.0150, long=0.034, high=0.0019, shade=0.30, wide=(0.0024, 0.0046), lean=0.35)
 # And the gathers that come out from under the belt of a coat: farther apart, broader and three times as long.
-GATHERED = SimpleNamespace(apart=0.0260, long=0.105, high=0.0052, shade=0.34, wide=(0.0050, 0.0095), lean=0.16)
+GATHERED = SimpleNamespace(apart=0.0260, long=0.105, high=0.0052, shade=0.26, wide=(0.0044, 0.0085), lean=0.16)
 
 
 def puckered(sheet, part, lines, seed, like=PUCKERS):
@@ -1167,6 +1168,52 @@ def denim(sheet, cloth, m, how, ground, thread):
             seam_on(sheet, part, ring, 0.0014, 0.0028, thread, 0.0040, much)
 
 
+# The folds of the body of a coat: on each side of the front, from the button that closes it and from the armpit, and on each side of the back from the armpit. As (where it begins, places as
+# shares of the way from the middle to the side seam and metres above that beginning, how high (metres), how broad).
+STRAINED = {
+    "front": (("button", ((0.12, 0.004), (0.40, 0.030), (0.72, 0.082)), 0.0042, 0.0085), ("button", ((0.10, -0.006), (0.42, -0.002), (0.80, 0.014)), 0.0046, 0.0090), ("button", ((0.14, -0.020), (0.40, -0.046), (0.66, -0.092)), 0.0036, 0.0085),
+              ("pit", ((0.97, -0.004), (0.78, -0.034), (0.58, -0.046)), 0.0048, 0.0090), ("pit", ((0.98, -0.032), (0.84, -0.074), (0.66, -0.100)), 0.0038, 0.0085)),
+    "back": (("pit", ((0.97, 0.004), (0.62, -0.044), (0.22, -0.060)), 0.0048, 0.0100), ("pit", ((0.98, -0.046), (0.66, -0.098), (0.30, -0.118)), 0.0042, 0.0100)),
+}
+
+
+def strained(sheet, cloth, m, how, sharp=1.0):
+    """The body of a coat is pulled by its button and by the arms: folds run out from both, a soft back and a crease under it. Without them it was a smooth shell. `sharp`: leather creases narrow and hard."""
+    uv, low = cloth.pieces["front"].uv, how["low"]
+    middle = uv.shape[1] // 2
+    place = {number: spot for number, spot in zip(cloth.pieces["front"].grid.ravel(), uv.reshape(-1, 2))}
+    # (Without a button that is told, as where a belt closes it: at the height of the waist.)
+    closed = place.get(m.left_edge[m.first], uv[low // 2, middle])[1]
+    chance = np.random.default_rng(int(abs(closed) * 1e4) % 97)
+    # (Those from the button lie mostly on one side, and wool shows little of them: alike on both sides they were a star that somebody had drawn.)
+    more, much = chance.choice((1, -1)), 1.25 if sharp > 1 else 0.42
+    for name, folds in STRAINED.items():
+        part, line = sheet.part(name), rows_of(cloth, name, low)
+        # (The two sides of the front part in the middle, where there is no place of the map.)
+        half = cloth.pieces[name].uv.shape[1] // 2
+        x0 = np.nanmean(cloth.pieces[name].uv[low, half - 1:half + 2, 0])
+        high, deep = np.zeros((2, *part.u.shape), np.float32)
+        for side in (1, -1):
+            wide = np.abs(line[:, 0] - x0).max()
+            for begins, places, tall, broad in folds:
+                if begins == "button" and (how.get("belt") or sharp > 1 and places[-1][1] < -0.05):
+                    continue
+                up, size = (closed if begins == "button" else line[:, 1].mean()) + chance.uniform(-0.007, 0.007), chance.uniform(0.55, 1.0) / sharp ** 0.5
+                size *= 1.0 if begins == "pit" else much * (1.0 if side == more else 0.45)
+                broad = broad * chance.uniform(0.9, 1.35) / sharp
+                reach = chance.uniform(0.80, 1.05) if begins == "button" else 1.0
+                bend = chance.uniform(0.55, 1.35)
+                far, along = toon_slack.beside([(x0 + side * share * reach * wide, up + h * bend) for share, h in places], part.u, part.v)
+                near_ = np.abs(far) < 4 * broad
+                fades = eased((1 - along) / 0.5) * (0.4 + 0.6 * eased(along / 0.3))
+                high += np.where(near_, tall * size * toon_slack.ridge(far, broad, True) * fades, 0).astype(np.float32)
+                deep = np.maximum(deep, np.where(near_, size * toon_slack.crease(far, broad, along) * eased(along / 0.35), 0)).astype(np.float32)
+        light = np.clip(sheet.colour[part.box].mean(axis=2), 0, 1)
+        soft = high - blurred(high, max(int(round(0.020 / part.px)), 2))
+        sheet.colour[part.box] *= ((1 + np.clip(45 * soft * (1 - 0.5 * light), -0.22, 0.10)) * (1 - 0.30 * np.minimum(deep, 1) * (1 - 0.35 * light)))[..., None].astype(np.float32)
+        sheet.bump[part.box] += (high - 0.0022 * deep).astype(np.float32)
+
+
 def paint_long(sheet, cloth, m, how, colours):
     """A coat, by the painter of the jackets, in heavy wool or in gabardine; or in leather, that shines on its folds."""
     toon_jackets.paint_jacket(sheet, cloth, m, how, colours)
@@ -1199,6 +1246,7 @@ def paint_long(sheet, cloth, m, how, colours):
     front, back = sheet.part("front"), sheet.part("back")
     uv = cloth.pieces["front"].uv
     middle, low = uv.shape[1] // 2, how["low"]
+    strained(sheet, cloth, m, how, 1.5 if how.get("zips") else 1.0)
     if how.get("belt"):
         for number, (name, part) in enumerate((("front", front), ("back", back))):
             puckered(sheet, part, beside_the_belt(cloth, name), 40 + number, GATHERED)
