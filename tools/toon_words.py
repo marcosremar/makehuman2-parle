@@ -537,7 +537,7 @@ CUTS = {
              "coat": dict(polo=(0.36, -0.040), band_up=-0.014, collar_wide=0.026, rise=0.020, leans=0.05, wider=0.012, swing=((0.026, 0.026, 0.024), 0.0, -0.030, 0.012), taken=0.35, cone=0.60, hang=(0.60, 0.0, 0.60), fall=0.0, pads=(-0.001, -0.010)),
              "suit_trousers": dict(loose=OF_A_SUIT), "trousers": dict(loose=STRAIGHT), "jeans": dict(loose=STRAIGHT, folds="few")}}
 # Over a great belly a tee hangs from it and is drawn in under it.
-OVER_A_BELLY = {"shirt": dict(falls=(0.016, -0.006, 0.25), soft=0.22), "tee": dict(lower=0.045, swing=None, box=(0.80, 0.80, 0.80), fall=0.30, waist=0.020, drawn=0.0, falls=(0.012, 0.004, 0.9)), "shorts": dict(over_knee=0.095, ease=(0.0120, 0.0080), room=0.012, hangs=0.40, plumb=0.94, tails=0.030)}
+OVER_A_BELLY = {"shirt": dict(falls=(0.016, -0.006, 0.25), soft=0.22), "tee": dict(lower=0.045, swing=None, box=(0.80, 0.80, 0.80), fall=0.30, waist=0.020, drawn=0.0, falls=(0.012, 0.004, 0.9)), "shorts": dict(over_knee=0.095, ease=(0.0070, 0.0040), room=0.008, hangs=0.40, plumb=0.94, tails=0.030)}
 
 
 # What a woman wears on the beach is a kind nobody cuts yet: a close top with short sleeves and short shorts in its cloth and with its edges, sporty and plain.
