@@ -27,7 +27,7 @@ def inverno(p):
     """Snow: a quilted jacket full of down, a thick scarf, dark trousers and boots."""
     ink = one_of(p.who, "puffer", (190, 38, 44), (28, 30, 36), (30, 66, 120), TAXI, (212, 100, 40), (46, 92, 84))
     scarf = apart_from(ink, one_of(p.who, "scarf", (214, 204, 184), (156, 40, 48), (70, 78, 92)), (214, 204, 184), (60, 64, 74))
-    return wears(layer("puffer", ink, dict(band=0.034)), jeans("dark" if light(ink) > 0.16 and ink[2] < 100 else "black"), boots((66, 46, 36)),
+    return wears(layer("puffer", ink, dict(band=0.010)), jeans("dark" if light(ink) > 0.16 and ink[2] < 100 else "black"), boots((66, 46, 36)),
                  worn=with_on(p, scarf=dict(cloth=scarf), **({} if curly(p) else dict(beanie=dict(cloth=scarf, stripe=darker(scarf, 0.35), pom=scarf if p.her else None)))))
 
 

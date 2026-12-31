@@ -31,11 +31,11 @@ from toon_tops import ALL_OVER, BAND_LIT, ELBOW_FOLDS, SOFT_FOLDS, TEE_FOLDS, TO
 # and in front), `chest`: the pockets on the breast as (from the middle, share of the way up, half as wide as they are, how deep, how deep the flap is), `welts`: the slits for the hands (from the middle, share of
 # the way up, how long, how much they lean).
 SHORT = {
-    "puffer": dict(over=0.0060, thick=0.0050, folded=0.016, cuff=0.020, fuller=0.0, closes="zip", neck="high", band=0.046, band_up=-0.006, inside=0.25, soft=0.25, low=24, quilts=(4, 0.0120), slim=0.0260, close=0.0110,
+    "puffer": dict(fabric="smooth", over=0.0060, thick=0.0050, folded=0.016, cuff=0.020, fuller=0.0, closes="zip", neck="high", band=0.046, band_up=-0.006, inside=0.25, soft=0.25, low=24, quilts=(4, 0.0120), slim=0.0260, close=0.0110,
                    sleeve_rows=26, band_profile=((0.02, 0.0050), (0.16, 0.0125), (0.40, 0.0150), (0.52, 0.0110), (0.64, 0.0145), (0.86, 0.0125), (1.0, 0.0080), (0.98, 0.0030), (0.74, 0.0010), (0.50, -0.0018)), further=0.020),
-    "bomber": dict(over=0.0045, thick=0.0042, folded=0.016, ribbed=0.046, drawn_in=(0.0060, 0.0065), rib=0.0056, closes="studs", neck="high", band=0.026, band_up=-0.004, inside=0.25, soft=0.9, slim=0.0220, close=0.0090,
+    "bomber": dict(fabric="fleece", over=0.0045, thick=0.0042, folded=0.016, ribbed=0.046, drawn_in=(0.0060, 0.0065), rib=0.0056, closes="studs", neck="high", band=0.026, band_up=-0.004, inside=0.25, soft=0.9, slim=0.0220, close=0.0090,
                    band_profile=toon_layers.COLLAR, welts=(0.62, 0.26, 0.110, 0.34)),
-    "denim_jacket": dict(over=0.0035, thick=0.0042, folded=0.014, cuff=0.044, fuller=0.0050, closes="buttons", neck="high", band=0.020, band_up=-0.006, inside=0.25, soft=0.7, slim=0.0200, close=0.0085, further=-0.004,
+    "denim_jacket": dict(fabric="poplin", over=0.0035, thick=0.0042, folded=0.014, cuff=0.044, fuller=0.0050, closes="buttons", neck="high", band=0.020, band_up=-0.006, inside=0.25, soft=0.7, slim=0.0200, close=0.0085, further=-0.004,
                          waisted=0.038, chest=(0.47, 0.70, 0.046, 0.088, 0.034), leaf_of=(0.040, 0.050)),
 }
 
@@ -50,7 +50,7 @@ COAT = toon_jackets.JACKETS["coat"]
 LONG = {
     "overcoat": {sex: {**COAT[sex], "under_hips": 0.225, "low": 20, "turn": 0.016, "closes": 0.70, "gap": ((0.70, 0.004), (0.40, 0.007), (0.0, 0.024)), "lapel": (0.064, 0.038, 0.046), "collar_wide": 0.042,
                        "buttons": ((0.66, 0.030), (0.50, 0.031), (0.34, 0.034)), "button": 0.0112, "flaps": (0.62, 0.42, 0.056, 0.038)} for sex in COAT},
-    "trench": {sex: {**COAT[sex], "under_hips": 0.205, "low": 20, "turn": 0.014, "closes": 0.70, "gap": ((0.70, -0.004), (0.40, -0.004), (0.0, 0.022)), "lapel": (0.066, 0.036, 0.046), "collar_wide": 0.044,
+    "trench": {sex: {**COAT[sex], "fabric": "poplin", "under_hips": 0.205, "low": 20, "turn": 0.014, "closes": 0.70, "gap": ((0.70, -0.004), (0.40, -0.004), (0.0, 0.022)), "lapel": (0.066, 0.036, 0.046), "collar_wide": 0.044,
                      "buttons": ((0.70, 0.052), (0.70, -0.052), (0.31, 0.050), (0.31, -0.050)), "button": 0.0100, "flaps": None, "belt": (0.50, 0.040), "tabs": True} for sex in COAT},
     "leather": {sex: {**COAT[sex], "under_hips": 0.020, "low": 14, "closes": 0.52, "gap": ((0.52, 0.020), (0.30, 0.022), (0.0, 0.026)), "turn": 0.012, "lapel": (0.066, 0.034, 0.044), "collar_wide": 0.040, "over": 0.0065,
                       "buttons": (), "flaps": None, "thick": 0.0042, "zips": True} for sex in COAT},
@@ -118,7 +118,14 @@ def leaf_on(cloth, m, how, outside):
         normal = unit((shares[:, :, None] * outside.normals[outside.triangles[triangle]]).sum(axis=1))
         off = ((at - on_it) * normal).sum(axis=1)
         gap = 0.0046 + 0.0012 * np.sin(np.pi * s)
-        cloth.at[grid[row]] = at + np.where((off < gap) & (s > 0.15), gap - off, 0)[:, None] * normal
+        # (As one cloth: each place lifted by itself, the collar was all lumps on a sloping shoulder.)
+        lift = np.where((off < gap) & (s > 0.15), gap - off, 0)[:, None] * normal
+        most = np.linalg.norm(lift, axis=1)
+        for _ in range(5):
+            wide_ = np.pad(lift, ((1, 1), (0, 0)), mode="edge")
+            lift = (wide_[:-2] + 2 * wide_[1:-1] + wide_[2:]) / 4
+        lift += np.maximum(most - np.linalg.norm(lift, axis=1), 0)[:, None] * normal * 0.5
+        cloth.at[grid[row]] = at + lift
     cloth.pair(grid, grid[:, ::-1])
     outer = np.concatenate([grid[-1:0:-1, 0], grid[0], grid[1:, -1]])
     inner = np.concatenate([grid[-1:0:-1, 1], [grid[1, 1]], grid[1, 1:-1], [grid[1, -2]], grid[1:, -2]])

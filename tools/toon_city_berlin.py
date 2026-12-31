@@ -34,7 +34,7 @@ def inverno(p):
     """January: a quilted jacket in a quiet colour with a scarf in a loud one."""
     ink = one_of(p.who, "puffer", SOOT, PETROL, (96, 100, 72), (84, 60, 92))
     scarf = apart_from(ink, one_of(p.who, "scarf", MUSTARD, (190, 60, 48), (212, 206, 194)), MUSTARD, (212, 206, 194))
-    return wears(layer("puffer", ink, dict(band=0.034)), jeans("black") if light(ink) > 0.17 else jeans("dark"), boots((44, 38, 36)),
+    return wears(layer("puffer", ink, dict(band=0.010)), jeans("black") if light(ink) > 0.17 else jeans("dark"), boots((44, 38, 36)),
                  worn=with_on(p, scarf=dict(cloth=scarf), **({} if curly(p) else dict(beanie=dict(cloth=scarf)))))
 
 
