@@ -61,7 +61,7 @@ def test_what_is_close_has_none():
 def test_only_the_cities_that_say_so_have_it():
     cut = lambda who, look: toon_cities.look_of(who, look)["outfit"]["bottom"]["cut"].get("sculpted")
     assert cut("rafael", "paris_livraria") == toon_sculpt.MUCH["trousers"] and cut("rafael", "paris_noite") == toon_sculpt.MUCH["suit_trousers"] and cut("rafael", "lisbon_santos") == toon_sculpt.MUCH["jeans"]
-    assert cut("rafael", "barcelona_praia") == toon_sculpt.MUCH["shorts"] and cut("rafael", "newyork_parque") is None and {name for name, city in toon_cities.CITIES.items() if city.get("sculpted")} == {"paris", "barcelona", "lisbon"}
+    assert cut("rafael", "barcelona_praia") == toon_sculpt.MUCH["shorts"] and {name for name, city in toon_cities.CITIES.items() if city.get("sculpted")} == {"paris", "barcelona", "lisbon", "newyork", "berlin", "rome"}
 
 
 def test_the_map_is_nowhere_folded_over_itself():

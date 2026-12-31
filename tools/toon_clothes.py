@@ -23,6 +23,7 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import toon_drape  # noqa: E402
 import toon_finer  # noqa: E402
+import toon_hang  # noqa: E402
 import toon_sculpt  # noqa: E402
 import toon_dresses  # noqa: E402
 import toon_jackets  # noqa: E402
@@ -237,7 +238,10 @@ def hung_on(look):
             band = cuts["bottom"][0].pieces.get("band") if word == "top" and below and cuts["bottom"][2].get("belted") else None
             toon_drape.simulated(*cuts[word], ways[word], look, below, None if band is None else below[0][0][np.unique(band.grid), 2].max())
         elif word in cuts and cuts[word][2].get("finer"):
-            cuts[word][0].finer = toon_finer.parted(cuts[word][0])
+            if hasattr(cuts[word][0], "hangs"):
+                toon_hang.hung(cuts[word][0], ways[word], look, cuts[word][2])
+            else:
+                cuts[word][0].finer = toon_finer.parted(cuts[word][0])
         elif word in cuts and cuts[word][2].get("sculpted"):
             hem = cuts["top"][0].pieces["front"].grid[0] if "top" in cuts and "front" in cuts["top"][0].pieces else []
             toon_sculpt.sculpted(*cuts[word], ways[word], look, standing(cuts["top"][0].at[hem], ways["top"][hem], look)[:, 2].min() if len(hem) else np.inf)
@@ -292,6 +296,8 @@ def painted(hung, word, garment, sheet, colours, how=None):
     in_the_light(hung, word, garment, sheet, pattern)
     if hasattr(part.cloth, "fallen"):
         toon_drape.told_on(sheet, part.cloth)
+    if hasattr(getattr(part.cloth, "hangs", None), "stood"):
+        toon_hang.told_on(sheet, part.cloth)
     if hasattr(part.cloth, "sculpted"):
         toon_sculpt.told_on(sheet, part.cloth, part.how)
     edged(hung, word, sheet)

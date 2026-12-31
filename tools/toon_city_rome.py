@@ -17,7 +17,7 @@ def passeio(p):
         cloth = one_of(p.who, "dress", dots(POMPEII, LINEN), LEMON, dots((34, 72, 110), LINEN), TERRACOTTA, (92, 128, 104))
         return wears(dict(dress(cloth), cut=dict(belted=True, sleeved=True, band=(0.030, 0.0060, 0.0), buckle=(214, 178, 116), longer=0.12, wider=0.15)), None, sandals((84, 46, 30)))
     ink = one_of(p.who, "shirt", SKY_, MILK, (222, 186, 160), stripes((MILK, 3), (SKY_, 2), repeat=0.018))
-    return wears(shirt(ink), trousers(one_of(p.who, "legs", (222, 208, 180), (180, 160, 128), (62, 78, 104))), dress_shoes((128, 78, 46)))
+    return wears(shirt(ink), trousers(one_of(p.who, "legs", (202, 182, 146), (180, 160, 128), (62, 78, 104))), dress_shoes((128, 78, 46)))
 
 
 def noite(p):
@@ -73,7 +73,7 @@ def coliseu(b, ink, hollow):
             b.disc(x, low - tall + half, 2 * half, hollow)
 
 
-CITY = dict(name="rome", called="Roma", draped=1.5, simulated=1.0, looks={
+CITY = dict(name="rome", called="Roma", draped=1.5, simulated=1.0, sculpted=1.0, looks={
     "passeio": dict(of=passeio, called="walk", formal=1, out=True, warm=0), "noite": dict(of=noite, called="night", formal=2, out=True, warm=0),
     "vespa": dict(of=vespa, called="scooter", formal=0, out=True, warm=1), "outono": dict(of=outono, called="autumn", formal=2, out=True, warm=2),
     "domingo": dict(of=domingo, called="sunday", formal=1, out=True, warm=1),

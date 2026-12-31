@@ -106,6 +106,19 @@ def test_a_jacket_of_leather_closes_aslant_to_the_right():
             assert np.linalg.norm(cloth.at[some].mean(axis=0) - leather, axis=1).min() < 0.020, (sex, name)
 
 
+def test_a_button_of_a_long_coat_stays_round():
+    """Each goes as a whole: where the front closes over two thighs the lowest was drawn out to a point."""
+    for sex in SEXES:
+        for kind in LONG:
+            look, hung = worn(kind, sex)
+            part = hung["top"]
+            stood = toon_tailor.standing(part.cloth.at, part.follow, look)
+            for name in [name for name in part.cloth.pieces if name.startswith("button") and len(name.split(" ")) == 2]:
+                rim = stood[part.cloth.pieces[name].grid[0, :-1]]
+                wide = np.linalg.norm(rim - rim.mean(axis=0), axis=1)
+                assert wide.max() < 1.15 * wide.min(), (kind, sex, name, wide)
+
+
 def test_the_knitted_cap_covers_the_crown_and_touches_no_brow():
     for times in (1.0, 1.15):
         face = head(times)

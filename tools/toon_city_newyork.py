@@ -79,7 +79,7 @@ def forest(b, ink, second):
     b.shape([(0.0, 0.40), (1.0, 0.40), (1.0, 0.48), (0.0, 0.48)], ink)
 
 
-CITY = dict(name="newyork", called="Nova York", draped=1.5, simulated=1.0, looks={
+CITY = dict(name="newyork", called="Nova York", draped=1.5, simulated=1.0, sculpted=1.0, looks={
     "rua": dict(of=rua, called="street", formal=1, out=True, warm=1), "inverno": dict(of=inverno, called="winter", formal=1, out=True, warm=2),
     "escritorio": dict(of=escritorio, called="office", formal=2, out=True, warm=2), "brooklyn": dict(of=brooklyn, called="weekend", formal=0, out=True, warm=1),
     "noite": dict(of=noite, called="night", formal=2, out=True, warm=0),
