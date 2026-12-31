@@ -838,11 +838,17 @@ def in_words(who, look):
     # (What is worn beside the three looks of the table is made by the wardrobe, which reads this table itself.)
     import toon_wardrobe
 
-    if who not in WORDS or look not in (*LOOKS, *toon_wardrobe.MORE_LOOKS):
-        raise KeyError(f"parle-{who}-{look}: a person told in words is one of {', '.join(WORDS)}, with -{', -'.join((*LOOKS, *toon_wardrobe.MORE_LOOKS))} after it")
+    if "_" in look:
+        # What is worn in another city, `paris_cafe`.
+        import toon_cities as wardrobe
+        known = tuple(wardrobe.SITUATIONS)
+    else:
+        wardrobe, known = toon_wardrobe, (*LOOKS, *toon_wardrobe.MORE_LOOKS)
+    if who not in WORDS or look not in known:
+        raise KeyError(f"parle-{who}-{look}: a person told in words is one of {', '.join(WORDS)}, with -{', -'.join(known)} after it")
     plain = lambda told: {word: plain(value) for word, value in told.items() if word not in BY_FIGURE} if isinstance(told, dict) else told
     one, (years, form) = PEOPLE["rio-" + who], WORDS[who]
-    said = plain({word: value for word, value in {**one, **toon_wardrobe.look_of(who, look)}.items() if word not in BY_MEASURE})
+    said = plain({word: value for word, value in {**one, **wardrobe.look_of(who, look)}.items() if word not in BY_MEASURE})
     if years < 18 and look in LOOKS and "top" not in said["outfit"]:
         # Who is no grown-up keeps the T-shirt of home on, on the beach too.
         said["outfit"] = {"top": plain(one["looks"]["casa"]["outfit"]["top"]), **said["outfit"]}
