@@ -123,14 +123,14 @@ def closed(p, colour=None):
 # ---- the situations
 
 def festa(p):
-    """A night out: she in a dress that shines a little or in something with a pattern, he in a dark shirt with leaves, a plain one that shows its colour, or a jacket without a tie."""
+    """A night out: she in a dress of heavy crepe or in something with a pattern, he in a dark shirt with leaves, a plain one that shows its colour, or a jacket without a tie."""
     if p.her:
         gold = lambda ink: (212, 170, 90) if light(ink) < 0.5 else (90, 60, 40)
         ink = {"classic": deep(p.own, 0.24), "bold": p.own, "sporty": deep(p.own, 0.34), "young": deep(p.own, 0.30)}[p.manner]
         cloth = ink if p.manner != "bold" else one_of(p.who, "festa", ink, confetti(darker(ink, 0.12), lighter(ink, 0.72), darker(ink, 0.45)))
         # Another tone of its own colour for the belt and what is tied at the neck, and a buckle of metal.
         tone = darker(ink, 0.45) if light(ink) > 0.16 else lighter(ink, 0.35)
-        how = dict(satin=0.05, fabric="crepe", belted=True, band=(0.030, 0.0066, 0.0), longer=0.14 if p.years >= 50 else -0.10, wider=0.55 if p.manner in ("bold", "young") else 0.25)
+        how = dict(fabric="crepe", belted=True, band=(0.030, 0.0066, 0.0), longer=0.14 if p.years >= 50 else -0.10, wider=0.75)
         gown = dict(dress(cloth), cut=how)
         gown["colours"] = {**gown["colours"], "trim": tone, "band": tone, "button": (214, 176, 98)}
         return wears(gown, None, heels(gold(ink) if p.manner != "classic" else deep(ink, 0.12)))

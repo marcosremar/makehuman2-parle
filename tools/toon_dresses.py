@@ -251,7 +251,7 @@ def banded(cloth, m, look, how):
     grid = cloth.piece("band left", np.full((len(profile), len(line)), -1))
     for row, (across, up) in enumerate(profile):
         # (Its outer edge lies over the edge of the cloth, on the skin.)
-        out = line + ((1 + across) * broad - np.interp(share, (0.0, 0.3), (0.0030, 0.0045)))[:, None] * aside
+        out = line + ((1 + across) * broad - np.interp(share, (-0.15, 0.0, 0.3), (0.0058, 0.0042, 0.0045)))[:, None] * aside
         # In the middle the two come to each other, and neither goes over to the other side.
         out[:, 0] = np.maximum(out[:, 0], np.where(share > 0, 0.0008 + 0.0004 * (6 - row), 0.0))
         there = np.where((share < 0)[:, None], laid_on(own, out + 0.015 * normal, 0.0), laid_on(under, out + 0.015 * normal, 0.0))
@@ -263,7 +263,7 @@ def banded(cloth, m, look, how):
     some = grid[1:-1].ravel()
     # (Off the cloth and off the skin, each asked by itself: under cloth that stands off the skin what is nearest is the skin, and there the band lay inside of the dress.)
     for _ in range(2):
-        for surface, gap in ((own, 0.0026), (under, 0.0018)):
+        for surface, gap in ((own, 0.0036), (under, 0.0018)):
             triangle, shares, place = near(cloth.at[some], surface)
             out = unit(laid_on(surface, cloth.at[some], 0.01) - laid_on(surface, cloth.at[some], 0.0))
             far = ((cloth.at[some] - place) * out).sum(axis=1)
@@ -432,7 +432,7 @@ def paint_dress(sheet, cloth, m, how, colours):
         part = sheet.part(name)
         sheet.colour[part.box] = trim if trim is not None and name not in ("front", "back") else weave_on(sheet, cloth, m, part, (how["pattern"], colours, how))
     part, uv = sheet.part("front"), cloth.pieces["front"].uv
-    middle, row = uv.shape[1] // 2, m.waist_row
+    middle, row, low_ = uv.shape[1] // 2, m.waist_row, how["low"]
     if not how.get("sewn_waist"):
         # (Drawn from the neck to the belt of one for a party it cut its pattern in two.)
         seam_on(sheet, part, uv[0 if m.bodice else row:, middle], 0.0008, 0.0020, colour_deep=0.10)
@@ -444,6 +444,21 @@ def paint_dress(sheet, cloth, m, how, colours):
         line = np.abs(part.v - uv[0, :, 1].min() - how["folded"] + 0.002)
         sheet.bump[part.box] -= (0.0005 * np.exp(-0.5 * (line / 0.0014) ** 2)).astype(np.float32)
         sheet.colour[part.box] *= (1 - 0.10 * np.exp(-0.5 * (line / 0.0012) ** 2))[..., None].astype(np.float32)
+    if how.get("sewn_waist"):
+        # It is cut to the figure: in front a seam from the band over the bust down to the belt on either side, behind a dart on either side of a zip.
+        shade = dict(deep=0.0013, wide=0.0024, colour_deep=0.34)
+        for name, top, places in (("front", low_ + 4, (0.270, 0.235, 0.300)), ("back", low_ - 5, (0.300, 0.290, 0.310))):
+            part, uv = sheet.part(name), cloth.pieces[name].uv
+            wide = uv.shape[1] - 1
+            rows = np.arange(top + 1)
+            for side in (1, -1):
+                at_ = wide * (0.5 + side * (np.interp(rows / top, (0, 0.62, 1), places) - 0.5))
+                seam_on(sheet, part, np.array([[np.interp(column, np.arange(wide + 1), uv[one, :, axis]) for axis in (0, 1)] for one, column in zip(rows, at_)]), **shade)
+        part, uv = sheet.part("back"), cloth.pieces["back"].uv
+        line = uv[:low_ + 1, uv.shape[1] // 2]
+        seam_on(sheet, part, line, **shade)
+        for off in (-0.0050, 0.0050):
+            seam_on(sheet, part, line + (off, 0), 0.0004, 0.0012, colour_deep=0.16)
     # The strap and the knots are wound cloth: a few soft ridges that run along them, a little turned.
     for name in BANDS:
         part = sheet.part(name)
