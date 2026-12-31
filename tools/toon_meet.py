@@ -85,10 +85,10 @@ def fist_bump(b):
     return knock(b, closed_fist(b), [0, .05, 1], [1, 0, 0], 1.12, None, {"go": .35, "touch": 1.10, "off": 1.32, "back": 2.10, "end": 2.5}, aside=FISTS)
 
 
-def high_five(b):
-    """The hand leans forward just until a finger comes to the other's hand as well as the ball of the thumb does: how thick that is differs from hand to hand."""
+def high_five(b, before=.0012):
+    """The hand leans forward just until a finger comes to the other's hand as well as the ball of the thumb does: how thick that is differs from hand to hand. `before`: so much (m) the finger is ahead of the ball."""
     s = grip.skin(b, "Right"); q = s.posed(grip.flat(SHAPES["slap"])); fingers = np.any([s.of(f) for f in grip.FINGERS], 0); palm = np.array([0, .10, 1])
-    ahead = lambda lean: float((lambda z: z[fingers].max() - z[~fingers].max())((q @ frame(np.array([.35, 1, lean]), palm).T)[:, 2])); lean = next((x for x in np.arange(-.10, .16, .01) if ahead(x) > .0012), .14)
+    ahead = lambda lean: float((lambda z: z[fingers].max() - z[~fingers].max())((q @ frame(np.array([.35, 1, lean]), palm).T)[:, 2])); lean = next((x for x in np.arange(-.10, .16, .01) if ahead(x) > before), .14)
     return knock(b, "slap", [.35, 1, float(lean)], palm, 1.52, .75, {"go": .30, "touch": 1.10, "off": 1.22, "back": 2.15, "end": 2.6}, *FIVE)
 
 

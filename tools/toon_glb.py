@@ -330,9 +330,21 @@ def quaternion_times(one, many):
     return np.stack([w * a - x * b - y * c - z * d, w * b + x * a + y * d - z * c, w * c - x * d + y * a + z * b, w * d + x * c - y * b + z * a], axis=1)
 
 
+def faced(doc, times, face):
+    """The channels for `add_clips` of a face that moves: `face` gives shape keys their weight at every time, by name; every other key stays as the person has it."""
+    out = []
+    for node in doc["nodes"]:
+        mesh = doc["meshes"][node["mesh"]] if "mesh" in node else {}
+        names = mesh.get("extras", {}).get("targetNames", [])
+        if any(name in names for name in face):
+            still = mesh.get("weights") or [0.0] * len(names)
+            out.append((node["name"], "weights", times, np.stack([np.broadcast_to(face.get(name, own), len(times)) for name, own in zip(names, still)], axis=1), "LINEAR"))
+    return out
+
+
 def add_clips(doc, binary, clips):
     """Writes the clips into a file that has none: `clips` gives, by name and in order, the channels as (bone, path, times in seconds,
-    values n x 3 or n x 4 with x, y, z, w turns, "LINEAR" or "STEP"). Times and values that are the same twice are written once,
+    values n x 3 or n x 4 with x, y, z, w turns, "LINEAR" or "STEP"); a face that moves has the path "weights", all shape keys of the mesh at each time (`faced`). Times and values that are the same twice are written once,
     and each clip's lie in one stretch of the file. Blender's own exporter takes 95 of its 100 seconds on this (58 clips of 71
     bones, 2026-12-22), and a loop that is judged by sight runs it hundreds of times."""
     nodes = {node.get("name"): index for index, node in enumerate(doc["nodes"])}
@@ -357,7 +369,7 @@ def add_clips(doc, binary, clips):
         doc["bufferViews"].append({"buffer": 0, "byteOffset": len(binary), "byteLength": 0})
         clip = {"name": name, "channels": [], "samplers": []}
         for bone, path, times, values, way in channels:
-            clip["samplers"].append({"input": stored(times, "SCALAR", True), "interpolation": way, "output": stored(values, "VEC4" if path == "rotation" else "VEC3", False)})
+            clip["samplers"].append({"input": stored(times, "SCALAR", True), "interpolation": way, "output": stored(np.ravel(values), "SCALAR", False) if path == "weights" else stored(values, "VEC4" if path == "rotation" else "VEC3", False)})
             clip["channels"].append({"sampler": len(clip["samplers"]) - 1, "target": {"node": nodes[bone], "path": path}})
         length = len(binary) - doc["bufferViews"][-1]["byteOffset"]
         if length:
