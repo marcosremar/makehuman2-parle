@@ -32,7 +32,14 @@
       suit        a man's jacket with two buttons over a shirt: `cloth`; may be told: `button`, `tie` (with it he wears one), `tie_stripe` (across it)
       blazer      a woman's open one over a high neck: as a suit
       coat        a long one over a high neck, for men and women: as a suit
-      jumper, hoodie, long_tee, track_top, raincoat, whites, scrubs   (`toon_layers`) as a tee; `side` two stripes down the sleeves, `zip`, `button`, `lining` of a hood, `cord`
+      jumper      knitted, ribs at the hem and the cuffs
+      hoodie      the same with a hood that lies on the shoulders and a pocket for both hands: `cloth`, `cord`
+      long_tee    a T-shirt with long sleeves
+      track_top   a high collar and a zip down the front
+      raincoat    with a hood and press studs under a flap, wide over what is worn below
+      whites      the jacket of a cook, with two rows of buttons
+      scrubs      the tunic of a nurse, short sleeves and a pocket on the breast
+                  these seven (`toon_layers`) as a tee: `cloth`; may be told: `side` two stripes down the sleeves, `zip`, `button`, `lining` of a hood, `cord`
                   any of these and a tee or a shirt may have an apron over them: its colour `apron`, and in `cut` apron=dict(long=how far down to the knee, 0..1)
       dress       tied at the neck, gathered at the waist, to the middle of the thigh: `cloth`
       swim        a woman's plain and sporty short top with broad straps, for the water (`toon_swim`): `cloth`; may be told: `edge` (the bindings and the band)
@@ -68,6 +75,7 @@
       trousers    long ones cut out of the body: `cloth`, and as slacks; plain ones may name `side` (a stripe down the leg) and `button`
                   and with a pattern of `toon_patterns` all over, as pyjamas and cooks have them
       suit_trousers  pressed, what goes with a suit or a blazer: `cloth`
+      skirt       (`toon_skirts`) from round the hips to wide folds, by `longer` and `wider` in `cut`, from -1 to 1: `cloth`; may be told: `band` (the waistband)
       jeans       as slacks, close to the leg
       denim_shorts  as slacks, over the knee
       shorts      loose, gathered in a band, over the knee: `cloth`, `cord`; may be told: `side`, `hem`, `waistband`
