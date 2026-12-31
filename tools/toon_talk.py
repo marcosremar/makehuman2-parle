@@ -537,8 +537,8 @@ def head_on(b, angle, y, side=-1.0):
 
 def point_self(b):
     """«Eu?»: the index comes to the own breastbone and taps it twice, the chin goes up a little to the other."""
-    end = 3.2; who = asker(b); y = b.high - .06 * b.reach / .46; aim = ((1.35, .70, .28), (1.50, 1.62, 1.02), (1.52, 1.64, 1.04), (1.52, 1.62, 1.04), (.45, .80, .55), (.40, .45), .8)
-    me = Lies(.80, 1.95, CHEST, lambda b: [spot_on(b, x, h) for h in (y, y + .025, y + .05, y - .02) for x in (.0, -.02)], [-.38, .92, .08], [.40, -.90, .15], press=aim, along=(.85, .28, .72), into=[0, 0, -1.0], closes=False, tip=True, tilts=(-.90, -.75, -.6, -.45, -.3), rolls=(-.3, 0, .3, .6, .9))
+    end = 3.2; who = asker(b); y = b.high - .06 * b.reach / .46; aim = ((.88, .22, .10), (1.50, 1.62, 1.02), (1.52, 1.64, 1.04), (1.52, 1.62, 1.04), (.45, .80, .55), (.40, .45), .8)
+    me = Lies(.80, 1.95, CHEST, lambda b: [spot_on(b, x, h) for h in (y, y + .025, y + .05, y - .02) for x in (.0, -.02)], [-.38, .92, .08], [.40, -.90, .15], press=aim, along=(1.45, .28, .70), into=[0, 0, -1.0], closes=False, tip=True, tilts=(-.3, -.15, .0, .15), rolls=(-.3, 0, .3, .6, .9))
     arm = Arm([(0, HANGS), (.12, HANGS), (.38, *past(b)), (.60, "lies", .06), (.80, "lies"), (1.02, "lies"), (1.21, "lies", .035), (1.40, "lies"), (1.95, "lies"), (2.18, "lies", .05), (2.42, *past(b)), (2.90, HANGS), (end, HANGS)], [(0, "loose"), (.24, "loose"), (.60, aim), (.74, "lies"), (2.1, "lies"), (2.45, SOFT), (2.85, "loose"), (end, "loose")], lies=me); me.taps = [(1.02, 1.40, .035)]
     c = act(b, end, {"Right": arm}, [(0, (0, 0, 0)), (.20, ("at", who, 0)), (.80, ("at", who, -.12)), (1.2, (-.01, -.09, -.13)), (1.4, (-.01, .02, -.12)), (2.0, ("at", who, -.10)), (2.6, (0, .02, 0)), (end, (0, 0, 0))], bend=[(0, 0), (.7, -.03), (1.5, .03), (2.5, 0), (end, 0)], weight=[(0, 0), (.9, .4), (1.9, .4), (2.7, 0), (end, 0)], seed=223); c["lies"] = me.told; return c
 
