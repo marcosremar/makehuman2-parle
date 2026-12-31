@@ -37,12 +37,15 @@ from scipy.spatial.transform import Rotation
 
 sys.path[:0] = [str(Path(__file__).resolve().parent), str(Path(__file__).resolve().parents[1])]
 import toon_limits  # noqa: E402
-from toon_clear import SIDES, Worn, walk  # noqa: E402
+import toon_smooth  # noqa: E402
+from toon_clear import SIDES, Worn, least, walk  # noqa: E402
 
 RATE = 30
 UP = np.array((0.0, 1.0, 0.0))
 # A foot is taken as flat when heel and ball are as high as each other (metres), as standing when it is no higher over the level of the flat ones, and no faster against the floor (metres a second).
 FLAT, OVER, FAST = 0.014, 0.024, 0.55
+# Of who runs on the spot no foot may be seen to lie flat and go evenly: then so near (metres) to its lowest a foot stands, while it goes with the floor by at least this share of its speed, and from this speed (metres a second) on it is a run.
+NEAR, UNEVEN, RUNS = 0.03, 0.5, 1.0
 # A pitch of a standing sole so small (degrees) is none, and the toes stay on the floor until the foot has risen so far.
 EVEN, TOES = 6.0, 42.0
 # A standing foot that turns by more than this (degrees) means to; then it stays behind the turn by so much at the most.
@@ -57,6 +60,16 @@ TOUCH, WIDE, KNEES = 0.003, np.arange(0, 0.061, 0.010), np.arange(0, 16.1, 4.0)
 OUTWARDS = (3.0, 22.0)
 # The knee is never quite straight: this share of the whole leg is the most it reaches. The foot of a whole step passes so high over the floor (metres), that of a small one less; a dancer's may skim it. How much slower the foot of who turns goes across at the end of a step (share).
 REACH, CLEARS, EARLY = 0.997, 0.036, 0.8
+# So quickly (metres a second) at least a foot leaves the floor and comes down on it, up to that height: slower it scrapes along the floor.
+LIFTS = 0.35
+# A foot this near the floor (metres) that goes up or down no quicker than that (metres a second) for a sixth of a second is seen to stand; then it may go so quickly over the floor (metres a second) before it is seen to slide.
+SEEN, SCRAPES = (0.03, 0.15), 0.08
+# How stiff the way of an ankle is where the foot comes down or leaves, and for how many pictures about beside that.
+EASE, LANDS = 10.0, 2.0
+# What may be tried when a knee snaps straight and back: by which share of its length a leg stays shorter than it could be.
+SOFTER, LOWER, CALMER = (0.01, 0.02, 0.03, 0.045), (0.0, 0.5, 1.0), (0.0, 0.4, 0.7)
+# What each of these costs, in parts of what `toon_smooth` lets through: an even thigh, a foot that may skim the floor, the whole of the length, hips that do not go up and down at all.
+PRICES = (0.02, 0.05, 10.0, 1.5)
 # Off by less than this the clip is left alone: sole off the floor (metres), sliding (metres a second), legs in each other, end off the beginning.
 FINE = (0.005, 0.05, 0.005, 0.004)
 
@@ -219,6 +232,15 @@ def stances(legs, P, W, dt, round_, taken):
     return out
 
 
+def running(legs, P, W, dt, round_):
+    """Which foot stands when, of who runs on the spot so fast that no sole is seen flat on the floor (made even, a stance of five pictures is no longer one; and flat is the foot in the air, too): the foot that is lowest goes with the floor. None when nobody runs."""
+    ends = {s: np.stack([leg.end(P, W, e) for e in ("heel", "ball")]) for s, leg in legs.items()}; deep = {s: e[..., 1].min(0) for s, e in ends.items()}; fast = {s: speeds(e.mean(0), dt, round_)[:, 2] for s, e in ends.items()}
+    low = {s: d < d.min() + NEAR for s, d in deep.items()}; go = float(np.median(np.concatenate([fast[s][low[s]] for s in legs])))
+    if abs(go) < RUNS:
+        return None
+    out = Found(); out.climbs, out.level, out.spin, out.floor = False, None, np.zeros(P.shape[0]), np.tile((0.0, 0.0, go), (P.shape[0], 1)); out.on = {s: closed(low[s] & (fast[s] * np.sign(go) > UNEVEN * abs(go)), 1, round_) for s in legs}; return out
+
+
 def solved(unknown, parts, right):
     """Least squares of a few rows [(numbers of unknowns, factors)] with right sides."""
     A = np.zeros((len(parts), unknown))
@@ -314,7 +336,25 @@ def carried_over(n, fixed, round_):
     return out
 
 
+def landed(x, stands, round_):
+    """The way of an ankle (n, 3) with no corner where a foot comes down or leaves: where it `stands` it stays to the hair, and just beside that it goes over from how it swings to how it stands with a pull that changes as little as can be."""
+    n = len(x) - 1 if round_ else len(x); x_, on = x[:n], stands[:n]; edge = np.zeros(n); at = np.flatnonzero(on[:-1] != on[1:]); edge[at] = edge[at + 1] = 1
+    if round_ and on[0] != on[-1]:
+        edge[[0, -1]] = 1
+    if n < 8 or not edge.any():
+        return x
+    near = np.minimum(gaussian_filter1d(edge, LANDS, mode="wrap" if round_ else "constant") * 2 * LANDS, 1) * EASE; near[near < .02 * EASE] = 0; A, right = np.diag(np.where(on, 1e6, 1.0)), x_ * np.where(on, 1e6, 1.0)[:, None]; pull = np.array([-1.0, 3.0, -3.0, 1.0])
+    for i in range(n if round_ else n - 3):
+        k = np.arange(i, i + 4) % n; A[np.ix_(k, k)] += near[k[1:3]].mean() * np.outer(pull, pull)
+    out = np.linalg.solve(A, right); out[on] = x_[on]; return np.concatenate([out, out[:1]]) if round_ else out
+
+
 # ---- hips, knees and ankles
+def softened(far, whole, soft):
+    """How far an ankle is from its hip (a row of metres) in a leg `whole` metres long that is not quite stretched: the last bit of the way takes longer and longer, and ends `soft` (a share) before the leg is as long as it may be."""
+    most, over = (REACH - soft) * whole, 1.5 * soft * whole; past = far > most - over; return np.where(past, most - over * np.exp(-(np.maximum(far - most + over, 0)) / max(over, 1e-9)), far)
+
+
 def bent(leg, hip, ankle, ahead):
     """Turns of thigh and shank that bring the ankle there, the knee towards `ahead`: (frames, 3, 3) each, of the bones themselves."""
     a, b = leg.long; line = ankle - hip; far = np.clip(np.linalg.norm(line, axis=1), abs(a - b) + 1e-4, (a + b) * .9995); n = unit(line); f = unit(ahead - (ahead * n).sum(1, keepdims=True) * n)
@@ -331,12 +371,16 @@ class Plan:
     """The feet of a clip, planned once; `legs(wide, knees)` lays the legs after them, with the feet so much farther out (metres) and the knees looking so far outwards (degrees)."""
 
     def __init__(self, worn, clip, name=""):
-        self.worn, self.body = worn, worn.body; body = self.body; self.off = gap(body, clip); self.round = self.off < .08 and clip["times"][-1] > .4; self.t, self.own, self.hips = rows(body, clip, self.round); self.dt = self.t[1] - self.t[0]
+        self.worn, self.body = worn, worn.body; body = self.body; self.off = gap(body, clip); self.round = self.off < .08 and clip["times"][-1] > .4; self.t, self.own, self.hips = rows(body, clip, self.round); self.dt = self.t[1] - self.t[0]; self.even, self.skims, self.soft, self.calm = False, 0.0, 0.0, 0.0; self.clear = {}
         self.before = self.own, self.hips.copy()
         if "speed" in clip:  # it was here before: the way of the hips is found anew
             self.hips[:, [0, 2]] = self.hips[:, [0, 2]].mean(0)
         self.P, self.W = walk(body, self.own, self.hips); self.sides = {s: Leg(worn, s) for s in SIDES}; self.n = len(self.t); self.taken = bool(np.ptp(self.hips[:, [0, 2]], axis=0).max() < STILL and self.t[-1] > .4)
-        self.found = stances(self.sides, self.P, self.W, self.dt, self.round, self.taken); self.good = self.found is not None and any(on.any() for on in self.found.on.values())
+        steps = lambda found: [] if found is None else [len(runs(on[:len(on) - self.round], self.round)) if on.any() else 0 for on in found.on.values()]; fair = lambda many: bool(many) and min(many) > 0 and (max(many) == min(many) or not self.round)
+        self.found = stances(self.sides, self.P, self.W, self.dt, self.round, self.taken)
+        if self.taken and not fair(steps(self.found)) and not (self.found is not None and (self.found.spin.any() or self.found.climbs)):  # (who walks round and round takes as many steps with one foot as with the other)
+            ran = running(self.sides, self.P, self.W, self.dt, self.round); self.found = ran if fair(steps(ran)) else self.found
+        self.good = any(steps(self.found))
         if self.good:
             self.plan()
 
@@ -443,15 +487,24 @@ class Plan:
             out[-1] = out[0]
         return out
 
+    def stands(self, s):
+        """In which pictures a foot has its place on the floor."""
+        out = np.zeros(self.n, bool); period = self.n - 1 if self.round else self.n
+        for at in self.at[s]:
+            out[at % period if self.round else at] = True
+        if self.round:
+            out[-1] = out[0]
+        return out
+
     def over(self, s, low, ankle, period, round_):
         """How much higher the foot goes from one stance to the next, that the sole (its lowest point is at `low`) clears the floor: one rise and fall a step, the longer the step the higher."""
-        out, spans = np.zeros(self.n), sorted((at[0], at[-1]) for at, _ in self.fixed[s]); ends = [(a[1], b[0]) for a, b in zip(spans, spans[1:])] + ([(spans[-1][1], spans[0][0] + period)] if round_ else [(-9, spans[0][0]), (spans[-1][1], self.n + 9)])
+        clear = self.clear[s] = np.zeros(self.n); out, spans = np.zeros(self.n), sorted((at[0], at[-1]) for at, _ in self.fixed[s]); ends = [(a[1], b[0]) for a, b in zip(spans, spans[1:])] + ([(spans[-1][1], spans[0][0] + period)] if round_ else [(-9, spans[0][0]), (spans[-1][1], self.n + 9)])
         for a, b in ends:
             at = np.arange(a + 1, b); at = at if round_ else at[(at >= 0) & (at < self.n)]
             if len(at):
-                k = at % period if round_ else at; far = np.linalg.norm(np.ptp((ankle[k] + (self.speed * (at * self.dt)[:, None]))[:, [0, 2]], axis=0)); bell = np.sin(np.pi * (at - a) / (b - a)) ** 2; high = CLEARS * min(far / .30, 1); full = bell > .4; out[k] = max((high - low[k] / np.maximum(bell, .4))[full].max(initial=0), 0) * bell; out[k] += np.maximum(-low[k] - out[k], 0)
+                k = at % period if round_ else at; far = np.linalg.norm(np.ptp((ankle[k] + (self.speed * (at * self.dt)[:, None]))[:, [0, 2]], axis=0)); bell = np.sin(np.pi * (at - a) / (b - a)) ** 2; high = CLEARS * min(far / .30, 1); full = bell > .4; out[k] = max((high - low[k] / np.maximum(bell, .4))[full].max(initial=0), 0) * bell; clear[k] = np.minimum(np.minimum(at - a, b - at) * self.dt * LIFTS, high); out[k] += np.maximum(clear[k] - low[k] - out[k], 0)
         if round_:
-            out[-1] = out[0]
+            out[-1], clear[-1] = out[0], clear[0]
         return out
 
     def set_down(self, s, ankle):
@@ -461,9 +514,15 @@ class Plan:
             if b - a > 6:
                 at = np.arange(a, b + 1); u = (at - a) / (b - a); then = a + (b - a) * (u + EARLY * u * u * (1 - u)); ankle[a:b + 1, 0], ankle[a:b + 1, 2] = (np.interp(then, at, ankle[a:b + 1, i].copy()) for i in (0, 2))
 
+    def lifted(self, s, ankle, stands, foot=None, toe=None, clear=0.0):
+        """The way of an ankle with what is left of a sole in the floor by a hair, in the air, taken out of it; or as far over it as is `clear`."""
+        if not self.found.climbs:
+            ankle[:, 1] += np.where(stands, 0, np.maximum(clear - (self.sides[s].points(self.foot[s] if foot is None else foot, self.toe[s] if toe is None else toe)[..., 1].min(1) + ankle[:, 1]), 0))
+        return ankle
+
     def legs(self, wide=0.0, knees=0.0):
         """(own turns, hips) of the whole clip with the legs laid anew."""
-        n, body = self.n, self.body; round_ = self.round; period = n - 1 if round_ else n; hips = self.body_at.copy(); wide, knees = (np.broadcast_to(np.asarray(x, float), (n,)) for x in (wide, knees)); W0 = np.einsum("tij,tbjk->tbik", self.Y, self.W); ankles = {}
+        n, body = self.n, self.body; round_ = self.round; period = n - 1 if round_ else n; hips = self.body_at.copy(); hips[:, 1] += self.calm * (hips[:, 1].mean() - hips[:, 1]); wide, knees = (np.broadcast_to(np.asarray(x, float), (n,)) for x in (wide, knees)); W0 = np.einsum("tij,tbjk->tbik", self.Y, self.W); ankles = {}
         for s, leg in self.sides.items():
             old, out = self.ankle[s], np.einsum("tij,j->ti", W0[:, 0] @ body.world[0].T, np.array((leg.out, 0, 0.0))); out = unit(smooth(out * (1, 0, 1), .1, self.dt, round_))
             if self.fixed[s] is None:
@@ -476,19 +535,60 @@ class Plan:
                 now[:, 1] += self.over(s, leg.points(self.foot[s], self.toe[s])[..., 1].min(1) + now[:, 1], now, period, round_)
             if self.taken and not self.walks:
                 self.set_down(s, now)
-            ankles[s] = now
+            stands = self.stands(s); now = landed(now, stands, round_)
+            ankles[s] = self.lifted(s, now, stands)
         # The hips come down where a leg would not reach.
         joint = {s: np.einsum("tij,j->ti", W0[:, 0] @ body.world[0].T, leg.places[0] - body.place[0]) for s, leg in self.sides.items()}; short = np.zeros(n)
         for s, leg in self.sides.items():
-            hip = hips + joint[s]; most = REACH * sum(leg.long); flat = np.linalg.norm((ankles[s] - hip)[:, [0, 2]], axis=1); high = ankles[s][:, 1] + np.sqrt(np.maximum(most ** 2 - flat ** 2, .01)); short = np.maximum(short, hip[:, 1] - high)
+            hip = hips + joint[s]; most = (REACH - np.where(self.stands(s), self.soft, 0)) * sum(leg.long); flat = np.linalg.norm((ankles[s] - hip)[:, [0, 2]], axis=1); high = ankles[s][:, 1] + np.sqrt(np.maximum(most ** 2 - flat ** 2, .01)); short = np.maximum(short, hip[:, 1] - high)
         if short.max() > 0:
             wide_ = max(int(.07 / self.dt), 1); hips[:, 1] -= smooth(maximum_filter1d(short, 2 * wide_ + 1, mode="wrap" if round_ else "nearest"), .05, self.dt, round_)
+        if self.soft:  # a foot in the air need not be where only a straight leg gets it
+            for s, leg in self.sides.items():
+                stands = self.stands(s); line = ankles[s] - hips - joint[s]; far = np.linalg.norm(line, axis=1); near = ankles[s] + (np.where(stands, 1, softened(far, sum(leg.long), self.soft) / far) - 1)[:, None] * line; ankles[s] = self.lifted(s, landed(near, stands, round_), stands)
         own = self.own.copy(); own[:, 0] = W0[:, 0]
         for s, leg in self.sides.items():
             a, b, c, d = leg.bones; ahead = np.einsum("tij,j->ti", W0[:, a] @ leg.rest[0].T, leg.ahead); hip = hips + joint[s]; line = unit(ankles[s] - hip); ahead = swung(ahead, line, np.full(n, -leg.out * (knees + self.knee_out(s, line, ahead))))
             thigh, shank = bent(leg, hip, ankles[s], ahead); foot, toe = self.foot[s] @ leg.rest[2], self.toe[s] @ leg.rest[3]; above = W0[:, body.parent[a]]; T = lambda m: np.swapaxes(m, 1, 2)
-            own[:, a], own[:, b], own[:, c], own[:, d] = T(above) @ thigh, T(thigh) @ shank, T(shank) @ foot, T(foot) @ toe
+            own[:, a], own[:, b] = T(above) @ thigh, T(thigh) @ shank; stands = self.stands(s)
+            if self.even and not stands.all():  # in the air thigh and ankle go evenly from one stance to the next, and the shank points to where the foot was to be; only the floor may lift that
+                own[:, a] = Rotation.from_quat(toon_smooth.between(same_way(Rotation.from_matrix(own[:, a]).as_quat()), stands, round_)).as_matrix(); P, W = walk(body, own, hips)
+                shank = np.where(stands[:, None, None], shank, least(P[:, c] - P[:, b], ankles[s] - P[:, b]) @ W[:, b]); thigh = W[:, a]; own[:, b] = T(thigh) @ shank; P, W = walk(body, own, hips)
+                turned = shank @ Rotation.from_quat(toon_smooth.between(same_way(Rotation.from_matrix(T(shank) @ foot).as_quat()), stands, round_)).as_matrix() @ T(foot); foot, toe = turned @ foot, turned @ toe
+                up = self.lifted(s, P[:, c].copy(), stands, foot @ leg.rest[2].T, toe @ leg.rest[3].T, (1 - self.skims) * self.clear[s] if s in self.clear else 0); more = up[:, 1] > P[:, c, 1] + 1e-5
+                if more.any():
+                    one, two = bent(leg, P[:, a], up, P[:, b] - P[:, a]); thigh, shank = np.where(more[:, None, None], one, thigh), np.where(more[:, None, None], two, shank); own[:, a], own[:, b] = T(above) @ thigh, T(thigh) @ shank
+            own[:, c], own[:, d] = T(shank) @ foot, T(foot) @ toe
         return own, hips
+
+    def jerks(self, own):
+        """How far the worst picture of a hip, a knee or an ankle is over what `toon_smooth` lets through (1: just as much as that)."""
+        return max(float(toon_smooth.faults(same_way(Rotation.from_matrix(own[:, b]).as_quat()), self.round)[0].max()) for leg in self.sides.values() for b in leg.bones[:3])
+
+    def scrapes(self, own, hips):
+        """How quickly (metres a second) the worst foot goes over the floor while it seems to stand: before it is really down, or when it has left already."""
+        P, W = walk(self.body, own, hips); worst = 0.0
+        for leg in self.sides.values():
+            for end in ("heel", "ball"):
+                x = leg.end(P, W, end); v = np.diff(x, axis=0) / self.dt + self.speed; high = x[1:, 1] - max(np.percentile(x[:, 1], 8), 0)
+                for more in (1.0, 1.25):  # (one that is just not seen so is on the edge of it)
+                    for a, b in runs((high < more * SEEN[0]) & (abs(v[:, 1]) < more * SEEN[1]), self.round):
+                        if b - a >= 5:
+                            worst = max(worst, float(np.linalg.norm(v[np.arange(a + 1, b - 1) % len(v)][:, [0, 2]].mean(0))))
+        return worst
+
+    def loosened(self):
+        """A foot that goes evenly does not make an even leg: near the end of its length a finger's breadth of way is thirty degrees of the knee, and the thigh nods. The least that keeps a leg from that is found: first thigh and ankle go
+        evenly while the foot is in the air (`even`), and if it must the foot rises less quickly for that (`skims`), then the leg does not get so straight (`soft`): who lands bends the knee a little more, the hips a little lower, and the foot in the air does not reach out so far. Last the hips go up and
+        down less (`calm`, a share). (Only of who walks: how low somebody else goes they mean.) Each has its price (`PRICES`), and so has a foot that scrapes, so that a jerk no leg can be rid of does not cost the walk its looks."""
+        if not any(self.at.values()):
+            return
+        found = []
+        for ways in [(False, 0.0, 0.0, 0.0), *((True, skims, 0.0, 0.0) for skims in LOWER), *((True, skims, soft, calm) for calm in CALMER for skims in LOWER for soft in SOFTER if self.walks)]:
+            self.even, self.skims, self.soft, self.calm = ways; own, hips = self.legs(); over, scrapes = self.jerks(own), 11 * max(self.scrapes(own, hips) - SCRAPES, 0) if self.walks else 0; found.append((max(over, 1) + scrapes + float(np.dot(PRICES, ways)), ways))
+            if over <= 1 and not scrapes:
+                break
+        self.even, self.skims, self.soft, self.calm = min(found)[1]
 
     def knee_out(self, s, line, ahead):
         """How far (degrees) the knee must look outwards to look where the standing foot does; one for the whole clip."""
@@ -578,18 +678,19 @@ def repaired(worn, clip, name=""):
         if off < 2 * FINE[0] and slid < FINE[1] and plan.off < FINE[3] and both.deep(*plan.before) < 3 * TOUCH:
             return clip_, {}
     slid, off = judged(plan, plan.own, plan.hips); deep = both.deep(plan.own, plan.hips)
-    if off < FINE[0] and slid < FINE[1] and deep < FINE[2] and not (plan.round and plan.off > FINE[3]) and not plan.found.spin.any():
+    sunk = -min(float((leg.points(plan.W[:, leg.bones[2]] @ leg.rest[2].T, plan.W[:, leg.bones[3]] @ leg.rest[3].T)[..., 1].min(1) + plan.P[:, leg.bones[2], 1]).min()) for leg in plan.sides.values()) if plan.walks and not plan.found.climbs else 0  # (a stance of three pictures says nothing of its sole)
+    if max(off, sunk) < FINE[0] and slid < FINE[1] and deep < FINE[2] and not (plan.round and plan.off > FINE[3]) and not plan.found.spin.any():
         return clip_, {}
     for _ in range(3):
         if not plan.eased(plan.legs()[0]):
             break
-    own, hips, wide, knees, now = apart(plan, both)
+    plan.loosened(); own, hips, wide, knees, now = apart(plan, both)
     for _ in range(3):
         if not plan.eased(own):
             break
         own, hips = plan.legs(wide, knees); now = both.deep(own, hips)
     slid_, off_ = judged(plan, own, hips); wide, knees = np.max(wide), np.max(knees)
-    told = dict(stances=sum(len(a) for a in plan.at.values()), slid=[round(100 * slid, 1), round(100 * slid_, 1)], sole=[round(1000 * off, 1), round(1000 * off_, 1)], legs=[round(1000 * deep, 1), round(1000 * now, 1)], wide=round(1000 * wide), knees=round(float(knees)))
+    told = dict(stances=sum(len(a) for a in plan.at.values()), slid=[round(100 * slid, 1), round(100 * slid_, 1)], sole=[round(1000 * off, 1), round(1000 * off_, 1)], legs=[round(1000 * deep, 1), round(1000 * now, 1)], wide=round(1000 * wide), knees=round(float(knees)), **{k: getattr(plan, k) for k in ("skims", "soft", "calm") if getattr(plan, k)})
     if plan.walks:
         told["speed"] = [round(float(v), 3) + 0.0 for v in plan.speed]
     if plan.found.spin.any():
