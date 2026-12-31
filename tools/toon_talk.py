@@ -306,7 +306,7 @@ class Claps:
 
     def now(self, b, c, s, again=True):
         """What the hands were still apart (or too near) at each beat is made good."""
-        if c is not None and s == "Right" and len(c["times"]) > 9:
+        if c is not None and self.c is not None and s == "Right" and len(c["times"]) > 9:  # once the hands have been brought together
             worn, pose = getattr(b, "worn", None), bones(b, c)
             for j, x in enumerate(self.beats):
                 around = []
@@ -415,7 +415,7 @@ def clap(b):
     ways = {"Right": ([.66, .34, .67], [.55, -.83, -.12]), "Left": ([-.62, .10, .78], [-.55, .83, .12])}; meet = Claps(b, middle, ways, gap, first - .17, last + .10, flat_, [.28, -.95, .0], [first + beat * j for j in range(many)]); arms = {}
     for s in ("Right", "Left"):
         arms[s] = Arm([(0, HANGS), (.12, HANGS), (.42, *past(b, .22)), (first - .17, "lies", first - .17), (last + .10, "lies", last + .10), (last + .46, *past(b, -.20)), (last + 1.05, HANGS), (end, HANGS)], [(0, "loose"), (.30, SOFT), (first - .20, flat_), (last + .1, flat_), (last + .5, SOFT), (last + 1.0, "loose"), (end, "loose")], lies=meet, late=0.0)
-    return act(b, end, arms, [(0, (0, 0, 0)), (.25, ("at", who, 0)), (first, ("at", who, .05)), (first + 1.0, ("at", who, -.05)), (last, ("at", who, .03)), (last + .8, (0, .02, 0)), (end, (0, 0, 0))], weight=[(0, 0), (first, .35), (last - .4, -.3), (last + .8, 0), (end, 0)], bend=[(0, 0), (first, .03), (last, .02), (last + .8, 0), (end, 0)], seed=217)
+    return act(b, end, arms, [(0, (0, 0, 0)), (.25, ("at", who, 0)), (first, ("at", who, .05)), (first + 1.0, ("at", who, -.05)), (last, ("at", who, .03)), (last + .8, (0, .02, 0)), (end, (0, 0, 0))], weight=[(0, 0), (first, .35), (last - .4, -.3), (last + .8, 0), (end, 0)], bend=[(0, 0), (first, .03), (last, .02), (last + .8, 0), (end, 0)], rounds=5, seed=217)
 
 
 def hold_belly(b):
