@@ -202,20 +202,35 @@ def test_the_rim_of_a_collar_goes_as_the_neck_in_it():
     assert np.abs(top.follow[stand.ravel()] - own).max() < 0.12, np.abs(top.follow[stand.ravel()] - own).max()
 
 
-def test_the_points_of_the_shirts_collar_lie_over_the_lapels():
-    look, top = worn("suit", True)
-    cloth, how = top.cloth, top.how
+def leaf_under_the_jacket(top):
+    """How far under the jacket (metres, less than 0 where it is in sight, NaN where there is nothing over it) each place of the leaf of the shirt's collar lies, and at how many degrees from the middle in front."""
+    cloth, how, m = top.cloth, top.how, top.cut
     leaf = cloth.pieces["collar"].grid[: how["leaf_rows"]]
     fold = cloth.at[cloth.pieces["collar"].grid[how["leaf_rows"]]]
-    out = fold - top.cut.collar.origin
-    up = top.cut.collar.axes[2]
+    out, up = fold - m.collar.origin, m.collar.axes[2]
     way = toon_tailor.unit(toon_tailor.unit(out - toon_tailor.dot(out, up)[:, None] * up) + 0.8 * up)
-    ahead = np.degrees(np.abs(top.cut.collar.angle(fold))) < 55
-    under = toon_jackets.first_met(outside(cloth, "front", "back", "lapel"), cloth.at[leaf[:3, ahead]].reshape(-1, 3), np.repeat(way[None, ahead], 3, axis=0).reshape(-1, 3))
-    assert np.nanmax(under) < 0.0005, np.nanmax(under)
+    under = toon_jackets.first_met(outside(cloth, "front", "back", "lapel"), cloth.at[leaf].reshape(-1, 3), np.repeat(way[None], len(leaf), axis=0).reshape(-1, 3))
+    return under.reshape(leaf.shape), np.degrees(np.abs(m.collar.angle(fold)))
+
+
+def test_the_points_of_the_shirts_collar_lie_on_its_front():
+    """In sight beside the button, and where the opening is narrow well under the lapels, never half through them. (They once lay out over the lapels, on a leaf that stood off the neck by a hand.)"""
+    _, top = worn("suit", True)
+    under, front = leaf_under_the_jacket(top)
+    ahead = np.nan_to_num(under[:, front < 40], nan=-1.0)
+    assert not ((ahead > 0.0005) & (ahead < 0.0030)).any(), ahead.round(4)
+    assert (ahead < 0.0005).mean() > 0.5, (ahead.round(4), "one sees the leaf")
     # And its edge nowhere turns up over the leaf it belongs to.
-    down = toon_tailor.dot(cloth.at[leaf[1]] - cloth.at[leaf[0]], up)
+    leaf, up = top.cloth.pieces["collar"].grid, top.cut.collar.axes[2]
+    down = toon_tailor.dot(top.cloth.at[leaf[1]] - top.cloth.at[leaf[0]], up)
     assert down[1:-1].min() > -0.002, down.round(4)
+
+
+def test_the_collar_of_the_shirt_is_close_round_the_neck():
+    look, top = worn("suit", True)
+    grid, count = top.cut.collar_grid, top.how["leaf_rows"]
+    far = np.linalg.norm(toon_tailor.near(top.cloth.at[grid[: count + 1]].reshape(-1, 3), look.skin)[2] - top.cloth.at[grid[: count + 1]].reshape(-1, 3), axis=1)
+    assert far.max() < 0.016 and far.min() > 0.004, (far.min(), far.max(), "it hugs the neck and does not lie in it")
 
 
 def test_the_first_button_holds_the_collar():
@@ -265,13 +280,15 @@ def test_a_lapel_moves_as_what_it_lies_on():
         assert np.allclose(top.follow[grid].sum(axis=-1), 1, atol=1e-6)
 
 
-def test_a_shirts_collar_is_no_longer_than_down_to_where_it_goes_in():
-    look, top = worn("suit")
-    m, how = top.cut, top.how
-    fold = top.cloth.at[m.collar_grid[how["leaf_rows"]]]
-    front = np.degrees(np.abs(m.collar.angle(fold)))
-    assert np.allclose(m.leaf_short[front < how["leaf_side"][1]], 1), "in front all of it lies on the lapels"
-    assert m.leaf_short.min() > 0.1 and np.abs(np.diff(m.leaf_short)).max() < 0.35, (m.leaf_short.round(2), "and it ends in one line")
+def test_the_shirts_collar_goes_in_under_that_of_the_jacket():
+    """From the shoulders round behind the edge of the leaf is under the jacket, and a finger of the leaf is in sight over it, no more."""
+    _, top = worn("suit", True)
+    under, front = leaf_under_the_jacket(top)
+    behind = front > 75
+    assert np.nanmin(under[0, behind]) > 0.0005 and np.isfinite(under[0, behind]).all(), under[0, behind].round(4)
+    fold, lapel = top.cloth.at[top.cut.collar_grid[top.how["leaf_rows"]]], top.cloth.at[top.cut.lapel]
+    seen = fold[len(fold) // 2, 2] - lapel[:, lapel.shape[1] // 2, 2].max()
+    assert 0.006 < seen < 0.028, (seen, "of the shirt over the collar behind")
 
 
 def test_trousers_go_up_to_where_one_sees_them():

@@ -572,7 +572,7 @@ def paint_short(sheet, cloth, m, how, colours):
             for row in range(every, len(cloth.pieces[name].grid) - 1, every):
                 seam_on(sheet, part, rows_of(cloth, name, row), 0.0030, 0.0062, colour_deep=0.34)
             # Little creases run out from every seam: the thread draws the cloth together.
-            sheet.bump[part.box] += (0.00055 * mottled(part.u.shape, 11 + len(name), (max(0.034 / part.px, 2), max(0.0060 / part.px, 2)))).astype(np.float32)
+            sheet.bump[part.box] += (0.00040 * mottled(part.u.shape, 11 + len(name), (max(0.026 / part.px, 2), max(0.0160 / part.px, 2)))).astype(np.float32)
     if how["closes"] in ("buttons", "studs"):
         for at in (-0.0185, 0.0185):
             seam_on(sheet, front, line + (at, 0), 0.0014, 0.0026, thread if thread is not None else 0.75 * ground, 0.0034, 0.26)

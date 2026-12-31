@@ -380,9 +380,17 @@ def laid(picture, wide, u, v):
     return (at(0, 0) * (1 - right) + at(0, 1) * right) * (1 - up) + (at(1, 0) * (1 - right) + at(1, 1) * right) * up
 
 
+# By how many degrees the prints that lie strewn are turned on the cloth.
+ASKEW = 27.0
+
+
 def woven(pattern, colours, cut=None, fine=FINE):
     """The cloth of a garment as its painter wants it: what gives its colour at places (u, v) in metres."""
     picture, wide = tile(pattern, colours, cut, fine), (cut or {}).get("repeat", PATTERNS[pattern].repeat)
+    if pattern in ("slivers", "foliage", "chintz", "leopard"):
+        # Printed askew, and from no flower or bird in the middle: with its rows upright the same bird sat in a column down the middle of the chest, and both halves looked like mirrors of each other.
+        turn = np.radians(ASKEW)
+        return lambda u, v: laid(picture, wide, np.cos(turn) * u - np.sin(turn) * v + 0.31 * wide, np.sin(turn) * u + np.cos(turn) * v + 0.17 * wide)
     return lambda u, v: laid(picture, wide, u, v)
 
 

@@ -128,7 +128,7 @@ def festa(p):
         gold = lambda ink: (212, 170, 90) if light(ink) < 0.5 else (90, 60, 40)
         ink = {"classic": deep(p.own, 0.24), "bold": p.own, "sporty": deep(p.own, 0.34), "young": deep(p.own, 0.30)}[p.manner]
         cloth = ink if p.manner != "bold" else one_of(p.who, "festa", ink, dots(darker(ink, 0.25), lighter(p.with_, 0.2)))
-        how = dict(satin=0.16, belted=True, band=(0.034, 0.0066, 0.0), longer=0.14 if p.years >= 50 else -0.10, wider=0.0 if p.manner in ("bold", "young") else -0.35)
+        how = dict(satin=0.08, belted=True, band=(0.034, 0.0066, 0.0), longer=0.14 if p.years >= 50 else -0.10, wider=0.0 if p.manner in ("bold", "young") else -0.35)
         return wears(dict(dress(cloth), cut=how), None, heels(gold(ink) if p.manner != "classic" else deep(ink, 0.12)))
     if p.manner == "classic":
         under = lighter(p.with_, 0.55) if light(p.own) < 0.4 else MILK

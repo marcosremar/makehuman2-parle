@@ -25,7 +25,7 @@ from toon_tops import ALL_OVER, said, weave_on  # noqa: E402
 BELTED = 0.004
 # `across`: threads round half of it; `step`: how far its rows are apart (metres); `air` off the skin at the waist and round the hips; `band`: how high the waistband is and how far it stands off;
 # `folded`: how deep the hem.
-SKIRTS = {"skirt": {sex: dict(across=44, step=0.024, air=(0.0022, 0.0050), thick=0.0036, folded=0.024, band=(0.032, 0.0024, 0.0), waist_in=0.03) for sex in ("female", "male")}}
+SKIRTS = {"skirt": {sex: dict(across=44, step=0.024, air=(0.0022, 0.0050), thick=0.0045, folded=0.024, band=(0.032, 0.0024, 0.0), waist_in=0.03) for sex in ("female", "male")}}
 # Where the hem lies: at the least `longer` over the knees, as it is drawn, and at the most over the floor (shares of the stature).
 HEMS = 0.150, 0.018, 0.060
 # How far the cloth goes out on its way down, metres a metre, for `wider` at -1, 0 and 1; and how far its folds stand out at the hem then (shares of the way down from the waist), how many there are.
@@ -34,6 +34,29 @@ SLOPES, FOLDS, MANY = (-0.12, 0.10, 0.30), (0.0, 0.004, 0.038), 9
 AHEAD = 0.7
 # Over how many metres from the joints of the hips up it begins to go with the thighs, and how often what one thread takes from each of them is evened out over those beside it.
 HIPS, BETWEEN = (0.075, 0.085), 40
+
+# The few calm folds in which it hangs from the hips, seen as the cloth lies round who stands: (angle from the middle in front, in degrees, to the left of who wears it; the share of the way up from the hem) from above
+# down, how far each stands out and how wide it is (metres). No two alike and none in the middle: cloth that hangs the same on both sides is a lampshade.
+HANGS = [([(58, 0.88), (45, 0.50), (37, 0.0)], 0.0080, 0.017), ([(-74, 0.76), (-56, 0.38), (-50, 0.0)], 0.0065, 0.018), ([(-14, 0.40), (-17, 0.0)], 0.0035, 0.015),
+         ([(132, 0.84), (147, 0.42), (152, 0.0)], 0.0075, 0.018), ([(-122, 0.70), (-139, 0.32), (-143, 0.0)], 0.0060, 0.017)]
+
+
+def hanging(body, places, hem, waist, much=1.0):
+    """How far each place of the cloth stands out in its folds (metres), and the way it does so."""
+    turn, height = body.angle(places), (places[:, 2] - hem) / (waist - hem)
+    away = (places - body.origin) * (1, 1, 0)
+    far = np.maximum(np.linalg.norm(away, axis=1), 1e-6)
+    out = np.zeros(len(places))
+    for line, high, wide in HANGS:
+        turns, up = np.radians([turn_ for turn_, _ in line])[::-1], [share for _, share in line][::-1]
+        beside = far * ((turn - np.interp(height, up, turns) + np.pi) % (2 * np.pi) - np.pi)
+        # It begins at nothing at the hip, is fullest over the knee and opens out a little towards the hem; on either side of it the cloth goes in by less than it came out.
+        full = eased((up[-1] - height) / (0.75 * up[-1])) * (1 - 0.15 * eased((0.25 - height) / 0.25))
+        # (Only where it hangs free of the thigh: higher up a knee that is lifted came through.)
+        low = eased((0.55 - height) / 0.30)
+        spreads = wide * (1.25 - 0.35 * np.clip(height / up[-1], 0, 1))
+        out += much * high * full * (np.exp(-0.5 * (beside / spreads) ** 2) - 0.32 * low * np.exp(-0.5 * ((np.abs(beside) - 2.5 * spreads) / spreads) ** 2))
+    return out, away / far[:, None]
 
 
 def between(ends, told):
@@ -118,6 +141,9 @@ def skirt(look, how, top=None, shoe=None):
                         lift=lambda angle: np.zeros(np.shape(angle)))
     m.stands = cloth.at.copy()
     m.follow = hung_on_both(cloth, look, m.stands)
+    # (After what the two sides have in common, the weights among it: the folds are its own on either side.)
+    m.folds, way = hanging(body, m.stands, hem, waist, 1 - 0.6 * np.clip(how.get("wider") or 0.0, 0, 1))
+    m.stands = m.stands + m.folds[:, None] * way
     cloth.at = at_rest(m.stands, m.follow, look, toon_legs.INWARD)
     ring, above = (np.concatenate([front[row], back[row, 1:]]) for row in (0, 1))
     turned_in(cloth, "hem", ring, above, how["thick"], how["folded"])
@@ -229,8 +255,8 @@ def lined(cloth, m, fork, off=0.0042, every=2):
     for name in ("front", "back"):
         wall = cloth.pieces[name].grid[rows][:, ::-every]
         grid = cloth.piece(f"{name} inside", np.full(wall.shape, -1))
-        # (It has half as many threads as the hem folded in: down there it stays farther off, or the one came through the other in dark teeth.)
-        cloth.at[grid] = cloth.at[wall] - (off + 0.0045 * (np.arange(len(rows)) < 2)[:, None, None]) * normals[wall] + (np.arange(len(rows)) == 0)[:, None, None] * 0.0030 * UP
+        # (Down there it stays off the hem folded in, or the one came through the other in dark teeth.)
+        cloth.at[grid] = cloth.at[wall] - (off + 0.0034 * (np.arange(len(rows)) < 2)[:, None, None]) * normals[wall] + (np.arange(len(rows)) == 0)[:, None, None] * 0.0030 * UP
         cloth.hidden.add(f"{name} inside")
         cloth.plain[f"{name} inside"] = "cloth"
     m.inside = {name: (cloth.pieces[f"{name} inside"].grid, cloth.pieces[name].grid[rows][:, ::-every]) for name in ("front", "back")}
@@ -281,10 +307,8 @@ def goes(cloth, m, look, follow):
 
 # ---- paint
 
-# How far up the slit behind goes, as a share of the way to the waist; and how the cloth hangs: long low folds from the hips, that die out towards the hem or come up from it, none beside the middle.
-VENT = 0.26
-DRAPES = [("front", [(0.20, 0.72), (0.23, 0.45), (0.22, 0.10)], 0.0011, 0.0140), ("front", [(0.35, 0.10), (0.36, 0.32), (0.33, 0.58)], 0.0009, 0.0130),
-          ("back", [(0.22, 0.66), (0.25, 0.40), (0.24, 0.08)], 0.0011, 0.0140), ("back", [(0.38, 0.62), (0.36, 0.42), (0.37, 0.22)], 0.0008, 0.0120)]
+# How far up the slit behind goes, as a share of the way to the waist; and how much of the height of its folds is counted for their shade.
+VENT, SHADED = 0.26, 0.30
 
 
 def paint_skirt(sheet, cloth, m, how, colours, denim=False):
@@ -302,7 +326,9 @@ def paint_skirt(sheet, cloth, m, how, colours, denim=False):
         gone = np.concatenate([np.zeros((1, grid.shape[1])), np.cumsum(np.linalg.norm(np.diff(m.stands[grid], axis=0), axis=2), axis=0)])
         along[grid.ravel(), 0] = gone.ravel()
     high, along = gone.mean(axis=1), spread(sheet, along, 1, ("front", "back"))[0][..., 0]
-    creased(sheet, cloth, DRAPES)
+    # The folds are in the cloth itself; the shade in their hollows is painted from the same table.
+    folds = np.concatenate([m.folds, np.zeros(len(cloth.at) - len(m.folds))])
+    sheet.relief += SHADED * spread(sheet, folds[:, None], 1, ("front", "back"))[0][..., 0]
     for name in ("front", "back"):
         part, uv = sheet.part(name), cloth.pieces[name].uv
         over_hem = along[part.box]
@@ -324,9 +350,9 @@ def paint_skirt(sheet, cloth, m, how, colours, denim=False):
         # (As far over the hem everywhere, along the threads: on the map the cloth between the legs, that is drawn wide at rest, lies otherwise than beside them.)
         line = over_hem - how["folded"] + 0.003
         for apart in ((0.0, 0.006) if denim else (0.0,)):
-            near_ = np.exp(-0.5 * ((line - apart) / 0.0010) ** 2)[..., None].astype(np.float32)
+            near_ = np.exp(-0.5 * ((line - apart) / (0.0010 if denim else 0.0016)) ** 2)[..., None].astype(np.float32)
             sheet.bump[part.box] -= 0.0005 * near_[..., 0]
-            sheet.colour[part.box] = sheet.colour[part.box] + near_ * ((thread if denim else 0.90 * sheet.colour[part.box]) - sheet.colour[part.box]) * (0.7 if denim else 1.0)
+            sheet.colour[part.box] = sheet.colour[part.box] + near_ * ((thread if denim else 0.95 * sheet.colour[part.box]) - sheet.colour[part.box]) * (0.7 if denim else 1.0)
     if denim:
         part, uv = sheet.part("front"), cloth.pieces["front"].uv
         top, column = uv[-1, :, 1].mean(), uv.shape[1] // 2
@@ -391,6 +417,6 @@ def paint_denim(sheet, cloth, m, how, colours):
 
 KINDS = {
     "skirt": SimpleNamespace(how=SKIRTS["skirt"], cut=skirt, goes=goes, sewn=True, colours=("cloth",), patterns={
-        **{name: SimpleNamespace(paint=paint_skirt, colours=names, may=("band",), rough=0.90, hollow=0.30, back=0.4) for name, names in ALL_OVER.items()},
+        **{name: SimpleNamespace(paint=paint_skirt, colours=names, may=("band",), rough=0.97, hollow=0.30, back=0.4) for name, names in ALL_OVER.items()},
         "denim": SimpleNamespace(paint=paint_denim, colours=("worn", "thread"), rough=0.90, hollow=0.26, back=0.4)}),
 }

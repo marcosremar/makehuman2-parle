@@ -42,6 +42,17 @@ def test_a_skirt_hangs_as_it_was_drawn():
         assert np.abs(front[:, front.shape[1] // 2, 0]).max() < 0.001, (belted, np.abs(front[:, front.shape[1] // 2, 0]).max())
 
 
+def test_a_skirt_falls_in_a_few_calm_folds_that_no_two_sides_have_alike():
+    """Its folds are in the cloth and not only on the map, over the knee more than at the hip; left and right are not alike, and nowhere is one as deep as a pleat."""
+    for belted in (False, True):
+        look, hung = worn(belted)
+        cut = hung["bottom"].cut
+        low, high = cut.folds[cut.front[2]], cut.folds[cut.front[-3]]
+        assert 0.005 < low.max() < 0.010 and low.min() > -0.004, (belted, low.min(), low.max())
+        assert np.abs(high).max() < 0.001, (belted, "out of the band it comes smooth", np.abs(high).max())
+        assert np.abs(low - low[::-1]).max() > 0.004, (belted, "the same on both sides")
+
+
 def test_a_sheet_inside_closes_a_skirt_from_the_front_to_the_back():
     """One that who stands never shows: it ends inside the skirt all round, over the hem; and it hangs from both sheets, so that it goes with them on who sits."""
     look, hung = worn(True)

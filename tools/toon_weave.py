@@ -55,9 +55,9 @@ def jersey(part): return 0.75 * stitches(part, 0.0040, 0.0040) + 0.25 * rough(pa
 def knit(part): return stitches(part, 0.0105, 0.0085)
 
 
-def twill(part, line=0.0062, lean=0.8):
+def twill(part, line=0.0050, lean=0.8):
     """Ribs that slant. (Drawn as fine as those that stand they looked like rows of beads: what slants crosses the points of the map in steps.)"""
-    line = max(line, 6 * part.px)
+    line = max(line, 5 * part.px)
     return 0.8 * np.sin(2 * np.pi * (part.u + lean * part.v) / line) + 0.2 * rough(part, 0.004, 0.004)
 
 
@@ -108,7 +108,7 @@ def made(form, lean, dark, cloudy): return SimpleNamespace(form=form, lean=lean,
 
 
 FABRICS = {
-    "jersey": made(jersey, 0.20, 0.035, 0.022), "knit": made(knit, 0.46, 0.110, 0.020), "twill": made(twill, 0.24, 0.035, 0.025), "poplin": made(poplin, 0.16, 0.030, 0.014),
+    "jersey": made(jersey, 0.20, 0.035, 0.022), "knit": made(knit, 0.46, 0.110, 0.020), "twill": made(twill, 0.15, 0.025, 0.028), "poplin": made(poplin, 0.16, 0.030, 0.014),
     "linen": made(linen, 0.26, 0.060, 0.022), "wool": made(wool, 0.24, 0.065, 0.030), "fleece": made(fleece, 0.24, 0.040, 0.030), "leather": made(leather, 0.24, 0.045, 0.030),
     "nylon": made(nylon, 0.20, 0.020, 0.012), "quilt": made(quilt, 0.42, 0.100, 0.015),
     # Denim has its colours from its painter (`toon_legs.washed`); here it gets the relief alone. Satin is smooth.
@@ -126,6 +126,10 @@ BY_KIND = {
 OWN_FORM = ("band", "cuff", "rib", "cord", "strings")
 
 
+# Of what is worn under a jacket, a piece of the same garment: the shirt is no wool, and a tie is silk.
+UNDER_A_JACKET = {"bib": "poplin", "collar": "poplin", "tie": "smooth"}
+
+
 def fabric_of(kind, how):
     """The name of the cloth of a garment, from its kind and its measures (`how`), in which an outfit may have named one."""
     if how.get("satin"):
@@ -138,11 +142,10 @@ def fabric_of(kind, how):
 
 def laid_on(sheet, cloth, name):
     """The cloth `name` on every piece of a painted map that is seen: its form in the relief, its hollows and its clouds in the colour."""
-    fabric = FABRICS[name]
-    if fabric is None:
-        return
+    own = UNDER_A_JACKET if "lapel" in cloth.pieces else {}
     for piece in cloth.pieces:
-        if piece in cloth.hidden or piece in cloth.upon or any(word in piece for word in OWN_FORM):
+        fabric = FABRICS[own.get(piece, name)]
+        if fabric is None or piece in cloth.hidden or piece in cloth.upon or any(word in piece for word in OWN_FORM):
             continue
         part = sheet.part(piece)
         form = np.asarray(fabric.form(part), np.float32)
