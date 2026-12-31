@@ -11,6 +11,8 @@ from toon_tailor import blurred, eased, larger, spread, standing
 
 # How much of it each kind has: thick soft cloth sinks into few large folds, denim stands by itself.
 MUCH = {"hoodie": 1.0, "bomber": 1.0, "track_top": 0.9, "jumper": 0.75, "denim_jacket": 0.55, "long_tee": 0.6, "tee": 0.42}
+# And of a tailored garment how much its sleeves alone have: soft leather and the wool of a coat lie in folds at the crook, a suit nearly none.
+SLEEVES = {"leather": 0.75, "overcoat": 0.65, "trench": 0.70, "coat": 0.55, "blazer": 0.35, "suit": 0.35}
 # The folds of one side of the trunk: (places as degrees from the middle in front and share of the way from the ribs or the hem up to the armpit, how high (metres), how broad, does it hang over what is under it).
 # The other side has them a little higher or lower and of other sizes.
 TRUNK = (
@@ -148,7 +150,8 @@ def on_an_arm(at, slack, name, creases=False):
         deep = np.maximum(deep, crease(far, wide, along) * min(high / 0.009, 1)) if creases else deep
     if creases:
         return min(slack.much, 1) * deep * eased((up - arm.cuff - 0.004) / 0.008) * eased((arm.pit - up) / 0.035), ways
-    out += 0.0030
+    # (All of it a little fuller; one that is tailored is so at the crook alone.)
+    out += 0.0030 * (np.exp(-(up / 0.060) ** 2) if hasattr(slack, "sleeves_only") else 1.0)
     out *= eased((up - arm.cuff) / 0.008) * eased((arm.pit - up) / 0.035)
     return slack.much * np.maximum(out, -0.0035), ways
 
@@ -164,18 +167,7 @@ def loosened(cloth, m, how, follow, look):
     slack.middle = np.append((stood[belt, :2].min(axis=0) + stood[belt, :2].max(axis=0)) / 2, 0)
     slack.wide = np.linalg.norm(stood[belt, :2] - slack.middle[:2], axis=1).mean()
     if how.get("long"):
-        for name, side in (("left", "Left"), ("right", "Right")):
-            grid = cloth.pieces[name].grid
-            shoulder, elbow, wrist = (look.joints[side + bone] for bone in ("Arm", "ForeArm", "Hand"))
-            up = lambda place: (place - elbow) @ (elbow - wrist) / np.linalg.norm(elbow - wrist)
-            low = max(up(cloth.at[place]) for place in np.unique(grid[0][grid[0] >= 0]))
-            some = np.unique(grid[grid >= 0])
-            fore = cloth.at[some]
-            far = fore - elbow - ((fore - elbow) @ (elbow - wrist) / ((elbow - wrist) @ (elbow - wrist)))[:, None] * (elbow - wrist)
-            rim = np.intersect1d(some, trunk)
-            way = (shoulder - elbow) / np.linalg.norm(shoulder - elbow)
-            slack.arms[side] = SimpleNamespace(bones=((elbow, shoulder, True), (wrist, elbow, False)), cuff=low + how.get("ribbed", how.get("cuff", 0.02)), pit=((cloth.at[rim] - elbow) @ way).min() if len(rim) else 0.10,
-                                               wide=float(np.median(np.linalg.norm(far, axis=1))))
+        slack.arms = arms_of(cloth, how, look, trunk)
     slack.folds, slack.pockets = folds_of(slack), []
     for name in ("welt left", "welt right"):
         if name in cloth.pieces:
@@ -201,6 +193,44 @@ def loosened(cloth, m, how, follow, look):
     toon_finer.put_between(cloth, there)
 
 
+def arms_of(cloth, how, look, trunk):
+    """What the folds of the two sleeves go by, {side: its two bones, from where the cuff and the armhole are, how wide it is}."""
+    arms = {}
+    for name, side in (("left", "Left"), ("right", "Right")):
+        grid = cloth.pieces[name].grid
+        shoulder, elbow, wrist = (look.joints[side + bone] for bone in ("Arm", "ForeArm", "Hand"))
+        up = lambda place: (place - elbow) @ (elbow - wrist) / np.linalg.norm(elbow - wrist)
+        low = max(up(cloth.at[place]) for place in np.unique(grid[0][grid[0] >= 0]))
+        some = np.unique(grid[grid >= 0])
+        fore = cloth.at[some]
+        far = fore - elbow - ((fore - elbow) @ (elbow - wrist) / ((elbow - wrist) @ (elbow - wrist)))[:, None] * (elbow - wrist)
+        rim = np.intersect1d(some, trunk)
+        way = (shoulder - elbow) / np.linalg.norm(shoulder - elbow)
+        arms[side] = SimpleNamespace(bones=((elbow, shoulder, True), (wrist, elbow, False)), cuff=low + how.get("ribbed", how.get("cuff", 0.02)), pit=((cloth.at[rim] - elbow) @ way).min() if len(rim) else 0.10,
+                                           wide=float(np.median(np.linalg.norm(far, axis=1))))
+    return arms
+
+
+def sleeves_loosened(cloth, m, how, look):
+    """A garment that is tailored, with slack in its sleeves alone (`sleeve_slack`), once its other places are parted: an arm in leather or wool is no smooth tube, and its trunk hangs as it was cut."""
+    slack = cloth.slack = SimpleNamespace(seed=seed_of(look, how), much=float(how["sleeve_slack"]), ribs=False, arms={}, opens=False, pockets=[], sleeves_only=True, rest=cloth.at.copy(), stood=np.zeros_like(cloth.at), low=0.0, pit=0.3, wide=0.15)
+    names = [name for name in cloth.pieces if name.split(" ")[0] in ("left", "right")]
+    trunk = np.unique(np.concatenate([cloth.pieces[name].grid.ravel() for name in cloth.pieces if name not in names]))
+    slack.arms = arms_of(cloth, how, look, trunk)
+    slack.folds = folds_of(slack)
+    # (None over the cuff, which hangs open: sunk down on it the sleeve was one with ribs. Those at the crook are the louder for it.)
+    slack.folds.arms = {side: [(where, line, high * (1.25 if where == "elbow" else 1.0), wide, hangs) for where, line, high, wide, hangs in all_ if where != "cuff"] for side, all_ in slack.folds.arms.items()}
+    fine = toon_finer.parted_places(cloth, cloth.finer)
+    # (What hangs in folds already keeps them: a coat.)
+    before = getattr(cloth, "off_the_line", {})
+    there = {name: arm_moved(fine[name] + before.get(name, 0), slack, name.capitalize()) for name in ("left", "right")}
+    for side in ("left", "right"):
+        places = np.setdiff1d(np.unique(np.concatenate([cloth.pieces[one].grid.ravel() for one in names if one.split(" ")[0] == side])), np.append(trunk, -1))
+        cloth.at[places] = arm_moved(cloth.at[places], slack, side.capitalize())
+    toon_finer.put_between(cloth, there)
+    cloth.off_the_line.update({name: off for name, off in before.items() if name not in names})
+
+
 def trunk_moved(at, follow, look, slack):
     from toon_skirts import at_rest
     good, out = np.isfinite(at).all(axis=1) & np.isfinite(follow).all(axis=1), at.copy()
@@ -221,7 +251,7 @@ def arm_moved(at, slack, name):
 def told_on(sheet, cloth):
     """The hollows a breath darker and the ridges a breath paler, once the map is painted: lit from in front a fold is hardly seen."""
     slack = cloth.slack
-    names = ("front", "back", *(("left", "right") if slack.arms else ()))
+    names = (*(() if hasattr(slack, "sleeves_only") else ("front", "back")), *(("left", "right") if slack.arms else ()))
     drawn, there = spread(sheet, np.concatenate([slack.stood, slack.rest], axis=1), names=names)
     high, deep = np.zeros((2, sheet.size, sheet.size), np.float32)
     for name in names:

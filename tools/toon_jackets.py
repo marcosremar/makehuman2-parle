@@ -974,18 +974,31 @@ def flaps_on(cloth, m, how, normals):
 
 
 def square_on(cloth, m, how, normals):
-    """A square of silk in the breast pocket: two soft points that stand up out of it, one higher than the other."""
+    """A square of silk in the breast pocket: two folded corners of it, full and soft, the one behind taller and leaning the other way; each comes out of the pocket in pleats and is round along its edge."""
     flat = cloth.pieces["welt"].uv
-    low, along = flat[-1, 1:-1], np.array([0.10, 0.28, 0.44, 0.58, 0.74, 0.92])
-    foot = np.stack([np.interp(along, np.linspace(0, 1, len(low)), low[:, axis]) for axis in (0, 1)], axis=1)
-    tall = np.array([0.0030, 0.0190, 0.0100, 0.0075, 0.0150, 0.0025])
-    rows = foot[None] + np.array([-0.0040, 0.35, 0.94, 1.0])[:, None, None] * np.where(np.arange(4) == 0, 1, tall[:, None]).T[..., None] * (0.12, 1.0)
-    # (Its foot nearly as far out as the strip it comes from: lower, the cloth of the chest lay over it, and it stood in the air above the pocket.)
-    high = np.array([0.0020, 0.0036, 0.0022, -0.0010])[:, None] * np.ones(len(along))
-    high[1:, (0, -1)] = -0.0010
-    sewn_on(cloth, "square", "front", rows, high, normals)
-    cloth.plain["square"] = "square"
-    cloth.hidden.add("square")
+    low, share = flat[-1, 1:-1], np.linspace(0, 1, len(flat[-1]) - 2)
+    up, over = np.array([-0.0040, 0.10, 0.45, 0.70, 0.90, 1.0, 0.97]), np.array([0.55, 0.85, 1.0, 1.0, 0.80, 0.30, -0.35])
+    for name, first, last, peak, tall, lean, out in (("square behind", 0.34, 0.93, 0.60, 0.0270, 0.0040, 0.0034), ("square", 0.08, 0.70, 0.42, 0.0215, -0.0040, 0.0072)):
+        across = np.linspace(0, 1, 13)
+        foot = np.stack([np.interp(first + (last - first) * across, share, low[:, axis]) for axis in (0, 1)], axis=1)
+        # How high it is from one side to the other: a corner with round flanks, not a tooth.
+        aside = np.where(across < peak, (peak - across) / peak, (across - peak) / (1 - peak))
+        high = tall * (0.10 + 0.90 * (1 - aside ** 1.6) ** 0.90)
+        rows = np.repeat(foot[None], len(up), axis=0)
+        rows[0, :, 1] += up[0]
+        rows[1:, :, 1] += up[1:, None] * high
+        # Drawn together towards the point, that leans a little.
+        middle = foot[:, 0].min() + peak * np.ptp(foot[:, 0]) if foot[-1, 0] > foot[0, 0] else foot[:, 0].max() - peak * np.ptp(foot[:, 0])
+        rows[1:, :, 0] += up[1:, None] * (lean * high / tall - 0.10 * (foot[:, 0] - middle))
+        # The pleats: broad above, close at the pocket, and lying flat at both sides.
+        pleats = np.cos(2 * np.pi * (2.0 * across - peak * 2.0))
+        full = out * over[:, None] * (1 - 0.75 * aside ** 4) + 0.0017 * pleats * np.clip(over, 0, 1)[:, None] * (1 - aside ** 2)
+        # (Its foot behind the edge of the pocket: farther out it came through the strip.)
+        full[0], full[-1] = 0.0010, -0.0010
+        full[1] = np.minimum(full[1], 0.0030)
+        sewn_on(cloth, name, "front", rows, full, normals)
+        cloth.plain[name] = "square"
+        cloth.hidden.add(name)
 
 
 def vent_on(cloth, m, how, normals):
@@ -1253,6 +1266,12 @@ def paint_jacket(sheet, cloth, m, how, colours):
             lit_edge(sheet, part, hole + (0, 0.0016), 0.0018, 0.18)
             seam_on(sheet, part, hole, 0.0008, 0.0019, colour_deep=0.50)
     # A button is of horn, and shows on dark cloth: a breath paler than it, and with its own shade on what it lies on.
+    if "square" in cloth.pieces and "square" in sheet.plain:
+        # Its small square of the map lies over the whole of each corner, foot to edge and side to side: dark where it comes out of the pocket and down in the pleats, and a rolled hem along the edge.
+        x, y = sheet.plain["square"]
+        up, across = np.meshgrid((np.arange(-3, 16) + 0.5) / 12, (np.arange(-3, 16) + 0.5) / 12, indexing="ij")
+        dark = 0.42 * np.exp(-(np.maximum(up, 0) / 0.26) ** 2) + 0.26 * (0.5 - 0.5 * np.cos(2 * np.pi * (2.0 * across - 0.84))) ** 2 * np.clip(1 - up / 0.80, 0, 1) ** 0.6 + 0.20 * np.exp(-((up - 0.62) / 0.050) ** 2)
+        sheet.colour[y - 3:y + 16, x - 3:x + 16] *= (1 - np.clip(dark, 0, 0.6))[..., None].astype(np.float32)
     if "button" in sheet.plain:
         x, y = sheet.plain["button"]
         box = (slice(y - EDGE_PX, y + 20), slice(x - EDGE_PX, x + 20))
