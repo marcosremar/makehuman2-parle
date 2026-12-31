@@ -15,6 +15,7 @@ import toon_legs  # noqa: E402
 import toon_outfits  # noqa: E402
 import toon_tailor  # noqa: E402
 import toon_tops  # noqa: E402
+import toon_words  # noqa: E402
 from toon_dressed import JOINTS, person, run_all, standing_over  # noqa: E402
 from test_toon_tops_kinds import folded  # noqa: E402
 
@@ -116,6 +117,21 @@ def test_lapels_lie_on_the_chest():
         tip = long - 6
         assert (np.diff(wide[:tip + 1]) > -0.001).all(), (kind, wide.round(4))
         assert wide[tip] > wide[tip + 1] + 0.010 and wide[tip + 2] > wide[tip + 1] + 0.004, (kind, wide.round(4))
+
+
+def test_the_blouse_in_a_blazer_leaves_the_neck_bare():
+    """As `toon_words` cuts it: a V in front, unless who wears it asks for a polo neck; and the fold of the collar goes round level, with no point beside the neck."""
+    look, _ = worn("blazer")
+    lowest = {}
+    for name, more in (("open", {}), ("polo", dict(polo=(0.5, -0.046)))):
+        how = {**toon_jackets.JACKETS["blazer"]["female"], **toon_words.CUTS["female"]["blazer"], **more, "colours": {}}
+        cloth, m = toon_jackets.jacket(look, how)
+        band = cloth.at[cloth.pieces["band"].grid]
+        lowest[name] = band[..., 2].max(axis=0).min()
+        fold = cloth.at[m.lapel[5]]
+        side = np.degrees(np.abs(m.collar.angle(fold))) > 60
+        assert np.ptp(fold[side, 2]) < 0.030, (name, np.ptp(fold[side, 2]))
+    assert lowest["open"] < lowest["polo"] - 0.030, lowest
 
 
 def test_a_collar_stands_behind_the_neck():

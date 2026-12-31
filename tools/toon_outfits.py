@@ -31,8 +31,8 @@
       tee         a T-shirt of the people of Rio. Colours: `cloth`; may be told: `trim` (neck band and ends of the sleeves), `sleeves`
       shirt       theirs with buttons, open at the neck, the sleeves turned up: `cloth`, `button`; may be told: `collar`, `placket`, `cuffs`, `yoke`
       suit        a man's jacket with two buttons over a shirt: `cloth`; may be told: `button`, `tie`, `tie_stripe` across that, and `square`, silk in the breast pocket
-      blazer      a woman's open one over a high neck: as a suit
-      coat        a long one over a high neck, for men and women: as a suit
+      blazer      a woman's open one over a blouse with a small V: as a suit
+      coat        a long one over a low polo neck, for men and women: as a suit
       jumper      a knitted one with ribbed ends (this and the next six are of `toon_layers`): as a tee
       hoodie      with a hood and a pouch: as a tee, and `lining` of the hood, `cord`
       long_tee    a T-shirt with long sleeves: as a tee

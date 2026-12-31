@@ -51,7 +51,7 @@
                      `cuff` how deep the ends of the sleeves are
       shirt          open at the neck, sleeves turned up below the elbow: `collar`, `placket`, `cuffs`, `bands`; `pocket` a print on the breast, `back`;
                      `longer` as on a tee, less than nothing where the hem goes up
-      suit           a jacket with two buttons over a shirt, `under`; `pocket` a badge; `button`, `tie` with a `tie_stripe`, `square` the silk in the breast pocket. blazer: the same for a woman, over a polo neck;
+      suit           a jacket with two buttons over a shirt, `under`; `pocket` a badge; `button`, `tie` with a `tie_stripe`, `square` the silk in the breast pocket. blazer: the same for a woman, over a blouse with a small V;
                      `hem_at` where it ends, in shares of the body's height: the owner's end at other heights from one to the next, and a coat is longer; or
                      `under_hips`, how far under the joints of the hips, in the same shares
       suit_trousers  what goes with them

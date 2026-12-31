@@ -465,9 +465,29 @@ def beside_the_band(look, top, step, reach=0.060, under=0.0015, rounds_=6):
     return step, (*first, left)
 
 
+def with_their_folds(skin, step, rounds=4):
+    """The steps with the small folds of the skin that lie inside of what goes in: before the arm the skin turns in on itself, and what of it looks inwards does not look the way the cloth does and stayed. Its face was then
+    in front of those round it, and stood out through the chest of a coat as two pale specks. Skin beside an open edge looks the same way as what goes in next to it, and stays."""
+    faces, step = skin.triangles, step.copy()
+    pairs = np.unique(np.sort(np.concatenate([faces[:, [0, 1]], faces[:, [1, 2]], faces[:, [2, 0]]]), axis=1), axis=0)
+    pairs = np.concatenate([pairs, pairs[:, ::-1]])
+    far, outer = np.linalg.norm(step, axis=1), skin.normals.copy()
+    for _ in range(rounds):
+        some = pairs[(far[pairs[:, 0]] < 1e-5) & (far[pairs[:, 1]] > 0.008)]
+        count, normal, more = np.bincount(some[:, 0], minlength=len(step)), np.zeros_like(step), np.zeros_like(step)
+        np.add.at(normal, some[:, 0], outer[some[:, 1]])
+        np.add.at(more, some[:, 0], step[some[:, 1]])
+        fold = np.flatnonzero((count > 0) & (dot(skin.normals, normal) < 0))
+        if not len(fold):
+            break
+        step[fold], outer[fold] = more[fold] / count[fold][:, None], unit(normal[fold])
+        far = np.linalg.norm(step, axis=1)
+    return step
+
+
 def drawn_in(look, made):
     """How far each point of the skin goes in under these clothes (n x 3). Nothing of the head does: what stands high round a neck comes near a low chin, and drew it in."""
-    step = tucked(covering(made), look.skin, gives=giving(look, made))
+    step = with_their_folds(look.skin, tucked(covering(made), look.skin, gives=giving(look, made)))
     if "top" in made and getattr(look, "whole", False):
         step = round_the_armholes(look, made["top"], step) if getattr(made["top"].cut, "arm", None) else in_the_armpits(look.skin, made["top"].cloth, step)
         if not hasattr(made["top"].cut, "gives"):
