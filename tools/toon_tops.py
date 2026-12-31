@@ -26,7 +26,7 @@ from toon_tailor import (  # noqa: E402
     larger,
     ANGLES, FLIP, LEVEL, UP, Cloth, Rounds, axes_of, bands, bent, blurred, but_the_chin, carried_up, coons, cover, creased, curve, dot, eased, even_steps, far_from, filled, flattened, nearest_few,
     calmer, fold_lines, folds, heights_on, laid_on, least, levelled, lifted, met_from_the_front, met_near, missing, mixed, near, no_less, no_wider, normals_of, off_skin, open_rings, over_skin, places_of, rolled, rounds,
-    seam_on, softened, spanned, standing, stands_at, stitched, turned_in, unfolded, unit)
+    seam_on, softened, spanned, spread, standing, stands_at, stitched, turned_in, unfolded, unit)
 
 # ---- the measures
 
@@ -659,6 +659,10 @@ def folded_again(cloth, m, thick):
         up = np.array([np.interp(deep, far, at[line, axis]) for axis in range(3)])
         out = unit(np.array([np.interp(deep, far, normal[line, axis]) for axis in range(3)]))
         at[grid[0, number]] = up - (thick + 0.0006) * out
+        # And its lip as it was made: each place of it was drawn in by its own way, and the edge had steps where one row came out under the next.
+        down = unit(at[line[0]] - at[line[1]])
+        out = unit(normal[line[0]] - dot(normal[line[0]], down) * down)
+        at[grid[2, number]], at[grid[1, number]] = at[line[0]] - 0.45 * thick * out + 0.42 * thick * down, at[line[0]] - thick * out + 0.05 * thick * down
 
 
 def of_the_trunk(cloth):
@@ -2222,10 +2226,11 @@ LONG_CREASES = [
 ]
 
 
-def pulls(cloth, m, look):
+def pulls(cloth, m, look, coat=False):
     """Where the cloth of a top is held on this body, and the folds that come of it: (those in the mesh, their creases on the map), rows as in the tables above. Each begins where something holds the cloth, at an
     armpit, on the point of the bust, where a belly or the hips push it out, and dies out on its way; how deep it is, and whether it is there at all, comes from how far that stands out. So no two bodies have the
-    same ones, and no side is like the other: which one is drawn more is told by the measures of the body as well. (With one table for all of them, five women had the same two dents before the belly.)"""
+    same ones, and no side is like the other: which one is drawn more is told by the measures of the body as well. (With one table for all of them, five women had the same two dents before the belly.)
+    A `coat` is held by the studs down its front as well, and stiff cloth breaks from them across to the armpits."""
     pit, hem = m.hole[:, 2].min(), m.hem
     heights = np.arange(hem, pit + 0.021, 0.008)
     far = filled(rounds(without_arms(look), m.body.origin, m.body.axes, heights))
@@ -2294,6 +2299,15 @@ def pulls(cloth, m, look):
         falls, long = chance.uniform(-0.006, 0.034), chance.uniform(-0.25, 0.40)
         fold("back", [(turn, z + falls), (turn * 0.62, z - 0.008), (turn * long, z - 0.012 - 0.2 * falls)], (0.0066 - 0.0010 * number) * hollow, 0.0125)
         z, turn = z - chance.uniform(0.024, 0.044), -turn if chance.random() < 0.75 else turn
+    for turn in (first, -first) if coat else ():
+        much, away, tall = 1.0 if turn == first else chance.uniform(0.65, 0.90), OVER if turn > 0 else BACK, pit - hem
+        stud, low = pit - chance.uniform(0.075, 0.115), hem + chance.uniform(0.34, 0.44) * tall
+        fold("front", [(turn, pit - 0.030), (turn * 0.62, 0.5 * (pit + stud) - 0.012), (turn * 0.12, stud)], 0.0068 * much, 0.0125)
+        fold("front", [(turn * 0.08, low - 0.006), (turn * 0.40, low + 0.020), (turn * chance.uniform(0.66, 0.82), low + 0.012)], 0.0056 * much, 0.0125)
+        if turn == first:
+            fold("front", [(turn * 0.66, pit + 0.100), (turn * 0.58, pit + 0.040), (turn * 0.44, pit - 0.030)], 0.0044, 0.0130, away)
+        fold("back", [(turn, pit - 0.020), (turn * 0.58, pit - 0.080), (turn * chance.uniform(0.05, 0.25), pit - 0.110)], 0.0066 * much, 0.0130)
+        fold("back", [(turn, hem + (0.50 if turn == first else 0.24) * tall), (turn * 0.70, hem + (0.42 if turn == first else 0.30) * tall), (turn * 0.36, hem + (0.40 if turn == first else 0.28) * tall)], 0.0050 * much, 0.0130)
     fold("back", [(-first * 0.55, pit + 0.055), (-first * 0.46, pit + 0.010), (-first * 0.42, pit - 0.050)], 0.0018, 0.0120, OVER if first < 0 else BACK, 0.6)
     return mesh, map_
 
@@ -2355,6 +2369,35 @@ def softly_folded(sheet, cloth, m):
     sheet.bump += fold
     sheet.relief *= MESH_SHADE
     sheet.colour *= (1 - 0.17 * np.clip(-fold / 0.0013, 0, 1) + 0.03 * np.clip(fold / 0.0030, 0, 1))[..., None]
+    if getattr(m, "gleam", 0):
+        gleaming(sheet, cloth, m)
+
+
+def gleaming(sheet, cloth, m):
+    """The gleam of cloth that throws the light back, rubber and nylon (`m.gleam`, 0..1), painted: where it looks up to the light from in front or from behind, and along every fold, for the relief of the map turns it.
+    A shine of the material itself was a grey sheet on whichever shoulder one looked along, cut off sharply where the shade of a hood began."""
+    names = [name for name in ("front", "back", "left", "right", "hood", "band") if name in cloth.pieces]
+    whole = SimpleNamespace(points=m.stood, triangles=cloth.triangles(*names))
+    out = np.zeros(m.stood.shape)
+    for corner in range(3):
+        a, b, c = (whole.points[whole.triangles[:, way]] for way in range(3))
+        np.add.at(out, whole.triangles[:, corner], np.cross(b - a, c - a))
+    out = unit(out + (0, 0, 1e-12))
+    normal, there = spread(sheet, out, names=names)
+    normal, there = unit(np.stack([larger(normal[..., axis]) for axis in range(3)], axis=-1) + (0, 0, 1e-12)), larger(there.astype(np.float32))
+    up = unit(UP - dot(normal, UP)[..., None] * normal + (0, 1e-6, 0))
+    aside = np.cross(up, normal)
+    high = sheet.bump + 0.6 * sheet.relief
+    lean = lambda axis: (np.roll(high, -2, axis=axis) - np.roll(high, 2, axis=axis)) / (4 * sheet.texel)
+    normal = unit(normal - np.clip(lean(0), -0.8, 0.8)[..., None] * up - np.clip(lean(1), -0.8, 0.8)[..., None] * aside)
+    glow = np.zeros(there.shape)
+    for light, much in (((-0.42, -0.62, 0.66), 1.0), ((0.50, -0.70, 0.50), 0.45), ((0.25, 0.70, 0.66), 0.80)):
+        turned = np.maximum(dot(normal, unit(np.array(light))), 0)
+        glow += much * (0.30 * turned ** 7 + 0.70 * turned ** 38)
+    here = np.zeros(there.shape, np.float32)
+    for name in names:
+        here[sheet.part(name).box] = 1
+    sheet.colour[:] = mixed(sheet.colour, np.float32((0.88, 0.93, 1.0)), (m.gleam * np.clip(glow, 0, 1) * there * here).astype(np.float32))
 
 
 def stripes_of(cloth, m, how):

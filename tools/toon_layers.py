@@ -36,7 +36,7 @@ OF = {
     "hoodie": dict(over=0.0040, thick=0.0048, folded=0.018, ribbed=0.048, drawn_in=(0.0060, 0.0050), rib=0.0082, hood=0.125, pouch=(0.112, 0.076, 0.130), soft=0.8),
     "long_tee": dict(over=0.0012, thick=0.0034, folded=0.018, cuff=0.026, fuller=0.002, soft=1.0),
     "track_top": dict(over=0.0035, thick=0.0040, folded=0.016, ribbed=0.034, drawn_in=(0.0050, 0.0045), rib=0.0070, closes="zip", neck="high", band=0.036, band_up=-0.004, band_profile=COLLAR, inside=0.25, soft=0.7),
-    "raincoat": dict(over=0.0060, thick=0.0040, folded=0.024, cuff=0.034, fuller=0.0, long=1.0, flaps=(0.058, 0.036, 0.105), hood_full=0.55, closes="snaps", neck="high", band=0.024, band_up=-0.004, band_profile=COLLAR, inside=0.25, hood=0.150, soft=0.5, further=0.095,
+    "raincoat": dict(over=0.0060, thick=0.0040, folded=0.024, cuff=0.034, fuller=0.0, long=1.0, flaps=(0.058, 0.036, 0.105), hood_full=0.72, crisp=1.0, gleam=0.34, closes="snaps", neck="high", band=0.024, band_up=-0.004, band_profile=COLLAR, inside=0.25, hood=0.150, soft=0.8, further=0.095,
                      slim=0.0135, close=0.0085),
     "whites": dict(over=0.0035, thick=0.0040, folded=0.022, cuff=0.050, fuller=0.0, closes="double", neck="high", band=0.030, band_up=-0.004, band_profile=COLLAR, inside=0.25, soft=0.6, further=0.012),
     "scrubs": dict(over=0.0015, thick=0.0036, folded=0.022, long=None, breast=(0.040, 0.085), soft=0.8, round=(0.0130, 0.0800, 1.0, 0.0150), vee=True, further=0.010),
@@ -157,8 +157,10 @@ def hooded(cloth, m, how, outside):
     share, rows = np.linspace(0, 1, 17), np.array([1.0, 0.995, 0.96, 0.88, 0.74, 0.58, 0.42, 0.27, 0.14, 0.05, 0.0])
     # (`hood_full`: one of thin rubber lies flatter than one of fleece, or it is a tyre.)
     full = how.get("hood_full", 1.0)
-    high = (0.005 + full * (0.010 * ends + 0.022 * behind))
-    rise = 0.004 + (0.4 + 0.6 * full) * (0.012 * ends + 0.016 * behind)
+    # At its two ends before the throat it is sewn down: left open there one looked in under it, through a small dark hole beside the collar.
+    shut = eased(np.minimum(turn - begins, 2 * np.pi - begins - turn) / np.radians(14))[:, None]
+    high = (0.005 * shut + full * (0.010 * ends + 0.022 * behind))
+    rise = 0.004 * shut + (0.4 + 0.6 * full) * (0.012 * ends + 0.016 * behind)
     grid = np.full((len(rows) + 3, count + 1), -1)
     grid = cloth.piece("hood", grid)
     three, shares_ = [], []
@@ -168,14 +170,14 @@ def hooded(cloth, m, how, outside):
         triangle, among, on_it = near(at, outside)
         normal = unit((among[:, :, None] * outside.normals[outside.triangles[triangle]]).sum(axis=1))
         lift = high * np.sin(np.pi * np.clip(row, 0, 1) ** 0.62) ** 0.75
-        places.append(on_it + (0.0004 + lift) * normal + rise * (1 - row) ** 2.2 * UP)
+        places.append(on_it + (0.0004 - 0.0012 * (1 - shut) + lift) * normal + rise * (1 - row) ** 2.2 * UP)
         three.append(outside.triangles[triangle])
         shares_.append(among)
     # The edge of the opening, folded in, and down inside to the neck.
     out = unit((start - middle) * (1, 1, 0))
     crest = places[-1]
     for down, inward in ((0.0012, 0.0040), (0.0050, 0.0062), (0.0140, 0.0058)):
-        places.append(crest - np.minimum(down, rise) * UP - inward * out * np.maximum(ends, 0.35))
+        places.append(crest - np.minimum(down, rise + 0.0025 * (1 - shut)) * UP - inward * out * np.maximum(ends, 0.35 * shut))
         three.append(three[-1])
         shares_.append(shares_[-1])
     # (The rows go from the hem up: from its free edge on the back to the neck.)
@@ -192,16 +194,18 @@ def hooded(cloth, m, how, outside):
     m.hood, m.over = grid, [*getattr(m, "over", []), cloth.at[grid[0]]]
 
 
-def strings(cloth, m, outside):
+def strings(cloth, m, outside, apart=0.026, plain=None, lift=0.0024):
     """The two ends of the cord of a hood, that hang down in front."""
     top = cloth.at[m.neck][:, 2].min()
     for name, side, long, sway in (("cord one", -1, 0.100, 0.0050), ("cord two", 1, 0.078, -0.0036)):
         # It comes out of its hole, falls in a slack bow and ends in a knot; one is longer than the other.
         share = np.linspace(0, 1, 9)
-        x, z = side * (0.026 + 0.009 * share ** 1.5) + sway * np.sin(1.35 * np.pi * share), top + 0.004 - long * share
+        x, z = side * (apart + 0.009 * share ** 1.5) + sway * np.sin(1.35 * np.pi * share), top + 0.004 - long * share
         at = met_from_the_front(outside, x, z)
         up = unit(laid_on(outside, at, 1.0) - laid_on(outside, at, 0.0))
-        toon_legs.tube(cloth, name, at + 0.0024 * up, up, 0.0021 * (1 + 1.1 * np.exp(-((share - 0.90) / 0.045) ** 2) + 0.25 * (share > 0.93)))
+        toon_legs.tube(cloth, name, at + lift * up, up, 0.0021 * (1 + 1.1 * np.exp(-((share - 0.90) / 0.045) ** 2) + 0.25 * (share > 0.93)))
+        if plain:
+            cloth.plain[name] = plain
         button_at(cloth, name + " hole", at[0] + (0, 0, 0.0015), outside, 0.0062, 0.0, plain="button")
     nowhere(cloth)
 
@@ -317,13 +321,18 @@ def layered(look, how):
             share = (flat[5, :, 0] - flat[5, 0, 0]) / (flat[5, -1, 0] - flat[5, 0, 0])
             flat[:5, :, 0] = flat[:5, :1, 0] + share * (flat[:5, -1:, 0] - flat[:5, :1, 0])
     soft = how.get("soft", 1.0)
-    trunk, creases = pulls(cloth, m, look)
+    trunk, creases = pulls(cloth, m, look, kind_of_coat(how))
     m.folds = [(name, line, high * soft, *rest) for name, line, high, *rest in trunk + SLEEVE_FOLDS if name in ("front", "back") or not how.get("long")]
     m.folds += [(name, line, high * (1.25 if how.get("ribbed") else 1.0), *rest) for name, line, high, *rest in ELBOW_FOLDS] if how.get("long") else []
     thick = 1.15 if how.get("ribbed") else 0.9
     # Thick cloth lies in the same creases, broader ones.
     m.soft = [(name, line, thick * high, thick * wide, way) for name, line, high, wide, way in (LONG_CREASES + creases if how.get("long") else creases + SLEEVE_CREASES)
               if not (how.get("ribbed") and line[0][1] == 0.0)]
+    if how.get("crisp"):
+        # Stiff thin cloth does not flow: it breaks in narrow folds with a sharp edge.
+        m.folds = [(name, line, 1.35 * high, 0.72 * wide, *rest) for name, line, high, wide, *rest in m.folds]
+        m.soft = [(name, line, 2.2 * high, 0.70 * wide, way) for name, line, high, wide, way in m.soft]
+    m.gleam = how.get("gleam", 0)
     pressed(cloth, m.folds, m.neck)
     taken_in(cloth, m)
     off_arm(cloth, m, how)
@@ -364,6 +373,8 @@ def layered(look, how):
         hooded(cloth, m, how, outside)
         if how.get("closes") is None:
             strings(cloth, m, outside)
+        elif kind_of_coat(how):
+            strings(cloth, m, outside, 0.036, "lining" if "lining" in how["colours"] else "button")
     m.open = ends_of(cloth)
     m.lit = {"band": BAND_LIT, **TRUNK_LIT, **({"hood": 0.55} if how.get("hood") else {})}
     return cloth, m
@@ -452,8 +463,9 @@ def paint_layer(sheet, cloth, m, how, colours):
         seam_on(sheet, part, uv[:, middle], 0.0012, 0.0028, thread, 0.0050, 0.20)
         edge = uv[len(uv) - 4]
         seam_on(sheet, part, edge - (0, 0.014), 0.0010, 0.0024, thread, 0.0, 0.10)
+        # (Of a raincoat its edge is bound with the lining.)
         dark = 0.62 * ground if inside is None else inside
-        sheet.colour[part.box] = mixed(sheet.colour[part.box], dark, cover(np.interp(part.u, edge[:, 0], edge[:, 1]) + 0.001 - part.v, part.px))
+        sheet.colour[part.box] = mixed(sheet.colour[part.box], dark, cover(np.interp(part.u, edge[:, 0], edge[:, 1]) + (-0.0045 if kind_of_coat(how) else 0.001) - part.v, part.px))
 
 
 # ---- what is tied over it
@@ -595,5 +607,6 @@ COLOURS = ("trim", "sleeves", "side", "zip", "button", "lining", "apron", "cord"
 KINDS = {word: SimpleNamespace(how=LAYERS[word], cut=layered, laid=True, sewn=OF[word].get("neck") == "high", colours=("cloth",), patterns={
     name: SimpleNamespace(paint=paint_layer, colours=names, may=COLOURS, rough=rough, hollow=0.16, back=0.4) for name, names in ALL_OVER.items()})
     for word, rough in (("jumper", 0.95), ("hoodie", 0.93), ("long_tee", 0.90), ("track_top", 0.62), ("raincoat", 0.60), ("whites", 0.86), ("scrubs", 0.86))}
-KINDS["raincoat"].shine = 0.17
+# (Its gleam is painted, `toon_tops.gleaming`.)
+KINDS["raincoat"].shine = 0
 KINDS["hoodie"].colours = ("cloth", "cord")
