@@ -16,6 +16,8 @@ from toon_people import WHITE, checks, dress_shoes, heels, jeans, pattern, sanda
 from toon_wardrobe import MILK, deep, layer, lighter, one_of, skirt, with_a_tie
 
 TILE_BLUE, PALE_BLUE, OCHRE, WINE_RED, OLIVE, TRAM, BRICK, NIGHT, CORK, SAND_ = (30, 80, 158), (142, 182, 220), (232, 176, 62), (124, 30, 48), (104, 110, 70), (246, 190, 36), (196, 86, 56), (30, 34, 50), (178, 128, 84), (214, 196, 162)
+# The flowers stitched on a shawl or on a Sunday apron.
+STITCHED = dict(petals=((226, 104, 92), (238, 200, 150), (232, 150, 60)), heart=(250, 222, 130), leaf=(96, 128, 74))
 
 
 def tiled(p, dark=False, repeat=0.115):
@@ -46,7 +48,7 @@ def fado(p):
     if p.her:
         how = dict(belted=True, sleeved=True, band=(0.034, 0.0066, 0.0), longer=0.65, wider=0.35)
         shawl = one_of(p.who, "shawl", WINE_RED, (156, 36, 46), (34, 78, 74))
-        return wears(dict(dress((44, 44, 54)), cut=how), None, heels((34, 30, 32)), worn=with_on(p, shawl=dict(cloth=shawl, fringe=deep(shawl, 0.20), flowers=dict(petals=((226, 104, 92), (238, 200, 150), (232, 150, 60)), heart=(250, 222, 130), leaf=(96, 128, 74)))))
+        return wears(dict(dress((44, 44, 54)), cut=how), None, heels((34, 30, 32)), worn=with_on(p, shawl=dict(cloth=shawl, fringe=deep(shawl, 0.20), flowers=STITCHED)))
     # Who plays the guitar for her: a white shirt and a dark red tie, or the shirt itself in that red.
     jacket, below = with_a_tie(suit((66, 68, 84), MILK), WINE_RED) if one_of(p.who, "tie", True, False, True) else suit((66, 68, 84), (124, 30, 48))
     return wears(jacket, below, dress_shoes((34, 30, 30)))
@@ -67,7 +69,7 @@ def pescador(p):
     checked = plaid(cloth, stripe, other, line)
     if p.her:
         # The bright wide skirts of the fishing towns, with an apron over them.
-        top = aproned(shirt((244, 240, 230)), deep(cloth, 0.26), 0.62, waist=p.her)
+        top = aproned(shirt((244, 240, 230)), (40, 44, 62), 0.62, waist=p.her, pocket=None, flowers=STITCHED)
         return wears(top, skirt(checked, longer=0.10, wider=0.35), flats((60, 44, 38)), worn=with_on(p, scarf=dict(cloth=pattern("dots", dict(cloth=OCHRE, dot=WHITE), repeat=0.03), small=True)))
     on = dict(sash=dict(cloth=NIGHT, high=0.085, at=0.17, end=0.22))
     return wears(shirt(checked), trousers((62, 62, 70)), boots((52, 58, 60)), worn=with_on(p, **on, **({} if curly(p) else dict(flatcap=dict(cloth=(52, 56, 68))))))

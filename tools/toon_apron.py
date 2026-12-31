@@ -349,6 +349,11 @@ def painted(sheet, cloth, told, ink):
                 along = part.u - cloth.pieces[name].uv[0, cloth.pieces[name].uv.shape[1] // 2, 0]
                 sheet.colour[part.box] = mixed(sheet.colour[part.box], np.array(line, np.float32) / 255, bands(along, period, wide, part.px))
     part, uv = sheet.part("apron"), cloth.pieces["apron"].uv
+    if told.get("flowers"):
+        # Stitched ones along the hem and thinly over it, as on the Sunday aprons of the fishing towns.
+        from toon_scarves import flowered
+        across, up = np.broadcast_arrays(part.u - uv[..., 0].min(), part.v - uv[..., 1].min())
+        sheet.colour[part.box] = flowered(np.array(sheet.colour[part.box], np.float32), across, up, told["flowers"])
     # (The body of the garment may have got more places since.)
     known = np.zeros((len(cloth.at), 3))
     known[:len(cloth.apron.places)] = cloth.apron.places
