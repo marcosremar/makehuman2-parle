@@ -51,7 +51,7 @@ LONG = {
     "overcoat": {sex: {**COAT[sex], "under_hips": 0.225, "low": 20, "turn": 0.016, "closes": 0.70, "gap": ((0.70, -0.004), (0.24, -0.004), (0.0, 0.010)), "lapel": (0.064, 0.038, 0.046), "collar_wide": 0.042,
                        "buttons": ((0.66, 0.030), (0.50, 0.031), (0.34, 0.034)), "button": 0.0112, "flaps": (0.62, 0.42, 0.056, 0.038)} for sex in COAT},
     "trench": {sex: {**COAT[sex], "fabric": "poplin", "under_hips": 0.205, "low": 20, "turn": 0.014, "closes": 0.80, "gap": ((0.80, -0.004), (0.24, -0.004), (0.0, 0.010)), "lapel": (0.066, 0.036, 0.046), "collar_wide": 0.044,
-                     "buttons": ((0.84, 0.052), (0.84, -0.052), (0.52, 0.050), (0.52, -0.050), (0.30, 0.050), (0.30, -0.050)), "button": 0.0100, "flaps": None, "belt": (0.680, 0.036), "tabs": True} for sex in COAT},
+                     "buttons": ((0.84, 0.052), (0.84, -0.052), (0.52, 0.056), (0.52, -0.056), (0.30, 0.068), (0.30, -0.068)), "button": 0.0100, "flaps": None, "belt": (0.680, 0.036), "tabs": True} for sex in COAT},
     "leather": {sex: {**COAT[sex], "under_hips": 0.020, "low": 14, "closes": 0.52, "gap": ((0.52, 0.020), (0.30, 0.022), (0.0, 0.026)), "turn": 0.012, "lapel": (0.066, 0.034, 0.044), "collar_wide": 0.040, "over": 0.0065,
                       "buttons": (), "flaps": None, "thick": 0.0042, "zips": True, "vent": None, "sleeve_buttons": None} for sex in COAT},
 }
@@ -120,19 +120,20 @@ def leaf_on(cloth, m, how, outside):
     for row, s in enumerate(share):
         far = (s * wide)[:, None]
         at = line + 0.0022 * way + far * (way * (0.42 + 0.22 * drop) - np.array([0, 0, 1.0]) * (0.86 - 0.10 * drop)) + (0.0030 * np.sin(np.pi * min(s * 1.2, 1)) * np.array([0, 0, 1.0]))
-        # Down to the jacket it lies on, and never in it.
-        triangle, shares, on_it = near(at, outside)
-        normal = unit((shares[:, :, None] * outside.normals[outside.triangles[triangle]]).sum(axis=1))
-        off = ((at - on_it) * normal).sum(axis=1)
-        gap = 0.0046 + 0.0012 * np.sin(np.pi * s)
-        # (As one cloth: each place lifted by itself, the collar was all lumps on a sloping shoulder.)
-        lift = np.where((off < gap) & (s > 0.15), gap - off, 0)[:, None] * normal
-        most = np.linalg.norm(lift, axis=1)
-        for _ in range(5):
-            wide_ = np.pad(lift, ((1, 1), (0, 0)), mode="edge")
-            lift = (wide_[:-2] + 2 * wide_[1:-1] + wide_[2:]) / 4
-        lift += np.maximum(most - np.linalg.norm(lift, axis=1), 0)[:, None] * normal * 0.5
-        cloth.at[grid[row]] = at + lift
+        # Down to the jacket it lies on, and never in it. (As one cloth: each place lifted by itself, the collar was all lumps on a sloping shoulder. And more than once: over full
+        # shoulders the points in front came out of the first time still half in the jacket.)
+        for turn_ in range(5):
+            triangle, shares, on_it = near(at, outside)
+            normal = unit((shares[:, :, None] * outside.normals[outside.triangles[triangle]]).sum(axis=1))
+            off = ((at - on_it) * normal).sum(axis=1)
+            gap = 0.0052 + 0.0012 * np.sin(np.pi * s)
+            lift = np.where((off < gap) & (s > 0.10), gap - off, 0)[:, None] * normal
+            if turn_ < 4:
+                for _ in range(5):
+                    wide_ = np.pad(lift, ((1, 1), (0, 0)), mode="edge")
+                    lift = (wide_[:-2] + 2 * wide_[1:-1] + wide_[2:]) / 4
+            at = at + lift
+        cloth.at[grid[row]] = at
     cloth.pair(grid, grid[:, ::-1])
     outer = np.concatenate([grid[-1:0:-1, 0], grid[0], grid[1:, -1]])
     inner = np.concatenate([grid[-1:0:-1, 1], [grid[1, 1]], grid[1, 1:-1], [grid[1, -2]], grid[1:, -2]])
@@ -624,7 +625,10 @@ def denim(sheet, cloth, m, how, ground, thread):
             seam_on(sheet, part, np.array([(-wide, yoke), (wide, yoke)]), 0.0014, 0.0026, thread, 0.0034, 0.26)
             for side in (1, -1):
                 for top, bottom in ((0.62, 0.30), (0.30, 0.16)) if name == "front" else ((0.62, 0.34),):
-                    seam_on(sheet, part, np.array([(side * top * wide, yoke), (side * bottom * wide, how["waisted"])]), 0.0014, 0.0026, thread, 0.0034, 0.24)
+                    # (From under the pocket on: drawn over it as well, one line crossed the other.)
+                    begins = yoke - (how["chest"][3] + 0.006 if name == "front" else 0.0)
+                    share = (yoke - begins) / max(yoke - how["waisted"], 1e-6)
+                    seam_on(sheet, part, np.array([(side * (top + share * (bottom - top)) * wide, begins), (side * bottom * wide, how["waisted"])]), 0.0014, 0.0026, thread, 0.0034, 0.24)
         else:
             cuff = np.array([(np.nanmin(grid[..., 0]), how["cuff"]), (np.nanmax(grid[..., 0]), how["cuff"])])
             seam_on(sheet, part, cuff, 0.0016, 0.0028, thread, 0.0036, 0.30)

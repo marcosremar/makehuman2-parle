@@ -99,7 +99,8 @@ def drawn(look, how, waist):
     # What is wider than what it hangs on falls in folds, the deeper the farther down.
     down = np.clip((waist - levels) / max(waist - hem, 1e-6), 0, 1)
     out = out + (between(FOLDS, how.get("wider")) * (waist - hem) / 0.45 * down ** 1.6)[:, None] * np.cos(MANY * ANGLES)[None]
-    if how.get("draped") and between(FOLDS, how.get("wider")) > 0.002:
+    # (Not a narrow one: that is drawn round both legs, and a flute between them was a black slit.)
+    if how.get("draped") and between(FOLDS, how.get("wider")) > 0.002 and (how.get("wider") or 0.0) > -0.05:
         # Flutes that begin right under the band, some deeper than others: the folds of before were only at the hem, and from there up it was a smooth cone.
         flutes = 0.55 * np.cos(MANY * ANGLES) + 0.45 * np.cos((MANY - 3) * ANGLES)
         out = out + (0.019 * np.clip((waist - levels) / 0.22, 0, 1) ** 1.2 * (0.6 + 0.8 * down))[:, None] * (0.25 + flutes)[None]
