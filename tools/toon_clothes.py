@@ -21,6 +21,7 @@ from types import SimpleNamespace
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import toon_drape  # noqa: E402
 import toon_dresses  # noqa: E402
 import toon_jackets  # noqa: E402
 import toon_layers  # noqa: E402
@@ -177,12 +178,20 @@ def hung_on(look):
     if "top" in cuts and getattr(cuts["top"][1], "skirt", None):
         # A dress is level at its hem as well.
         toon_tops.level_hem(*cuts["top"][:2], standing(cuts["top"][0].at, ways["top"], look), high=cuts["top"][1].skirt, mean=True)
+    for word in ("bottom", "top"):
+        if word in cuts and cuts[word][2].get("simulated"):
+            below = [(standing(cuts["bottom"][0].at, ways["bottom"], look), cuts["bottom"][0].triangles())] if word == "top" and "bottom" in cuts else []
+            band = cuts["bottom"][0].pieces.get("band") if below and cuts["bottom"][2].get("belted") else None
+            toon_drape.simulated(*cuts[word], ways[word], look, below, None if band is None else below[0][0][np.unique(band.grid), 2].max())
     around = np.concatenate([samples(look.skin, 1)] + [samples(SimpleNamespace(points=cloth.at, triangles=cloth.triangles())) for cloth, _, _ in cuts.values()])
     for word, (cloth, cut, how) in cuts.items():
         light = open_sky(cloth.at, cloth.normals(), around)[:, None]
         edges = cloth.edges()
         for _ in range(3):
             light = light + 0.5 * (cloth.mean(light, edges) - light)
+        if hasattr(cloth, "fallen"):
+            # (The sky a fold hides in its own hollow is left out in part: it stained the cloth.)
+            light = 1 - 0.6 * (1 - light)
         # An edge that stands off what is under it catches the light: the shade lies beside it, not on it.
         for rim, inside in getattr(cut, "rims", []):
             light[rim] = np.maximum(light[rim], light[inside])
@@ -219,6 +228,8 @@ def painted(hung, word, garment, sheet, colours, how=None):
     if "apron" in part.cloth.pieces:
         toon_layers.paint_apron(sheet, part.cloth, part.how, colours)
     in_the_light(hung, word, garment, sheet, pattern)
+    if hasattr(part.cloth, "fallen"):
+        toon_drape.told_on(sheet, part.cloth)
     edged(hung, word, sheet)
     return pattern
 
