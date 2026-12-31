@@ -47,7 +47,7 @@
       whites      the jacket of a cook, with two rows of buttons
       scrubs      the tunic of a nurse, short sleeves and a pocket on the breast
                   these seven (`toon_layers`) as a tee: `cloth`; may be told: `side` two stripes down the sleeves, `zip`, `button`, `lining` of a hood, `cord`
-                  any of these and a tee or a shirt may have an apron over them: its colour `apron`, and in `cut` apron=dict(long=how far down to the knee, 0..1);
+                  any of these and a tee or a shirt may have an apron over them: its colour `apron` (`shade`: the hollow beside its strings), and in `cut` apron=dict(long=how far down to the knee, 0..1);
                   `gathers` and `folds` (metres), a `bow` before, `stripes` (colour, how far apart, how wide)
       puffer      a quilted jacket with a zip and a collar that stands: `cloth`; may be told: `zip`, `lining`, `trim`; `cut=dict(band=0.034)` ends it in a band
       bomber      with ribs at the neck, the cuffs and the hem: `cloth`, `trim` (the ribs); may be told: `sleeves`, `rib_stripe` (two stripes in the ribs), `button`, `zip`;
