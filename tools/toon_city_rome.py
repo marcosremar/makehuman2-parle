@@ -71,7 +71,7 @@ def coliseu(b, ink, hollow):
             b.disc(x, low - tall + half, 2 * half, hollow)
 
 
-CITY = dict(name="rome", called="Roma", draped=1.5, looks={
+CITY = dict(name="rome", called="Roma", draped=1.5, simulated=1.0, looks={
     "passeio": dict(of=passeio, called="walk", formal=1, out=True, warm=0), "noite": dict(of=noite, called="night", formal=2, out=True, warm=0),
     "vespa": dict(of=vespa, called="scooter", formal=0, out=True, warm=1), "outono": dict(of=outono, called="autumn", formal=2, out=True, warm=2),
     "domingo": dict(of=domingo, called="sunday", formal=1, out=True, warm=1),

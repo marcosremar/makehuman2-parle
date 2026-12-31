@@ -185,7 +185,12 @@ def hung_on(look):
     for word in ("bottom", "top"):
         if word in cuts and cuts[word][2].get("simulated"):
             below = [(standing(cuts["bottom"][0].at, ways["bottom"], look), cuts["bottom"][0].triangles())] if word == "top" and "bottom" in cuts else []
-            band = cuts["bottom"][0].pieces.get("band") if below and cuts["bottom"][2].get("belted") else None
+            if word == "bottom" and "top" in cuts and cuts["bottom"][2].get("belted"):
+                # (What is tucked in under a belt lies under it.)
+                places, faces = standing(cuts["top"][0].at, ways["top"], look), cuts["top"][0].triangles()
+                high = standing(cuts["bottom"][0].at, ways["bottom"], look)[np.unique(cuts["bottom"][0].pieces["band"].grid), 2].max() if "band" in cuts["bottom"][0].pieces else -np.inf
+                below = [(places, faces[(places[faces, 2] < high).all(axis=1)])]
+            band = cuts["bottom"][0].pieces.get("band") if word == "top" and below and cuts["bottom"][2].get("belted") else None
             toon_drape.simulated(*cuts[word], ways[word], look, below, None if band is None else below[0][0][np.unique(band.grid), 2].max())
     around = np.concatenate([samples(look.skin, 1)] + [samples(SimpleNamespace(points=cloth.at, triangles=cloth.triangles())) for cloth, _, _ in cuts.values()])
     for word, (cloth, cut, how) in cuts.items():
@@ -416,7 +421,7 @@ def covering(made):
             if getattr(part.cut, "seen_into", None):
                 # One looks into a wide leg, up to where it is closed inside: the skin there stays as well.
                 faces = faces[~np.isin(faces, np.concatenate(part.cut.seen_into)).any(axis=1)]
-            out.append((part.cloth.at, faces, np.concatenate([part.cloth.at[ring] for ring in part.cut.open]), bare, whole))
+            out.append((part.cloth.at, faces, np.concatenate([part.cloth.at[ring] for ring in part.cut.open]), bare, whole, hasattr(part.cloth, "fallen")))
         if whole and hasattr(part.cloth, "stand"):
             # The neck goes in under the stand of a collar, from its rim down. (The faces of the stand look at the neck.)
             stand = part.cloth.stand

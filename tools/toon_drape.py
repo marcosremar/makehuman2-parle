@@ -5,10 +5,12 @@ from types import SimpleNamespace
 
 import numpy as np
 
+import toon_finer
+
 from toon_tailor import blurred, eased, larger, near, normals_of, spread, standing, unit
 
 # How many threads run in each square of a grid, up and across, and how far they may come off the way they were cut (metres), and how far out.
-FINE, FARTHEST, PROUD = (4, 3), 0.024, 0.009
+FINE, FARTHEST, PROUD = (4, 4), 0.024, 0.009
 # Which pieces fall by themselves; whatever else lies on them holds them, and goes along.
 FALLING = ("front", "back", "left", "right")
 STEPS, PULLS = 70, 12
@@ -136,8 +138,7 @@ def fallen(net, more, held, under, slack, lean, pull=1.0, bend=0.10, thick=3, se
             move = (0.5 * stiff * lack)[:, None] * way
             for axis in range(3):
                 at[:, axis] += 1.5 * np.bincount(both, np.concatenate([move[:, axis], -move[:, axis]]), count) / weight
-            deep = gap - ((at - foot) * out).sum(axis=1)
-            at += np.maximum(deep, 0)[:, None] * out
+            at += lacking(at, foot, out, gap)[:, None] * out
             off = at - start
             # Folds go in more than out: a garment grows no wider by them.
             off -= np.maximum(dot3(off, way_out) - PROUD, 0)[:, None] * way_out
@@ -152,11 +153,57 @@ def fallen(net, more, held, under, slack, lean, pull=1.0, bend=0.10, thick=3, se
                     small = off - mean(off)
                     at = at - 0.5 * (held > 0)[:, None] * (small - mean(small))
         speed = 0.90 * (at - before) / time
+    # A flute runs down unbroken to the hem: what crosses it is evened out along the threads.
+    if (lean > 0.01).any():
+        a, b = kinds[0][0].T
+        ends, number = np.concatenate([a, b]), np.maximum(np.bincount(kinds[0][0].ravel(), minlength=count), 1)[:, None]
+        others, much = np.concatenate([b, a]), 0.5 * np.clip(lean, 0, 1)[:, None] * (lean > 0.01)[:, None]
+        off = at - start
+        for _ in range(60):
+            along = np.stack([np.bincount(ends, off[others, axis], count) for axis in range(3)], axis=1) / number
+            off = off + much * (along - off)
+        at = start + off
     # The last ripples, narrower than a finger, are none of cloth.
     off = at - start
     for _ in range(6):
         off = 0.5 * (off + mean(off))
-    return start + np.where((held > 0)[:, None], off, 0)
+    # (What lies under a button or at a seam's end goes along with the cloth about it: held where it was by itself it stood up as a dent. Only where much of it is held, under a belt, does it stay.)
+    firm = np.repeat((held <= 0).astype(float)[:, None], 3, axis=1)
+    for _ in range(12):
+        firm = mean(firm)
+    return over(start + (1 - firm) * off, under, kinds[0][0])
+
+
+def lacking(at, foot, out, gap):
+    """How much nearer places lie to what is under them than they may. (Beside the nearest place and well off it, as before the fold between two thighs, nothing is lacking: counted along the way out alone
+    it was, and the cloth got dents there.)"""
+    way = at - foot
+    high = dot3(way, out)
+    return np.where((high > 0) & (np.sqrt(dot3(way, way)) > gap + 0.003), 0, np.maximum(gap - high, 0))
+
+
+def over(at, under, pairs, times=4, slope=0.0005):
+    """Places that lie no nearer to what is worn below than they may: evened out, a sleeve had gone in at the elbow, and the arm showed. What lies about a place that is lifted is lifted with it, less and
+    less, as cloth over a seam: lifted alone, places made dents."""
+    count = len(at)
+    ends, others = np.concatenate([pairs[:, 0], pairs[:, 1]]), np.concatenate([pairs[:, 1], pairs[:, 0]])
+    number = np.maximum(np.bincount(ends, minlength=count), 1)
+    for _ in range(times):
+        foot, out, gap = under(at, False)
+        lift = lacking(at, foot, out, gap)
+        ways = lift[:, None] * out
+        # (The lift goes with its way, for beside it there may be nothing below.)
+        for _ in range(24):
+            near_by = np.stack([np.bincount(ends, ways[others, axis], count) for axis in range(3)], axis=1)
+            most = lift.copy()
+            np.maximum.at(most, ends, lift[others] - slope)
+            ways = np.where((most > lift)[:, None], unit(near_by) * most[:, None], ways)
+            lift = most
+        for _ in range(4):
+            even = np.stack([np.bincount(ends, ways[others, axis], count) for axis in range(3)], axis=1) / number[:, None]
+            ways = 0.5 * (ways + even)
+        at = at + ways
+    return at
 
 
 def simulated(cloth, cut, how, follow, look, others, belt=None):
@@ -169,7 +216,7 @@ def simulated(cloth, cut, how, follow, look, others, belt=None):
     rest = np.where(np.isfinite(cloth.at), cloth.at, 0)
     main = np.unique(faces)
     net = woven(cloth, names, stood, normals_of(stood, faces), rest, normals_of(rest, faces))
-    held, more, slack, flutes, edge = room(cloth, how, look, net, stood, names, cut, belt)
+    held, more, slack, flutes, edge, arms = room(cloth, how, look, net, stood, names, cut, belt)
     skin = SimpleNamespace(points=standing(look.skin.points, look.skin.weights, look), triangles=look.skin.triangles)
     points, triangles, first = [skin.points], [skin.triangles], len(skin.points)
     for places, corners in others:
@@ -189,14 +236,17 @@ def simulated(cloth, cut, how, follow, look, others, belt=None):
 
     place, out, _ = foot(net.at)
     off = dot3(net.at - place, out)
-    gap = np.minimum(off, 0.0045)
+    # (A sleeve bends most, and its faces are the largest beside what they go round.)
+    gap = np.where(arms & (held > 0.004) & (off > -0.004), np.clip(off, 0.0065, 0.0085), np.minimum(off, 0.0045))
 
-    def under(places):
+    def under(places, exact=True):
         place, out, _ = foot(places)
-        return place, out, np.where((out != 0).any(axis=1), gap, -1.0)
+        return place, out, np.where((out != 0).any(axis=1), gap - (0 if exact else np.where(arms, 0, 0.001)), -1.0)
 
     at = fallen(net, more, held, under, slack, flutes, seed=5 + sum(map(ord, "".join(names))))
-    moved = at - net.at
+    # (What is tucked in stays tucked in, as it was cut.)
+    out_of_it = eased((net.at[:, 2] - belt) / 0.015)[:, None] if belt is not None else 1.0
+    moved = out_of_it * (at - net.at)
     # The mesh takes what it can hold, each place the mean of what lies about it; the rest is told by the map.
     edges = np.concatenate([threads(net, 1, 0), threads(net, 0, 1)])
     both = np.concatenate([edges, edges[:, ::-1]])
@@ -205,6 +255,7 @@ def simulated(cloth, cut, how, follow, look, others, belt=None):
     for _ in range(4):
         total = np.stack([np.bincount(both[:, 0], calm[both[:, 1], axis], len(at)) for axis in range(3)], axis=1)
         calm = 0.5 * calm + 0.5 * total / np.maximum(many, 1)
+    calm = out_of_it * (over(net.at + calm, under, edges) - net.at)
     step = np.zeros_like(cloth.at)
     own = np.flatnonzero(net.share.max(axis=1) > 0.999)
     step[net.corner[own, net.share[own].argmax(axis=1)]] = calm[own]
@@ -224,7 +275,20 @@ def simulated(cloth, cut, how, follow, look, others, belt=None):
             triangle, shares, place = near(now.points[some], now)
             out = unit((shares[:, :, None] * normals_of(now.points, own)[own[triangle]]).sum(axis=1))
             step[some] -= np.maximum(dot3(now.points[some] - place, out) + 0.013, 0)[:, None] * out
-    coarse = (net.share[..., None] * step[net.corner]).sum(axis=1)
+    # The mesh is parted, and its new places lie on the fallen net as well.
+    cloth.finer = toon_finer.parted(cloth)
+    coarse, lies = np.zeros_like(moved), {}
+    for name, piece in net.grids.items():
+        parts, g, own = cloth.finer[name], cloth.pieces[name].grid, piece.grid
+        went = np.where((g >= 0)[..., None], step[g], 0)
+        much = tuple(FINE[axis] // parts[axis] for axis in (0, 1))
+        some = own[::much[0], ::much[1]]
+        now = np.where((some >= 0)[..., None], calm[some], 0)
+        now[::parts[0], ::parts[1]] = went
+        lies[name] = np.where((some >= 0)[..., None], net.at[some] + now, np.nan)
+        smooth = toon_finer.evenly(now, *much)
+        there = own >= 0
+        coarse[own[there]] = smooth[there]
     # (At an edge the mesh is all there is: a step in the bump there drew a dark line.)
     inner = np.where(edge, 0.0, 1.0)
     for _ in range(5):
@@ -236,6 +300,18 @@ def simulated(cloth, cut, how, follow, look, others, belt=None):
     for _ in range(12):
         places = places + aim - standing(places, follow[every], look)
     cloth.at[every] = places
+    rest_of_them = {}
+    for name, stands in lies.items():
+        grid = cloth.pieces[name].grid
+        good = np.isfinite(stands).all(axis=-1)
+        ways_ = toon_finer.spread_out(np.where((grid >= 0)[..., None], follow[grid], np.nan), *cloth.finer[name])
+        good &= np.isfinite(ways_).all(axis=-1)
+        aim, places, goes = stands[good], stands[good].copy(), ways_[good]
+        for _ in range(12):
+            places = places + aim - standing(places, goes, look)
+        rest_of_them[name] = np.full(stands.shape, np.nan)
+        rest_of_them[name][good] = places
+    toon_finer.put_between(cloth, rest_of_them)
     cloth.fallen = net
     return net
 
@@ -274,6 +350,7 @@ def room(cloth, how, look, net, stood, names, cut, belt=None):
             away[part] = np.minimum(away[part], np.sqrt(((net.at[part][:, None] - lines[None]) ** 2).sum(axis=2).min(axis=1)) - 0.008)
     if belt is not None:
         away = np.minimum(away, np.maximum(z - belt - 0.004, 0))
+    tucked = belt is not None
     held = FARTHEST * eased(np.clip(away, 0, 1) / 0.045)
     top, none = z.max(), np.zeros(len(z))
     if "back" not in names:
@@ -294,7 +371,7 @@ def room(cloth, how, look, net, stood, names, cut, belt=None):
             lean = side * (0.110 * own * bump(height, 0.13) + 0.080 * np.exp(-0.5 * ((height - fork + 0.03) / 0.06) ** 2))
             return 1 + much * (lean * (1 if kind == "askew" else -1))
         # (Right over the hem nothing slides down: the threads there lie too far apart to hang over it, and showed the inside.)
-        return held, more, none, np.where(z < low + 0.055, 1e-6, 0), edge
+        return held, more, none, np.where(z < low + 0.055, 1e-6, 0), edge, none > 0
     hem = np.where(edge, 1.0 if skirt else 0.0, 1.0)
     held *= hem
     arms = np.zeros(len(net.at), bool)
@@ -308,16 +385,16 @@ def room(cloth, how, look, net, stood, names, cut, belt=None):
             down = np.clip((waist - middle[:, 2]) / (waist - low), 0, 1)
             own = 0.6 + 0.4 * uneven(middle * (1, 1, 0), 7, 0.22)
             if kind == "across":
-                return 1 + much * own * (0.120 * np.exp(-down / 0.12) + 0.200 * eased(down / 0.8))
+                return 1 + much * own * (0.120 * np.exp(-down / 0.12) + 0.280 * eased(down / 0.8))
             return np.full(len(middle), 1 + much * 0.008 * (kind == "up"))
-        return held, more, none, eased((waist - z) / 0.08), edge
+        return held, more, none, eased((waist - z) / 0.08), edge, none > 0
     belt = [stood[np.unique(cloth.pieces[name].grid)][:, 2].mean() for name in ("belt",) if name in cloth.pieces]
     waist = belt[0] if belt else getattr(cut, "waist_at", None) or z[~arms].min()
     low = z[~arms].min()
     if belt:
         # The edge it closes with stays closed.
         held *= np.where(~arms & (y < np.median(y)), 0.10 + 0.90 * eased((np.abs(x) - 0.015) / 0.045), 1.0)
-    if belt:
+    if belt and not tucked:
         held[edge & ~arms] = 0.010
     held *= np.where(arms, 1.0, eased((look.pit + 0.06 - z) / 0.10) * 0.65 + 0.35)
     both = {side: (look.joints[name + "ForeArm"], look.joints[name + "Hand"]) for side, name in ((1, "Left"), (-1, "Right"))}
@@ -342,10 +419,10 @@ def room(cloth, how, look, net, stood, names, cut, belt=None):
         else:
             arm = np.zeros(len(middle))
         # The trunk blouses a little over what gathers it at the waist, and falls from there in flutes.
-        near_waist, below = np.exp(-np.abs(height - waist) / 0.05), eased((waist - height) / max(waist - low, 0.05)) if belt else 0 * height
+        near_waist, below = np.exp(-np.abs(height - waist) / 0.05) * bool(belt or tucked), eased((waist - height) / max(waist - low, 0.05)) if belt else 0 * height
         trunk = {"up": 0.010 + 0.055 * near_waist * (height > waist), "across": 0.020 + 0.130 * near_waist * own + 0.200 * below * own}.get(kind, 0 * height)
         return out + much * np.where(on_arm, arm, trunk)
-    return held, more, 0.04 * eased((z - look.pit + 0.10) / 0.06) * (z > look.pit - 0.12) + 0.03 * arms, eased((waist - 0.02 - z) / 0.06) * ~arms * bool(belt), edge
+    return held, more, 0.04 * eased((z - look.pit + 0.10) / 0.06) * (z > look.pit - 0.12) + 0.03 * arms, np.where(arms, 0, eased((waist - 0.02 - z) / 0.06) if belt else 0 if tucked else 1e-6), edge, arms
 
 
 def told_on(sheet, cloth):
@@ -366,4 +443,4 @@ def told_on(sheet, cloth):
     sheet.bump += larger(np.clip(drawn[..., 0], -0.0045, 0.0045))
     # (Painted darker as well, as the folds of the tables are, their hollows looked like stains: these have a form that takes the light by itself.)
     shade = larger(drawn[..., 1])
-    sheet.colour *= (1 + np.clip(18.0 * (shade - blurred(shade, 40)), -0.13, 0.07))[..., None].astype(np.float32)
+    sheet.colour *= (1 + np.clip(18.0 * (shade - blurred(shade, 40)), -0.06, 0.05))[..., None].astype(np.float32)
