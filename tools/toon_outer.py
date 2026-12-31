@@ -24,7 +24,7 @@ from toon_prints import on_the_breast, sewn_on  # noqa: E402
 from toon_skirts import at_rest  # noqa: E402
 from toon_tailor import (  # noqa: E402
     ANGLES,
-    UP, Rounds, alike, axes_of, cover, eased, far_from, filled, met_from_the_front, mixed, mottled, near, normals_of, rolled, rounds, seam_on, softened, spanned, standing, strongest, turned_in, unit)
+    UP, Rounds, alike, axes_of, cover, dot, eased, far_from, filled, met_from_the_front, mixed, mottled, near, normals_of, rolled, rounds, seam_on, softened, spanned, standing, strongest, turned_in, unit)
 from toon_tops import ALL_OVER, BAND_LIT, ELBOW_FOLDS, SOFT_FOLDS, TEE_FOLDS, TOPS, banded, button_at, cut_top, ends_of, into_the_armholes, lay_top, level_for, long_sleeves, measured, off_arm, over_all_skin, pressed, said, settled, taken_in  # noqa: E402
 
 # The measures of the short ones, as in `toon_layers.OF`. `quilts`: (how many rows of the grid one of them is high, how far it stands out in metres), `leaf_of`: the collar that is turned down (how broad behind
@@ -231,6 +231,14 @@ def tailored(look, how):
     names = ("front", "back", "left", "right")
     normals = cloth.normals(*names)
     outside = SimpleNamespace(points=cloth.at.copy(), triangles=cloth.triangles("front", "back"), normals=normals_of(cloth.at, cloth.triangles("front", "back")))
+    # The collar of what is worn under it stays under it: round a broad neck its foot came out over the shoulder, a dark hole behind the lapel.
+    some = np.unique(cloth.triangles("band", "bib"))
+    triangle, shares, place = near(cloth.at[some], outside)
+    normal = unit((shares[:, :, None] * outside.normals[outside.triangles[triangle]]).sum(axis=1))
+    gap = cloth.at[some] - place
+    over = dot(gap, normal)
+    inside = np.linalg.norm(gap - over[:, None] * normal, axis=1) < 0.002
+    cloth.at[some] -= np.where(inside, np.clip(over + 0.005, 0, 0.02), 0)[:, None] * normal
     if how.get("belt"):
         belted(cloth, m, how, outside)
         m.lit.update({"belt": 0.45, "belt end": 0.45, "buckle": 0.6})
@@ -560,10 +568,10 @@ def paint_long(sheet, cloth, m, how, colours):
                     seam_on(sheet, part, line, 0.0, 0.0016, 0.80 * ground, 0.0, 0.0)
         if not how.get("zips"):
             # Wool: a nap in which no two threads are quite of one colour, over a twill; or gabardine, finer and even.
-            fine, deep = (0.0075, 0.00022) if not how.get("belt") else (0.0048, 0.00010)
+            fine, deep = (0.0052, 0.00012) if not how.get("belt") else (0.0048, 0.00010)
             nap = mottled(part.u.shape, 31 + number, (max(0.0022 / part.px, 1), max(0.0014 / part.px, 1)))
             twill = np.cos(2 * np.pi * (part.u + part.v) / fine)
-            sheet.colour[part.box] *= (1 + (0.075 if not how.get("belt") else 0.02) * nap + 0.030 * twill)[..., None].astype(np.float32)
+            sheet.colour[part.box] *= (1 + (0.045 if not how.get("belt") else 0.02) * nap + 0.018 * twill)[..., None].astype(np.float32)
             sheet.bump[part.box] += (deep * (twill + nap)).astype(np.float32)
     front, back = sheet.part("front"), sheet.part("back")
     uv = cloth.pieces["front"].uv

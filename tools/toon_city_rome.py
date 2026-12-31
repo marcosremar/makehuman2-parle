@@ -3,6 +3,7 @@
 
     What people wear in Rome, for `toon_cities`: linen in the heat, a suit without a tie in the evening, leather on the scooter, a trench coat when the plane trees turn, Sunday lunch.
 """
+from toon_city import with_on
 from toon_city_newyork import CAMEL, long_over
 from toon_people import NAVY, WHITE, checks, dots, dress, dress_shoes, heels, jeans, made, sandals, shirt, shorts, sneakers, stripes, suit, tee, trousers, wears
 from toon_wardrobe import MILK, STONE, apart_from, calm, darker, deep, jeans_for, layer, light, lighter, one_of, skirt
@@ -23,7 +24,8 @@ def noite(p):
     """The evening on the square: he in a light suit without a tie, she in a dress as red as the walls of Pompeii or as green as a bottle."""
     if p.her:
         ink = one_of(p.who, "night", POMPEII, (28, 82, 66), (40, 34, 40), (120, 36, 78))
-        return wears(dict(dress(ink), cut=dict(satin=0.34, belted=True, sleeved=True, band=(0.034, 0.0066, 0.0), longer=0.10, wider=-0.25)), None, heels((206, 160, 88)))
+        gown, straw = dress(ink), (214, 178, 116)
+        return wears(dict(gown, colours={**gown["colours"], "band": straw}, cut=dict(belted=True, sleeved=True, band=(0.034, 0.0066, 0.0), longer=0.10, wider=-0.25)), None, heels((206, 160, 88)), worn=with_on(p, hoops=None, studs=dict(colour=straw)))
     ink = one_of(p.who, "suit", (178, 160, 130), (70, 96, 138), (112, 118, 104), (52, 60, 86))
     jacket, below = suit(ink, MILK)
     return wears(jacket, below, dress_shoes((118, 70, 42)))
@@ -48,7 +50,6 @@ def domingo(p):
     top = layer("jumper", ink, trim=ink, bands=[(0.50, 0.60, second), (0.47, 0.485, third), (0.615, 0.63, third)], cut=dict(close=0.0062) if p.her else None)
     legs = trousers((222, 206, 176) if light(ink) < 0.7 else (150, 122, 88))
     return wears(top, legs, sneakers(MILK, detail=ink if light(ink) < 0.7 else TERRACOTTA) if p.her else dress_shoes((112, 68, 42)))
-
 
 
 def gelato(p):

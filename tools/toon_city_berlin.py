@@ -55,7 +55,6 @@ def turm(b, ink, ball):
     b.shape(roofs, ink)
 
 
-
 def feira(p):
     """Sunday at the flea market: a jacket of black or pale denim, wide trousers in a warm colour, a kerchief or a scarf from one of the stalls."""
     pale = one_of(p.who, "wash", True, False)
