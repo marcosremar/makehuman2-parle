@@ -266,6 +266,22 @@ def test_the_cloth_is_gathered_beside_the_belt():
         assert np.abs(form[off > 1.3 * toon_outer.GATHERED.long]).max(initial=0) == 0, "gone before the breast and the hem"
 
 
+def test_the_body_of_a_coat_is_pulled_by_the_arms_and_by_its_button():
+    """It was a smooth shell; and with folds alike on both sides of the button a star was drawn on it."""
+    for kind, sharp in (("overcoat", 1.0), ("leather", 1.5)):
+        look, hung = worn(kind, "male")
+        cloth, how, m = hung["top"].cloth, hung["top"].how, toon_outer.tailored(look, hung["top"].how)[1]
+        sheet = toon_clothes.laid_out(hung["top"], toon_clothes.inks(told(kind)), 512)
+        sheet.bump[:] = 0
+        toon_outer.strained(sheet, cloth, m, how, sharp)
+        for name in ("front", "back"):
+            form = sheet.bump[sheet.part(name).box]
+            assert np.isfinite(form).all() and 0.0015 < form.max() < 0.0070, (kind, name, form.max())
+        part = sheet.part("front")
+        left, right = (np.abs(sheet.bump[part.box][np.sign(part.u) == side]).sum() for side in (1, -1))
+        assert min(left, right) < 0.95 * max(left, right), (kind, left, right)
+
+
 def test_a_belt_never_cuts_into_who_wears_it():
     """On a fat man the coat was drawn in at its belt closer than his belly allows: skin and what is worn under it lay outside, over the belt and below it."""
     for sex in SEXES:
