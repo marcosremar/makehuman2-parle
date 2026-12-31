@@ -169,7 +169,7 @@ def down_the_front(cloth, m, how, outside, normals):
     top = outside.points[m.front[-1, middle]][2] - 0.022
     low = m.hem + how.get("ribbed", how.get("waisted", 0.03)) * 0.5
     for number, height in enumerate(np.linspace(top, low, 6)):
-        button_at(cloth, f"button {number}", met_from_the_front(outside, np.array([0.0]), np.array([height]))[0], outside, 0.0094, 0.0030, sewn=False)
+        button_at(cloth, f"button {number}", met_from_the_front(outside, np.array([0.0]), np.array([height]))[0], outside, 0.0094, 0.0030, sides=16, sewn=False)
 
 
 def welt_lines(cloth, how):
@@ -1146,7 +1146,7 @@ MAY = ("trim", "rib_stripe", "sleeves", "zip", "button", "lining", "thread", "bu
 # A long coat of wool for her: two rows of buttons, closed far over, and a belt of its own cloth.
 BELTED = dict(aslant=((0.80, 0.066), (0.0, 0.068)), closes=0.80, gap=((0.80, -0.004), (0.24, -0.005), (0.0, -0.008)), buttons=((0.795, 0.042), (0.795, -0.042), (0.50, 0.046), (0.50, -0.046)), belt=(0.655, 0.034), flaps=None, welt=None, lapel=(0.074, 0.038, 0.048))
 # (How rough each is, and how much light it throws back.)
-LOOKS_LIKE = {"puffer": (0.60, 0.13), "bomber": (0.82, 0.03), "denim_jacket": (0.86, 0.0), "overcoat": (0.96, 0.0), "trench": (0.78, 0.05), "leather": (0.36, 0.45)}
+LOOKS_LIKE = {"puffer": (0.52, 0.20), "bomber": (0.82, 0.03), "denim_jacket": (0.86, 0.0), "overcoat": (0.96, 0.0), "trench": (0.78, 0.05), "leather": (0.36, 0.45)}
 
 
 def kind_of(word):

@@ -59,6 +59,27 @@ def test_the_finer_mesh_is_whole_and_not_too_heavy():
     assert len(faces) < 30000, len(faces)
 
 
+def test_a_fold_ends_in_a_narrow_crease_that_spares_the_ribs():
+    """The hollows alone were smudges: the darkest of a crease is narrower than its fold by far, and none runs onto the ribs."""
+    slack = worn("male", 1.0).cloth.slack
+    turn, up = np.meshgrid(np.radians(np.linspace(20, 100, 400)), np.linspace(slack.low, slack.pit, 500))
+    at = np.stack([slack.middle[0] + slack.wide * np.sin(turn), slack.middle[1] - slack.wide * np.cos(turn), up], axis=-1)
+    deep = toon_slack.on_the_trunk(at, slack, creases=True)
+    assert 0.5 < deep.max() <= 1 and deep.min() >= 0, deep.max()
+    assert 0.01 < (deep > 0.4).mean() < 0.15, (deep > 0.4).mean()
+    assert deep[up < slack.low + 0.012].max() < 0.01
+
+
+def test_no_fold_bends_the_strip_of_a_pocket():
+    for sex in ("female", "male"):
+        cloth = worn(sex, 1.0).cloth
+        assert len(cloth.slack.pockets) == 2, sex
+        for turn, low, high in cloth.slack.pockets:
+            up = cloth.slack.low + np.linspace(low, high, 30)
+            at = np.stack([cloth.slack.middle[0] + cloth.slack.wide * np.sin(np.radians(turn)) * np.ones(30), cloth.slack.middle[1] - cloth.slack.wide * np.cos(np.radians(turn)) * np.ones(30), up], axis=-1)
+            assert np.ptp(toon_slack.on_the_trunk(at, cloth.slack)) < 0.0035, (sex, turn, np.ptp(toon_slack.on_the_trunk(at, cloth.slack)))
+
+
 def test_the_cities_that_say_so_have_it():
     has = {name for name, city in toon_cities.CITIES.items() if city.get("slack")}
     assert has == {"newyork", "berlin", "rome"}, has
