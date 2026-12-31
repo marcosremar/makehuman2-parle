@@ -13,7 +13,7 @@ import toon_shop as S  # noqa: E402
 from toon_dressed import run_all  # noqa: E402
 
 S.HOW, CHOSEN = S.HOW[9:10], S.chosen  # one way of the elbow is enough to try, and one slant of the phone
-S.chosen = lambda ways, make, sides, a, z, few=3: CHOSEN([w for w in ways if w[0] not in (.45, .95)] or ways, make, sides, a, z, 1)
+S.chosen = lambda ways, make, sides, a, z, few=3: CHOSEN([w for w in ways if w[0] not in (.75, .9)] or ways, make, sides, a, z, 1)
 B, DONE = M.BODY, {}
 SIDE, O.ear_side = O.ear_side, lambda b, S: b.at("Head") + [-.09, .05, .02]  # who is made up here has no head but a mouth
 
@@ -63,12 +63,45 @@ def test_all_stand_still_and_end_as_they_began():
 def test_the_phone_looks_at_who_reads_it():
     for name, a, z in (("parlePixScan", 1.6, 2.6), ("parleSelfie", 1.6, 3.4)):
         c = made(name); p, W = laid(c, "phone"); i = slice(int(a * 30), int(z * 30)); assert off(W[i, :, 1], eyes(c)[i] - p[i]).max() < 25, name
-    c = made("parleSelfie"); far = np.linalg.norm(laid(c, "phone")[0] - c["places"]["RightArm"], axis=1); assert far[60] > .8 * B.reach and far[60] > far[0] + .08
+    c = made("parleSelfie"); far = np.linalg.norm(laid(c, "phone")[0] - c["places"]["RightArm"], axis=1); assert far[60] > .8 * B.reach and laid(c, "phone")[0][60, 2] > laid(c, "phone")[0][0, 2] + .30
+
+
+def test_a_phone_lies_in_the_hand_with_the_fingers_round_its_edge():
+    g = O.phone_grip(B, 1.0); s = O.grip.skin(B, "Right"); p = (s.posed(g.shape) - g.at) @ g.turn; w, t, h = np.array(O.PHONE) / 2; assert g.told["touch"] == 5 and g.told["poke"] < .5, g.told
+    round_ = sum(p[s.of(f + "3"), 0].min() < -w and p[s.of(f + "3"), 1].max() > -t for f in O.grip.FINGERS); assert round_ >= 3  # up beside the far edge, not flat behind it
+    palm = p[s.of("")]; on = (abs(palm[:, 0]) < w) & (abs(palm[:, 2]) < h); assert -t - palm[on, 1].max() < .012 and p[s.of("Thumb3"), 1].max() > t  # no gap to the palm, the thumb over the glass
+
+
+def test_a_call_is_held_with_the_elbow_low_and_no_more_folded_than_an_arm_goes():
+    c = made("parlePhoneCall"); assert O.folded(c) < 152; i = slice(55, 130); assert (c["places"]["RightForeArm"][i, 1] < c["places"]["RightArm"][i, 1]).all()
+    h = c["places"]["LeftHand"]; assert np.ptp(h[50:120, 1]) > .10  # the other hand talks along
+
+
+def test_a_selfie_is_a_pose():
+    c = made("parleSelfie"); h = c["places"]; up = lambda s: np.degrees(np.arccos(np.clip(-O.unit(h[s + "ForeArm"] - h[s + "Arm"])[60:100, 1], -1, 1))); assert up("Left").max() < 45  # both arms over 40 degrees are pressed down in the game
+    assert (h["LeftHand"][60:95, 1] > h["LeftArm"][60:95, 1] - .12).all() and np.mean(c["face"]["mouthSmileLeft"][55:100]) > .7 and c["face"]["mouthSmileLeft"][0] == c["face"]["mouthSmileLeft"][-1] == 0
+
+
+def test_the_phone_is_brought_to_the_sign_and_looks_at_it():
+    c = made("parlePixScan"); p, W = laid(c, "phone"); t = c["props"]["table"]; sign = np.array(t["track"][0][:3]) if len(t["track"]) == 1 else None; a = slice(48, 76); assert sign is not None and np.ptp(p[a], axis=0).max() < .03
+    assert (np.linalg.norm(p[a] - c["met_at"], axis=1) < .36).all() and off(-W[a, :, 1], c["met_at"] - p[a]).max() < 20  # its back, where the lens is, to the sign
+
+
+def test_the_mouth_opens_for_the_bite_and_chews():
+    f = made("parleEat")["face"]; j = np.array(f["jawOpen"]); assert j[43:47].max() > .5 and j[52] < .25 and j[0] == j[-1] == 0
+    d = np.diff(j[58:140]); assert ((d[1:] < 0) & (d[:-1] >= 0)).sum() >= 4  # up and down, again and again
+
+
+def test_a_face_goes_into_the_file_with_the_clip():
+    import toon_glb
+    doc = {"nodes": [{"name": "Body", "mesh": 0}, {"name": "Shoes", "mesh": 1}], "meshes": [{"weights": [0, .4], "extras": {"targetNames": ["jawOpen", "faceJaw"]}}, {}], "bufferViews": [], "accessors": []}; b = bytearray(); t = np.array([0, .5, 1.0])
+    ch = toon_glb.faced(doc, t, {"jawOpen": [0, 1, 0]}); assert len(ch) == 1 and ch[0][:2] == ("Body", "weights") and np.allclose(ch[0][3], [[0, .4], [1, .4], [0, .4]])
+    toon_glb.add_clips(doc, b, {"x": ch}); s = doc["animations"][0]["samplers"][0]; a = doc["accessors"][s["output"]]; assert a["type"] == "SCALAR" and a["count"] == 6 and doc["animations"][0]["channels"][0]["target"] == {"node": 0, "path": "weights"}
 
 
 def test_the_phone_goes_to_mouth_and_ear():
     c = made("parleVoiceNote"); p, W = laid(c, "phone"); m, _ = O.mouth_of(B, c, 72); end = p[72] - W[72, :, 2] * -O.PHONE[2] / 2; assert np.linalg.norm(end - m) < .10
-    c = made("parlePhoneCall"); p, W = laid(c, "phone"); i = slice(50, 130); R = head(c)[i]; own = np.einsum("tji,tj->ti", R, p[i] - c["places"]["Head"][i]); assert c["met"]["phone at the ear"][1] < 2 and np.linalg.norm(own - own[0], axis=1).max() < .002 and (own[:, 0] < -.05).all()  # it goes with the head that nods
+    c = made("parlePhoneCall"); p, W = laid(c, "phone"); i = slice(55, 130); R = head(c)[i]; own = np.einsum("tji,tj->ti", R, p[i] - c["places"]["Head"][i]); assert c["met"]["phone at the ear"][1] < 2 and np.linalg.norm(own - own[0], axis=1).max() < .002 and (own[:, 0] < -.05).all()  # it goes with the head that nods
 
 
 def test_a_phone_lies_on_the_head_and_not_in_it():
@@ -100,7 +133,7 @@ def test_left_right_and_left_again():
 
 
 def test_the_hand_stays_on_the_pole_while_the_body_gives_way():
-    c = made("parleHoldBar"); assert c["met"]["the hand stays"][1] < 1.5; h = c["places"]["Hips"]; assert np.ptp(h[:, 0]) > .03
+    c = made("parleHoldBar"); assert c["met"]["the hand stays"][1] < 1.5; h = c["places"]["Hips"]; assert np.ptp(h[:, 0]) > .06
     for x in (h, c["places"]["Head"]):
         assert np.linalg.norm((x[1] - x[0]) - (x[-1] - x[-2])) < .0015  # round without a seam
 
