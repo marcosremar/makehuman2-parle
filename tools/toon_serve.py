@@ -131,7 +131,7 @@ def tongs_grip(b, side="Right"):
                     z = unit(ahead * np.cos(dip) + n * np.sin(dip)); turn = grip.axes(y=n - z * (n @ z), z=z); at = mid - z * HOLD; one = lambda q, at=at, turn=turn: arm_far((q - at) @ turn); low, high = -.03, .08
                     for _ in range(26):  # laid on the fingers from the side of the thumb
                         m = (low + high) / 2; low, high = (m, high) if one(p - turn[:, 1] * m)[~thumb].min() < -.0002 else (low, m)
-                    at = at + turn[:, 1] * high; far = grip.placed(arm_far, at, turn); w = grip.close(s, v, far, start=0.0, most=(1.0, .9, .6)); told = grip.judged(s, w, far); touch = [f for f in told["who"] if f != "Thumb"]; tried.append((len(touch) + .5 * ("Index" in touch) - 3 * max(0, told["poke"] - .5) - .3 * bend, len(tried), w, at, turn, far))
+                    at = at + turn[:, 1] * high; far = grip.placed(arm_far, at, turn); w = grip.close(s, v, far, start=0.0, most=(1.0, .9, .6)); told = grip.judged(s, w, far); touch = [f for f in told["who"] if f != "Thumb"]; tried.append((len(touch) - .8 * sum(told["far"][f] > 1.7 for f in touch) + .5 * ("Index" in touch) - 3 * max(0, told["poke"] - .5) - .3 * bend, len(tried), w, at, turn, far))
 
         def thumbed(v, at, turn, far, angle, first):
             other = lambda q: arm_far((q - at) @ turn, angle); target = at + turn @ np.array([0, np.sin(angle) * HOLD + .002, np.cos(angle) * HOLD]); best = None
@@ -142,7 +142,7 @@ def tongs_grip(b, side="Right"):
             return best
         best = None
         for _, _, v, at, turn, far in sorted(tried, key=lambda x: (-x[0], x[1]))[:6]:
-            cost, w = thumbed(v, at, turn, far, WIDE, ((.5, .7, .8, .1, .2), (.1, .7, 1.0, .1, .3), (-.2, .6, 1.1, .1, .1))); cost += 0 if far(s.posed(w))[s.of("Index")].min() < .002 else 4  # no forefinger left in the air
+            cost, w = thumbed(v, at, turn, far, WIDE, ((.5, .7, .8, .1, .2), (.1, .7, 1.0, .1, .3), (-.2, .6, 1.1, .1, .1))); d = far(s.posed(w)); cost += (0 if d[s.of("Index")].min() < .002 else 4) + 1.5 * sum(d[s.of(f)].min() > .0013 for f in ("Index", "Middle", "Ring"))  # no forefinger left in the air, and three fingers that carry it
             if best is None or cost < best[0]:
                 best = (cost, w, at, turn, far)
             if cost < 1.2:
@@ -202,12 +202,19 @@ def show_id(b):
                              [(0, (0, .28, 0)), (.15, (0, .25, 0)), (.75, ("at", face)), (1.6, (0, .12, 0)), (1.85, ("at", face)), (2.75, ("at", face)), (3.25, (0, .15, 0)), (3.8, (0, .06, 0)), (end, (0, .28, 0))], low, elbow=elbow, twist=.12, hips=.05), b)
         c = grown(make, [("show", (T["touch"] + T["off"]) / 2, "Right", g.at, show)], quick=quick); p, W = with_hand(b, c, "Right", g)
         c["props"] = {"document": {"pieces": things.identity(), "track": things.rows(p, W), "held": [[0, end, "right"]]}, "table": counter(b)[0]}; c["far"] = grip.leaf(grip.skin(b, "Right"), DOCUMENT, np.zeros(3), np.eye(3)); c["grips"] = [("Right", "document", g, 0, end)]; c["marks"] = T; c["met"] = {"document shown": [2.0, c["missed"]["show"]]}; return c
-    return chosen([(r, a, f) for r in (1.4, 1.15) for a in (-.05, .2) for f in (-1, 1)], one, ("Right",), T["go"], T["back"])
+    first = held.copy(); best = None
+    for more in (0, .03, .06):  # where a loose shirt stands out to the forearm it is held farther from the body
+        held[:] = first + [0, 0, more]; c = chosen([(r, a, f) for r in (1.4, 1.15) for a in (-.05, .2) for f in (-1, 1)], one, ("Right",), T["go"], T["back"])
+        if best is None or c["into"] < best["into"]:
+            best = c
+        if c["into"] <= .8:
+            break
+    return best
 
 
 def offer_taste(b):
     """Holds a plate of small breads before the body, holds it out over the counter, waits for one to be taken, draws it back."""
-    _, near, k = counter(b); g = plate_grip(b); T = {"go": .45, "touch": 1.40, "off": 3.00, "back": 3.90, "end": 4.4}; end = T["end"]; held = b.before(-.03, .42, PLATE[0] + .085); held[1] = max(held[1], TOP + .12); S = b.at("RightArm"); out = np.array([-.02, max(TOP + .17, b.high - .24), max(S[2] + 1.12 * b.reach, held[2] + .18)]); face = np.array([0, b.high + .15, near + .9])
+    _, near, k = counter(b); g = plate_grip(b); T = {"go": .45, "touch": 1.40, "off": 3.00, "back": 3.90, "end": 4.4}; end = T["end"]; held = b.before(-.03 - .9 * b.belly(), .42, PLATE[0] + .085); held[1] = max(held[1], TOP + .12); S = b.at("RightArm"); out = np.array([-.02 - .9 * b.belly(), max(TOP + .17, b.high - .24), max(S[2] + 1.12 * b.reach, held[2] + .18)]); face = np.array([0, b.high + .15, near + .9])
 
     def one(yaw, more, how, quick=False):
         elbow, arc = how; F, G = about(UP, np.array([yaw]))[0] @ g.turn.T, about(UP, np.array([yaw + more]))[0] @ g.turn.T
