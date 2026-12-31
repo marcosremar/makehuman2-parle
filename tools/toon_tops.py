@@ -836,7 +836,10 @@ def on_the_lap(cloth, m, how, follow, legs, theirs, look):
     across = np.linspace(0, 1.3 * abs(hip[0]), 14)
     lap = np.array([seated[np.abs(np.abs(seated[:, 0]) - x) < 0.02, 2].max(initial=-np.inf) for x in across])
     lap = np.maximum.accumulate(lap[::-1])[::-1]
-    lap = np.interp(np.abs(at[:, 0]), across, lap) - hip[2] - UNDER_A_THIGH
+    # How far a belly hangs over the hem in front. Under one the hem of who sits goes down out of sight, and deeper between the thighs, where one looks in; where there is none it lies on the trousers, before them.
+    middle = cloth.at[m.front[(m.front >= 0).all(axis=1)][:, m.front.shape[1] // 2], 1]
+    hidden = eased((middle[0] - middle.min() - 0.020) / 0.020)
+    lap = np.interp(np.abs(at[:, 0]), across, lap) - hip[2] - UNDER_A_THIGH - 0.022 * hidden * (1 - eased(np.abs(at[:, 0]) / abs(hip[0])))
     far, up = hip[1] - at[:, 1], at[:, 2] - hip[2]
     # What hangs over the hem comes down on it in soft folds: a quarter of its height is left.
     aim = lap + 0.25 * np.maximum(up - (m.hem - hip[2]), 0)
@@ -861,8 +864,9 @@ def on_the_lap(cloth, m, how, follow, legs, theirs, look):
     rest *= ((1 - now) / np.maximum(rest.sum(axis=1), 1e-9))[:, None]
     rest[:, bones.index("LeftUpLeg")], rest[:, bones.index("RightUpLeg")] = now * share, now * (1 - share)
     own[some] = strongest(rest)
-    # (And as somebody sits: with the belly over the lap the front of the trousers came out through the cloth in a jagged patch, above a hem that lay behind it.)
-    own = clear_in_a_step(cloth, some, own, legs, theirs, look, gap=0.012, step=(78, 78), even=2)
+    # (As somebody sits the front of the trousers came out through the cloth in a jagged patch, above a hem that lay behind it. Under a belly the same drew the hem down between the thighs in a tongue.)
+    if hidden < 1:
+        own = strongest(hidden * own + (1 - hidden) * clear_in_a_step(cloth, some, own, legs, theirs, look, gap=0.012, step=(78, 78), even=2))
     own = clear_in_a_step(cloth, some, own, legs, theirs, look)
     # And the edge that is folded in goes as the cloth over it.
     rest = np.setdiff1d(cloth.pieces["hem"].grid[cloth.pieces["hem"].grid >= 0], np.concatenate([m.front.ravel(), m.back.ravel()]))
