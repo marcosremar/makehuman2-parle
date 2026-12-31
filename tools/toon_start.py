@@ -42,6 +42,7 @@ import toon_eyes  # noqa: E402
 import toon_figure  # noqa: E402
 import toon_glb  # noqa: E402
 import toon_heads  # noqa: E402
+import toon_reach  # noqa: E402
 import toon_relief  # noqa: E402
 import toon_shoulders  # noqa: E402
 import toon_smile  # noqa: E402
@@ -1014,7 +1015,8 @@ def sampled(times, values, wanted):
 
 
 def read_clip(path):
-    """A clip of three.js: `times`, the turn each bone has made in the world since the T the clip counts from ({bone: n x 3 x 3}), which way its bones lay there, and the way of the hips."""
+    """A clip of three.js: `times`, the turn each bone has made in the world since the T the clip counts from ({bone: n x 3 x 3}), which way its bones lay there, the way of the hips, and where the joints lay (`rest`; nothing when
+    the clip does not say it of all that are asked for)."""
     told = json.loads(Path(path).read_text(encoding="utf-8"))
     clip, first, places = told["clip"], {name: turn_of(own) for name, own, _ in told["bindRotations"]}, dict(told["bindPositions"])
     length = float(clip["duration"])
@@ -1031,7 +1033,16 @@ def read_clip(path):
     when, where = tracks["Hips.position"]
     hips = np.stack([np.interp(times, when, where.reshape(-1, 3)[:, axis]) for axis in range(3)], axis=1) - places["Hips"]
     leg = sum(np.linalg.norm(places[f"Left{name}"]) for name in ("Leg", "Foot"))
-    return SimpleNamespace(times=times, since=since, lay={name: turn[:, 1] for name, turn in first.items()}, hips=hips, leg=leg)
+    return SimpleNamespace(times=times, since=since, lay={name: turn[:, 1] for name, turn in first.items()}, hips=hips, leg=leg, rest=places_of(first, places))
+
+
+def places_of(first, places):
+    """Where the joints of the skeleton of a clip lay ({bone: place in the world}), out of its places seen from the bone above and its turns; the eyes too, if it has any. None when one is missing."""
+    out = {}
+    for name, parent in TREE + [("LeftEye", "Head"), ("RightEye", "Head")]:
+        if name in places and (parent is None or parent in out and parent in first):
+            out[name] = np.array(places[name], float) if parent is None else out[parent] + first[parent] @ places[name]
+    return out if all(name in out for name in toon_reach.NEEDED) else None
 
 
 def still():
@@ -1053,12 +1064,13 @@ def still():
             if name.startswith(side) and name in since:
                 word = name.removeprefix(side)
                 since[name] = arm if word == "Arm" else bent if word == "ForeArm" or word.startswith("Hand") else since[name]
-    return SimpleNamespace(times=times, since=since, lay=None, hips=np.zeros((many, 3)), leg=1.0)
+    return SimpleNamespace(times=times, since=since, lay=None, hips=np.zeros((many, 3)), leg=1.0, rest=None)
 
 
-def on_skeleton(clip, joints, rest, straight, sole):
+def on_skeleton(clip, joints, rest, straight, sole, marks=None):
     """A clip on our skeleton, as `toon_glb.add_clips` wants it: each bone turned into the pose the clip counts from and then as far as the clip turns it. `sole`: points under the feet
-    (bone, place at rest): the lowest of them in the whole clip is on the floor."""
+    (bone, place at rest): the lowest of them in the whole clip is on the floor. A hand that met mouth, chest or the other hand meets them here too (`toon_reach`; `marks`: what it wants to
+    know of the body), when the clip says how the skeleton was that it was made for."""
     lay = clip.lay or {side + name: DOWN for side in ("Left", "Right") for name in ("UpLeg", "Leg")}
     many, world = len(clip.times), {}
     for name, parent in TREE:
@@ -1076,6 +1088,10 @@ def on_skeleton(clip, joints, rest, straight, sole):
             if clip.lay and not word.endswith("4"):
                 turn = shortest(turn @ rest[name][:, 1], lay[name]) @ turn
         world[name] = clip.since[name] @ turn @ rest[name]
+    if getattr(clip, "rest", None):
+        ours = SimpleNamespace(rest=joints, since={name: turns @ rest[name].T for name, turns in world.items()})
+        for name, turns in toon_reach.reached(SimpleNamespace(rest=clip.rest, since=clip.since), ours, marks, step=1 / RATE).items():
+            world[name] = turns @ rest[name]
     leg = sum(np.linalg.norm(joints[f"Left{below}"] - joints[f"Left{above}"]) for above, below in (("UpLeg", "Leg"), ("Leg", "Foot")))
     hips = joints["Hips"] + clip.hips * (leg / clip.leg if clip.lay else 1.0)
     place = {"Hips": hips}
@@ -1103,13 +1119,13 @@ def on_skeleton(clip, joints, rest, straight, sole):
     return channels
 
 
-def clips_from(folder, joints, rest, straight, sole):
+def clips_from(folder, joints, rest, straight, sole, marks=None):
     """Every clip there is a file for, in the order of `CLIPS`, on our skeleton; `idle` is there in any case."""
     folder, out = Path(folder) if folder else None, {}
     for name in CLIPS:
         path = folder / f"{name}.clip.json" if folder else None
         if path and path.exists():
-            out[name] = on_skeleton(read_clip(path), joints, rest, straight, sole)
+            out[name] = on_skeleton(read_clip(path), joints, rest, straight, sole, marks)
         elif name == "idle":
             out[name] = on_skeleton(still(), joints, rest, straight, sole)
     return out
@@ -1188,7 +1204,9 @@ def written(path, person, folder=None):
     skin = person.parts[0]
     order = np.full(SKIN, -1)
     order[skin.place[skin.place < SKIN]] = np.flatnonzero(skin.place < SKIN)
-    clips = clips_from(folder, person.joints, rest, straight, under_feet(skin.points[order], skin.weights[order]))
+    teeth = next(part.points for part in person.parts if "eeth" in part.name)
+    marks = toon_reach.measured(person.joints, skin.points, np.array(NAMES, object)[skin.weights.argmax(axis=1)], teeth)
+    clips = clips_from(folder, person.joints, rest, straight, under_feet(skin.points[order], skin.weights[order]), marks)
     toon_glb.add_clips(doc, binary, clips)
     toon_glb.write(path, doc, binary)
     return list(clips)

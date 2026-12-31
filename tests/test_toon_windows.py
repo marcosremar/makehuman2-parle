@@ -15,6 +15,19 @@ def test_stretches_that_meet_are_one_and_the_noise_is_none():
     assert windows.windows(deep, 12) == [(0, 12), (38, 72), (187, 199)], "and none goes past the ends"
 
 
+def test_a_stretch_is_opened_only_round_what_is_worth_it():
+    """An arm that lies on the side by two millimetres all the while made one stretch of the whole movement as soon as something was deep for a moment."""
+    deep = np.full(600, 0.002); deep[300:304] = 0.012
+    assert windows.windows(deep, 12) == [(0, 599)] and windows.windows(deep, 12, windows.WORTH) == [(288, 315)]
+    asked = []; old = windows.solved, windows.hits, windows.clear.laid_out, windows.clear.walk, windows.clear.around
+    windows.solved = lambda worn, clip, over=windows.FINE: (asked.append(over), (dict(clip), {"after": 3.0}))[1]; windows.hits = lambda *_: deep; windows.clear.laid_out = lambda body, clip: (np.zeros(600), 0, 0); windows.clear.walk = lambda *_: (0, 0); windows.clear.around = lambda *_: ()
+    try:
+        windows.repaired(type("Worn", (), {"body": None}), {})
+    finally:
+        windows.solved, windows.hits, windows.clear.laid_out, windows.clear.walk, windows.clear.around = old
+    assert asked == [windows.WORTH]
+
+
 def test_the_change_is_whole_where_it_was_wrong_and_gone_at_the_edges():
     deep = np.zeros(120); deep[55:61] = 0.02; u = windows.share(deep, 20, 95, 0.05, False)
     assert u[35:41].min() > 0.995 and u[0] < 0.01 and u[-1] < 0.01
