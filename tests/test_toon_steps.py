@@ -62,6 +62,22 @@ def walking(worn, hovers=.03, sways=.03, across=.10, off=0.0):
     return made(worn, lambda t: np.array([0, .90 + .01 * np.cos(4 * np.pi * t / STRIDE), 0]), {"Left": ankle(0, 1), "Right": ankle(.5, -1)}, {"Left": heel(0), "Right": heel(.5)}, STRIDE)
 
 
+def running(worn, speed=2.6, hovers=.02, seconds=.7, stands=.30):
+    """Two steps on the spot of somebody who runs: each foot is down for less than a third of the time, comes down fast on a heel that is hardly lower than the toes, and leaves over them."""
+    half = speed * seconds * stands / 2
+
+    def ankle(shift, side):
+        def at(t):
+            u = (t / seconds + shift) % 1; k = np.clip((u - stands) / (1 - stands), 0, 1); e = k * k * (3 - 2 * k); return np.array([side * .05, .08 + hovers + .16 * np.sin(np.pi * k) ** 2, half - speed * u * seconds if u < stands else -half + 2 * half * e])
+        return at
+
+    def heel(shift):
+        def at(t):
+            u = (t / seconds + shift) % 1; return 36 * np.sin(np.pi * np.clip((u - .2) / .5, 0, 1)) ** 2 - 10 * np.sin(np.pi * np.clip(((u + .08) % 1) / .16, 0, 1)) ** 2
+        return at
+    return made(worn, lambda t: np.array([0, .87 - .03 * np.cos(4 * np.pi * (t / seconds - stands / 2)), 0]), {"Left": ankle(0, 1), "Right": ankle(.5, -1)}, {"Left": heel(0), "Right": heel(.5)}, seconds)
+
+
 WORN = person()
 
 
@@ -91,6 +107,15 @@ def test_the_weight_goes_over_the_leg_that_stands():
 def test_a_clip_that_goes_round_ends_as_it_began():
     clip = walking(WORN, off=.02); new, told = S.repaired(WORN, clip); assert S.gap(WORN.body, clip) > .015 and S.gap(WORN.body, new) < 1e-4 and told["round"] >= 1.5
     P = [C.walk(WORN.body, *C.laid_out(WORN.body, new)[1:])[0]][0]; first, last = P[1] - P[0], P[-1] - P[-2]; assert np.linalg.norm(first - last, axis=1)[[not n.startswith("Left") for n in WORN.body.names]].max() < .02, "and it goes on as fast as it came (the left foot comes down there)"
+
+
+def test_a_foot_of_who_runs_comes_down_without_a_corner():
+    """Held out of the floor with a corner in its way, the foot stopped from one picture to the next and the knee snapped straight."""
+    for speed in (2.3, 2.6, 3.0):
+        new, told = S.repaired(WORN, running(WORN, speed)); body = WORN.body; P, _ = C.walk(body, *C.laid_out(body, new)[1:]); assert abs(told["speed"][2] - speed) < .15, told
+        for s in S.SIDES:
+            jolt = np.linalg.norm(np.diff(P[:, body.of[s + "Foot"]], 2, axis=0), axis=1).max() * RATE ** 2; assert jolt < 50, (speed, s, jolt)
+        assert min(q[..., 1].min() for q in soles(WORN, new).values()) > -.001, "and it does not go through the floor for that"
 
 
 def test_a_second_time_changes_nothing_that_is_seen():

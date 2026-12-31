@@ -9,6 +9,7 @@ from scipy.spatial.transform import Rotation
 
 sys.path[:0] = [str(Path(__file__).resolve().parent), str(Path(__file__).resolve().parents[1] / "tools"), str(Path(__file__).resolve().parents[1])]
 import test_toon_limits as T  # noqa: E402
+import test_toon_seat as chair  # noqa: E402
 import toon_clear as C  # noqa: E402
 import toon_glb  # noqa: E402
 import toon_motion as M  # noqa: E402
@@ -208,6 +209,46 @@ def test_a_smoothing_that_spoils_is_told_and_what_it_spoilt_runs_again():
         M.step = kept
     assert about["spoilt"]["smooth again"]["slide"][1] > 20 and about["mended"]["run_again"] == ["steps"] and runs == ["smooth", "steps", "smooth", "steps"]
     assert about["marks"]["slide"][1] == 10 and np.allclose(clip["hips"], STANDS["hips"])
+
+
+def test_who_sits_is_seated_before_the_feet_are_set():
+    """The way from standing to the chair was taken out of the hips: only the seat, asked first, can still tell it."""
+    worn = chair.WORN
+    worn.body.normals = np.tile((0, 1.0, 0), (len(worn.body.points), 1))
+    steps = tuple(one for one in M.STEPS if one[0] in ("steps", "seat"))
+    assert [what for what, _ in steps] == ["steps", "seat"]
+    for clip in (chair.sitting_down(), chair.sitting_down(-.02)):
+        assert [what for what, _ in M.in_order(worn, clip, steps)] == ["seat", "steps"]
+        new, about = M.finished(worn, clip, "x", steps=steps)
+        assert not about["broken"] and list(about["steps"]) == ["seat", "steps"], about
+        travel = about["steps"]["seat"]["travel"]
+        assert abs(travel[0][1] - .40) < .03 and np.abs(travel[1]).max() < .01, travel
+        hips = R.Motion(worn.body, new).at("Hips")
+        assert abs(hips[0, 2] - hips[-1, 2] - .40) < .03 and about["marks"]["slide"][0] < 1, "and the hips go that way while the feet stand"
+    order = lambda clip: [what for what, _ in M.in_order(WORN, clip, M.STEPS)]
+    written = [what for what, _ in M.STEPS]
+    assert order(STANDS) == order(walking(1.0)) == written, "who stands or walks keeps the order"
+    seated = order(sitting())
+    assert seated.index("seat") + 1 == seated.index("steps") and sorted(seated) == sorted(written)
+
+
+def test_what_a_smoothing_spoilt_of_who_sits_is_put_right_seat_first():
+    seen, kept = [], M.step
+    bad = {**STANDS, "hips": (np.array(STANDS["hips"]) + np.outer(.24 * np.arange(61) / RATE, (1, 0, 0))).tolist()}
+
+    def places(what):
+        name = what[0]
+        return name, lambda worn, clip, _: (seen.append(name), (bad if name == "smooth" else STANDS if name == "steps" else clip, {}))[1]
+    M.step = places
+    try:
+        for steps in ((("steps", ("steps",)), ("seat", ("seat",))), (("seat", ("seat",)), ("steps", ("steps",)))):
+            seen.clear()
+            motion = R.Motion(BODY, STANDS)
+            before, after = (STANDS, RULER.marks(STANDS, motion)), (bad, RULER.marks(bad, motion))
+            M.mended(WORN, "x", RULER, motion, before, after, {"slide": [0, 24]}, steps, dict(steps={}, seconds={}, broken={}))
+            assert seen == [what for what, _ in steps], seen
+    finally:
+        M.step = kept
 
 
 def test_a_sole_that_an_ankle_cannot_lay_flat_stands_on_its_edge():

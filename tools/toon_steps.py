@@ -57,6 +57,8 @@ TOUCH, WIDE, KNEES = 0.003, np.arange(0, 0.061, 0.010), np.arange(0, 16.1, 4.0)
 OUTWARDS = (3.0, 22.0)
 # The knee is never quite straight: this share of the whole leg is the most it reaches. The foot of a whole step passes so high over the floor (metres), that of a small one less; a dancer's may skim it. How much slower the foot of who turns goes across at the end of a step (share).
 REACH, CLEARS, EARLY = 0.997, 0.036, 0.8
+# How stiff the way of an ankle is where the foot comes down or leaves, and for how many pictures about beside that.
+EASE, LANDS = 10.0, 2.0
 # Off by less than this the clip is left alone: sole off the floor (metres), sliding (metres a second), legs in each other, end off the beginning.
 FINE = (0.005, 0.05, 0.005, 0.004)
 
@@ -314,6 +316,19 @@ def carried_over(n, fixed, round_):
     return out
 
 
+def landed(x, stands, round_):
+    """The way of an ankle (n, 3) with no corner where a foot comes down or leaves: where it `stands` it stays to the hair, and just beside that it goes over from how it swings to how it stands with a pull that changes as little as can be."""
+    n = len(x) - 1 if round_ else len(x); x_, on = x[:n], stands[:n]; edge = np.zeros(n); at = np.flatnonzero(on[:-1] != on[1:]); edge[at] = edge[at + 1] = 1
+    if round_ and on[0] != on[-1]:
+        edge[[0, -1]] = 1
+    if n < 8 or not edge.any():
+        return x
+    near = np.minimum(gaussian_filter1d(edge, LANDS, mode="wrap" if round_ else "constant") * 2 * LANDS, 1) * EASE; near[near < .02 * EASE] = 0; A, right = np.diag(np.where(on, 1e6, 1.0)), x_ * np.where(on, 1e6, 1.0)[:, None]; pull = np.array([-1.0, 3.0, -3.0, 1.0])
+    for i in range(n if round_ else n - 3):
+        k = np.arange(i, i + 4) % n; A[np.ix_(k, k)] += near[k[1:3]].mean() * np.outer(pull, pull)
+    out = np.linalg.solve(A, right); out[on] = x_[on]; return np.concatenate([out, out[:1]]) if round_ else out
+
+
 # ---- hips, knees and ankles
 def bent(leg, hip, ankle, ahead):
     """Turns of thigh and shank that bring the ankle there, the knee towards `ahead`: (frames, 3, 3) each, of the bones themselves."""
@@ -443,6 +458,15 @@ class Plan:
             out[-1] = out[0]
         return out
 
+    def stands(self, s):
+        """In which pictures a foot has its place on the floor."""
+        out = np.zeros(self.n, bool); period = self.n - 1 if self.round else self.n
+        for at in self.at[s]:
+            out[at % period if self.round else at] = True
+        if self.round:
+            out[-1] = out[0]
+        return out
+
     def over(self, s, low, ankle, period, round_):
         """How much higher the foot goes from one stance to the next, that the sole (its lowest point is at `low`) clears the floor: one rise and fall a step, the longer the step the higher."""
         out, spans = np.zeros(self.n), sorted((at[0], at[-1]) for at, _ in self.fixed[s]); ends = [(a[1], b[0]) for a, b in zip(spans, spans[1:])] + ([(spans[-1][1], spans[0][0] + period)] if round_ else [(-9, spans[0][0]), (spans[-1][1], self.n + 9)])
@@ -476,6 +500,9 @@ class Plan:
                 now[:, 1] += self.over(s, leg.points(self.foot[s], self.toe[s])[..., 1].min(1) + now[:, 1], now, period, round_)
             if self.taken and not self.walks:
                 self.set_down(s, now)
+            stands = self.stands(s); now = landed(now, stands, round_)
+            if not self.found.climbs:  # (what is still in the floor by a hair)
+                now[:, 1] += np.where(stands, 0, np.maximum(-(leg.points(self.foot[s], self.toe[s])[..., 1].min(1) + now[:, 1]), 0))
             ankles[s] = now
         # The hips come down where a leg would not reach.
         joint = {s: np.einsum("tij,j->ti", W0[:, 0] @ body.world[0].T, leg.places[0] - body.place[0]) for s, leg in self.sides.items()}; short = np.zeros(n)

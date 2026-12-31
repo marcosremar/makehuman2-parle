@@ -45,7 +45,7 @@ STEPS = (
     ("smooth", ("toon_smooth.repaired",)),                                # the recording made clean: wild pictures, trembling
     ("limits", ("toon_limits.repaired",)),                                # nothing a person's joints cannot do
     ("steps", ("toon_steps.repaired",)),                                  # feet that stand, legs beside each other
-    ("seat", ("toon_seat.repaired",)),                                    # who sits, sits on one seat
+    ("seat", ("toon_seat.repaired",)),                                    # who sits, sits on one seat (and is seated before the feet are set: `in_order`)
     ("arms", ("toon_arms.repaired", "toon_free.freed")),                  # arms free of the body, for the whole movement
     ("windows", ("toon_windows.repaired", "toon_windows.solved")),        # and exactly, where a hand is still in something
     ("limits", ("toon_limits.kept",)),                                    # once more: what the others did stays possible too
@@ -56,7 +56,7 @@ GOOD = 9.0
 COSTS = 0.4
 # Steps that take a minute and more run only when what they are for is not right yet; and what they give back is not taken when the movement is worse with it.
 ONLY_FOR = {"windows": ("body", "hands")}
-MENDS = {"slide": ("steps", "seat"), "floor": ("steps", "seat"), "legs": ("steps", "windows"), "body": ("windows",), "hands": ("windows",)}
+MENDS = {"slide": ("steps", "seat"), "jolt": ("steps",), "floor": ("steps", "seat"), "legs": ("steps", "windows"), "body": ("windows",), "hands": ("windows",)}
 # Two movements follow each other without a jump when hands, feet, elbows, knees and head are no farther apart than the first (m); with the game's usual going over (0.4 s) up to the second.
 NO_JUMP, BLENDS = 0.06, 0.35
 GOES_ROUND = 0.03          # so near (m) the end of a movement is to its beginning when it can be played round and round
@@ -86,6 +86,26 @@ def missing():
     return [name for name, places in STEPS if step(places)[0] is None]
 
 
+def sits(worn, clip):
+    """Whether somebody sits in this movement, at least for a while: by the balance, as the step that seats them knows it."""
+    if not (Path(__file__).resolve().parent / "toon_seat.py").exists():
+        return False
+    import toon_seat
+    _, own, hips = clear.laid_out(worn.body, clip)
+    return bool(toon_seat.sits(worn, *clear.walk(worn.body, own, hips)).any())
+
+
+def in_order(worn, clip, steps):
+    """The steps as this movement wants them. Who sits is seated first and has the feet set after that: the seat gives back the way from standing to the chair, which was taken out of the hips. Set before, the feet slide with nobody going
+    anywhere, that is taken for a walk, half of the way comes back as a swing about the middle, and the seat can no longer tell where one stood. Who stands or walks has the feet set first, as they are written."""
+    names = [what for what, _ in steps]
+    if "seat" not in names or "steps" not in names or names.index("seat") < names.index("steps") or not sits(worn, clip):
+        return steps
+    out = list(steps)
+    out.insert(names.index("steps"), out.pop(names.index("seat")))
+    return tuple(out)
+
+
 def finished(worn, clip, name="", steps=STEPS):
     """The movement as this person can do it, and all that is known of it: {"was": the marks it came with, "marks", "steps": {step: what it told},
     "seconds": {step: how long it took}, "missing", "broken", "spoilt": {step: {what: [value before it, after it]}}, "undone": {step: [quality without it, with it]}, "mended": what was done about the last smoothing}."""
@@ -94,7 +114,13 @@ def finished(worn, clip, name="", steps=STEPS):
     recorded = ruler.Motion(worn.body, clip)
     kept, before, last = clip, clip, measure.marks(recorded, recorded)
     about = dict(was=last, steps={}, seconds={}, missing=[], broken={}, spoilt={}, undone={})
-    for number, (what, places) in enumerate(steps):
+    for number in range(len(steps)):
+        if steps[number][0] == "steps":  # (by now the recording is clean)
+            try:
+                steps = in_order(worn, clip, steps)
+            except Exception as wrong:
+                about["broken"]["the order"] = repr(wrong)
+        what, places = steps[number]
         what = what if what not in [name for name, _ in steps[:number]] else what + " again"
         place, function = step(places)
         if function is None:
@@ -143,7 +169,8 @@ def through(worn, clip, name, what, place, function, about):
 def mended(worn, name, measure, recorded, before, after, spoilt, steps, about):
     """What to do when the last smoothing has cost something. `before` and `after`: (movement, marks). Runs the steps that put it right again, and gives the best of the three states and its marks."""
     clip, again = after[0], []
-    for what in dict.fromkeys(step_ for key in spoilt for step_ in MENDS.get(key, ())):
+    names = [what for what, _ in steps]
+    for what in sorted({step_ for key in spoilt for step_ in MENDS.get(key, ())} & set(names), key=names.index):
         place, function = step(dict(steps).get(what, ()))
         if function:
             clip = through(worn, clip, name, what + " after smooth", place, function, about)
