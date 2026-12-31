@@ -270,11 +270,11 @@ def poked(b, c, far, name, side="Right"):
 
 def open_fridge(b):
     """Takes the handle, pulls the door open round its hinge with the weight going back, holds it and looks in from its open side, high and low, and closes it with the same hand."""
-    S = b.at("RightArm"); high = min(1.16, b.high - .13); w = WIDE - .045; x0 = -abs(b.side(.9, 1.2)) + .025; z0 = S[2] + .80 * b.reach + .10 + OFF + .6 * b.belly(); hinge = np.array([x0 - w, 0, z0]); T = {"go": .40, "touch": 1.25, "pull": 1.40, "open": 2.35, "close": 4.05, "shut": 5.00, "off": 5.26, "back": 6.15, "end": 6.6}; end = T["end"]; t = times(end); hang, H = hanging(b); most = .72; inside = hinge + [.30, 1.02, .30]
+    S = b.at("RightArm"); high = min(1.16, b.high - .13); w = WIDE - .045; x0 = -abs(b.side(.9, 1.2)) + .025 - .2 * b.belly(); z0 = S[2] + .80 * b.reach + .10 + OFF + .6 * b.belly(); hinge = np.array([x0 - w, 0, z0]); T = {"go": .40, "touch": 1.25, "pull": 1.40, "open": 2.35, "close": 4.05, "shut": 5.00, "off": 5.26, "back": 6.15, "end": 6.6}; end = T["end"]; t = times(end); hang, H = hanging(b); most = .72; inside = hinge + [.30, 1.02, .30]
     go = track([(0, 0), (T["pull"], 0), (T["pull"] + .22, .07), (T["open"], most), (T["close"] - .5, most + .02), (T["close"], most), (T["shut"] - .22, .10), (T["shut"], 0), (end, 0)], t, .05)[:, 0]; go = np.where((t < T["pull"] - .1) | (t > T["shut"] + .05), 0, np.maximum(go, 0)); R = about(UP, go); at = hinge + R @ np.array([w, high, -OFF])
 
     def one(yaw, with_, slant, how, quick=False):
-        elbow, arc = carried(b, *how); elbow = np.add(elbow, [2 * b.belly(), 1.5 * b.belly(), 0]); g = bar_grip(b, HANDLE, slant); F = about(UP, yaw + with_ * go) @ g.turn.T; goals = [("hand round the handle", "Right", T["touch"], T["touch"] + .1, g.at, at, F), ("hand on the handle", "Right", T["touch"] + .15, T["off"] - .15, g.at, at, F, UP), ("hand off the handle", "Right", T["off"] - .1, T["off"], g.at, at, F)]; ready, come = loosed(b, g)
+        elbow, arc = carried(b, *how); elbow = np.add(elbow, [4 * b.belly(), 3.5 * b.belly(), 0]); g = bar_grip(b, HANDLE, slant); F = about(UP, yaw + with_ * go) @ g.turn.T; goals = [("hand round the handle", "Right", T["touch"], T["touch"] + .1, g.at, at, F), ("hand on the handle", "Right", T["touch"] + .15, T["off"] - .15, g.at, at, F, UP), ("hand off the handle", "Right", T["off"] - .1, T["off"], g.at, at, F)]; ready, come = loosed(b, g)
 
         def make(low, fix):
             a, z = at[int(T["touch"] * FPS)] - F[int(T["touch"] * FPS)] @ g.at, at[-1] - F[-1] @ g.at;
@@ -341,7 +341,7 @@ def wipe_table(b):
     x = -A * np.cos(u) - .045 * k * np.sin(u / 3); z = B * np.sin(u) + .03 * k * np.sin(u / 3) - .12 * x; at = mid + np.stack([x, 0 * x, z], 1); sway = np.interp(t, t, -x / A)
 
     def one(yaw, follow, lean, how, quick=False):
-        elbow, arc = carried(b, *how); F = about(UP, yaw + follow * x / b.reach) @ frame([0, 0, 1], [0, -1, 0]); goals = [("hand on the cloth", "Right", T["touch"], T["off"], g.at, at, F, UP)]; i, j = int(T["touch"] * FPS), -1
+        elbow, arc = carried(b, *how); elbow = np.add(elbow, [4 * b.belly(), 3.5 * b.belly(), 0]); F = about(UP, yaw + follow * x / b.reach) @ frame([0, 0, 1], [0, -1, 0]); goals = [("hand on the cloth", "Right", T["touch"], T["off"], g.at, at, F, UP)]; i, j = int(T["touch"] * FPS), -1
 
         def make(low, fix):
             a, z_ = at[i] - F[i] @ g.at, at[j] - F[j] @ g.at; pieces = way([Piece(T["go"], T["touch"], hang, a, H, F[i], [-arc[0], arc[1] + .9 * b.belly(), .5 * arc[2]], [0, -.07 - .2 * b.belly(), .05], when=(.05, .75)), Ride(T["touch"], T["off"], at, F, g.at), Piece(T["off"], T["back"], z_, hang, F[j], H, [0, .15 + .2 * b.belly(), -.08], [arc[0], -arc[1] - .5 * b.belly(), -.5 * arc[2]], curve=BACK, when=(.40, 1))], end, 1.0); s = lean + .55 * low; w = [(0, 0), (.5, 0), (T["touch"], .45 * sway[i])] + [(float(t[q]), .5 * sway[q]) for q in range(int(T["loop"] * FPS) - 12, int(T["off"] * FPS), 6)] + [(T["back"], 0), (end, 0)]
