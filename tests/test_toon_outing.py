@@ -56,12 +56,14 @@ def test_all_stand_still_and_end_as_they_began():
         c = made(name); t = {k: Rotation.from_quat(v) if np.shape(v)[-1] == 4 else Rotation.from_matrix(v) for k, v in c["turns"].items()}
         for k, r in t.items():
             assert np.degrees((r[-1] * r[0].inv()).magnitude()) < (.1 if name == "parleHoldBar" else 6), (name, k)
+        if name == "parleTurnstile":  # that one goes on: each foot stays while it carries, and all of the body ends as far on as it says
+            assert O.slipped(c) < .002, name; [np.testing.assert_allclose((c["places"][n][-1] - c["places"][n][0])[[0, 2]], c["went"], atol=.004) for n in ("LeftFoot", "RightFoot", "Hips", "Head")]; continue
         for s in ("Left", "Right"):
             assert np.ptp(c["places"][s + "Foot"], axis=0).max() < .001, name
 
 
 def test_the_phone_looks_at_who_reads_it():
-    for name, a, z in (("parlePixScan", 1.6, 2.6), ("parleSelfie", 1.6, 3.4)):
+    for name, a, z in (("parlePixScan", 2.4, 3.1), ("parleSelfie", 1.6, 3.4)):
         c = made(name); p, W = laid(c, "phone"); i = slice(int(a * 30), int(z * 30)); assert off(W[i, :, 1], eyes(c)[i] - p[i]).max() < 25, name
     c = made("parleSelfie"); far = np.linalg.norm(laid(c, "phone")[0] - c["places"]["RightArm"], axis=1); assert far[60] > .8 * B.reach and laid(c, "phone")[0][60, 2] > laid(c, "phone")[0][0, 2] + .30
 
@@ -83,8 +85,9 @@ def test_a_selfie_is_a_pose():
 
 
 def test_the_phone_is_brought_to_the_sign_and_looks_at_it():
-    c = made("parlePixScan"); p, W = laid(c, "phone"); t = c["props"]["table"]; sign = np.array(t["track"][0][:3]) if len(t["track"]) == 1 else None; a = slice(48, 76); assert sign is not None and np.ptp(p[a], axis=0).max() < .03
+    c = made("parlePixScan"); p, W = laid(c, "phone"); t = c["props"]["table"]; sign = np.array(t["track"][0][:3]) if len(t["track"]) == 1 else None; a = slice(72, 100); assert sign is not None and np.ptp(p[a], axis=0).max() < .03
     assert (np.linalg.norm(p[a] - c["met_at"], axis=1) < .36).all() and off(-W[a, :, 1], c["met_at"] - p[a]).max() < 20  # its back, where the lens is, to the sign
+    assert np.ptp(p[40:70, 0]) > .06; y = c["world"]["Head"] @ B.world[B.of["Head"]].T; down = np.degrees(-np.arcsin(y[102:, 1, 2])); assert ((down[1:-1] > down[:-2]) & (down[1:-1] >= down[2:]) & (down[1:-1] > 7)).sum() >= 2  # it looks for the code first; paid, two nods
 
 
 def test_the_mouth_opens_for_the_bite_and_chews():
@@ -100,7 +103,8 @@ def test_a_face_goes_into_the_file_with_the_clip():
 
 
 def test_the_phone_goes_to_mouth_and_ear():
-    c = made("parleVoiceNote"); p, W = laid(c, "phone"); m, _ = O.mouth_of(B, c, 72); end = p[72] - W[72, :, 2] * -O.PHONE[2] / 2; assert np.linalg.norm(end - m) < .10
+    c = made("parleVoiceNote"); p, W = laid(c, "phone"); m, _ = O.mouth_of(B, c, 100); end = p[100] - W[100, :, 2] * -O.PHONE[2] / 2; i = slice(33, 40); assert off(head(c)[i, :, 2], p[i] - eyes(c)[i]).max() < 25  # the button is looked for first, then it is talked to
+    assert np.linalg.norm(end - m) < .10
     c = made("parlePhoneCall"); p, W = laid(c, "phone"); i = slice(55, 130); R = head(c)[i]; own = np.einsum("tji,tj->ti", R, p[i] - c["places"]["Head"][i]); assert c["met"]["phone at the ear"][1] < 2 and np.linalg.norm(own - own[0], axis=1).max() < .002 and (own[:, 0] < -.05).all()  # it goes with the head that nods
 
 
@@ -124,6 +128,7 @@ def test_the_fruit_is_taken_from_the_heap_and_lies_in_the_bag():
 
 def test_the_menu_is_in_both_hands_and_read_with_a_finger():
     c = made("parleReadMenu"); assert c["apart"] < 1.6 and c["turned"] < 4 and all(v < 1.5 for _, v in c["met"].values() if v is not c["apart"])
+    assert O.through(B, c, "menu", O.MENU, "Right", c["marks"]["line"], c["marks"]["off"]) < .5  # nothing of the hand comes out at the back
     p, W = laid(c, "menu"); i = slice(45, 120); assert off(W[i, :, 1], eyes(c)[i] - p[i]).max() < 30
 
 
@@ -134,13 +139,15 @@ def test_left_right_and_left_again():
 
 def test_the_hand_stays_on_the_pole_while_the_body_gives_way():
     c = made("parleHoldBar"); assert c["met"]["the hand stays"][1] < 1.5; h = c["places"]["Hips"]; assert np.ptp(h[:, 0]) > .06
+    v = np.diff(h[:, 2]); assert np.abs(v).max() > .0035 and np.ptp(c["places"]["LeftHand"][:, 2]) > .07; g = O.grip.handle(B, "Right", O.POLE); assert g.told["poke"] < 1.5 and g.told["touch"] >= 4, g.told  # jolts that are seen, an arm that gives way too, a hand that is closed
     for x in (h, c["places"]["Head"]):
         assert np.linalg.norm((x[1] - x[0]) - (x[-1] - x[-2])) < .0015  # round without a seam
 
 
 def test_the_card_is_held_over_the_reader_and_never_in_it():
     c = made("parleTurnstile"); p, W = laid(c, "card"); at = np.array(c["props"]["machine"]["track"][0][:3]); n = O.about([1, 0, 0], np.array([-O.READER]))[0] @ [0, 1.0, 0]; w, t, h = np.array(O.grip.CARD) / 2
-    high = np.stack([(p + W @ np.array([x * w, 0, z * h]) - at) @ n for x in (-1, 1) for z in (-1, 1)]); assert high.min() > .009 and high[:, 45:63].min(0).max() < .040
+    high = np.stack([(p + W @ np.array([x * w, 0, z * h]) - at) @ n for x in (-1, 1) for z in (-1, 1)]); a = slice(int(c["marks"]["touch"] * 30) + 3, int(c["marks"]["off"] * 30) - 1); assert high.min() > .008 and high[:, a].max() < .020  # flat on it, all four corners
+    turn = c["turned_by"]; assert turn[0] == 0 and abs(turn[-1] - 2 * np.pi / 3) < .01 and np.diff(turn).min() >= 0 and c["went"][1] > .6 and turn[int(c["marks"]["walk"] * 30)] < .05
 
 
 if __name__ == "__main__":
