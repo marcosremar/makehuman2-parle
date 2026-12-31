@@ -2978,13 +2978,18 @@ def shares_of(sheet, cloth, m, part):
     return (far - low) / (top - low), px / (top - low)
 
 
-def evenly(sheet, part, far):
+def evenly(sheet, cloth, part, far):
     """How high each point of a sleeve lies on who stands if it hung straight: as high as it does between the elbow and the shoulder, and from there by the cloth alone. With the arm down the cap of a sleeve is crumpled,
-    and stripes that went by its true height broke into bits there; a real one is cut from striped cloth, and its stripes run round it."""
+    and stripes that went by its true height broke into bits there; a real one is cut from striped cloth, and its stripes run round it.
+    And as wide everywhere as the cloth is long: what was drawn on after the sleeve was laid flat gave one ring of it under the seam twice its length, and the stripe that fell there was twice as wide."""
+    piece = cloth.pieces[part.name]
+    rows = np.maximum.accumulate(piece.uv[..., 1].mean(axis=1)) + 1e-6 * np.arange(len(piece.grid))
+    long = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(cloth.at[piece.grid], axis=0), axis=2).mean(axis=1))])
+    up = np.interp(part.v, rows, long) + np.minimum(part.v - rows[0], 0) + np.maximum(part.v - rows[-1], 0)
     there = larger(sheet.there.astype(np.float32))[part.box] > 0.5
     high = part.v[there]
     some = (part.v > np.quantile(high, 0.35)) & (part.v < np.quantile(high, 0.70)) & there
-    return (part.v + np.median(far[some] - part.v[some])).astype(np.float32)
+    return (up + np.median(far[some] - up[some])).astype(np.float32)
 
 
 def weave_on(sheet, cloth, m, part, garment):
@@ -2997,7 +3002,7 @@ def weave_on(sheet, cloth, m, part, garment):
     trunk, weave = part.name in ("front", "back"), toon_patterns.woven(pattern, colours, cut, sheet.scale)
     if cut.get("level"):
         far = heights_on(sheet, part, places=sheet.stood)[0]
-        return weave(part.u, (far if trunk else evenly(sheet, part, far)) - m.hem)
+        return weave(part.u, (far if trunk else evenly(sheet, cloth, part, far)) - m.hem)
     return weave(part.u, part.v + lifted(sheet, part) if trunk and pattern not in STREWN else part.v)
 
 
