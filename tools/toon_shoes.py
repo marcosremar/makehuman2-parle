@@ -63,11 +63,15 @@ SHOES = {
     "dress_shoes": dict(lift=0.060, margin=0.0040, longer=(0.0050, 0.0230), sole=0.078, toe=0.074, nose=0.30, columns=38, rows=9, round=0.60, slim=(2.05, 1.95), open=(0.42, 0.022), low=0.28, front=0.350,
                         sides=0.246, ramp=0.9, behind=0.308, gap=0.0040, apron=False, bare=True, lacing=(0.040, 0.225), holes=(0.0135, 0.0110), laces=4, lace=0.0036, cap=0.800, belt=0.0036,
                         spring=(0.0075, 0.0), ball=0.66, back=0.30, last=0.75, rim=(0.0, 0.0), edge=(0.0012, 0.0012), tread=(0.93, 0.93), arch=(0.27, 0.65, 0.0058), sock=0.22, knit=(6, 5), tone=(1.25, 0.95)),
+    # A heavy boot for the street and the snow, up to the calf. The trousers hang over it, and nobody looks in beside the leg, so it needs no lining (`lined`).
+    "boots": dict(margin=0.0050, lift=0.062, sole=0.108, toe=0.116, nose=0.22, columns=32, rows=9, round=0.68, open=(0.40, 0.022), low=0.28, front=0.435, sides=0.400, behind=0.420, ramp=0.55, gap=0.0086, pad=0.5, lined=False, bare=True,
+                  apron=False,
+                  spring=(0.0110, 0.0050), ball=0.55, back=0.36, last=0.75, rim=(0.0, 0.0), edge=(0.0030, 0.0040), tread=(0.82, 0.74), sock=0.40, knit=(10, 3), shaft=0.0060, tone=(0.80, 0.94)),
     # A rubber boot: a round foot on a thick sole, and a shaft (its "sock") up to the calf that stands off the leg by `shaft`.
     # Its foot goes up over the ankle and the shaft goes on out of it as wide as that is there: cut low like a shoe it was a slipper over a stocking. `tall`: how far up it goes, of the way from the
     # ankle to the knee, in so many `rounds`; `bead`: how far its rim stands out and how high that is. Trousers go into it (`into_a_boot`). Nobody looks in beside the leg, so it needs no
     # lining (`lined`), and the rounds that saves are in the shaft.
-    "boots": dict(margin=0.0050, lift=0.062, sole=0.108, toe=0.116, nose=0.22, columns=32, rows=9, round=0.68, open=(0.40, 0.022), low=0.28, front=0.435, sides=0.400, behind=0.420, ramp=0.55, gap=0.0086, pad=0.5, lined=False, bare=True,
+    "wellingtons": dict(margin=0.0050, lift=0.062, sole=0.108, toe=0.116, nose=0.22, columns=32, rows=9, round=0.68, open=(0.40, 0.022), low=0.28, front=0.435, sides=0.400, behind=0.420, ramp=0.55, gap=0.0086, pad=0.5, lined=False, bare=True,
                   apron=False,
                   spring=(0.0110, 0.0050), ball=0.55, back=0.36, last=0.75, rim=(0.0, 0.0), edge=(0.0030, 0.0040), tread=(0.82, 0.74), arch=(0.25, 0.40, 0.0140), tall=0.66, rounds=7, shaft=0.0085, bead=(0.0032, 0.0150), tone=(1.05, 0.94)),
     # A pump: it ends in a point, `point` lengths before the toes, and stands on a heel of `heel` lengths, fixed under the last `seat` of the sole; `bend`: where the toes bend and along how much.
@@ -765,10 +769,26 @@ def slipon(look, how):
 
 
 def boot(look, how):
+    """A heavy boot: a slip-on without its elastics, and a shaft that stands off the leg, a little wider at its rim."""
+    cloth, m = slipped_on(look, how)
+    grid = cloth.pieces["sock"].grid
+    places = cloth.at[grid[:, :-1]]
+    out = unit((places - places.mean(axis=1, keepdims=True)) * (1, 1, 0))
+    share = np.linspace(0, 1, len(grid) - 1)
+    # As wide as the foot it comes out of from the first; fuller at the calf.
+    off = how["shaft"] + 0.0035 * eased((share - 0.45) / 0.55)
+    # (Its last round is the rim folded in.)
+    cloth.at[grid[:, :-1]] = places + np.append(off, off[-1])[:, None, None] * out
+    m.apron, m.boot = False, grid
+    on_its_last(cloth, m, how)
+    return cloth, m
+
+
+def wellington(look, how):
     """A rubber boot: a foot that goes up over the ankle, a heel under it, and a shaft that goes on out of that as wide as it is there, straight up over the calf and over trousers that are in it."""
     cloth, m = slipped_on(look, how)
     grid = shafted(look, cloth, m, how)
-    m.apron, m.boot, m.breast = False, grid, how["arch"][0]
+    m.apron, m.boot, m.stiff, m.breast = False, grid, True, how["arch"][0]
     on_its_last(cloth, m, how)
     return cloth, m
 
@@ -1347,6 +1367,35 @@ def paint_slipon(sheet, cloth, m, places, there, tint, px=0.0010):
 
 
 def paint_boot(sheet, cloth, m, places, there, tint, px=0.0010):
+    """Rubber of one colour: a line round the thick sole, a cap over the toes, a rim round the top of the shaft."""
+    share, height = (places[..., :2] @ m.along - m.heel) / m.long, places[..., 2] - m.floor
+    part = sheet.part("sole")
+    h, here = height[part.box], there[part.box]
+    # A sole with cleats: dark, notched all along its lower half, and a pale band under the foot.
+    colour = mixed(np.broadcast_to(tint("rubber"), part.u.shape + (3,)), tint("sole"), cover(h - 0.52 * m.high, px))
+    cleat = np.abs((part.u % 0.0150) - 0.0075) - 0.0050
+    low = here & (h < 0.50 * m.high)
+    colour = mixed(colour, 0.62 * tint("sole"), np.where(low, 0.8 * cover(-cleat, px), 0))
+    sheet.bump[part.box] += np.where(low, -0.0016 * cover(-cleat, 2 * px), 0).astype(np.float32)
+    sheet.bump[part.box] += np.where(here, -0.0012 * ridge(np.abs(h - 0.52 * m.high), 0.0024), 0).astype(np.float32)
+    sheet.colour[part.box] = mixed(colour, tint("sole"), 0.8 * cover(np.abs(h - 0.80 * m.high) - 0.0008, px))
+    part = sheet.part("upper")
+    a, here = share[part.box], there[part.box]
+    b = places[part.box][..., :2] @ m.aside - m.middle
+    # What is thicker rubber: a cap over the toes, a guard at the heel, and a rib over the instep, each with a step at its edge.
+    guard = np.maximum((a - 0.215) * m.long, height[part.box] - m.high - 0.20 * m.long)
+    for edge in ((0.80 - 0.10 * (b / (0.18 * m.long)) ** 2 - a) * m.long, guard):
+        edge = np.where(here, edge, 1.0)
+        sheet.bump[part.box] += (0.0011 * cover(edge, 3 * px) - 0.0010 * ridge(np.abs(edge - 0.0010), 0.0026)).astype(np.float32)
+        sheet.colour[part.box] = mixed(sheet.colour[part.box], 0.80 * tint("shoe"), 0.55 * ridge(np.abs(edge - 0.0008), 0.0026))
+    sheet.colour[sheet.part("lip").box] = 0.86 * tint("shoe")
+    part, uv = sheet.part("sock"), cloth.pieces["sock"].uv
+    rim = uv[-2, 0, 1] - part.v
+    sheet.colour[part.box] = mixed(np.broadcast_to(tint("shoe"), part.u.shape + (3,)), tint("rubber"), cover(rim - 0.014, px))
+    sheet.bump[part.box] += (0.0012 * eased((0.015 - rim) / 0.002) - 0.0008 * ridge(np.abs(rim - 0.0175), 0.0026)).astype(np.float32)
+
+
+def paint_wellington(sheet, cloth, m, places, there, tint, px=0.0010):
     """Rubber of one colour over a sole of a paler one with cleats and a heel; a strip glued round the foot over that, a cap over the toes, creases at the ankle, and the rim of the shaft."""
     share, height = (places[..., :2] @ m.along - m.heel) / m.long, places[..., 2] - m.floor
     dark = 0.72 * tint("shoe")
@@ -1661,7 +1710,8 @@ KINDS = {
     # What an outfit does not name of these is in the colour of the shoe, darker by so much.
     "dress_shoes": SimpleNamespace(how=SHOES["dress_shoes"], cut=laced_shoe, paint=paint_laced, colours=("shoe",), darker=dict(rubber=0.62, sole=0.46, inside=0.70, sock=0.80), rough=0.42, shine=0.0,
                                    in_leg=("sole", "upper", "lip", "sock")),
-    "boots": SimpleNamespace(how=SHOES["boots"], cut=boot, paint=paint_boot, colours=("shoe",), darker=dict(inside=0.70), rough=0.50, shine=0.25, in_leg=("sole", "upper", "lip", "sock")),
+    "boots": SimpleNamespace(how=SHOES["boots"], cut=boot, paint=paint_boot, colours=("shoe",), darker=dict(rubber=0.72, sole=0.42, inside=0.70), rough=0.42, shine=0.25, in_leg=("sole", "upper", "lip", "sock")),
+    "wellingtons": SimpleNamespace(how=SHOES["wellingtons"], cut=wellington, paint=paint_wellington, colours=("shoe",), darker=dict(inside=0.70), rough=0.50, shine=0.25, in_leg=("sole", "upper", "lip", "sock")),
     "heels": SimpleNamespace(how=SHOES["heels"], cut=pump, paint=paint_pump, colours=("shoe",), darker=dict(sole=0.50, inside=0.62), rough=0.50, shine=0.0, in_leg=()),
     "flipflops": SimpleNamespace(how=SHOES["flipflops"], cut=flipflop, paint=paint_flipflop, colours=("shoe", "insole", "strap"), rough=0.55, shine=0.0, in_leg=()),
 }
@@ -1715,7 +1765,7 @@ def inks(garment, sex):
     usual = {"sock": np.array(SOCK, np.float32) / 255} if (garment.get("cut") or {}).get("sock") else {}
     if garment["kind"] == "dress_shoes":
         usual["lace"] = paler(told["shoe"], 0.24) if float(told["shoe"].mean()) < 0.5 else 0.66 * told["shoe"]
-    if garment["kind"] == "boots":
+    if garment["kind"] == "wellingtons":
         # (As dark as the boot, its sole and its heel were no sole and no heel but the end of a lump.)
         usual["sole"] = mixed(told["shoe"], np.float32((0.80, 0.74, 0.62)), np.float32(0.50 if float(told["shoe"].max()) < 0.45 else 0.94))[()]
     if garment["kind"] == "sneakers":
@@ -1794,7 +1844,7 @@ def pair_of(look, shoe):
             triangle, shares, _ = near(at[sock], leg, 8)
             above = eased((shoe.cloth.at[sock, 2] - shoe.cut.up_to) / 0.02)[:, None]
             goes = (shares[:, :, None] * look.skin.weights[leg.triangles[triangle]]).sum(axis=1)
-            if getattr(shoe.cut, "boot", None) is not None:
+            if getattr(shoe.cut, "stiff", False):
                 # (Rubber is stiff: with what the skin of the calf has of the thigh its rim stood in a step over the rest of the shaft.)
                 goes = np.eye(len(look.bones))[np.full(len(sock), look.bones.index("LeftLeg" if side > 0 else "RightLeg"))]
             follow[sock] = (1 - above) * follow[sock] + above * goes

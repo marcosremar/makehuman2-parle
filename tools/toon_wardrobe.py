@@ -102,6 +102,7 @@ def layer(kind, cloth, cut=None, **colours):
 def coat(cloth, under, **cut): return made("coat", cloth, {}, cut, under=made("blouse", under, {}))
 def skirt(cloth, **cut): return made("skirt", cloth, {}, cut)
 def boots(shoe): return dict(kind="boots", colours=dict(shoe=shoe))
+def wellingtons(shoe): return dict(kind="wellingtons", colours=dict(shoe=shoe))
 
 
 def with_a_tie(garments, tie, stripe=None):
@@ -193,7 +194,7 @@ def chuva(p):
     """A raincoat with its hood, buttoned up, dark jeans, and rubber boots."""
     ink = one_of(p.who, "coat", (246, 190, 40), deep(p.own, 0.34), (28, 62, 110), (190, 44, 48), (34, 104, 88), calm(p.own, 0.10), (222, 110, 40)) if p.years < 60 else one_of(p.who, "coat", (28, 62, 110), (86, 96, 74), (246, 190, 40))
     boot = darker(ink, 0.10) if p.her else darker(deep(p.with_, 0.22), 0.35)
-    return wears(layer("raincoat", ink, button=darker(ink, 0.35), lining=darker(p.with_, 0.15)), jeans_for(ink, "dark", "light"), boots(boot))
+    return wears(layer("raincoat", ink, button=darker(ink, 0.35), lining=darker(p.with_, 0.15)), jeans_for(ink, "dark", "light"), wellingtons(boot))
 
 
 def escola(p):
@@ -324,13 +325,13 @@ def objections(look, situation=None):
     outfit, out = look["outfit"], []
     kind = {word: garment["kind"] for word, garment in outfit.items()}
     top, bottom, shoes = (outfit.get(word) for word in ("top", "bottom", "shoes"))
-    if kind.get("top") in SUITS and kind.get("shoes") in (*OPEN, "boots"):
+    if kind.get("top") in SUITS and kind.get("shoes") in (*OPEN, "boots", "wellingtons"):
         out.append("a jacket over bare feet or rubber boots")
     if kind.get("top") in (*SUITS, *WARM) and kind.get("bottom") in SHORT:
         out.append("a warm or a formal top over short trousers")
     if kind.get("top") in WARM and kind.get("shoes") in OPEN:
         out.append("dressed for the cold on bare feet")
-    if kind.get("bottom") in SHORT and kind.get("shoes") in ("heels", "dress_shoes", "boots"):
+    if kind.get("bottom") in SHORT and kind.get("shoes") in ("heels", "dress_shoes", "boots", "wellingtons"):
         out.append("short trousers over the shoes of a suit")
     if situation == "chuva" and kind.get("shoes") in (*OPEN, "heels"):
         out.append("open shoes in the rain")
