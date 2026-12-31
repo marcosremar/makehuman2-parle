@@ -20,6 +20,8 @@ Whatever the game did to a clip while it ran (laying it on the bones, arms led o
 
 License information: data/licenses/makehuman_license.txt
 """
+import ast
+import functools
 import importlib
 import json
 import os
@@ -433,11 +435,33 @@ def put(path, data):
     os.replace(beside, path)
 
 
-def stamp(body_file, clip):
+@functools.lru_cache(maxsize=None)
+def names_in(text):
+    """The modules that a file names in its imports, those inside of functions too."""
+    out = set()
+    for node in ast.walk(ast.parse(text)):
+        out |= {one.name.partition(".")[0] for one in node.names} if isinstance(node, ast.Import) else {node.module.partition(".")[0]} if isinstance(node, ast.ImportFrom) and node.module and not node.level else set()
+    return out
+
+
+def made_of(folder=None):
+    """The files of tools/ that have a hand in a movement: this one, those of the steps, and all that these import."""
+    folder = Path(folder or Path(__file__).resolve().parent)
+    todo, found = {"toon_motion"} | {place.partition(".")[0] for place in {step(places)[0] for _, places in STEPS} - {None}}, {}
+    while todo:
+        name = todo.pop()
+        path = folder / f"{name}.py"
+        if name not in found and path.exists():
+            found[name] = path
+            todo |= names_in(path.read_bytes())
+    return [found[name] for name in sorted(found)]
+
+
+def stamp(body_file, clip, folder=None):
     """Tells one state of a movement, its body and the steps from another: what was worked out before is good as long as it is the same."""
     total = zlib.crc32(body_file)
-    for place in sorted({step(places)[0] for _, places in STEPS} - {None}):
-        total = zlib.crc32((Path(__file__).resolve().parent / f"{place.partition('.')[0]}.py").read_bytes(), total)
+    for path in made_of(folder):
+        total = zlib.crc32(path.read_bytes(), total)
     return zlib.crc32(json.dumps(clip, sort_keys=True).encode(), total)
 
 
