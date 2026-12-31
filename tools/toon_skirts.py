@@ -260,9 +260,13 @@ def paint_skirt(sheet, cloth, m, how, colours, denim=False):
             sheet.colour[part.box] = sheet.colour[part.box] + pale[..., None] * (worn - sheet.colour[part.box])
         for column in (0, -1):
             seam_on(sheet, part, uv[:, column], 0.0008, 0.0020, colour_deep=0.12)
-        # (As far over the hem everywhere: in the middle of the front that lies lower on the cloth than at the sides.)
-        order = np.argsort(uv[0, :, 0])
-        line = part.v - np.interp(part.u, uv[0, order, 0], uv[0, order, 1]) - how["folded"] + 0.003
+        # (As far over the hem everywhere on who stands, by the threads of the cloth: laid flat, they are closer together in the middle of the front than at the sides, and a line at one distance there
+        # climbed in a bow before the knees.)
+        grid = cloth.pieces[name].grid
+        share = ((how["folded"] - 0.003) / np.maximum(np.linalg.norm(m.stands[grid[1]] - m.stands[grid[0]], axis=1), 1e-6))[:, None]
+        sewn = uv[0] + np.minimum(share, 1.0) * (uv[1] - uv[0])
+        order = np.argsort(sewn[:, 0])
+        line = part.v - np.interp(part.u, sewn[order, 0], sewn[order, 1])
         for apart in ((0.0, 0.006) if denim else (0.0,)):
             near_ = np.exp(-0.5 * ((line - apart) / 0.0010) ** 2)[..., None].astype(np.float32)
             sheet.bump[part.box] -= 0.0005 * near_[..., 0]
