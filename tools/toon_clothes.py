@@ -25,6 +25,7 @@ import toon_drape  # noqa: E402
 import toon_finer  # noqa: E402
 import toon_hang  # noqa: E402
 import toon_sculpt  # noqa: E402
+import toon_sculpt_tops  # noqa: E402
 import toon_slack  # noqa: E402
 import toon_wrap  # noqa: E402
 import toon_dresses  # noqa: E402
@@ -265,6 +266,8 @@ def hung_on(look):
                 below = [(places, faces[(places[faces, 2] < high).all(axis=1)])]
             band = cuts["bottom"][0].pieces.get("band") if word == "top" and below and cuts["bottom"][2].get("belted") else None
             toon_drape.simulated(*cuts[word], ways[word], look, below, None if band is None else below[0][0][np.unique(band.grid), 2].max())
+        elif word == "top" and word in cuts and cuts[word][2].get("modelled"):
+            toon_sculpt_tops.modelled(*cuts[word], ways[word], look)
         elif word == "top" and word in cuts and cuts[word][2].get("slack"):
             toon_slack.loosened(*cuts[word], ways[word], look)
         elif word in cuts and cuts[word][2].get("finer"):
@@ -334,6 +337,8 @@ def painted(hung, word, garment, sheet, colours, how=None):
         toon_wrap.told_on(sheet, part, hung.get("bottom"))
     if hasattr(getattr(part.cloth, "hangs", None), "stood"):
         toon_hang.told_on(sheet, part.cloth)
+    if hasattr(part.cloth, "modelled"):
+        toon_sculpt_tops.told_on(sheet, part.cloth)
     if hasattr(part.cloth, "slack"):
         toon_slack.told_on(sheet, part.cloth)
     if hasattr(part.cloth, "sculpted"):
