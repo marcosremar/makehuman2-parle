@@ -1182,6 +1182,21 @@ def gently(points, step, near=0.0020, more=0.25):
     return out
 
 
+def eased_in(look, made, step):
+    """The steps `gently`, but for the skin that nobody can look at from under a hem."""
+    # (In a long sleeve a wrist goes in as deep as it can: the cuff lies close round it.)
+    deep = np.asarray(look.skin.weights)[:, [number for number, bone in enumerate(look.bones) if "Arm" in bone or "Hand" in bone or "Wrist" in bone or "Elbow" in bone]].sum(axis=1) > 0.5
+    height = look.skin.points[:, 2]
+    if "top" in made and hasattr(made["top"].cut, "lapel"):
+        # (Under a jacket nobody looks in under the cloth: between its edge and the blouse there is skin that did not go in, and held back what is beside it it came out through the blouse.)
+        deep |= height > look.pit - 0.05
+    below = made["bottom"].cut if "bottom" in made else None
+    if getattr(below, "under", False):
+        # (Nor over the fork of the legs, if their hem is well below that: the skin right in the fork stays, and held back beside it a heavy belly stood out through the trousers.)
+        deep |= toon_legs.skin_inside(look, below) & (height > max(below.crotch[2], below.hem_low + 0.10))
+    return np.where(deep[:, None], step, gently(look.skin.points, step))
+
+
 def apply(scene):
     """Takes the old clothes off and puts the new ones on. Who has no outfit here keeps what they wear, and so does a garment the outfit says nothing of."""
     if scene.name not in OUTFITS:
@@ -1214,12 +1229,7 @@ def apply(scene):
         step = np.where((np.linalg.norm(foot, axis=1) > np.linalg.norm(step, axis=1))[:, None], foot, step)
     if scene.name.startswith("parle-"):
         step = bare_arms(look, made, step)
-        # (In a long sleeve a wrist goes in as deep as it can: the cuff lies close round it.)
-        arms = np.asarray(look.skin.weights)[:, [number for number, bone in enumerate(look.bones) if "Arm" in bone or "Hand" in bone or "Wrist" in bone or "Elbow" in bone]].sum(axis=1) > 0.5
-        if "top" in made and hasattr(made["top"].cut, "lapel"):
-            # (Under a jacket nobody looks in under the cloth: between its edge and the blouse there is skin that did not go in, and held back what is beside it it came out through the blouse.)
-            arms |= look.skin.points[:, 2] > look.pit - 0.05
-        step = np.where(arms[:, None], step, gently(look.skin.points, step))
+        step = eased_in(look, made, step)
     if getattr(look, "stood_out", (0,))[0]:
         scene.say("skin that stood over the cloth beside the neckline: {} places by up to {:.1f} mm, now {}".format(look.stood_out[0], 1000 * look.stood_out[1], look.stood_out[2]))
     if len(look.mend):

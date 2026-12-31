@@ -1342,6 +1342,9 @@ def trousers(look, how, top=None, shoe=None):
         # (A check shows every bend of the threads: on such cloth the end of a leg hangs as it is, and does not lie in rolls.)
         how = {word: much for word, much in how.items() if word != "close"}
     of_body, how = "over" in how or "over_knee" in how, as_told(how)
+    # Whether a top hangs over their waist. (A jacket says how high up they are seen, its `hem`; it goes down to `low`. By the former it did not hang over them at all, no skin of the hips gave way, and the belly of a stout man
+    # stood out through his trousers in the opening of the jacket.)
+    covered = top is not None and (top.low if hasattr(top, "lapel") else top.hem) < waist_of(look, how)
     if of_body:
         # A top that ends higher up than they go does not hang over them.
         top = top if top and top.hem < waist_of(look, how) else None
@@ -1356,7 +1359,7 @@ def trousers(look, how, top=None, shoe=None):
     if how.get("sculpted"):
         cloth, m = toon_sculpt.on_a_finer_net(cloth, m, halves, look.joints["LeftLeg"][2])
         m.shoe, how = shoe, {**how, "thick": max(how["thick"], toon_sculpt.HEM)}
-    m.under = of_body and top is not None
+    m.under = covered and (of_body or getattr(look, "whole", False))
     if how.get("folds") == "few" or m.short and of_body:
         # What little sky comes in between the legs drew a dark V at the fork: smooth jeans are light there as well, and short legs, whose seat goes in under who is stout, were smudged.
         m.lit = dict.fromkeys(("left", "right"), 0.20 if how.get("sculpted") and m.short else 0.45)

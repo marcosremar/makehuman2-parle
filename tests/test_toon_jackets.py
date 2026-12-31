@@ -382,6 +382,27 @@ def test_the_shirts_collar_goes_in_under_that_of_the_jacket():
         assert 0.006 < seen < 0.028, (seen, "of the shirt over the collar behind")
 
 
+def test_no_belly_comes_through_the_trousers_of_a_suit():
+    """The corners of a jacket leave the front of the trousers in sight: a heavy belly that hangs low stood out through them there, for by the height up to which one sees the trousers no top hung over them."""
+    look = person("male", whole=True, stout=0.03)
+    look.collar, look.name = toon_clothes.neckline_of(look), "nobody"
+    at = look.skin.points
+    at[:, 1] -= 0.06 * np.exp(-((at[:, 2] - 0.81) / 0.06) ** 2 - (at[:, 0] / 0.09) ** 2) * (at[:, 1] < 0)
+    toon_outfits.OUTFITS["nobody"] = {"top": dict(kind="suit", pattern="plain", colours=dict(cloth=(50, 80, 220)), under=INNER["suit"], cut={**toon_words.CUTS["male"]["suit"], "under_hips": 0.012}),
+                                      "bottom": dict(kind="suit_trousers", pattern="plain", colours=dict(cloth=(50, 80, 220)), cut=dict(toon_words.CUTS["male"]["suit_trousers"]))}
+    try:
+        made = toon_clothes.cut_and_painted(look, 128)
+    finally:
+        del toon_outfits.OUTFITS["nobody"]
+    cut, legs = made["bottom"].cut, outside(made["bottom"].cloth, "left", "right")
+    height = lambda places: (lambda triangle, shares, place: ((places - place) * toon_tailor.unit((shares[:, :, None] * legs.normals[legs.triangles[triangle]]).sum(axis=1))).sum(axis=1))(*toon_tailor.near(places, legs, 12))
+    some = (at[:, 2] > cut.crotch[2] + 0.005) & (at[:, 2] < cut.waist) & (np.abs(at[:, 0]) < 0.12)
+    assert height(at[some]).max() > 0.003, "the belly is one that stands out"
+    step = toon_clothes.eased_in(look, made, toon_clothes.drawn_in(look, made))
+    assert made["top"].cut.hem > toon_legs.waist_of(look, made["bottom"].how), "the trousers are seen up to over their waist"
+    assert cut.under and height((at + step)[some]).max() < -0.003, height((at + step)[some]).max()
+
+
 def test_trousers_go_up_to_where_one_sees_them():
     # Under an open jacket one sees where the blouse goes into what is on the legs: that has to go up to there, not to the hem of the jacket.
     for kind in toon_jackets.KINDS:
