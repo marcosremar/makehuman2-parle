@@ -435,7 +435,7 @@ def bends(level, height, much=1.0):
     under it, behind the other way about, and at the end it settles in one soft roll. A few millimetres: the leg stays one line, but somebody's knee is in it."""
     wave = lambda at, middle, wide: np.exp(-0.5 * ((at - middle) / wide) ** 2)[:, None]
     ahead, behind = (0.5 + 0.5 * np.cos(ANGLES)) ** 2, (0.5 - 0.5 * np.cos(ANGLES)) ** 2
-    knee = ahead * (0.0040 * wave(level, 0.93, 0.07) - 0.0030 * wave(level, 1.13, 0.06)) + behind * (0.0045 * wave(level, 1.07, 0.05) - 0.0030 * wave(level, 0.94, 0.05))
+    knee = ahead * (0.0030 * wave(level, 0.90, 0.13) - 0.0014 * wave(level, 1.22, 0.12)) + behind * (0.0030 * wave(level, 1.08, 0.11) - 0.0016 * wave(level, 0.82, 0.12))
     ankle = (0.35 + 0.65 * behind + 0.45 * ahead) * (0.0050 * wave(height, 0.052, 0.018) - 0.0030 * wave(height, 0.098, 0.018))
     return much * (knee + ankle)
 
