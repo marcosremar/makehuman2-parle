@@ -50,6 +50,10 @@ PASS = re.compile(r"^(jogging|running)$")
 HEAD_NEAR, AT_HEAD = 0.30, 14.0
 # Nor may such a hand go farther to the front than this.
 AT_HEAD_AHEAD = 12.0
+# An arm that hangs may lie in the side of the trunk (`toon_free.GIVES`) till the ruler finds it deeper there than this (millimetres: its mark 9 is at 8): where it does, less is allowed there and
+# so many seconds about it, at the most so many times. `HANDS`: so deep (millimetres, by `toon_free`) a hand may be left in anything. And from `EXACT` (metres) on the exact way is worth its many minutes:
+# what is less and still seen by the ruler comes to `toon_windows` as a step of its own.
+CLEAN, AGAIN, ABOUT, HANDS, EXACT = 5.5, 4, 0.6, 9.0, 0.014
 TRUNK, ARM = ("Hips", "Spine", "UpLeg", "Leg"), ("ForeArm", "Hand")
 # In the axes of Blender (the face to -y): what turns the left arm out, and what brings either to the front.
 SIDE, FRONT = np.array((0.0, -1.0, 0.0)), np.array((-1.0, 0.0, 0.0))
@@ -362,13 +366,53 @@ def settings(told, sex):
     return dict(armAbductionRad=round(float(np.radians(walking)), 3), shoulderRelax=0, gestureAbduction=dict(**usual, byClip=own))
 
 
+def lying(measure, clip):
+    """How deep (millimetres, as the ruler sees it) each arm is in the trunk at every picture of a movement: {side: n}."""
+    import toon_ruler
+
+    motion = toon_ruler.Motion(measure.body, clip)
+    pictures = np.unique(np.linspace(0, motion.many - 1, int(np.clip(motion.length * 6, 20, 90))).astype(int))
+    out = {side: [] for side in toon_ruler.SIDES}
+    for picture in pictures:
+        points, ways = measure.posed(motion, picture)
+        for side, rows in out.items():
+            rows.append(toon_ruler.deep(points, ways, measure.sets["trunk"], measure.sets["arm" + side]))
+    return {side: np.interp(np.linspace(0, motion.many - 1, len(clip["times"])), pictures, rows) for side, rows in out.items()}
+
+
 def repaired(worn, clip, name=""):
     """The step of `toon_motion`: both arms out of clothes, body and each other over the whole movement (`toon_free`), and what is still in something afterwards exactly (`toon_windows`)."""
     import toon_free
+    import toon_ruler
     import toon_windows
 
-    new, told = toon_free.freed(worn, clip)
-    exact, rest = toon_windows.repaired(worn, new, name)
+    if len(worn.points) == len(worn.body.points):  # (the ruler knows only clothes that are points of the body)
+        measure = worn.__dict__.setdefault("_ruler", None) or toon_ruler.Ruler(worn)
+        worn._ruler = measure
+    else:
+        measure = None
+    gives, best, begin = None, None, None
+    for last in np.arange(1 + AGAIN) == AGAIN:
+        if last:  # (nothing helped: then the body gives way nowhere, and the arm is looked for anew)
+            gives, begin = {side: np.zeros(len(clip["times"])) for side in ("Left", "Right")}, None
+        new, told = toon_free.freed(worn, clip, told_all=True, gives=gives, begin=begin)
+        if new is clip:
+            best = best or (0.0, new, told)
+            break
+        lies = lying(measure, new) if measure else {"Left": np.zeros(1), "Right": np.zeros(1)}
+        deep = max(float(one.max()) for one in lies.values())
+        begin = told.get("knots")
+        # (And hands that are deeper in something than `toon_windows` lets pass would cost minutes there: another turn here costs seconds.)
+        wrong = max(deep - CLEAN, 0) + max(max(told["deep"][1], default=0) - HANDS, 0)
+        if best is None or wrong < best[0]:
+            best = wrong, new, {key: value for key, value in told.items() if key not in ("each", "worst", "q", "knots")} | {"lies": round(deep, 1)}
+        if not wrong:
+            break
+        times = np.asarray(clip["times"], float)
+        less = {side: toon_free.even(np.clip(1 - 0.9 * CLEAN / np.maximum(one, 1e-6), 0, 0.7), times, ABOUT, told.get("loop", False), True) for side, one in lies.items()}
+        gives = {side: (1.0 if gives is None else gives[side]) * (1 - less[side]) for side in lies}
+    _, new, told = best
+    exact, rest = toon_windows.repaired(worn, new, name, EXACT)
     return exact, told | {"windows": rest}
 
 

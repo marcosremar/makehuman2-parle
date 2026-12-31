@@ -260,10 +260,10 @@ def walk(body, own, hips):
 
 def helped(body, own):
     """Each bone's own turns with the helpers of shoulder, elbow and wrist where the bones beside them want them."""
-    own = own.copy(); of, w = body.of, body.world
+    own = own.copy(); of = body.of
     for a, b, h in ((s + a, s + b, s + h) for s in SIDES for a, b, h in HELPERS):
-        if all(n in of and body.parent[of[n]] == of.get(a) for n in (b, h)):
-            own[:, of[h]] = w[of[a]].T @ Rotation.from_rotvec(Rotation.from_matrix(w[of[a]] @ own[:, of[b]] @ w[of[b]].T).as_rotvec() / 2).as_matrix() @ w[of[h]]
+        if b in of and h in of and all(body.parent[of[n]] == of.get(a) for n in (b, h)):
+            w = body.world; own[:, of[h]] = w[of[a]].T @ Rotation.from_rotvec(Rotation.from_matrix(w[of[a]] @ own[:, of[b]] @ w[of[b]].T).as_rotvec() / 2).as_matrix() @ w[of[h]]
     return own
 
 

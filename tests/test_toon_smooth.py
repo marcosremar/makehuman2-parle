@@ -9,8 +9,10 @@ from scipy.spatial.transform import Rotation
 
 sys.path[:0] = [str(Path(__file__).resolve().parent), str(Path(__file__).resolve().parents[1] / "tools"), str(Path(__file__).resolve().parents[1])]
 import test_toon_moves as moves  # noqa: E402
+import test_toon_steps as feet  # noqa: E402
 import toon_clear  # noqa: E402
 import toon_smooth as smooth  # noqa: E402
+import toon_steps  # noqa: E402
 from toon_dressed import run_all  # noqa: E402
 
 BODY = moves.BODY
@@ -86,6 +88,26 @@ def test_a_foot_that_stood_still_stands_when_its_leg_was_evened():
     now = toon_clear.walk(BODY, *toon_clear.laid_out(BODY, new)[1:])[0][:, BODY.of["LeftFoot"]]; miss = np.linalg.norm(gaussian_filter1d(now - was, 2, axis=0), axis=1)
     print("foot from its place", miss.max()); assert miss.max() < .003
     assert all(max(smooth.faults(np.array(new["turns"][n]))[1:]) < smooth.FLIP and smooth.faults(np.array(new["turns"][n]))[1] <= smooth.TREMBLE for n in ("LeftUpLeg", "LeftLeg", "LeftFoot")), "and the leg does not tremble again"
+
+
+def test_the_sole_of_who_runs_stays_on_the_floor_when_the_leg_is_evened():
+    """Hip and knee tremble against each other just before the foot comes down. Each evened for itself they put the heel into the floor and the foot elsewhere."""
+    worn = feet.WORN; body = worn.body; one, told = toon_steps.repaired(worn, feet.running(worn)); t = np.array(one["times"]); lies = [abs(q[..., 1].min(1)) < .001 for q in feet.soles(worn, one).values()]
+    for (side, on) in zip(("Left", "Right"), lies):
+        k = np.arange(len(t)); shake = np.zeros(len(t))
+        for i in np.flatnonzero(on[:-1] & ~on[np.r_[len(t) - 2, k[:-2]]]):  # the picture in which it comes down
+            shake[(i - np.arange(1, 5)) % (len(t) - 1)] = [5, -5, 5, -4]
+        shake[-1] = shake[0]
+        for bone, much in (("UpLeg", 1), ("Leg", -1)):
+            one["turns"][side + bone] = (Rotation.from_quat(one["turns"][side + bone]) * Rotation.from_quat(about([1, 0, 0], much * shake))).as_quat().tolist()
+    was = max(smooth.faults(np.array(one["turns"][s + n]), True)[1] for s in ("Left", "Right") for n in ("UpLeg", "Leg")); new, told = smooth.repaired(worn, one); now = max(smooth.faults(np.array(new["turns"][s + n]), True)[1] for s in ("Left", "Right") for n in ("UpLeg", "Leg", "Foot"))
+    a, b = feet.soles(worn, one), feet.soles(worn, new); moved = max(np.linalg.norm(a[s] - b[s], axis=2)[on].max() for s, on in zip(a, lies)); low = min(q[..., 1].min() for q in b.values())
+    print("trembling", was, now, "sole moved", moved, "lowest", low); assert was > 4 and now < was / 2 and now <= smooth.TREMBLE * smooth.BEARS and moved < .002 and low > -.004
+
+
+def test_between_the_pictures_that_stay_a_joint_is_evened():
+    t = np.arange(61) / RATE; stays = (np.arange(61) % 60 < 12) | (np.arange(61) % 60 > 50); shake = np.where(stays, 0, 5 * np.sin(2 * np.pi * 7 * t)); q = about([1, 0, 0], 30 * np.sin(np.pi * t) + shake); new = smooth.between(q, stays, True); was, now = (smooth.faults(x, True)[1] for x in (q, new))
+    assert smooth.angle(q, new)[stays].max() < 1e-4 and now < was / 2, (was, now); calm = about([1, 0, 0], 30 * np.sin(np.pi * t)); assert smooth.angle(calm, smooth.between(calm, stays, True)).max() < 1e-4
 
 
 def test_signs_that_jump_are_no_flip():

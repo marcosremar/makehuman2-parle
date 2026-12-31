@@ -3,6 +3,7 @@ import sys
 from pathlib import Path
 
 import numpy as np
+from scipy.ndimage import gaussian_filter1d
 from scipy.spatial.transform import Rotation
 
 sys.path[:0] = [str(Path(__file__).resolve().parent), str(Path(__file__).resolve().parents[1] / "tools"), str(Path(__file__).resolve().parents[1])]
@@ -10,6 +11,7 @@ import test_toon_moves as moves  # noqa: E402
 import toon_clear as C  # noqa: E402
 import toon_limits  # noqa: E402
 import toon_moves as M  # noqa: E402
+import toon_smooth  # noqa: E402
 import toon_steps as S  # noqa: E402
 from toon_dressed import run_all  # noqa: E402
 
@@ -62,6 +64,22 @@ def walking(worn, hovers=.03, sways=.03, across=.10, off=0.0):
     return made(worn, lambda t: np.array([0, .90 + .01 * np.cos(4 * np.pi * t / STRIDE), 0]), {"Left": ankle(0, 1), "Right": ankle(.5, -1)}, {"Left": heel(0), "Right": heel(.5)}, STRIDE)
 
 
+def running(worn, speed=2.6, hovers=.02, seconds=.7, stands=.30):
+    """Two steps on the spot of somebody who runs: each foot is down for less than a third of the time, comes down fast on a heel that is hardly lower than the toes, and leaves over them."""
+    half = speed * seconds * stands / 2
+
+    def ankle(shift, side):
+        def at(t):
+            u = (t / seconds + shift) % 1; k = np.clip((u - stands) / (1 - stands), 0, 1); e = k * k * (3 - 2 * k); return np.array([side * .05, .08 + hovers + .16 * np.sin(np.pi * k) ** 2, half - speed * u * seconds if u < stands else -half + 2 * half * e])
+        return at
+
+    def heel(shift):
+        def at(t):
+            u = (t / seconds + shift) % 1; return 36 * np.sin(np.pi * np.clip((u - .2) / .5, 0, 1)) ** 2 - 10 * np.sin(np.pi * np.clip(((u + .08) % 1) / .16, 0, 1)) ** 2
+        return at
+    return made(worn, lambda t: np.array([0, .87 - .03 * np.cos(4 * np.pi * (t / seconds - stands / 2)), 0]), {"Left": ankle(0, 1), "Right": ankle(.5, -1)}, {"Left": heel(0), "Right": heel(.5)}, seconds)
+
+
 WORN = person()
 
 
@@ -91,6 +109,72 @@ def test_the_weight_goes_over_the_leg_that_stands():
 def test_a_clip_that_goes_round_ends_as_it_began():
     clip = walking(WORN, off=.02); new, told = S.repaired(WORN, clip); assert S.gap(WORN.body, clip) > .015 and S.gap(WORN.body, new) < 1e-4 and told["round"] >= 1.5
     P = [C.walk(WORN.body, *C.laid_out(WORN.body, new)[1:])[0]][0]; first, last = P[1] - P[0], P[-1] - P[-2]; assert np.linalg.norm(first - last, axis=1)[[not n.startswith("Left") for n in WORN.body.names]].max() < .02, "and it goes on as fast as it came (the left foot comes down there)"
+
+
+def test_a_foot_of_who_runs_comes_down_without_a_corner():
+    """Held out of the floor with a corner in its way, the foot stopped from one picture to the next and the knee snapped straight."""
+    for speed in (2.3, 2.6, 3.0):
+        new, told = S.repaired(WORN, running(WORN, speed)); body = WORN.body; P, _ = C.walk(body, *C.laid_out(body, new)[1:]); assert abs(told["speed"][2] - speed) < .15, told
+        for s in S.SIDES:
+            jolt = np.linalg.norm(np.diff(P[:, body.of[s + "Foot"]], 2, axis=0), axis=1).max() * RATE ** 2; assert jolt < 50, (speed, s, jolt)
+        assert min(q[..., 1].min() for q in soles(WORN, new).values()) > -.001, "and it does not go through the floor for that"
+
+
+def shaken(clip, seed, much=2.0):
+    """The clip with the noise of a recording in its legs (degrees), evened as the first smoothing does it: what the steps get to see."""
+    r = np.random.default_rng(seed); new = {**clip, "turns": dict(clip["turns"])}
+    for bone in (s + b for s in S.SIDES for b in ("UpLeg", "Leg", "Foot")):
+        x = r.normal(size=(len(clip["times"]) - 1, 3)); x -= gaussian_filter1d(x, 2, axis=0, mode="wrap"); x *= much / x.std(); new["turns"][bone] = (Rotation.from_quat(clip["turns"][bone]) * Rotation.from_rotvec(np.radians(np.concatenate([x, x[:1]])))).as_quat().tolist()
+    return toon_smooth.repaired(WORN, new)[0]
+
+
+def scraping(clip, speed):
+    """How quickly (metres a second) a heel or a ball goes over the floor while it seems to stand: under 3 cm high and hardly going up or down for five pictures."""
+    P, W = C.walk(WORN.body, *C.laid_out(WORN.body, clip)[1:]); worst = 0.0
+    for leg in (S.Leg(WORN, s) for s in S.SIDES):
+        for end in ("heel", "ball"):
+            x = leg.end(P, W, end); v = np.diff(x, axis=0) * RATE + speed
+            for a, b in S.runs((x[1:, 1] - np.percentile(x[:, 1], 8) < .03) & (abs(v[:, 1]) < .15), True):
+                worst = max(worst, np.linalg.norm(v[np.arange(a + 1, b - 1) % len(v)][:, [0, 2]].mean(0)) if b - a >= 5 else 0)
+    return worst
+
+
+def test_a_run_whose_soles_are_never_seen_flat_gets_its_feet_out_of_the_floor():
+    """Five pictures a stance and noise: no foot lay flat and went evenly, so nobody was seen to run and the heels stayed in the floor."""
+    for speed, hovers, seconds, stands in ((2.6, .0, .6, .24), (3.2, .02, .6, .30), (2.6, .02, 2 / 3, .24), (3.2, .0, 2 / 3, .30)):
+        clip = shaken(running(WORN, speed, hovers, seconds, stands), 7, 2.5); new, told = S.repaired(WORN, clip); low = min(q[..., 1].min() for q in soles(WORN, clip).values()); now = min(q[..., 1].min() for q in soles(WORN, new).values()); assert low < -.012 and now > -.002 and told["stances"] == 2, (speed, seconds, low, now, told)
+
+
+def test_a_leg_that_lands_almost_straight_does_not_snap():
+    """Close to the end of its length the knee snapped and the thigh nodded, though the foot went evenly; the last smoothing then put the heel into the floor."""
+    for speed, hovers, seconds, stands, seed in ((2.6, .02, .7, .30, 1), (2.2, .02, .8, .35, 1), (2.2, .02, .8, .35, 3), (3.0, -.01, 2 / 3, .40, 3), (1.2, .0, 1.1, .6, 3)):
+        new, told = S.repaired(WORN, shaken(running(WORN, speed, hovers, seconds, stands), seed)); over = max(toon_smooth.faults(np.array(new["turns"][s + b]), True)[0].max() for s in S.SIDES for b in ("UpLeg", "Leg", "Foot")); assert over < 1.3 and min(q[..., 1].min() for q in soles(WORN, new).values()) > -.002, (speed, seed, over, told)
+
+
+def test_no_foot_scrapes_along_the_floor_beside_its_stance():
+    for speed, hovers, seconds, stands, seed in ((2.6, .02, .7, .30, 1), (2.6, .02, .7, .30, 3), (2.2, .02, .8, .35, 2), (1.4, .02, 1.0, .6, 2)):
+        new, told = S.repaired(WORN, shaken(running(WORN, speed, hovers, seconds, stands), seed)); fast = scraping(new, np.array(told["speed"])); assert fast < .10, (speed, seed, fast, told)
+
+
+def test_a_foot_rises_as_recorded_and_only_as_much_more_as_the_floor_asks():
+    """A sole a hand's breadth too low just when it leaves asked for that much there, and the whole step was thrown up for it, the heel to the seat."""
+    high = .08 + .10 * np.sin(np.pi * np.arange(24) / 23) ** 2; at = np.arange(4, 20); need = np.zeros(16); need[1:4] = .05, .08, .04; more = S.raised(high, need, at, 0); assert (more >= need - 1e-9).all() and more.max() < .09 and more[8:].max() < .02, more
+    foot = WORN.body.of["RightFoot"]; highest = lambda clip: C.walk(WORN.body, *C.laid_out(WORN.body, clip)[1:])[0][:, foot, 1].max()
+    for when in (.10, .14, .18):  # the toes point down for a moment, just after they left
+        clip = running(WORN, 1.2, .0, 1.1, .6); t = np.array(clip["times"]) / 1.1; clip["turns"]["RightFoot"] = (Rotation.from_quat(clip["turns"]["RightFoot"]) * Rotation.from_rotvec(np.radians(50 * np.exp(-.5 * (((t - when) % 1) / .035) ** 2))[:, None] * (1, 0, 0))).as_quat().tolist()
+        new, told = S.repaired(WORN, clip); assert highest(new) < highest(clip) + .01 and soles(WORN, new)["Right"][..., 1].min() > -.002, (when, highest(clip), highest(new), told)
+
+
+def test_a_foot_counts_for_nothing_when_thighs_touch():
+    """The many points of a sandal made the few of a thigh that lies in the other fewer still."""
+    worn = person(.085); both = S.Both(worn); body = worn.body; own, hips = C.laid_out(body, made(worn, lambda t: np.array([0, .90, 0]), {s: (lambda t, x=x: np.array([x, .08, 0])) for s, x in (("Left", .06), ("Right", -.06))}, {s: (lambda t: 0.0) for s in S.SIDES}, 1.0))[1:]; deep = both.deep(own, hips)
+    both.of = {s: at[worn.strong[at] != s + "Foot"] for s, at in both.of.items()}; alone = both.deep(own, hips); assert alone > .003 and abs(deep - alone) < .0001, (deep, alone)
+
+
+def test_a_foot_that_is_not_held_to_the_last_picture_lets_the_knee_go_on():
+    """Held on its toes while the hips already went up and on, a foot stopped the knee half way and it trembled as the foot left."""
+    for seed in (1, 2, 3):
+        new, told = S.repaired(WORN, shaken(running(WORN, 1.4, .02, 1.0, .6), seed)); over = max(toon_smooth.faults(np.array(new["turns"][s + b]), True)[0].max() for s in S.SIDES for b in ("UpLeg", "Leg", "Foot")); assert over < .8 and "calm" not in told and scraping(new, np.array(told["speed"])) < .08, (seed, over, told)
 
 
 def test_a_second_time_changes_nothing_that_is_seen():
