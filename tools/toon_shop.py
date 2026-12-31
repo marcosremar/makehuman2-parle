@@ -173,7 +173,11 @@ def winged(b, clip, sides):
 def idle_by(b, clip, side):
     """How deep (metres) the arm that does nothing is in what is worn, over time: (seconds, depth), smooth."""
     import toon_clear as clear
-    t, own, hips = clear.laid_out(b, clip); P, W = clear.walk(b, own, hips); at = list(range(0, len(t), 3)); hit = clear.looked(b.worn, P, W, side, at, (), {}, thin=2); d = np.array([max([float(r[2].max()) for r in hit.get(i, [])] or [0.0]) for i in at])
+    t, own, hips = clear.laid_out(b, clip); P, W = clear.walk(b, own, hips)
+    for thin, step in ((2, 3), (1, 2)):  # a quick look first; that it is clear is only said after a full one
+        at = list(range(0, len(t), step)); hit = clear.looked(b.worn, P, W, side, at, (), {}, thin=thin); d = np.array([max([float(r[2].max()) for r in hit.get(i, [])] or [0.0]) for i in at])
+        if d.max() >= .0008:
+            break
     return t[at], gaussian_filter1d(maximum_filter1d(d, 7, mode="nearest"), 2.5, mode="nearest"), float(d.max())
 
 
@@ -197,28 +201,33 @@ def chosen(ways, make, sides, a, z, few=3):
     rows = [(score + 3 * (HOW.index(e) % len(ARCS)), w, e, False) for score, w, x in pairs for e in HOW if e[0] == x]
     done_, learnt = [], {}  # what hit something on the way: the next to try has another way of it
     hopes = lambda x: x[0] + learnt.get(x[2][0], 0) + learnt.get(x[2][1], 0) + learnt.get(x[1], 0)
-    while rows and len(done_) < 14:
-        k = min(range(len(rows)), key=lambda k: hopes(rows[k]))
-        if len(done_) > 1 and any(clean(x[1]) and x[0] <= hopes(rows[k]) for x in done_):  # what is left does not look better than what is there
-            break
-        score, w, e, seen = rows.pop(k)
-        if not seen:  # only what comes to the head of the row is looked at for what it hits
-            c = make(*w, e, True); rows.append((score + 4 * into(b_of(c), c, 21), w, e, True)); continue
-        c = make(*w, e)
-        for s in SIDES if getattr(b_of(c), "worn", None) else ():
-            for _ in range(3):  # the arm that does nothing, led out of the way of the trunk
-                ts, d, worst = idle_by(b_of(c), c, s) if s not in sides else (0, 0, 0)
-                if worst < .0008:
-                    break
-                b = b_of(c); b.idle = {**getattr(b, "idle", {}), s: (ts, 2.2 * d + (np.interp(ts, *b.idle[s]) if s in getattr(b, "idle", {}) else 0))}; c = make(*w, e)
-        c["wing"] = round(winged(b_of(c), c, sides)); c["into"] = round(into(b_of(c), c, 60), 1); c["into"] = c["into"] if c["into"] > .8 else round(into(b_of(c), c, 9999), 1); c["poke"] = round(poking(b_of(c), c), 1); done_.append((worth(c) + 4 * c["into"] + 6 * max(0, c["poke"] - 1) + 3 * (HOW.index(e) % len(ARCS)), c, w, e))
-        if c["into"] > .8:
-            for x in e:
-                learnt[x] = learnt.get(x, 0) + 2 * min(c["into"], 6)
-        if max(c.get("leans", [0])) > 1.0:  # the wrist does not come round with the elbow there
-            learnt[e[0]] = learnt.get(e[0], 0) + 12
-        if not clean(c):
-            learnt[w] = learnt.get(w, 0) + 3 * min(c["into"] + max(0, c["poke"] - 1.5), 6)
+    def tried(most):
+        """Works out the ways in `rows`, the most hopeful first, till there are so many or what is left looks no better."""
+        while rows and len(done_) < most:
+            k = min(range(len(rows)), key=lambda k: hopes(rows[k]))
+            if len(done_) > 1 and any(clean(x[1]) and x[0] <= hopes(rows[k]) for x in done_):  # what is left does not look better than what is there
+                break
+            score, w, e, seen = rows.pop(k)
+            if not seen:  # only what comes to the head of the row is looked at for what it hits
+                c = make(*w, e, True); rows.append((score + 4 * into(b_of(c), c, 21), w, e, True)); continue
+            c = make(*w, e)
+            for s in SIDES if getattr(b_of(c), "worn", None) else ():
+                for _ in range(6):  # the arm that does nothing, led out of the way of the trunk
+                    ts, d, worst = idle_by(b_of(c), c, s) if s not in sides else (0, 0, 0)
+                    if worst < .0008:
+                        break
+                    b = b_of(c); b.idle = {**getattr(b, "idle", {}), s: (ts, 2.2 * d + (np.interp(ts, *b.idle[s]) if s in getattr(b, "idle", {}) else 0))}; c = make(*w, e)
+            c["wing"] = round(winged(b_of(c), c, sides)); c["into"] = round(into(b_of(c), c, 60), 1); c["into"] = c["into"] if c["into"] > .8 else round(into(b_of(c), c, 9999), 1); c["poke"] = round(poking(b_of(c), c), 1); done_.append((worth(c) + 4 * c["into"] + 6 * max(0, c["poke"] - 1) + 3 * (HOW.index(e) % len(ARCS)), c, w, e))
+            if c["into"] > .8:
+                for x in e:
+                    learnt[x] = learnt.get(x, 0) + 2 * min(c["into"], 6)
+            if max(c.get("leans", [0])) > 1.0:  # the wrist does not come round with the elbow there
+                learnt[e[0]] = learnt.get(e[0], 0) + 12
+            if not clean(c):
+                learnt[w] = learnt.get(w, 0) + 3 * min(c["into"] + max(0, c["poke"] - 1.5), 6)
+    tried(14)
+    if not any(clean(x[1]) for x in done_):  # a thick arm beside a broad trunk: the quick look does not see that the elbow has to keep farther off, so that is asked for now
+        far = max((x[3][0] for x in done_ if x[1]["into"] == min(y[1]["into"] for y in done_)), default=0); best = list(dict.fromkeys(x[2] for x in sorted(done_, key=lambda x: x[1]["into"])))[:2]; rows[:] = [(0.0, w, e, True) for w in best for e in HOW if e[0] > far and e[0] not in {x[3][0] for x in done_ if x[2] == w}]; learnt.clear(); tried(len(done_) + 8)
     _, c, w, e = min(done_, key=lambda x: (not clean(x[1]), x[0])); c["way"] = [*w, HOW.index(e)]; b_of(c).idle = {}; return c
 
 
@@ -226,7 +235,7 @@ def at_rest(b):
     """Fits the hanging arms to what is worn: as near to the body as leaves hands and elbows outside of it."""
     told = []
     for rest in ((0, .35), (0, .7), (.01, .9), (.02, 1.2), (.03, 1.6), (.045, 2.0), (.06, 2.5), (.08, 2.5)):
-        b.rest = rest; told.append((into(b, solve(b, 1.0, {}), 3), rest))
+        b.rest = rest; c = solve(b, 1.0, {}); deep = into(b, c, 3); full = into(b, c, 40) if deep < .2 else 0; told.append((full if full > .8 else deep, rest))  # a quick look, and a full one before it is said to be clear
         if told[-1][0] < .2:
             break
     b.rest = min(told, key=lambda x: x[0])[1]; return min(told, key=lambda x: x[0])

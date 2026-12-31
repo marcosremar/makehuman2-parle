@@ -1,197 +1,84 @@
-[
- {
-  "handle": "fr-1",
-  "sex": "f",
-  "title": "Interview de Vanessa MANGEOT",
-  "author": "SGCD 2B / PREF 2B",
-  "licence": "CC BY",
-  "address": "https://tube.numerique.gouv.fr/videos/watch/530a1679-5add-47a1-8aa1-a348e6a4cf5b",
-  "seconds_measured": 99,
-  "seconds_of_speech": 71,
-  "native": "Says she comes from the mainland of France (\"je viens du continent\") to a post in Corsica, and worked for local government there.",
-  "origin_said": true,
-  "sound_after_picture_s": 0.17,
-  "opening_left_in_p_b_m": 0.127,
-  "vowels": 189
- },
- {
-  "handle": "fr-2",
-  "sex": "f",
-  "title": "JDLL 2024 - Elles font le libre - Interview de Bookynette de l'April Framasoft",
-  "author": "Tykayn / Elles font le libre",
-  "licence": "CC BY-SA",
-  "address": "https://peertube.cipherbliss.com/videos/watch/9a185778-ba0e-4fdb-a593-82bc7b08d75e",
-  "seconds_measured": 244,
-  "seconds_of_speech": 160,
-  "native": "Not said. Head of the French association April, speaks in France at a French meeting; speech without anything foreign in the transcript.",
-  "origin_said": false,
-  "sound_after_picture_s": -0.005,
-  "opening_left_in_p_b_m": 0.288,
-  "vowels": 628
- },
- {
-  "handle": "fr-3",
-  "sex": "f",
-  "title": "Témoignage de Cécile Remeau du réseau Manger Bio",
-  "author": "egalim_cantine / ma cantine",
-  "licence": "CC BY",
-  "address": "https://tube.numerique.gouv.fr/videos/watch/8733658c-285d-488f-8aea-c15a16ef546b",
-  "seconds_measured": 284,
-  "seconds_of_speech": 218,
-  "native": "Not said. Runs a regional food platform in France, speaks in a webinar of the French state.",
-  "origin_said": false,
-  "sound_after_picture_s": 0.085,
-  "opening_left_in_p_b_m": 0.252,
-  "vowels": 788
- },
- {
-  "handle": "fr-4",
-  "sex": "f",
-  "title": "Témoignage ambassadeur My Job Glasses au ministère de l'Intérieur _ France VILLEMAIN-CabSG",
-  "author": "mission_talent / miom_mission_talents",
-  "licence": "CC BY",
-  "address": "https://tube.numerique.gouv.fr/videos/watch/c32509e6-38c7-4160-a9e5-0209474e5559",
-  "seconds_measured": 525,
-  "seconds_of_speech": 331,
-  "native": "Not said. Tells of a whole working life in France (Midi-Pyrénées, fire service, police of Paris); official of the Ministry of the Interior.",
-  "origin_said": false,
-  "sound_after_picture_s": 0.01,
-  "opening_left_in_p_b_m": 0.075,
-  "vowels": 916
- },
- {
-  "handle": "fr-5",
-  "sex": "f",
-  "title": "Interview Laurence de Cock  - Biennale 2022 de Convergences",
-  "author": "cemeadg / Biennales",
-  "licence": "CC BY-SA",
-  "address": "https://videos.cemea.org/videos/watch/3facf60a-113d-4849-945b-15f14630e040",
-  "seconds_measured": 112,
-  "seconds_of_speech": 81,
-  "native": "Not said in the video. Published as a French historian and teacher (CAPES 1996, then the agrégation).",
-  "origin_said": false,
-  "sound_after_picture_s": -0.0,
-  "opening_left_in_p_b_m": 0.152,
-  "vowels": 265
- },
- {
-  "handle": "fr-6",
-  "sex": "m",
-  "title": "Vidéo métier DEPAFI - Ingénieur SIC",
-  "author": "sgami_se_communication / SGAMI Sud-Est",
-  "licence": "CC BY",
-  "address": "https://tube.numerique.gouv.fr/videos/watch/c3a40a32-ff86-4430-9714-7f4d6adb5979",
-  "seconds_measured": 65,
-  "seconds_of_speech": 51,
-  "native": "Not said. Engineer trained in Lille, five years in firms, now with the Ministry of the Interior.",
-  "origin_said": false,
-  "sound_after_picture_s": -0.025,
-  "opening_left_in_p_b_m": 0.255,
-  "vowels": 170
- },
- {
-  "handle": "fr-8",
-  "sex": "f",
-  "title": "Plan filles et maths - Témoignage de Marie-Claire",
-  "author": "battesti_beatrice / Battesti_beatrice channel",
-  "licence": "CC BY",
-  "address": "https://tube-sciences-technologies.apps.education.fr/videos/watch/17ac3196-7009-4777-928f-de45ca42189c",
-  "seconds_measured": 297,
-  "seconds_of_speech": 203,
-  "native": "Says she grew up in Porto-Vecchio, Corsica, and did her whole schooling there.",
-  "origin_said": true,
-  "sound_after_picture_s": -0.01,
-  "opening_left_in_p_b_m": 0.151,
-  "vowels": 630
- },
- {
-  "handle": "fr-9",
-  "sex": "f",
-  "title": "Plan filles et maths - Témoignage de Marilyn",
-  "author": "battesti_beatrice / Battesti_beatrice channel",
-  "licence": "CC BY",
-  "address": "https://tube-sciences-technologies.apps.education.fr/videos/watch/f53acda0-699e-47eb-a6bf-221ea1b23751",
-  "seconds_measured": 193,
-  "seconds_of_speech": 143,
-  "native": "Says she grew up in Haute-Corse and went to school there and to lycée in Bastia; teacher of mathematics.",
-  "origin_said": true,
-  "sound_after_picture_s": 0.05,
-  "opening_left_in_p_b_m": 0.102,
-  "vowels": 517
- },
- {
-  "handle": "fr-10",
-  "sex": "m",
-  "title": "Ouvrir ses données de recherche, retour d'expérience en écologie",
-  "author": "MOOC Science Ouverte / MOOC Science Ouverte",
-  "licence": "CC BY",
-  "address": "https://tubedu.org/videos/watch/79c62070-7073-4ba8-ad16-2bd78fb4a2a8",
-  "seconds_measured": 462,
-  "seconds_of_speech": 307,
-  "native": "Not said. Researcher in ecology, course of Sorbonne Université, Paris.",
-  "origin_said": false,
-  "sound_after_picture_s": 0.03,
-  "opening_left_in_p_b_m": 0.289,
-  "vowels": 1047
- },
- {
-  "handle": "fr-11",
-  "sex": "f",
-  "title": "Plan filles et maths - Témoignage de Davia",
-  "author": "battesti_beatrice / Battesti_beatrice channel",
-  "licence": "CC BY",
-  "address": "https://tube-sciences-technologies.apps.education.fr/videos/watch/214fc5e7-6348-464f-9948-2dbe0df43b51",
-  "seconds_measured": 127,
-  "seconds_of_speech": 91,
-  "native": "Says she went to school from the first class to lycée in Balagne, Corsica; 30 years old.",
-  "origin_said": true,
-  "sound_after_picture_s": 0.03,
-  "opening_left_in_p_b_m": 0.104,
-  "vowels": 291
- },
- {
-  "handle": "fr-12",
-  "sex": "f",
-  "title": "Plan filles et maths - Témoignage de Paula",
-  "author": "battesti_beatrice / Battesti_beatrice channel",
-  "licence": "CC BY",
-  "address": "https://tube-sciences-technologies.apps.education.fr/videos/watch/ed682a26-8fee-41d6-bf10-ec3ea478cdd4",
-  "seconds_measured": 132,
-  "seconds_of_speech": 91,
-  "native": "Says she went to collège and lycée in the south of Corsica; 24 years old, now studying in Geneva.",
-  "origin_said": true,
-  "sound_after_picture_s": 0.095,
-  "opening_left_in_p_b_m": 0.108,
-  "vowels": 332
- },
- {
-  "handle": "fr-13",
-  "sex": "m",
-  "title": "IA et logiciel libre",
-  "author": "Hugo Trentesaux / Hugo Trentesaux",
-  "licence": "CC BY-SA",
-  "address": "https://tube.p2p.legal/videos/watch/fda59356-11c1-443e-9fc6-864332fda2c3",
-  "seconds_measured": 453,
-  "seconds_of_speech": 296,
-  "native": "Not said. Speaks of French associations for free software on his own channel; nothing foreign in the transcript.",
-  "origin_said": false,
-  "sound_after_picture_s": 0.025,
-  "opening_left_in_p_b_m": 0.336,
-  "vowels": 917
- },
- {
-  "handle": "fr-14",
-  "sex": "f",
-  "title": "Albane_temoignage",
-  "author": "Rubbens_Patrick / Main rubbens_patrick channel",
-  "licence": "CC BY",
-  "address": "https://tube-sciences-technologies.apps.education.fr/videos/watch/2df5ef0b-334b-4963-bb63-d8ba779f2dfe",
-  "seconds_measured": 620,
-  "seconds_of_speech": 481,
-  "native": "Says she was a pupil at lycée two years before, then at the faculty in Lille; second year of medicine, an adult.",
-  "origin_said": true,
-  "sound_after_picture_s": 0.015,
-  "opening_left_in_p_b_m": 0.116,
-  "vowels": 1728
- }
-]
+{
+ "speakers": 13,
+ "origin_said": 6,
+ "credits": [
+  {
+   "title": "Albane_temoignage",
+   "author": "Rubbens_Patrick / Main rubbens_patrick channel",
+   "licence": "CC BY",
+   "address": "https://tube-sciences-technologies.apps.education.fr/videos/watch/2df5ef0b-334b-4963-bb63-d8ba779f2dfe"
+  },
+  {
+   "title": "IA et logiciel libre",
+   "author": "Hugo Trentesaux / Hugo Trentesaux",
+   "licence": "CC BY-SA",
+   "address": "https://tube.p2p.legal/videos/watch/fda59356-11c1-443e-9fc6-864332fda2c3"
+  },
+  {
+   "title": "Interview Laurence de Cock  - Biennale 2022 de Convergences",
+   "author": "cemeadg / Biennales",
+   "licence": "CC BY-SA",
+   "address": "https://videos.cemea.org/videos/watch/3facf60a-113d-4849-945b-15f14630e040"
+  },
+  {
+   "title": "Interview de Vanessa MANGEOT",
+   "author": "SGCD 2B / PREF 2B",
+   "licence": "CC BY",
+   "address": "https://tube.numerique.gouv.fr/videos/watch/530a1679-5add-47a1-8aa1-a348e6a4cf5b"
+  },
+  {
+   "title": "JDLL 2024 - Elles font le libre - Interview de Bookynette de l'April Framasoft",
+   "author": "Tykayn / Elles font le libre",
+   "licence": "CC BY-SA",
+   "address": "https://peertube.cipherbliss.com/videos/watch/9a185778-ba0e-4fdb-a593-82bc7b08d75e"
+  },
+  {
+   "title": "Ouvrir ses données de recherche, retour d'expérience en écologie",
+   "author": "MOOC Science Ouverte / MOOC Science Ouverte",
+   "licence": "CC BY",
+   "address": "https://tubedu.org/videos/watch/79c62070-7073-4ba8-ad16-2bd78fb4a2a8"
+  },
+  {
+   "title": "Plan filles et maths - Témoignage de Davia",
+   "author": "battesti_beatrice / Battesti_beatrice channel",
+   "licence": "CC BY",
+   "address": "https://tube-sciences-technologies.apps.education.fr/videos/watch/214fc5e7-6348-464f-9948-2dbe0df43b51"
+  },
+  {
+   "title": "Plan filles et maths - Témoignage de Marie-Claire",
+   "author": "battesti_beatrice / Battesti_beatrice channel",
+   "licence": "CC BY",
+   "address": "https://tube-sciences-technologies.apps.education.fr/videos/watch/17ac3196-7009-4777-928f-de45ca42189c"
+  },
+  {
+   "title": "Plan filles et maths - Témoignage de Marilyn",
+   "author": "battesti_beatrice / Battesti_beatrice channel",
+   "licence": "CC BY",
+   "address": "https://tube-sciences-technologies.apps.education.fr/videos/watch/f53acda0-699e-47eb-a6bf-221ea1b23751"
+  },
+  {
+   "title": "Plan filles et maths - Témoignage de Paula",
+   "author": "battesti_beatrice / Battesti_beatrice channel",
+   "licence": "CC BY",
+   "address": "https://tube-sciences-technologies.apps.education.fr/videos/watch/ed682a26-8fee-41d6-bf10-ec3ea478cdd4"
+  },
+  {
+   "title": "Témoignage ambassadeur My Job Glasses au ministère de l'Intérieur _ France VILLEMAIN-CabSG",
+   "author": "mission_talent / miom_mission_talents",
+   "licence": "CC BY",
+   "address": "https://tube.numerique.gouv.fr/videos/watch/c32509e6-38c7-4160-a9e5-0209474e5559"
+  },
+  {
+   "title": "Témoignage de Cécile Remeau du réseau Manger Bio",
+   "author": "egalim_cantine / ma cantine",
+   "licence": "CC BY",
+   "address": "https://tube.numerique.gouv.fr/videos/watch/8733658c-285d-488f-8aea-c15a16ef546b"
+  },
+  {
+   "title": "Vidéo métier DEPAFI - Ingénieur SIC",
+   "author": "sgami_se_communication / SGAMI Sud-Est",
+   "licence": "CC BY",
+   "address": "https://tube.numerique.gouv.fr/videos/watch/c3a40a32-ff86-4430-9714-7f4d6adb5979"
+  }
+ ]
+}

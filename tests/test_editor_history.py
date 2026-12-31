@@ -54,6 +54,25 @@ def test_whether_it_is_saved():
     assert not history.unsaved, "back at what was saved"
 
 
+def test_what_is_typed_after_saving_is_not_saved():
+    history = History(Person())
+    history.change({"name": "Maria"}, going_on=True)
+    history.keep()
+    history.change({"name": "Maria Clara"}, going_on=True)
+    assert history.unsaved and len(history.done) == 2
+    history.undo()
+    assert history.person.get("name") == "Maria" and not history.unsaved, "back at what was saved"
+
+
+def test_what_was_saved_and_forgotten_is_not_what_is_there():
+    history = History(Person(), most=3)
+    for number in range(5):
+        history.change({"freckles": number + 1})
+    while history.undo():
+        pass
+    assert history.person.get("freckles") == 2 and history.unsaved
+
+
 def test_hundreds_of_steps_back_and_forth():
     """At least 200 are asked for. Anything at all is said, and every state comes back as it was."""
     lot, person = random.Random(5), Person({"base": "x", "tattoos": [{"size": 1}]})

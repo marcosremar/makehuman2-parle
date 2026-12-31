@@ -354,6 +354,10 @@ def solve(body, length, hands, bend=((0, 0),), twist=((0, 0),), tilt=((0, 0),), 
             L[i] = W[i] if j < 0 else np.swapaxes(W[j], 1, 2) @ W[i]
         else:
             W[i] = W[j] @ body.turn[i]
+    for low, helper in ((of[s + x], of[s + y]) for s in SIDES for x, y in (("Arm", "ShoulderHelper"), ("ForeArm", "ElbowHelper"), ("Hand", "WristHelper")) if s + y in of):
+        # a helper turns half as far as its joint; left where it lies at rest it held the skin of the elbow fast, and a bent arm tore round it
+        if body.names[low] in done and body.parent[low] == body.parent[helper]:
+            L[helper] = body.turn[helper] @ Rotation.from_rotvec(Rotation.from_matrix(body.turn[low].T @ L[low]).as_rotvec() / 2).as_matrix(); done.add(body.names[helper])
     turns = {}
     for i, name in enumerate(body.names):
         if name in done:

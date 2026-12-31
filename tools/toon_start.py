@@ -37,6 +37,7 @@ import numpy as np  # noqa: E402
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import parle_mouth  # noqa: E402
 import parle_teeth  # noqa: E402
+import toon_elbows  # noqa: E402
 import toon_eyes  # noqa: E402
 import toon_figure  # noqa: E402
 import toon_glb  # noqa: E402
@@ -311,11 +312,13 @@ def weights_of(points, joints):
 
 
 def skin_hung(points, joints, size=1.0):
-    """The same as the skin of a finished figure hangs, with the shoulders and all round them as `toon_shoulders` finds them (`weights_of` alone serves who only asks what is arm and what is trunk, as
-    those who shape a figure do). `size`: how much larger the figure is written than these points are."""
+    """The same as the skin of a finished figure hangs, with the shoulders and all round them as `toon_shoulders` finds them and the elbows and
+    the roots of the thumbs as `toon_elbows` does (`weights_of` alone serves who only asks what is arm and what is trunk, as those who shape a figure do). `size`: how much larger the figure is written than these points are."""
     out, made = weights_of(points, joints), rig()
     between = np.stack([made.share[:SKIN, made.names.index(f"shoulder01.{side}")] for side in "LR"], axis=1)
-    out[:SKIN] = toon_shoulders.hung(size * points[:SKIN], triangles_of("body")[0], {name: size * at for name, at in joints.items()}, out[:SKIN], NAMES, between)
+    skin, faces, joints = size * points[:SKIN], triangles_of("body")[0], {name: size * at for name, at in joints.items()}
+    out[:SKIN] = toon_shoulders.hung(skin, faces, joints, out[:SKIN], NAMES, between)
+    out[:SKIN] = toon_elbows.webbed(skin, faces, joints, toon_elbows.hung(skin, faces, joints, out[:SKIN], NAMES))
     return out
 
 
@@ -1214,6 +1217,9 @@ def main(words):
     if "--variant" in words:
         variant = words.pop(words.index("--variant") + 1)
         words.remove("--variant")
+        import toon_new
+
+        toon_new.known(variant)
     if "--clips" in words:
         folder = words.pop(words.index("--clips") + 1)
         words.remove("--clips")

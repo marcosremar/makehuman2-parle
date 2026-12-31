@@ -40,6 +40,12 @@ WORDS = {
     "undone": ("Desfeito: {what}", "Undone: {what}"), "redone": ("Refeito: {what}", "Done again: {what}"), "change": ("mudança", "change"),
     # the library
     "own_people": ("Suas pessoas", "Your people"), "rio_people": ("Do Rio", "From Rio"), "cast_people": ("Elenco", "The cast"), "search": ("Procurar", "Search"), "copy": ("Duplicar", "Copy"), "take_away": ("Apagar", "Delete"),
+    "made_people": ("Criadas por frase", "Made from a phrase"), "new_person": ("Criar alguém novo", "Make somebody new"),
+    "new_phrase": ("Ex.: mulher negra de 28 anos, alta, vestido amarelo", "In Portuguese: mulher negra de 28 anos, alta, vestido amarelo"), "new_phrase_name": ("Como a pessoa é", "What the person is like"),
+    "new_name": ("Nome", "Name"), "new_go": ("Criar", "Make"), "new_halt": ("Parar", "Stop"), "new_at": ("Criando {name}: {step}… Leva alguns minutos, pode continuar trabalhando.", "Making {name}: {step}… It takes some minutes, you can go on working."),
+    "new_done": ("Pronto: {name}. Toque na foto para abrir.", "Ready: {name}. Press the picture to open them."), "new_stopped": ("Parado. Ninguém foi criado.", "Stopped. Nobody was made."),
+    "new_somebody": ("alguém", "somebody"), "new_missed": ("Não entendi, ou ainda não sei fazer: {what}.", "Not understood, or not to be made yet: {what}."),
+    "new_woman": ("A frase não diz se é homem ou mulher: fiz uma mulher.", "The phrase does not say man or woman: it is a woman."),
     "nobody_own": ("Ainda não há ninguém aqui. Escolha alguém abaixo, mude e salve.", "Nobody is here yet. Choose somebody below, change them and save."),
     "nobody_start": ("Não achei nenhum modelo pronto neste computador.", "No finished model was found on this computer."),
     "take_away_question": ("Apagar {name}? O arquivo vai para a pasta lixo da biblioteca.", "Delete {name}? The file goes to the folder lixo of the library."),

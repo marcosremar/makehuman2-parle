@@ -4,6 +4,7 @@ No hand, finger or forearm in the clothes, in the own body or in what stands aro
     from toon_clear import Worn, measure, clear
     worn = Worn.read("somebody.glb")
     measure(worn, clip)            # {side: {what: [worst mm, second, on how many frames]}}, only what is deeper than `TOLERANCE`
+    body_in(worn, clip)            # the same for head, trunk, legs and feet in a door or its frame: {what: [...]}
     clip, told = clear(worn, clip) # the same movement, elbow and hand led out along the skin or cloth they were in, smoothly in time
 
 or  python tools/toon_clear.py BODY.glb CLIPS.json OUT.json [--measure] [--part K/N] [names]
@@ -24,11 +25,13 @@ from scipy.spatial.transform import Rotation, Slerp
 
 sys.path[:0] = [str(Path(__file__).resolve().parent), str(Path(__file__).resolve().parents[1])]
 from toon_moves import Body, unit  # noqa: E402
+from toon_things import fine  # noqa: E402
 
 RATE, TOLERANCE = 30, .002
 SIDES = ("Left", "Right")
 HELPERS = (("Shoulder", "Arm", "ShoulderHelper"), ("Arm", "ForeArm", "ElbowHelper"), ("ForeArm", "Hand", "WristHelper"))  # upper bone, lower bone, helper: that turns half as far as the lower one (`parle_limbs`)
 SOLID = ("counter", "door", "wall", "seat", "machine", "table", "shelf", "scale")  # the things of a movement that a hand must not go into
+UPRIGHT = ("door", "wall")  # those that a leg must not go into either
 
 
 def nearest(p, a, b, c):
@@ -270,9 +273,9 @@ def least(a, b):
 
 
 def around(clip, m, frames):
-    """The solid things of a movement as (name, points a frame, Shell)."""
+    """The solid things of a movement as (name, points a frame, Shell), in small triangles (`fine`): of a door leaf in twelve a hand right through it was told as 4 mm deep."""
     out = []
-    for k, v in clip.get("props", {}).items():
+    for k, v in fine(clip, SOLID).get("props", {}).items():
         if k in SOLID and "pieces" in v:
             for q in v["pieces"]:
                 p, f = np.array(q["points"], float), np.array(q["faces"]); tr = np.array(v["track"], float); at = np.linspace(0, len(tr) - 1, m).round().astype(int) if len(tr) > 1 else np.zeros(m, int); R = Rotation.from_quat(tr[at, 3:]).as_matrix(); n = np.cross(p[f[:, 1]] - p[f[:, 0]], p[f[:, 2]] - p[f[:, 0]])
@@ -322,6 +325,19 @@ def summed(found, t, over=TOLERANCE):
 
 def measure(worn, clip, others=()):
     t, own, hips = laid_out(worn.body, clip); P, W = walk(worn.body, own, hips); things = around(clip, len(t), t) + list(others); kept = {}; return {s: summed(looked(worn, P, W, s, range(len(t)), things, kept), t) for s in SIDES}
+
+
+def body_in(worn, clip):
+    """What all but the arms - head and hair, trunk, legs, feet - goes into of a door and its frame, as `summed` tells it. Nothing here leads them out: a step that is wrong is made anew."""
+    t, own, hips = laid_out(worn.body, clip); P, W = walk(worn.body, own, hips); props = {k: v for k, v in clip.get("props", {}).items() if k in UPRIGHT}; things = around({"props": props}, len(t), t); found = {}
+    if not things:
+        return {}
+    rows = np.flatnonzero([not any(w in n for w in ("Shoulder", "Arm", "Hand")) for n in worn.strong]); _, one = np.unique(np.round(worn.points[rows] / 4e-3).astype(np.int64), axis=0, return_index=True); rows = rows[one]
+    for i in range(len(t)):
+        q = worn.posed(P, W, i, rows); told = [(name, None, d) for name, pts, shell in things for d in [shell.deep(pts[i], q)[0]] if (d > 1e-5).any()]
+        if told:
+            found[i] = told
+    return summed(found, t)
 
 
 def self_out(p, of, side, q):
@@ -741,7 +757,7 @@ def main(argv):
     names = [n for n in more if not n.startswith("--")] or names; told, kept = {}, {}
     for n in names:
         if only:
-            told[n] = {"before": measure(worn, data["clips"][n])}
+            told[n] = {"before": measure(worn, data["clips"][n]), "body in": body_in(worn, data["clips"][n])}
         else:
             kept[n], told[n] = clear(worn, data["clips"][n])
         print(Path(glb).stem, n, json.dumps(told[n]), flush=True)

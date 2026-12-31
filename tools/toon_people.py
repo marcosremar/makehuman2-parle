@@ -838,6 +838,9 @@ def person(name):
 
 def in_words(who, look):
     """The entry of `parle-<who>-<look>`: the words of the table that are the owner's own ideas, and for the figure the sliders that `describe` makes of WORDS."""
+    import toon_new
+
+    toon_new.known(who)                                   # one of the new people is laid into the tables here
     # (What is worn beside the three looks of the table is made by the wardrobe, which reads this table itself.)
     import toon_wardrobe
 
@@ -860,7 +863,7 @@ def in_words(who, look):
     of_all, by_hand = toon_words.worn_by(one["sex"], form), CUTS.get(who, {}).get(look, {})
     said["outfit"] = toon_words.fallen(toon_words.swim_of(said["outfit"]))
     # (A dress of the wardrobe stays one; that of the three looks is a T-shirt and shorts.)
-    said["outfit"] = toon_words.home_of(said["outfit"], years) if look in LOOKS else toon_words.home_dress(said["outfit"], sleeved=who in SLEEVED)
+    said["outfit"] = toon_words.home_of(said["outfit"], years) if look in LOOKS and not said.pop("in_dresses", False) else toon_words.home_dress(said["outfit"], sleeved=who in SLEEVED)
     for word, garment in said["outfit"].items():
         firm = garment.pop("firm", {})
         if garment.pop("swim", None) or garment.pop("whole", None):
@@ -956,6 +959,12 @@ def of_file(path):
         raise KeyError(f"{name}.json is no person of the editor")
     path, place = path.replace("\\", "/"), str(words.get("base", "")).replace("\\", "/").removesuffix(".glb")
     begun = place.rpartition("/")[2]
+    if begun.startswith("parle-"):
+        # Of the new people the entry lies in the folder of the result or over it.
+        import toon_new
+
+        here = path.rpartition("/")[0] or "."
+        toon_new.known(begun.removeprefix("parle-").rpartition("-")[0], (here, here + "/.."))
     from_whom = person(begun)
     for beside in (f"{place}.json", f"{path.rpartition('/')[0]}/{begun}.json"):
         if from_whom is None and begun and beside != path:
