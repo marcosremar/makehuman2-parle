@@ -367,7 +367,7 @@ def layered(look, how):
     if how.get("crisp"):
         # Stiff thin cloth does not flow: it breaks in narrow folds with a sharp edge.
         m.folds = [(name, line, 1.35 * high, 0.72 * wide, *rest) for name, line, high, wide, *rest in m.folds]
-        m.soft = [(name, line, 2.2 * high, 0.70 * wide, way) for name, line, high, wide, way in m.soft]
+        m.soft = [(name, line, 1.35 * high, 0.75 * wide, way) for name, line, high, wide, way in m.soft]
     m.gleam = how.get("gleam", 0)
     pressed(cloth, m.folds, m.neck)
     taken_in(cloth, m)
