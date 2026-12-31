@@ -428,6 +428,7 @@ def hangs_open(cloth, m, look, follow):
     # (As one sits it folds in the lap: begun as low as in a long one, the thigh stood out through that fold beside the pocket.)
     follow = hangs_long(cloth, m, look, follow, UNDER_IT, (0.110, 0.200))
     falls_straight(cloth, look, follow)
+    hangs_softly(cloth, look, follow)
     for name in ("left", "right"):
         # The sleeve goes along with its seam, less and less so down the arm: where the seam alone moved the cloth under the arm lay folded on itself.
         sleeve = cloth.pieces[name].grid
@@ -457,6 +458,32 @@ def falls_straight(cloth, look, follow, flare=0.035, much=(0.30, 0.85, 0.60)):
     more = Rounds(middle, axes_of(UP), heights, softened(want - far, 12.0, 1.5) * eased((top - heights) / 0.05)[:, None])
     some = trunk[stood[trunk, 2] < top]
     stood[some] += more.far(stood[some, 2], more.angle(stood[some]))[:, None] * unit((stood[some] - middle) * (1, 1, 0))
+    cloth.at[some] = at_rest(stood[some], follow[some], look)
+
+
+def hangs_softly(cloth, look, follow, deep=0.0230, uneven=0.0080):
+    """The heavy folds of an open coat: a few broad ones that begin under the chest and the shoulder blades and open down to the hem, no two alike, `deep` at the hem (metres), and a hem that is `uneven` with them.
+    What is sewn on it goes along: all of it is moved by one smooth rule of the place."""
+    trunk = np.unique(cloth.triangles(*[name for name in cloth.pieces if name.split(" ")[0] not in ("left", "right") and name not in UNDER_IT]))
+    stood = standing(cloth.at, follow, look)
+    middle = np.array([0.0, float(stood[np.unique(cloth.triangles("front", "back")), 1].mean()), 0.0])
+    top, low = look.pit - 0.03, float(np.nanmin(stood[trunk, 2]))
+    some = trunk[stood[trunk, 2] < top]
+    away = stood[some] - middle
+    down, angle = (top - stood[some, 2]) / (top - low), np.degrees(np.arctan2(away[:, 0], -away[:, 1]))
+    chance = np.random.default_rng(sum(map(ord, look.name)) + 3)
+    out = np.zeros(len(some))
+    # Where they are (degrees from the front), how wide, how much of `deep`, where they begin (share of the way down) and how far they lean on it.
+    for at, wide, much, start, lean in ((32, 8, 0.55, 0.05, 9), (66, 9, 1.0, 0.10, -8), (103, 10, 0.75, 0.30, 7), (146, 11, 0.85, 0.02, -10)):
+        for side in (1, -1):
+            place, share = side * (at + chance.uniform(-6, 6)), np.clip((down - start - chance.uniform(-0.05, 0.05)) / (1 - start), 0, 1)
+            off = (angle - place - side * lean * chance.uniform(0.6, 1.4) * (down - 1) + 180) % 360 - 180
+            spread_ = wide * chance.uniform(0.85, 1.15) * (0.70 + 0.45 * share)
+            out += deep * much * chance.uniform(0.75, 1.15) * eased(share) ** 0.8 * (np.exp(-(off / spread_) ** 2) - 0.35 * np.exp(-((np.abs(off) - 1.9 * spread_) / (0.8 * spread_)) ** 2))
+    out = np.where(out < 0, 0.0030 * np.tanh(out / 0.0030), out)
+    stood[some] += out[:, None] * unit(away * (1, 1, 0))
+    # (Where a fold comes out the hem hangs a little lower.)
+    stood[some, 2] -= uneven * (out / deep - 0.25) * eased((down - 0.55) / 0.45)
     cloth.at[some] = at_rest(stood[some], follow[some], look)
 
 
