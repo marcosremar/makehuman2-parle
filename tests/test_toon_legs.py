@@ -766,9 +766,9 @@ def across(points, triangles, height):
 
 def test_long_legs_are_as_much_wider_than_the_leg_as_told():
     """Seen from in front they lie near the thigh, break at the knee and stand off the shin, on any leg; and they hang about as far from the other one as the leg in them, or nearer by what is told: with
-    all of their width at the outer side somebody seems to stand with the legs apart."""
+    all of their width at the outer side somebody seems to stand with the legs apart. (That is the cut they begin with: `falls` 0. How they fall from there: `test_a_long_leg_falls_in_clean_lines`.)"""
     for kind, sex, shoe, loose in [(*one, None) for one in BODY_ALONE[:-1]] + [("trousers", "male", "sneakers", "wide")]:
-        look, cloth, cut, how = long_ones(kind, sex, shoe, **({"loose": loose} if loose else {}))
+        look, cloth, cut, how = long_ones(kind, sex, shoe, falls=0.0, **({"loose": loose} if loose else {}))
         points, tall, table = look.skin.points, np.ptp(look.skin.points[:, 2]) / 1000, np.transpose(toon_legs.WIDE if loose else how["loose"])
         leg = look.skin.triangles[(points[look.skin.triangles][:, :, 0] > 0.005).all(axis=1)]
         ends = [look.joints[name][2] for name in ("LeftUpLeg", "LeftLeg", "LeftFoot")]
@@ -781,6 +781,52 @@ def test_long_legs_are_as_much_wider_than_the_leg_as_told():
             wider, nearer = (tall * np.interp(level, table[0], told) for told in table[1:])
             assert abs(np.ptp(worn) - np.ptp(bare) - max(wider, 2 * how["thick"])) < (0.009 if loose else 0.007), (kind, sex, loose, level, np.ptp(worn) - np.ptp(bare), wider)
             assert abs(bare.mean() - worn.mean() - nearer) < 0.007, (kind, sex, loose, level, bare.mean() - worn.mean(), nearer)
+
+
+def test_a_long_leg_falls_in_clean_lines():
+    """From the thigh to the hem the outer side, the front and the back are each one line: they go in at the knee no more than a few millimetres, and at the calf they do not go out again. One that follows the leg does."""
+    for kind, sex, shoe in BODY_ALONE[:-1]:
+        waves = {}
+        for falls in (0.0, 1.0):
+            look, cloth, cut, how = long_ones(kind, sex, shoe, falls=falls)
+            knee, foot = look.joints["LeftLeg"], look.joints["LeftFoot"]
+            # Seen along the leg, which leans at rest: how far each side is from the line of its joints.
+            top, low = knee[2] + 0.09, max(foot[2] + 0.13, cloth.at[cut.left[0]][:, 2].max() + 0.05)
+            if shoe:
+                # (Over a shoe it breaks: from where that begins on, it goes out in front.)
+                low = max(low, cloth.at[cut.left[0]][:, 2].max() + toon_legs.COMES + 0.03)
+            rows = [row for row in range(cut.low) if low < cloth.at[cut.left[row]][:, 2].mean() < top]
+            line = {"outer": [cloth.at[cut.left[row]][:, 0].max() for row in rows], "front": [-cloth.at[cut.left[row]][:, 1].min() for row in rows], "back": [cloth.at[cut.left[row]][:, 1].max() for row in rows]}
+            height = np.array([cloth.at[cut.left[row]][:, 2].mean() for row in rows])
+            waves[falls] = {side: np.array(at) - np.interp(height, height[[0, -1]], np.array(at)[[0, -1]]) for side, at in line.items()}
+        for side in ("outer", "front", "back"):
+            assert waves[1.0][side].min() > -0.0060, (kind, sex, side, "it goes in nowhere", waves[1.0][side].round(4))
+        assert max(np.ptp(wave) for wave in waves[1.0].values()) < 0.009 < 0.013 < max(np.ptp(wave) for wave in waves[0.0].values()), (kind, sex, waves)
+
+
+def test_no_light_falls_between_the_legs_of_who_stands_upright():
+    """In the clip everybody comes with the thighs hang straight down, neither apart nor leaning in. From the fork short legs are closed all the way to the hem then and long ones for a hand's breadth, with the weights they go by."""
+    for kind, sex, shoe in BODY_ALONE + [("shorts", "male", None), ("shorts", "female", None)]:
+        look, cloth, cut, _ = long_ones(kind, sex, shoe)
+        look.whole = True
+        cloth, cut = toon_legs.KINDS[kind].cut(look, toon_legs.LEGS[kind][sex], None, toon_shoes.in_a_leg(look, dict(kind=shoe)) if shoe else None)
+        stood = toon_tailor.standing(cloth.at, toon_tailor.follows(cloth, look, "bottom"), look, 0.0)
+        fork = stood[cut.left[cut.low, 0], 2]
+        for row in range(cut.low):
+            ring = stood[cut.left[row]]
+            if cut.short or ring[:, 2].mean() > fork - 0.080:
+                assert ring[:, 0].min() < 0.0008, (kind, sex, row, ring[:, 0].min())
+
+
+def test_a_long_hem_is_level_and_goes_over_the_shoe():
+    for kind, sex, shoe in BODY_ALONE[:3]:
+        look, cloth, cut, _ = long_ones(kind, sex, shoe)
+        hem = cloth.at[cut.left[0, :-1]]
+        square = (hem - hem.mean(axis=0)) @ toon_tailor.unit(-cut.way[0])
+        assert np.ptp(square) < 0.018, (kind, sex, "no bite out of its front", np.ptp(square))
+        made = toon_shoes.in_a_leg(look, dict(kind=shoe))
+        lies = SimpleNamespace(skin=SimpleNamespace(points=made.points, triangles=made.triangles, normals=made.normals))
+        assert off_the_skin(lies, hem).min() > 0.0, (kind, sex, "and not in it", off_the_skin(lies, hem).min())
 
 
 def test_a_long_leg_is_measured_down_to_the_ankle():

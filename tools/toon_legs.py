@@ -23,7 +23,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import toon_patterns  # noqa: E402
 from toon_tailor import (  # noqa: E402
     ANGLES, FLIP, UP, Cloth, Rounds, axes_of, bent, carried_up, coons, cover, dot, eased, even_steps, far_from, filled, flattened, fold_lines, folds, follows, heights_on,
-    laid_on, larger, lifted, met_from_the_front, mixed, mottled, near, no_wider, normals_of, off_skin, open_rings, ridge, rolled, rounds, seam_on, softened, spanned, spread, stitched, turned_in, unit)
+    laid_on, larger, lifted, met_from_the_front, missing, mixed, mottled, near, no_wider, normals_of, off_skin, open_rings, ridge, rolled, rounds, seam_on, softened, spanned, spread, standing, stitched, turned_in, unit)
 
 # ---- the measures
 
@@ -69,25 +69,25 @@ LEGS = {
     },
     "trousers": {
         "female": dict(around=28, low=24, high=11, thick=0.0036, folded=0.022, ease=None, waves=5.0, waist_in=0.03, slant=0.004, over=0.050, room=0.008, rest=0.0, folds="straight",
-                       bands=None, hangs=0.4, loose=SLIM),
-        "male": dict(around=28, low=26, high=10, thick=0.0036, folded=0.022, ease=None, waves=5.0, waist_in=0.03, slant=0.006, over=0.038, room=0.009, rest=0.0, folds="straight",
-                     bands=None, hangs=0.4, loose=SLIM),
+                       bands=None, hangs=0.4, falls=1.0, loose=SLIM),
+        "male": dict(around=28, low=26, high=10, thick=0.0036, folded=0.022, ease=None, waves=5.0, waist_in=0.03, slant=0.002, over=0.038, room=0.009, rest=0.0, folds="straight",
+                     bands=None, hangs=0.4, falls=1.0, loose=SLIM),
     },
     "suit_trousers": {
         "female": dict(around=28, low=26, high=13, thick=0.0034, folded=0.020, ease=None, waves=5.0, waist_in=0.03, slant=0.0, over=0.058, room=0.007, rest=0.0, upper=0.110, hangs=0.3,
-                       loose=((0, 6, 0), (0.55, 12, -3), (0.64, 17, -6), (0.76, 25, -6.5), (0.84, 34, -8.5), (0.93, 40, -10.5), (1, 43, -10), (1.06, 38, -7), (1.14, 22, -4), (1.22, 13, -4),
+                       falls=1.0, loose=((0, 6, 0), (0.55, 12, -3), (0.64, 17, -6), (0.76, 25, -6.5), (0.84, 34, -8.5), (0.93, 40, -10.5), (1, 43, -10), (1.06, 38, -7), (1.14, 22, -4), (1.22, 13, -4),
                               (1.34, 6, -1.5), (1.44, 14, -1.5), (1.52, 24, -2), (1.62, 28, -2.5), (1.74, 19, -1), (1.84, 11, 0), (1.92, 6, 0), (2, 3, 0))),
-        "male": dict(around=28, low=28, high=10, thick=0.0036, folded=0.022, ease=None, waves=5.0, waist_in=0.03, slant=0.016, over=0.026, room=0.008, rest=0.0, hangs=0.4, folds="broken",
-                     loose=((0, 8, 0), (0.60, 6, -3), (0.76, 12, -3), (0.92, 23, -7.5), (1, 23, -7.5), (1.16, 14, -5), (1.26, 9, -3), (1.38, 13, -4.5), (1.46, 19, -6.5), (1.57, 38, -5.5), (1.70, 49, -6),
+        "male": dict(around=28, low=28, high=10, thick=0.0036, folded=0.022, ease=None, waves=5.0, waist_in=0.03, slant=0.004, over=0.026, room=0.008, rest=0.0, hangs=0.4, folds="broken",
+                     falls=1.0, loose=((0, 8, 0), (0.60, 6, -3), (0.76, 12, -3), (0.92, 23, -7.5), (1, 23, -7.5), (1.16, 14, -5), (1.26, 9, -3), (1.38, 13, -4.5), (1.46, 19, -6.5), (1.57, 38, -5.5), (1.70, 49, -6),
                            (1.83, 35, -7), (1.92, 27, -5), (2, 25, -3))),
     },
     "jeans": {
         "female": dict(around=28, low=22, high=11, thick=0.0042, folded=0.014, ease=None, waves=5.0, waist_in=0.03, cuff=(0.036, 0.0036), slant=0.0, over=0.132, room=0.006, rest=0.0, hangs=0.3, folds="straight",
-                       loose=((0, 6, 0), (0.45, 11, -3), (0.60, 12, -4.5), (0.76, 19, -10.5), (0.84, 22, -11), (0.93, 28, -8.5), (1, 26, -8), (1.06, 18, -7), (1.14, 9, -4), (1.22, 4, -2.5), (1.34, 8, -3),
+                       falls=1.0, loose=((0, 6, 0), (0.45, 11, -3), (0.60, 12, -4.5), (0.76, 19, -10.5), (0.84, 22, -11), (0.93, 28, -8.5), (1, 26, -8), (1.06, 18, -7), (1.14, 9, -4), (1.22, 4, -2.5), (1.34, 8, -3),
                               (1.44, 17, -5.5), (1.52, 23, -6.5), (2, 23, -6)),
                        wash=1.32, turned=1.04),
-        "male": dict(around=28, low=26, high=10, thick=0.0040, folded=0.022, ease=None, waves=5.0, waist_in=0.03, slant=0.010, over=0.030, room=0.008, rest=0.0, hangs=0.4, folds="straight",
-                     loose=((0, 8, 0), (0.60, 10, -3), (0.76, 16, -3), (0.92, 23, -4), (1, 24, -4), (1.16, 18, -3), (1.26, 15, -2.5), (1.40, 19, -3), (1.56, 29, -3), (1.72, 34, -3), (1.84, 28, -4), (2, 24, -3)),
+        "male": dict(around=28, low=26, high=10, thick=0.0040, folded=0.022, ease=None, waves=5.0, waist_in=0.03, slant=0.003, over=0.030, room=0.008, rest=0.0, hangs=0.4, folds="straight",
+                     falls=1.0, loose=((0, 8, 0), (0.60, 10, -3), (0.76, 16, -3), (0.92, 23, -4), (1, 24, -4), (1.16, 18, -3), (1.26, 15, -2.5), (1.40, 19, -3), (1.56, 29, -3), (1.72, 34, -3), (1.84, 28, -4), (2, 24, -3)),
                      wash=1.32, turned=1.04),
     },
     "denim_shorts": {
@@ -134,6 +134,8 @@ def as_told(how):
             toward("flare", 0.0)
             toward("apron", 0.0)
     if wider < 0:
+        # (What lies on the leg draws it after.)
+        toward("falls", 0.0)
         toward("room", 0.003)
         toward("hangs", 0.0)
     return how
@@ -409,6 +411,41 @@ def hanging(wide, over, knee, fall, end=None):
     return out
 
 
+# From how far down (0 the joint of the hip, 1 the knee) a tailored leg falls by itself, and over how much of the way there it begins to; how near (metres) it lies to what stands out under it; and
+# how much of the way to that straight line its inner side goes: all of it, and the two legs were one block down to the knees.
+FALLS_FROM, FALLS_OVER, NEAR_THE_LEG, FALLS_INSIDE = 0.62, 0.34, 0.0050, 0.55
+# How much of the air it is told to have at the hem such a leg has there: it narrows a little on its way down.
+TAPERS = 0.70
+
+
+def tailored(wide, bare, centres, frames, over, level, much=1.0):
+    """The rounds of a long leg cut as a tailor does it: from the thigh to the hem every side of it is one clean line, that goes neither in at the knee nor out again at the calf. Cloth that kept
+    everywhere the same air to the leg in it drew that leg after, and a trouser leg looked like a string of sausages. `wide` are the rounds from the hem up as they would lie, `bare` those of the leg
+    alone, each about its place of `centres` in one of `frames`, `over` how far each is over the hem (metres), `level` how far down the leg (0 the hip, 1 the knee). Where the leg comes through the line the
+    cloth lies `NEAR_THE_LEG` on it, and hangs straight down from there."""
+    first = int(np.argmin(np.abs(level - FALLS_FROM)))
+    if first < 3:
+        return wide
+    # (The leg in it bends at the knee. What is to be straight is where the sides are, not how far they lie from its middle.)
+    way = np.stack([np.sin(ANGLES)[:, None] * frame[0] + np.cos(ANGLES)[:, None] * frame[1] for frame in frames])
+    share = np.clip(over / over[first], 0, 1)[:, None]
+    straight = (1 - share)[..., None] * centres[0] + share[..., None] * centres[first]
+    off = ((centres[:, None] - straight) * way).sum(axis=2)
+    side, need = wide + off, bare + off + NEAR_THE_LEG
+    side[0] = bare[0] + off[0] + TAPERS * (wide[0] - bare[0])
+    out = need[1:first] - side[first] * share[1:first]
+    hem = np.maximum(side[0], np.minimum((out / (1 - share[1:first])).max(axis=0), need[1:first].max(axis=0)))
+    line = side.copy()
+    line[:first + 1] = ((1 - share) * hem + share * side[first])[:first + 1]
+    # Where the calf still stands out over it the cloth goes out in one long low hill, and not in a knob as short as that is.
+    over_it = np.maximum(need - line, 0) * (np.arange(len(line)) < first)[:, None]
+    rows = np.arange(len(line))
+    over_it = np.max([over_it[np.clip(rows + by, 0, len(line) - 1)] for by in range(-3, 4)], axis=0)
+    line = line + softened(over_it, 6.0, 2.2, even=False)
+    inside = 1 - (1 - FALLS_INSIDE) * eased((np.sin(ANGLES) - 0.1) / 0.6)
+    return wide + much * inside * (eased((level - FALLS_FROM + FALLS_OVER) / FALLS_OVER))[:, None] * (line - wide - off)
+
+
 def drawn_in(radius, by):
     """The round of a left leg (radii at the ANGLES) as it is, about the same middle, when all of it lies `by` metres nearer to the other leg."""
     aside, ahead = radius * np.sin(ANGLES) + by, radius * np.cos(ANGLES)
@@ -461,7 +498,7 @@ def sided(outer, inner):
 
 
 # In the pose of the files the legs stand apart, and a hem lies square to them. Who stands at ease has the thighs so much nearer to each other, and the hem would go down to the outer side.
-LEVEL = np.radians(6.5)
+LEVEL = np.radians(2.5)
 # Loose legs fall straight down from the widest place of the hip, however thin the thigh is in them, as one sees it from in front on somebody who stands. In the clips the thighs lean in then,
 # one by three and the other by seven degrees, and with cloth that went along beside them one would be shaped like a pear. The hem is there this share of the greatest width.
 LEAN = np.radians(5.0)
@@ -538,7 +575,11 @@ def cut_legs(look, how, top=None, shoe=None):
         told = np.transpose(WIDE if how["loose"] == "wide" else how["loose"])
         wider, nearer = (tall * np.interp(level, told[0], much) for much in told[1:])
         # (Never narrower than the leg and the cloth on it; but farther from the other leg it may go, and the skin between the legs gives way.)
-        wide = np.array([drawn_in(one + max(much / 2, how["thick"] + 0.0010) - air, by) for one, much, by, air in zip(wide, wider, nearer, air_of(how, level))])[:, None]
+        bare = wide - air_of(how, level)[:, None]
+        wide = np.array([drawn_in(one + max(much / 2, how["thick"] + 0.0010), by) for one, much, by in zip(bare, wider, nearer)])
+        if how.get("falls"):
+            wide = tailored(wide, bare, line[dense], [axes_of(way[step]) for step in dense], pace * (first - dense), level, how["falls"])
+        wide = wide[:, None]
     elif fall:
         wide = hanging(np.array(wide), pace * (first - dense), pace * (first - height(knee)), fall)
     if how["ease"]:
@@ -621,7 +662,12 @@ def cut_legs(look, how, top=None, shoe=None):
     elif of_body and getattr(look, "whole", False):
         # Long legs meet under the fork as well, down to the middle of the thighs: right under it a small gap stood open over thighs that touch, a dark hole.
         over = cloth.at[left[:low + 1]][..., 2].mean(axis=1)[:, None] - knee[2]
-        meeting(cloth, left[:low + 1], hip, knee, eased((over / (crotch[2] - knee[2]) - 0.45) / 0.30), how.get("apart", -0.0040))
+        meeting(cloth, left[:low + 1], hip, knee, eased((over / (crotch[2] - knee[2]) - 0.20) / 0.72), how.get("apart", -0.0040))
+    if of_body and getattr(look, "whole", False):
+        for _ in range(2):
+            cloth.at[right] = cloth.at[left[:, ::-1]] * FLIP
+            stood = standing(cloth.at, follows(cloth, look, "bottom"), look, INWARD)
+            shut_below(cloth, SimpleNamespace(left=left, right=right, low=low), stood, *((9.0, 0.0022) if short else (0.150, 0.0016)))
     if how.get("rise") or how.get("curve"):
         risen(cloth, left, rise_of(how, np.linspace(0, 1, around + 1), np.ptp(cloth.at[left[0]][:, 0])), low)
         if of_body:
@@ -633,6 +679,14 @@ def cut_legs(look, how, top=None, shoe=None):
         cloth.at[rows] = off_skin(look.skin, cloth.at[rows].reshape(-1, 3), how["thick"]).reshape(-1, around + 1, 3)
     if top:
         under_top(cloth, left, top, short)
+    if of_body and getattr(look, "whole", False):
+        cloth.at[right] = cloth.at[left[:, ::-1]] * FLIP
+        shut_sheets(cloth, left, low, standing(cloth.at, follows(cloth, look, "bottom"), look, INWARD))
+        spread_out(cloth, left, low)
+        if short:
+            evened_down(cloth, left, low)
+            cloth.at[right] = cloth.at[left[:, ::-1]] * FLIP
+            shut_sheets(cloth, left, low, standing(cloth.at, follows(cloth, look, "bottom"), look, INWARD))
     if not short:
         # The hem is a little higher in front, and no part of the end of the leg is in the shoe.
         out, slant, soft = 0.0, how["slant"], 0.09 + 0.03 * rest
@@ -649,14 +703,76 @@ def cut_legs(look, how, top=None, shoe=None):
                 out, higher = lying(ring, ahead, tilt, up, shoe, foot, how["thick"] + 0.0010, TOES_UP * (1 - along[ahead > 0.3].mean()))
                 out, slant = rest * out, slant + rest * max(higher - slant, 0)
             ring = ring + eased(1 - over / soft) * ((slant * tilt)[:, None] * up + (out * forward(ahead))[:, None] * (0, -1, 0))
-            cloth.at[left[row]] = off_skin(shoe, ring, how["thick"] + 0.0030) if shoe is not None and over < 0.06 + 0.04 * rest else ring
+            cloth.at[left[row]] = off_skin(shoe, ring, how["thick"] + 0.0030) if shoe is not None and over < 0.06 + 0.04 * rest and not of_body else ring
         if of_body and shoe is not None:
             # A long hem hangs down before the instep, where a low shoe is open already.
+            round_the_shoe(cloth, left, low, shoe, line[first], how["thick"] + 0.0035, look.joints["LeftFoot"][2] + 0.05)
+            out_of_the_shoe(cloth, left[:low // 3], shoe, line[first], how["thick"] + 0.0010)
+            # (More room about the ankle, which the foot bends; up at the calf that would be a knob.)
+            end = cloth.at[left[:low // 2]]
+            room = 0.0040 * eased(1.2 - (end[..., 2] - end[0, :, 2].mean()) / 0.15)
             for _ in range(2):
-                cloth.at[left[:low // 2]] = off_skin(look.skin, cloth.at[left[:low // 2]].reshape(-1, 3), how["thick"] + 0.0040).reshape(-1, around + 1, 3)
+                cloth.at[left[:low // 2]] = off_skin(look.skin, cloth.at[left[:low // 2]].reshape(-1, 3), how["thick"] + room.ravel()).reshape(-1, around + 1, 3)
     cloth.at[right] = cloth.at[left[:, ::-1]] * FLIP
-    return cloth, SimpleNamespace(left=left, right=right, low=low, crotch=crotch, waist=waist, hip=hip[2], of_body=of_body, line=line[dense], way=way[dense], short=short, trunk=trunk, lift=lift,
+    return cloth, SimpleNamespace(left=left, right=right, low=low, crotch=crotch, waist=waist, hip=hip[2], belt=waist_of(look, how), of_body=of_body, line=line[dense], way=way[dense], short=short, trunk=trunk, lift=lift,
                                   straight=fall > 0.75, floor=look.skin.points[:, 2].min())
+
+
+# How far (metres) the end of a leg may go out over the shoe it hangs on, and over how much of the leg that comes and goes.
+OUT_OVER, COMES = 0.040, 0.150
+
+
+def round_the_shoe(cloth, grid, low, shoe, middle, gap, high):
+    """The end of a long leg hangs down round the shoe, level: where tongue or laces stand in its way it goes out over them, straight away from the middle of the leg, and the cloth over it with it, in the soft
+    bend that is called a break. (Laid on the shoe by the shortest way it went up there, and every hem had a bite out of its front.)"""
+    ring = cloth.at[grid[:low // 2]]
+    under = shoe.points[np.unique(shoe.triangles)]
+    under = under[under[:, 2] < high]
+    away, about = (under - middle)[:, :2], (ring - middle)[..., :2]
+    turn, far = np.arctan2(away[:, 0], -away[:, 1]), np.linalg.norm(away, axis=1)
+    own, reaches = np.arctan2(about[..., 0], -about[..., 1]), np.linalg.norm(about, axis=2)
+    need = np.zeros(ring.shape[:2])
+    for row in range(len(ring)):
+        for column in range(ring.shape[1]):
+            # What of the shoe is as high as this place, beside it.
+            beside = (np.abs((turn - own[row, column] + np.pi) % (2 * np.pi) - np.pi) < 0.16) & (np.abs(under[:, 2] - ring[row, column, 2]) < 0.007)
+            need[row, column] = far[beside].max(initial=0) + gap - reaches[row, column]
+    need = np.clip(need, 0, OUT_OVER)
+    over = ring[..., 2] - ring[0, :, 2]
+    # Whatever is needed anywhere up a thread goes out as one, and is lost again farther up.
+    need = np.maximum(need[:1], 0) if len(need) == 1 else (need * (over < 0.05)).max(axis=0)[None]
+    for _ in range(4):
+        need[:, :-1] = np.maximum(need[:, :-1], (np.roll(need[:, :-1], 1, axis=1) + 2 * need[:, :-1] + np.roll(need[:, :-1], -1, axis=1)) / 4)
+    need[:, -1] = need[:, 0]
+    # (More ahead than aside: it is one leg that breaks, and its threads and the crease in it stay straight.)
+    out = unit(np.concatenate([about, np.zeros(about.shape[:2] + (1,))], axis=2)) * (0.3, 1, 1)
+    cloth.at[grid[:low // 2]] = ring + (need * eased(1.15 * (1 - over / COMES)))[..., None] * out
+
+
+def out_of_the_shoe(cloth, rows, shoe, middle, gap, lifts=0.35):
+    """What is still in the shoe then, under a tall tongue, comes out of it: more by going out than by going up (`lifts` of the way up is left), and what is beside it goes a part of the way along, so that
+    the hem lies over the tongue in one bow."""
+    for turn in range(4):
+        ring = cloth.at[rows]
+        far, normal = missing(shoe, ring.reshape(-1, 3), gap)
+        normal = normal * (0.3 if turn < 2 else 1, 1, 1)
+        away = unit((ring - middle) * (1, 1, 0)).reshape(-1, 3) * (0.3 if turn < 2 else 1, 1, 1)
+        # As far out as makes up for what it does not go up.
+        aside = (normal * away).sum(axis=1)
+        step = far[:, None] * (normal * (1, 1, lifts) + (np.maximum(normal[:, 2], 0) ** 2 * (1 - lifts) / np.maximum(aside, 0.35))[:, None] * away)
+        step = step.reshape(ring.shape)
+        if turn < 2:
+            size = np.linalg.norm(step, axis=2)[:, :-1]
+            most = size.max(axis=0)
+            if most.max() > 0:
+                # The whole thread goes along, less the higher up, and the threads beside it.
+                lead = step[size.argmax(axis=0), np.arange(size.shape[1])]
+                for _ in range(14):
+                    beside = (np.roll(lead, 1, axis=0) + 2 * lead + np.roll(lead, -1, axis=0)) / 4
+                    lead = np.where((np.linalg.norm(lead, axis=1) < np.linalg.norm(beside, axis=1))[:, None], beside, lead)
+                lead = np.concatenate([lead, lead[:1]])
+                step = lead * eased(1.3 * (1 - np.arange(len(rows)) / len(rows)))[:, None, None]
+        cloth.at[rows] = ring + step
 
 
 def flat_in_front(cloth, grid, low, aside, apron=0.0, over=0.004):
@@ -697,10 +813,15 @@ def flat_behind(cloth, grid, low, apron, bend=0.012):
     cloth.at[grid[:, grid.shape[1] // 2:], 1] = y + much * np.maximum(sheet - y, 0)
 
 
+# How far inward (degrees) the thighs lean on somebody who stands, at the least: in the clip everybody comes with they hang straight down. Two legs drawn to meet on thighs that lean in by 2.5 degrees, as
+# in most other clips, left a light slit there, a centimetre wide at the hem; now they lie a little in each other in those, and nobody sees that.
+INWARD = 0.0
+
+
 def meeting(cloth, grid, hip, knee, much=1.0, apart=-0.0010):
-    """Loose short legs hang side by side: on somebody who stands (`standing` in `toon_tailor`: at rest the legs are apart) no gap opens between them from the fork to the hem. The inner half of every
+    """Loose short legs hang side by side: on somebody who stands (`INWARD`; at rest the legs are apart) no gap opens between them from the fork to the hem. The inner half of every
     round is drawn out as far as the middle of the body, and a trifle (`apart`) over it, the farther in a place lies the farther; or `much` of that way (one for all, or one for each round), where they are tight."""
-    turn = np.arctan2((knee - hip)[0], -(knee - hip)[2]) + np.radians(2.5)
+    turn = np.arctan2((knee - hip)[0], -(knee - hip)[2]) + np.radians(INWARD)
     c, s = np.cos(turn), np.sin(turn)
     way = np.array([[c, 0, s], [0, 1, 0], [-s, 0, c]])
     there = hip + (cloth.at[grid] - hip) @ way.T
@@ -719,6 +840,50 @@ def shut_below(cloth, m, stood, high=0.110, over=0.0016, most=0.022):
         down = stood[grid[m.low]][:, 2].min() - stood[grid[:m.low + 1]][..., 2].mean(axis=1)[:, None]
         more = np.clip(least + over, 0, most) * eased(1.6 * (1 - down / high))
         cloth.at[grid[:m.low + 1], 0] -= side * more * np.clip((middle - there) / np.maximum(middle - least, 1e-6), 0, 1) ** 2
+
+
+def shut_sheets(cloth, grid, low, stood, over=0.0008, most=0.030, deep=0.030, wide=0.070, below=0.075):
+    """The front and the back of the fork each closed by itself. Under who is stout the legs meet deep inside, and the two flat sheets of front and seat ended a finger beside the middle: between them one looked
+    in at the floor of the garment, a dark hole. What is seen from in front, or from behind, no more than `deep` behind the farthest of its round, goes to the middle of who stands (`stood`: all places then), the more
+    the nearer it is, from a little over the fork (the row `low`) to `below` metres under it."""
+    fork = stood[grid[low, 0], 2]
+    for row in range(low + 5):
+        ring = grid[min(row, len(grid) - 2)]
+        there, much = stood[ring], eased(1.5 * (1 - max(fork - stood[ring][:, 2].mean(), 0) / below))
+        if much <= 0:
+            continue
+        for side in (-1, 1):
+            ahead = side * there[:, 1]
+            seen = ahead > ahead.max() - deep
+            # (Above the fork the seam itself is in the middle already, and lies far in on the floor.)
+            least = there[seen, 0].min()
+            more = np.clip(least + (over if row < low else 0.0), 0, most) * much
+            share = np.where(seen, np.clip(1 - (there[:, 0] - least) / wide, 0, 1) ** 1.5, 0)
+            cloth.at[ring, 0] -= more * share
+
+
+def spread_out(cloth, grid, low, most=3.0):
+    """Where the threads of a round lie far apart behind, as in the deep fork of who is stout (one step from the seat to the seam between the legs was fifteen centimetres), they are set at even steps along the line they
+    lie on: what is painted there was drawn out into rags. Rounds that are even already stay as they are."""
+    half = grid.shape[1] // 2
+    for row in range(max(low - 7, 1), min(low + 5, len(grid) - 1)):
+        some = grid[row, half:]
+        line = cloth.at[some]
+        step = np.linalg.norm(np.diff(line, axis=0), axis=1)
+        much = eased(step.max() / max(step.mean(), 1e-6) - most) * eased((row - low + 7.5) / 3) * eased((low + 5.5 - row) / 3)
+        if much > 0:
+            cloth.at[some[1:-1]] += much * (even_steps(line, len(some)) - line)[1:-1]
+
+
+def evened_down(cloth, grid, low, times=8, columns=9):
+    """Each round about the fork is closed and spread by itself, and from one to the next the edge jumped: behind, the two legs met in a ragged line with dark teeth. The threads beside the seam are made
+    even along themselves, those next to it the most; the seam itself stays."""
+    rows = np.arange(max(low - 9, 1), min(low + 5, len(grid) - 1))
+    count = grid.shape[1]
+    much = np.concatenate([[0], np.linspace(1, 0, columns)])
+    much = 0.5 * np.concatenate([much, np.zeros(count - 2 * len(much)), much[::-1]])[None, :, None] * np.minimum(eased((rows - rows[0] + 1) / 3), eased((rows[-1] + 1 - rows) / 3))[:, None, None]
+    for _ in range(times):
+        cloth.at[grid[rows]] += much * ((cloth.at[grid[rows - 1]] + cloth.at[grid[rows + 1]]) / 2 - cloth.at[grid[rows]])
 
 
 def shut_at_the_fork(cloth, grid, low, columns=5):
@@ -884,6 +1049,28 @@ def closed_in(cloth, look, m, how):
     return rings
 
 
+def lined(cloth, look, m, how, rows, off=0.0032, into=0.0100):
+    """The wrong side of a leg, from the fold of the hem up along the `rows` of its grid: every second thread, a little farther in and seen from within. When somebody sits one looks into short legs, and past the heel
+    into long ones as the foot goes up behind; there one saw through the cloth, for only its outer side is drawn. The last
+    row goes on into the leg (`into` metres under its skin, that goes in under the cloth itself): it closes all that lies farther up."""
+    normals = cloth.normals("left", "right")
+    for side in ("left", "right"):
+        wall = cloth.pieces[side].grid[list(rows)][:, ::2]
+        fold = cloth.pieces[f"{side} cuff" if how.get("cuff") else f"{side} hem"].grid[0]
+        grid = np.full((len(wall) + 2, wall.shape[1]), -1)
+        grid[:, :-1] = cloth.piece(f"{side} inside", grid[:, :-1])
+        grid[:, -1] = grid[:, 0]
+        # (It begins behind the fold, a little under the edge of that: with half as many threads the one does not end on the other.)
+        begins = cloth.at[fold[::2]]
+        cloth.at[grid[0, :-1]] = (begins + 0.0028 * normals[wall[0]] + 0.007 * unit(begins - cloth.at[wall[0]]))[:-1]
+        cloth.at[grid[1:-1, :-1]] = (cloth.at[wall] - off * normals[wall])[:, :-1]
+        cloth.at[grid[-1, :-1]] = laid_on(look.skin, cloth.at[wall[-1, :-1]], -into)
+        # Turned about: what looks inward is its right side.
+        cloth.piece(f"{side} inside", grid[:, ::-1])
+        cloth.hidden.add(f"{side} inside")
+        cloth.plain[f"{side} inside"] = "cloth"
+
+
 def banded(cloth, m, how):
     """The band round the waist of trunks: a strip that begins where the cloth is gathered, lies on the skin, thick as an elastic, and turns in under it at its upper edge.
     Gives that edge."""
@@ -1020,8 +1207,12 @@ def trousers(look, how, top=None, shoe=None):
         if how.get("rise") and of_body and getattr(look, "whole", False):
             # Under a slanted hem that sheet, which counts from a level one, hung in sight as dark teeth; and whole skin needs none. What of the skin lies between lowest and highest hem is in sight.
             m.hem_low = max(m.hem_low, cloth.at[m.open[0], 2].max())
+            lined(cloth, look, m, how, range(2, m.low, 2))
         else:
             m.open += closed_in(cloth, look, m, how)
+    elif of_body and not m.short:
+        height = -(cloth.at[m.left[:m.low]] @ m.way[0]).mean(axis=1)
+        lined(cloth, look, m, how, [int(np.searchsorted(height, height[0] + up)) for up in (0.045, 0.110)], 0.0065)
     if m.trunk:
         m.under_edge = lambda points: m.waist + m.lift(m.trunk.angle(points)) + how["band"][0] - points[:, 2]
         m.open.append(banded(cloth, m, how))
@@ -1068,20 +1259,18 @@ LEG_FOLDS["broken"] = LEG_FOLDS["pressed"] + [
     ("left", [(0.03, 0.112), (0.14, 0.076), (0.27, 0.066), (0.40, 0.084)], 0.0046, 0.0120), ("left", [(0.48, 0.186), (0.41, 0.152), (0.32, 0.136)], 0.0032, 0.0110),
     ("left", [(0.02, 0.208), (0.08, 0.178), (0.16, 0.166)], 0.0028, 0.0105), ("left", [(0.58, 0.086), (0.77, 0.060), (0.95, 0.082)], 0.0040, 0.0105),
     ("left", [(0.49, 0.462), (0.42, 0.436), (0.34, 0.430)], 0.0026, 0.0110), ("left", [(0.01, 0.440), (0.05, 0.420), (0.10, 0.414)], 0.0024, 0.0105)]
-# Where a leg hangs straight the shin does not draw the cloth. It creases a little at both seams, the most about the knee and over the shoe, and never level.
-LEG_FOLDS["straight"] = [(side, line, 0.6 * high, wide) for side, line, high, wide in LEG_FOLDS["long"][:3]] + LEG_FOLDS["pressed"][2:] + [
-    ("left", [(0.49, 0.665), (0.42, 0.640), (0.34, 0.634)], 0.0022, 0.0085), ("left", [(0.02, 0.610), (0.09, 0.582), (0.17, 0.574)], 0.0022, 0.0085),
-    ("left", [(0.49, 0.545), (0.40, 0.512), (0.30, 0.504)], 0.0030, 0.0090), ("left", [(0.02, 0.500), (0.10, 0.466), (0.21, 0.456)], 0.0030, 0.0090),
-    ("left", [(0.49, 0.430), (0.39, 0.396), (0.28, 0.390)], 0.0032, 0.0090), ("left", [(0.02, 0.372), (0.10, 0.340), (0.19, 0.332)], 0.0026, 0.0085),
-    ("left", [(0.49, 0.318), (0.41, 0.290), (0.33, 0.284)], 0.0024, 0.0085), ("left", [(0.02, 0.236), (0.12, 0.202), (0.24, 0.192)], 0.0030, 0.0090),
-    ("left", [(0.49, 0.196), (0.38, 0.160), (0.26, 0.150)], 0.0034, 0.0095), ("left", [(0.03, 0.112), (0.15, 0.078), (0.30, 0.072), (0.42, 0.090)], 0.0044, 0.0105),
-    ("left", [(0.60, 0.082), (0.78, 0.056), (0.95, 0.078)], 0.0036, 0.0100)]
+# Where a leg hangs straight the shin does not draw the cloth. It has few folds, and each has its reason: two at the fork, that go up and out over the thigh, a shallow one before the knee and two behind it, that
+# come aslant from the seams, and the break over the shoe. (Twelve of them, all alike and one over the other up both seams, made a caterpillar of it.)
+LEG_FOLDS["straight"] = [("left", [(0.02, 0.775), (0.10, 0.825), (0.22, 0.860)], 0.0013, 0.0080), ("left", [(0.015, 0.720), (0.11, 0.768), (0.27, 0.795)], 0.0013, 0.0085),
+                         ("left", [(0.980, 0.750), (0.88, 0.790), (0.72, 0.800)], 0.0012, 0.0090),
+                         ("left", [(0.02, 0.470), (0.13, 0.425), (0.30, 0.405)], 0.0018, 0.0070), ("left", [(0.49, 0.415), (0.40, 0.380), (0.28, 0.366)], 0.0014, 0.0070),
+                         ("left", [(0.985, 0.460), (0.86, 0.410), (0.66, 0.392)], 0.0024, 0.0070), ("left", [(0.51, 0.430), (0.63, 0.376), (0.80, 0.352)], 0.0022, 0.0070),
+                         ("left", [(0.02, 0.125), (0.14, 0.076), (0.30, 0.058), (0.46, 0.074)], 0.0028, 0.0070), ("left", [(0.49, 0.175), (0.39, 0.125), (0.24, 0.104)], 0.0020, 0.0070),
+                         ("left", [(0.54, 0.110), (0.74, 0.060), (0.95, 0.070)], 0.0022, 0.0070)]
 # Pressed cloth is smooth: they are low. Higher ones shone as white patches at the knees and over the shoes of a light suit, on the side that looks to the sun. (Not told by the colour: a garment in other colours is no new paint.)
 for _kind in ("broken", "pressed"):
     # (The break over the shoe keeps a little more.)
     LEG_FOLDS[_kind] = [(side, line, (0.45 if min(up for _, up in line) < 0.10 else 0.25) * high, wide) for side, line, high, wide in LEG_FOLDS[_kind]]
-# What only hangs straight has twice as high ones left.
-LEG_FOLDS["straight"] = [(side, line, 0.50 * high, wide) for side, line, high, wide in LEG_FOLDS["straight"]]
 
 # Jeans that fall straight and smooth: the pull at the fork, two soft folds at the knee and one over the hem, from either seam.
 LEG_FOLDS["few"] = [(side, line, 0.2 * high, wide) for side, line, high, wide in LEG_FOLDS["long"][:2]] + [
@@ -1119,12 +1308,44 @@ def washed(part, uv, fork, front, most, short, number, much=1.0, shows=1.0):
     return 1 + shows * (out * woven(part, number) - 1)
 
 
+# How a seam is sewn, by the kind of cloth: how much darker its groove is, how far beside it the stitches run (metres; none: they are not seen), how long and wide one of them is and how far from the next.
+# They are larger than on real cloth: one is to see from two steps away that something is sewn there.
+SEWN = {"denim": (0.26, 0.0040, 0.0062, 0.0017, 0.0024), "chino": (0.30, 0.0040, 0.0050, 0.0013, 0.0020), "pressed": (0.34, None, 0, 0, 0), "swim": (0.20, None, 0, 0, 0)}
+
+
+def sewn_on(sheet, part, line, deep, wide, thread, kind, away=None):
+    """A seam of trousers along a line of the map, with the stitches of its cloth beside it, `away` from it if that is told. Denim is rubbed pale along the ridge there."""
+    dark, beside_, long, broad, gap = SEWN[kind]
+    seam_on(sheet, part, line, deep, wide, colour_deep=dark)
+    if beside_ is None:
+        return
+    far, along = far_from(line, part, 0.02)
+    if kind == "denim":
+        rubbed = 0.16 * ridge(np.abs(np.where(np.isfinite(far), far, 1.0) - 0.0085), 0.0060) * (1 + 0.6 * mottled(part.u.shape, 3, (6, 6)))
+        sheet.colour[part.box] = np.minimum(sheet.colour[part.box] * (1 + rubbed)[..., None], 1).astype(np.float32)
+    stitched(sheet, part, far, along, beside_ if away is None else away, thread, long, gap, broad)
+
+
+def loops_on(sheet, part, places, low, high, thread, kind, wide=0.0100):
+    """Belt loops: straps `wide` metres broad that stand on the band, from `low` to `high` on the map, one at each of the `places`, sewn on at both ends."""
+    for middle in places:
+        box = np.maximum(np.abs(part.u - middle) - wide / 2, np.abs(part.v - (low + high) / 2) - (high - low) / 2)
+        sheet.bump[part.box] += (0.0016 * cover(box, 2 * part.px)).astype(np.float32)
+        sheet.colour[part.box] *= (1 - 0.30 * ridge(np.abs(box), 0.0032))[..., None].astype(np.float32)
+        if SEWN[kind][1] is not None:
+            for end in (low + 0.0035, high - 0.0035):
+                stitched(sheet, part, np.where(np.abs(part.u - middle) < 0.4 * wide, np.abs(part.v - end), 1.0), part.u, 0.0, thread, 1.0, 0.0, 0.0015)
+
+
 def paint_legs(sheet, cloth, m, how, colours, kind, printed=None, band_of=None):
     """Shorts of denim or trousers of plain cloth: seams, pockets, fly and hems, stitched; denim is paler where it wears, and what is `printed` on the cloth lies under all of it.
     Trunks (`kind` "swim") have no fly and no pockets behind, and their cloth is gathered at the band, whose colours `band_of` gives by the places of its part of the map."""
     denim, base = kind == "denim", np.array(colours["cloth"], np.float32) / 255
     # Denim is sewn with a thread one sees, plain cloth with one a little darker than itself.
-    thread = np.array(colours["thread"], np.float32) / 255 if denim else 0.75 * base
+    thread = np.array(colours["thread"], np.float32) / 255 if denim else 0.66 * base
+    sort = "pressed" if how.get("pressed") else kind
+    # Under a top they go on up over where a waist is: the band, and all that hangs from it, is as high as if there were none.
+    drop = max(m.waist - m.belt, 0) if m.of_body and kind != "swim" else 0.0
     fold = larger(folds(sheet.places, sheet.there, fold_lines(cloth, LEG_FOLDS[how.get("folds") or (("loose" if how.get("apron", 0) > 0.2 else "short") if m.short else "straight" if m.straight else "long")])))
     sheet.bump += fold
     around = m.left.shape[1] - 1
@@ -1134,7 +1355,7 @@ def paint_legs(sheet, cloth, m, how, colours, kind, printed=None, band_of=None):
         waist = uv[-1]
         order = np.argsort(waist[:, 0])
         top = lambda u: np.interp(u, waist[order, 0], waist[order, 1])
-        down = lambda line: np.stack([np.asarray(line)[:, 0] * -front, np.asarray(line)[:, 1] + top(np.asarray(line)[:, 0] * -front)], axis=1)
+        down = lambda line: np.stack([np.asarray(line)[:, 0] * -front, np.asarray(line)[:, 1] - drop + top(np.asarray(line)[:, 0] * -front)], axis=1)
         if denim and how.get("wash"):
             colour = np.clip(colour * washed(part, uv, uv[m.low, 0, 1], front, how["wash"], m.short, number, 0.35 if how.get("folds") == "few" else 1.0, float(np.interp(base.mean(), (0.65, 0.90), (1.0, 0.25))))[..., None], 0, 1).astype(np.float32)
         elif denim:
@@ -1148,36 +1369,46 @@ def paint_legs(sheet, cloth, m, how, colours, kind, printed=None, band_of=None):
         if printed:
             colour = printed(part, colour, colours, uv, number)
         sheet.colour[part.box] = colour
-        seam = dict(thread=thread if denim else None, away=0.0035)
+        # (Over a stripe or a pattern the thread is of the colour that lies there.)
+        thread = thread if denim else 0.66 * colour
         side = np.stack([np.zeros(len(uv)), uv[:, around // 2, 1]], axis=1)
-        seam_on(sheet, part, side, 0.0012, 0.0024, **seam)
+        sewn_on(sheet, part, side, 0.0015, 0.0028, thread, sort)
         for edge in (uv[:, 0], uv[:, -1]):
-            seam_on(sheet, part, edge, 0.0010, 0.0024, **seam)
+            # (Right under the fork, where all seams meet and the map is squeezed, that of the leg would be a black patch: it begins a hand's thickness lower.)
+            after = lambda line, far: line[int(np.searchsorted(np.cumsum(np.linalg.norm(np.diff(line, axis=0), axis=1)), far)) + 1:]
+            for piece in (after(edge[m.low:], 0.010)[::-1], after(edge[m.low::-1], 0.030)):
+                if len(piece) > 1:
+                    sewn_on(sheet, part, piece, 0.0012, 0.0026, thread, sort)
         if not how.get("cuff"):
             # The hem, folded in and stitched.
             hem = how["folded"]
             sheet.bump[part.box] += (0.0008 * eased((hem - part.v) / 0.002 + 0.5)).astype(np.float32)
-            stitched(sheet, part, np.abs(part.v - hem + 0.002), part.u - part.u.min(), 0.0, thread)
+            sheet.colour[part.box] *= (1 - 0.16 * ridge(np.abs(part.v - hem - 0.0012), 0.0034))[..., None].astype(np.float32)
+            stitched(sheet, part, np.abs(part.v - hem + 0.002), part.u - part.u.min(), 0.0, thread, *(() if SEWN[sort][1] is None else (SEWN[sort][2], SEWN[sort][4], SEWN[sort][3])))
         pocket = bent(down(FRONT_POCKET["denim" if denim else "chino"]), 10)
-        seam_on(sheet, part, pocket, 0.0018, 0.0026, thread, 0.0045)
+        sewn_on(sheet, part, pocket, 0.0024, 0.0030, thread, sort)
+        if not denim and kind != "swim":
+            # The mouth of a pocket is an edge that lies over the cloth: its shade is wider than that of a seam.
+            far, _ = far_from(pocket, part, 0.02)
+            sheet.colour[part.box] *= (1 - 0.20 * ridge(np.where(np.isfinite(far), far, 1.0), 0.0060))[..., None].astype(np.float32)
         # Back pockets lie half way between the side and the middle of the back.
         half = abs(uv[-1, -1 if name == "left" else 0, 0])
         if denim:
             size, under = pocket_on(cloth, m, name, int(np.argmin(np.abs(uv[-1, :, 0] + 0.54 * half * front))))
             box = size * np.asarray(BACK_POCKET) + (0.54 * half, -under)
             line = np.stack([box[:, 0] * -front, box[:, 1] + top(0.54 * half * -front)], axis=1)
-            seam_on(sheet, part, line, 0.0016, 0.0024, thread, 0.0040)
+            sewn_on(sheet, part, line, 0.0020, 0.0028, thread, sort)
             yoke = np.array([(0.0, 0.033 - under), (half + 0.02, 0.007 - under)])
-            seam_on(sheet, part, np.stack([yoke[:, 0] * -front, yoke[:, 1] + top(0.5 * half * -front)], axis=1), 0.0012, 0.0024, thread, 0.0035)
+            sewn_on(sheet, part, np.stack([yoke[:, 0] * -front, yoke[:, 1] + top(0.5 * half * -front)], axis=1), 0.0014, 0.0026, thread, sort)
         elif kind == "chino" and how.get("pattern", "plain") == "plain":
-            aside, up, wide = pocket_behind(cloth, m)
+            aside, up, wide = pocket_behind(cloth, m, 0.088 + drop)
             welt_on(sheet, part, part.u * -front > 0.015, (-front * aside, up), base, np.array(colours["horn"], np.float32) / 255, wide)
         if number == 0 and kind != "swim":
             # The fly, a line that comes down beside the middle and turns into it.
-            c, r = uv[-1, 0], uv[m.low:, 0]
+            c, r = uv[-1, 0] - (0, drop), uv[m.low:, 0]
             fly = np.array([(c[0] + FLY, c[1]), (c[0] + FLY, c[1] - 0.6 * FLY_LONG), (c[0] + 0.75 * FLY, c[1] - 0.86 * FLY_LONG),
                             (np.interp(c[1] - FLY_LONG, r[:, 1], r[:, 0]), c[1] - FLY_LONG)])
-            seam_on(sheet, part, bent(fly, 10), 0.0008, 0.0024, thread, 0.0)
+            sewn_on(sheet, part, bent(fly, 10), 0.0010, 0.0026, thread, sort, 0.0)
         if m.trunk:
             # How far round the band a point is, by the thread it lies on; the folds begin at the band and die out down the cloth.
             ring = cloth.pieces["band"].uv[0, :, 0][m.left.shape[1] * number - number:][:m.left.shape[1]]
@@ -1186,19 +1417,24 @@ def paint_legs(sheet, cloth, m, how, colours, kind, printed=None, band_of=None):
             long = 0.030 + 0.022 * np.sin(round_ / 0.0171) * np.sin(round_ / 0.0093 + 1.0)
             sheet.bump[part.box] += (0.0012 * gathers(round_) * eased(1 - under / long) * eased(under / 0.004 + 0.4)).astype(np.float32)
         else:
-            band = np.stack([waist[order, 0], waist[order, 1] - 0.035], axis=1)
-            seam_on(sheet, part, band, 0.0012, 0.0024, **seam)
+            band = np.stack([waist[order, 0], waist[order, 1] - 0.035 - drop], axis=1)
+            sewn_on(sheet, part, band, 0.0014, 0.0026, thread, sort)
+            if drop and m.waist - m.belt > 0.006:
+                seam_on(sheet, part, band + (0, 0.035), 0.0012, 0.0024, colour_deep=0.20)
+            if m.of_body and kind != "swim":
+                low = float(np.mean(band[:, 1]))
+                loops_on(sheet, part, [share * half * way for share, way in ((0.52, front), (0.30, -front))], low + 0.001, low + 0.035, thread, sort)
     if how.get("cuff"):
         paint_cuffs(sheet, cloth, colours, how.get("turned"))
     if m.trunk:
-        paint_band(sheet, cloth, band_of or (lambda part: base), thread)
+        paint_band(sheet, cloth, band_of or (lambda part: base), 0.75 * base)
     if "cloth" in sheet.plain:
         # The inside of the legs (`closed_in`), where hardly any light comes.
         x, y = sheet.plain["cloth"]
         sheet.colour[y - 5:y + 20, x - 5:x + 20] = 0.42 * base
     if not m.short and not denim:
         # Lit from in front a fold of plain cloth is hardly seen: it is painted as well, its ridge paler and the hollows beside it darker.
-        sheet.colour *= 1 + np.clip(20 * fold, -0.06, 0.05)[..., None]
+        sheet.colour *= 1 + np.clip(24 * fold, -0.09, 0.06)[..., None]
 
 
 def gathers(along, wide=0.0088):
@@ -1340,12 +1576,20 @@ def paint_trousers(sheet, cloth, m, how, colours, pressed=False):
             colour = mixed(colour, np.array(ink, np.float32) / 255, cover(np.abs(up - floor - (low + high) / 2) - (high - low) / 2, px))
         if pressed:
             for column in (m.left.shape[1] // 4, 3 * m.left.shape[1] // 4):
-                line = uv[:int(PRESSED * len(uv)), column]
+                line = uv[:int(PRESSED * len(uv)), column].copy()
+                # An iron goes straight: at the fork and over the shoe the threads give way, and the crease that ran along one went aside with it.
+                one, two = m.low // 5, 7 * m.low // 10
+                straight = lambda row: line[row, 0] + (line[two, 0] - line[one, 0]) / (line[two, 1] - line[one, 1]) * (line[:, 1] - line[row, 1])
+                line[:, 0] = np.where(np.arange(len(line)) < one, straight(one), np.where(np.arange(len(line)) > two, straight(two), line[:, 0]))
                 far, _ = far_from(line, part, 0.02)
-                sheet.bump[part.box] += (0.0009 * ridge(np.where(np.isfinite(far), far, 1.0), 0.0080)).astype(np.float32)
+                far = np.where(np.isfinite(far), far, 1.0)
+                # Its edge catches the light, and beside it the cloth falls away: that is painted too, or dark cloth hides it.
+                fades = eased((line[-1, 1] - part.v) / 0.12)
+                sheet.bump[part.box] += (fades * (0.0014 * ridge(far, 0.0060) + 0.0004 * ridge(far, 0.0160))).astype(np.float32)
+                colour = colour * (1 + fades * (0.13 * ridge(far, 0.0028) - 0.09 * ridge(np.abs(far - 0.0075), 0.0070)))[..., None].astype(np.float32)
         return colour
 
-    paint_legs(sheet, cloth, m, {**how, **({"folds": how.get("folds", "pressed")} if pressed else {})}, {**colours, "horn": tuple(255 * inks.get("button", 0.7 * np.array(colours["cloth"], np.float32) / 255))}, "chino", printed)
+    paint_legs(sheet, cloth, m, {**how, **({"folds": how.get("folds", "pressed"), "pressed": True} if pressed else {})}, {**colours, "horn": tuple(255 * inks.get("button", 0.7 * np.array(colours["cloth"], np.float32) / 255))}, "chino", printed)
 
 
 def pocket_on(cloth, m, name, column):
@@ -1399,8 +1643,8 @@ def paint_cuffs(sheet, cloth, colours, turned=None):
         colour = mixed(colour, base, 0.45 * eased(1 - np.minimum(part.v - low, high - part.v) / 0.004))
         sheet.colour[part.box] = colour
         for column in (0, uv.shape[1] // 2, uv.shape[1] - 1):
-            seam_on(sheet, part, uv[:, column], 0.0010, 0.0024, thread, 0.0032)
-        stitched(sheet, part, np.abs(part.v - high + 0.0065), part.u, 0.0, thread)
+            sewn_on(sheet, part, uv[:, column], 0.0012, 0.0026, thread, "denim")
+        stitched(sheet, part, np.abs(part.v - high + 0.0065), part.u, 0.0, thread, 0.0062, 0.0024, 0.0017)
 
 
 # ---- the words
