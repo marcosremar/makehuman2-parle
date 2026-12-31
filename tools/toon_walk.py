@@ -305,11 +305,11 @@ def crossing(b, clip, step=2):
 
 def apart(b, g):
     """How far apart the feet go: as near as the legs with what is worn on them pass each other."""
-    if getattr(b, "worn", None) is None or hasattr(b, "stride_half"):
+    if getattr(b, "worn", None) is None:
         return
-    for half in np.arange(.055, b.at("LeftFoot")[0], .0125):
-        b.stride_half = float(half); p, _, _ = gait(b, g); d = crossing(b, laid(b, p))
-        if d.max() < .003:
+    for half in np.arange(getattr(b, "stride_half", .055), b.at("LeftFoot")[0], .0125):
+        b.stride_half = float(half); p, _, _ = gait(b, g); d = crossing(b, laid(b, p), 1)
+        if d.max() < .0015:
             break
 
 
@@ -349,12 +349,14 @@ def in_legs(b, clip, centre, size, step=2):
 
 def walk_carry(b):
     """Walking home with the shopping: the arm with the bag hangs long and hardly swings, the trunk leans a little to the other side, the free arm swings and stands off for balance."""
-    apart(b, Gait()); p, speed, told = gait(b, replace(Gait(), pace=1.10, long=1.32, swing=(-.02, .34))); g = grip.handle(b, "Right"); T = p.t[-1]; w = 2 * np.pi * p.t / T; p.chest[:, 2] -= .035; p.chest[:, 0] *= .7; p.head[:, 2] *= .3; p.hips[:, 0] += .006; p.arms["Left"]["out"] = np.full(len(p.t), .06); n = len(p.t)
+    g_ = replace(Gait(), pace=1.10, long=1.32, swing=(-.02, .34)); apart(b, g_); p, speed, told = gait(b, g_); g = grip.handle(b, "Right"); T = p.t[-1]; w = 2 * np.pi * p.t / T; p.chest[:, 2] -= .035; p.chest[:, 0] *= .7; p.head[:, 2] *= .3; p.hips[:, 0] += .006; p.arms["Left"]["out"] = np.full(len(p.t), .03); n = len(p.t)
     sway = .055 * np.sin(w - .5) + .02 * np.sin(2 * w); aside = .012 * np.sin(2 * w + .6); hold = replace(p, shape={"Right": g.shape}, arms={**p.arms, "Right": dict(lift=-.03 + .012 * np.cos(2 * w + .8))}); S = laid(b, hold)["all"][0][:, b.of["RightArm"]]; F = frame([0, -1, .04], [1, 0, .06]); long = .985 * b.reach
-    for out in np.arange(.03, .30, .02):
+    free = 0
+    for out in np.arange(.03, .34, .015):
         x = aside - out; place = S + np.stack([x, -np.sqrt(long ** 2 - x ** 2 - (long * np.sin(sway)) ** 2), .02 + long * np.sin(sway)], 1); q = replace(hold, arms={**hold.arms, "Right": {**hold.arms["Right"], "place": place, "turn": F, "pole": (.35, -.1, -1.0), "on": np.ones(n)}}); clip = laid(b, q); P, W = clip["all"]
         H = W[:, b.of["RightHand"]] @ (b.world[b.of["RightHand"]].T @ b.hand["Right"]); at = P[:, b.of["RightHand"]] + H @ g.at; lean = .9 * np.interp((p.t - .08) % T, p.t, sway); hang = about(ASIDE, -lean); mid = at + hang @ np.array([0, -LOOP - BAG[1] / 2, 0]); deep = in_legs(b, clip, mid, (BAG[0] + .012, BAG[1], BAG[2])); arm = deep_arms(b, clip, step=2)["Right"]
-        if deep.max() < .001 and arm.max() < .0008:
+        free += deep.max() < .001 and arm.max() < .0008
+        if free > 1:  # a little beyond where it is just clear
             break
     q = aloof(b, q, True, ("Left",)); clip = laid(b, q); clip["props"] = {"bag": {"pieces": bag(), "track": things.rows(at, hang), "held": [[0, float(p.t[-1]), "right"]]}}; clip.update(speed=round(speed, 4), loop=True, told={**told, "out": float(out), "bag in legs": round(1000 * float(deep.max()), 1), "bag over the floor": round(float((mid[:, 1] - BAG[1] / 2).min()), 3)}, grips=[("Right", "bag", g, 0, T)]); return clip
 
