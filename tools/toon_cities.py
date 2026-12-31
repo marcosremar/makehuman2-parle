@@ -43,7 +43,11 @@ FONTS = {"hand": ("Lobster Two:bold", "Kaushan Script", "FreeSerif:bold:italic")
 
 
 # What falls in folds.
-DRAPES = ("tee", "long_tee", "shirt", "jumper", "dress", "skirt", "suit", "blazer", "coat", "trousers", "suit_trousers", "jeans", "shorts", "denim_shorts")
+DRAPES = ("tee", "long_tee", "shirt", "jumper", "dress", "skirt", "suit", "blazer", "coat", "hoodie", "bomber", "denim_jacket", "overcoat", "trench", "leather",
+          "trousers", "suit_trousers", "jeans", "shorts", "denim_shorts")
+
+# What falls by itself (`toon_drape`), in a city whose CITY says `simulated`: a coat, a dress. (Not trousers: in the same trial they lost by it. Nor what is quilted or knitted.)
+FALLS = ("dress", "skirt", "suit", "blazer", "coat", "overcoat", "trench", "leather")
 
 
 def look_of(who, look):
@@ -51,14 +55,17 @@ def look_of(who, look):
     if who not in toon_wardrobe.PEOPLE_BY_NAME or look not in SITUATIONS:
         raise KeyError(f"{who}, {look}: one of {', '.join(toon_wardrobe.PEOPLE_BY_NAME)}, and one of {', '.join(SITUATIONS)}")
     told = SITUATIONS[look]["of"](toon_wardrobe.about(who))
-    much = CITIES[look.split("_")[0]].get("draped")
-    return draped(told, much) if much else told
+    city = CITIES[look.split("_")[0]]
+    for word, kinds in (("draped", DRAPES), ("simulated", FALLS)):
+        if city.get(word):
+            told = with_word(told, word, city[word], kinds)
+    return told
 
 
-def draped(look, much):
-    """A look whose cloth falls in large folds (the word `draped` of a cut): of a city that says so."""
-    outfit = {word: {**one, "cut": {**one.get("cut", {}), "draped": much}, "firm": {**one.get("firm", {}), "draped": much}} if word in ("top", "bottom") and one["kind"] in DRAPES else one
-              for word, one in look["outfit"].items()}
+def with_word(look, word, much, kinds):
+    """A look whose garments of some `kinds` have a word in their cut: `draped`, cloth that falls in large folds, or `simulated`, cloth that falls by itself."""
+    outfit = {part: {**one, "cut": {**one.get("cut", {}), word: much}, "firm": {**one.get("firm", {}), word: much}} if part in ("top", "bottom") and one["kind"] in kinds else one
+              for part, one in look["outfit"].items()}
     return {**look, "outfit": outfit}
 
 

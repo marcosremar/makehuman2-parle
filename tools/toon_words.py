@@ -544,11 +544,13 @@ def home_dress(outfit, sleeved=False):
         return outfit
     kind, cut = HOME_DRESS["sleeved" if (top.get("cut") or {}).get("sleeved", sleeved) else "tied"]
     # (How long and how wide the skirt is may be told of the dress: one for a party is longer and has less cloth, or more.)
-    told = {word: top["cut"][word] for word in ("longer", "wider", "belted", "band", "sleeved") if word in top.get("cut", {})}
-    top = {**top, "cut": {word: value for word, value in top.get("cut", {}).items() if word not in told}}
+    told = {word: top["cut"][word] for word in ("longer", "wider", "belted", "band", "sleeved", "buckle") if word in top.get("cut", {})}
+    # (So may its neckline and its sleeves, those of a dress for the evening.)
+    neat = {word: top["cut"][word] for word in ("round", "sleeve_long") if word in top.get("cut", {})}
+    top = {**top, "cut": {word: value for word, value in top.get("cut", {}).items() if word not in told and word not in neat}}
     # Over a belt the bodice lies close to the waist, and there is no knot on it.
     sewn = {} if not told.get("belted") else {"sewn_waist": True} if kind == "dress" else dict(swing=None, hang=(0.30, 0.0, 0.20), waist=0.02, drape=0.0, lower=-0.02, sleeve_long=0.46, puff=0.010)
-    return {**outfit, "top": {**top, "kind": kind, "cut": {**top.get("cut", {}), **cut, **sewn}, "whole": True}, "bottom": {**copy.deepcopy(top), "kind": "skirt", "cut": {**top["cut"], **HOME_SKIRT, **told}, "whole": True}}
+    return {**outfit, "top": {**top, "kind": kind, "cut": {**top.get("cut", {}), **cut, **sewn, **(neat if kind != "dress" else {})}, "whole": True}, "bottom": {**copy.deepcopy(top), "kind": "skirt", "cut": {**top["cut"], **HOME_SKIRT, **told}, "whole": True}}
 
 
 def swim_of(outfit):

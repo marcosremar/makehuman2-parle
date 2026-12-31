@@ -295,6 +295,9 @@ def neck_round(neck, chest, style):
     far = mended(np.array(far))
     # On the shoulders a level runs out over the flat: there the cloth keeps to the neck and lies on them.
     slim = np.median(far[len(levels) // 2:], axis=0)
+    if not small:
+        # (Not by the jaw of a heavy head: as wide as that all the way down, it stood off the neck like a tyre.)
+        slim = np.minimum(slim, 1.10 * np.min(far, axis=0) + 0.006)
     under = spanned(np.minimum(far, slim * 1.42), turn, 0.5)
     # From above down it never comes in again, but for a little.
     for row in range(len(levels) - 2, -1, -1):
