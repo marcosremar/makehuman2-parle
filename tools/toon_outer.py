@@ -25,7 +25,7 @@ from toon_skirts import at_rest  # noqa: E402
 from toon_tailor import (  # noqa: E402
     ANGLES,
     UP, Rounds, alike, axes_of, cover, dot, eased, far_from, filled, met_from_the_front, mixed, mottled, near, normals_of, off_skin, rolled, rounds, seam_on, softened, spanned, standing, strongest, turned_in, unit)
-from toon_tops import ALL_OVER, BAND_LIT, ELBOW_FOLDS, LONG_CREASES, TOPS, banded, button_at, cut_top, ends_of, into_the_armholes, lay_top, level_for, long_sleeves, measured, off_arm, over_all_skin, pressed, pulls, said, settled, taken_in  # noqa: E402
+from toon_tops import ALL_OVER, BAND_LIT, ELBOW_FOLDS, LONG_CREASES, TOPS, banded, button_at, cut_top, ends_of, into_the_armholes, lay_top, level_for, long_sleeves, measured, off_arm, over_all_skin, pressed, pulls, said, settled, taken_in, without_arms  # noqa: E402
 
 # The measures of the short ones, as in `toon_layers.OF`. `quilts`: (how many rows of the grid one of them is high, how far it stands out in metres), `leaf_of`: the collar that is turned down (how broad behind
 # and in front), `chest`: the pockets on the breast as (from the middle, share of the way up, half as wide as they are, how deep, how deep the flap is), `welts`: the slits for the hands (from the middle, share of
@@ -573,6 +573,17 @@ def belt_drawn(cloth, look, follow, trunk):
     held = (heights > low - 0.004) & (heights < high + 0.004)
     # One round for the whole belt: what is spanned over the coat there, drawn in a little.
     line = softened(spanned(np.median(coat[held], axis=0)[None]), 10.0, even=False)[0] - 0.0030
+    # But never in who wears it: a round belly came out over the belt and under it. (With what is worn under the coat: that lies on the skin.)
+    within = without_arms(look)
+    body = [filled(rounds(SimpleNamespace(points=standing(within.points, look.skin.weights, look), triangles=within.triangles), middle, axes, heights)) + 0.0085]
+    if "bib" in cloth.pieces:
+        reach = stood[np.unique(cloth.triangles("bib")), 2]
+        body.append(np.where(((heights > reach.min()) & (heights < reach.max()))[:, None], rounds(SimpleNamespace(points=stood, triangles=cloth.triangles("bib")), middle, axes, heights), 0) + 0.0050)
+    body = spread(np.nan_to_num(np.max(np.nan_to_num(body), axis=0)), np.maximum, 1)
+    belly = body[held].max(axis=0)
+    if (belly > line).any():
+        line = softened(spanned(np.maximum(line, belly)[None]), 6.0, even=False)[0]
+        line += max((belly - line).max(), 0)
     # From under it the cloth comes out in gathers, no two alike, that die away.
     # (Held a little beyond its edges too: the rows of the grid lie farther apart than that, and between two of them the coat over the seat stood out before the belt.)
     away = np.maximum(np.maximum(low - 0.013 - heights, heights - high - 0.013), 0)[:, None]
@@ -594,13 +605,17 @@ def belt_drawn(cloth, look, follow, trunk):
         under = filled(rounds(SimpleNamespace(points=standing(below.points, below.weights, look), triangles=below.triangles), middle, axes, heights))
         reach = heights < standing(below.points, below.weights, look)[:, 2].max() + 0.004
         to = np.where(reach[:, None], np.maximum(to, spread(under, np.maximum, 1) + 0.0060), to)
+    to = np.maximum(to, np.minimum(body, np.maximum(coat, line[None]) + 0.05))
     move = Rounds(middle, axes, heights, to - coat)
     much = lambda points: move.far(points[:, 2], move.angle(points)) * (points[:, 2] > heights[0]) * (points[:, 2] < heights[-1])
     out = lambda points: unit((points - middle) * (1, 1, 0))
     worn = np.unique(np.concatenate([cloth.pieces[name].grid.ravel() for name in ("belt", "buckle", "belt end", "belt end edge")]))
     worn = worn[worn >= 0]
     rest = np.setdiff1d(trunk, worn)
-    stood[rest] += much(stood[rest])[:, None] * out(stood[rest])
+    # (What is worn under it goes in with it, but not out: there it is the coat that makes room.)
+    under_it = np.isin(rest, [place for name in UNDER_IT if name in cloth.pieces for place in cloth.pieces[name].grid.ravel()])
+    gone = much(stood[rest])
+    stood[rest] += np.where(under_it, np.minimum(gone, 0), gone)[:, None] * out(stood[rest])
     flat = Rounds(middle, axes, heights, np.repeat(line[None], len(heights), axis=0))
     shell = Rounds(middle, axes, heights, coat)
     hung = stood[worn]
