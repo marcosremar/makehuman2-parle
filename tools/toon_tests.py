@@ -10,12 +10,16 @@ tools/ or another test they import, run in Blender; the others run on this Pytho
 Blender ones go through the limiter of the PC (`toon_run`) and two at a time here. Each test gets its own process: several set state
 on their modules, and one that dies must not take the others with it.
 
+A test that could not try what it is there for says "NOT TRIED: why" (or "skipped test_name: why"), and one that lets through what is known to be bad says "NOT GOOD YET ...". Both
+lines are shown here, under the name of the file, and a file with something not tried is not counted among those that passed: silence would look like success.
+
 Files that take minutes are cut into parts (`PARTS`), each a process with every n-th test of the file; the long ones begin first. A part goes on after a test that fails and
 names all that did. The windows of the editor need a screen: on a Linux without one all of it runs again under `xvfb-run`.
 """
 import ast
 import importlib.util
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -28,10 +32,14 @@ import toon_run
 
 ROOT = toon_run.ROOT
 SECONDS = 400
+# Who needs longer, on a machine whose cores are all at work: two people are led out of each other round after round, a hug for minutes.
+LONGER = {"test_toon_pair": 1800, "test_toon_day": 900, "test_toon_relief": 900, "test_toon_map": 900}
+# What a test says of itself though it did not fail.
+SAID = re.compile(r"\s*(NOT TRIED|NOT GOOD YET|skipped test_)")
 BLENDER_ONLY = {"bpy", "mathutils", "bmesh"}
 # In how many parts a file runs, longest first. Only for those of this Python whose tests ask nothing of each other.
 PARTS = {"test_toon_tops_kinds": 3, "test_toon_hair_short": 2, "test_toon_hair_locks": 2, "test_toon_face": 2, "test_toon_figure": 2, "test_toon_jackets": 2,
-         "test_toon_shoes": 2, "test_toon_day": 4, "test_toon_pair": 6, "test_editor_ends": 4, "test_toon_legs": 2}
+         "test_toon_shoes": 2, "test_toon_day": 4, "test_toon_pair": 10, "test_editor_ends": 4, "test_toon_legs": 2}
 # These take long too, but in one piece (one of them shares its work among several processes by itself): they are not to begin last.
 LONG = ("test_toon_body", "test_toon_hair_scene", "test_toon_hair_cuts", "test_toon_map", "test_toon_folds")
 
@@ -83,17 +91,28 @@ def run_part(path, part, parts):
     return not bad
 
 
+def remarks(words):
+    """The lines in which a test says that it did not try something, or let through what is not good yet."""
+    return [line.strip() for line in words.splitlines() if SAID.match(line)]
+
+
+def not_tried(lines):
+    return [line for line in lines if not line.startswith("NOT GOOD YET")]
+
+
 def run(path, blender, part=0, parts=1):
     """One test, or a part of it: (name, seconds, what the process gave back, its last words)."""
-    start = time.time()
+    start, seconds = time.time(), LONGER.get(path.stem, SECONDS)
     if blender:
-        code, words = toon_run.run(path, seconds=SECONDS)
+        if not shutil.which(toon_run.BLENDER):
+            return path.name, 0.0, 0, f"NOT TRIED: there is no Blender in {toon_run.BLENDER} (TOON_BLENDER names it)"
+        code, words = toon_run.run(path, seconds=seconds)
         return path.name, time.time() - start, code, words
     try:
         words = [str(path)] if parts == 1 else [__file__, "--part", str(part), str(parts), str(path)]
         # One thread for each: several run at a time.
         env = {"OPENBLAS_NUM_THREADS": "1", "OMP_NUM_THREADS": "1", **os.environ, "PYTHONUTF8": "1"}
-        done = subprocess.run([sys.executable, *words], cwd=ROOT, capture_output=True, timeout=SECONDS, env=env)
+        done = subprocess.run([sys.executable, *words], cwd=ROOT, capture_output=True, timeout=seconds, env=env)
         code, words = done.returncode, (done.stdout + b"\n" + done.stderr).decode("utf-8", "replace")
     except subprocess.TimeoutExpired:
         code, words = -1, "out of time"
@@ -119,16 +138,22 @@ def main():
     first = sorted(tests, key=lambda path: (parts[path] == 1 and path.stem not in LONG, path.name))
     with ThreadPoolExecutor(4) as plain, ThreadPoolExecutor(2) as blender:
         jobs = {path: [(blender if kinds[path] else plain).submit(run, path, kinds[path], part, parts[path]) for part in range(parts[path])] for path in first}
-        bad = []
+        bad, untried, weak = [], [], []
         for path in tests:
             for number, job in enumerate(jobs[path]):
                 name, seconds, code, words = job.result()
                 name += f" {number + 1}/{parts[path]}" if parts[path] > 1 else ""
                 print(f"{'ok   ' if code == 0 else 'FAIL '} {name:36} {'blender' if kinds[path] else 'python '} {seconds:5.1f} s", flush=True)
+                told = remarks(words)
+                for line in told:
+                    print(f"      {line}", flush=True)
+                for some, true in ((bad, code), (untried, not_tried(told)), (weak, len(told) > len(not_tried(told)))):
+                    if true and path.name not in some:
+                        some.append(path.name)
                 if code:
-                    bad += [path.name] * (path.name not in bad)
                     print("      " + "\n      ".join(words.strip().splitlines()[-12:]), flush=True)
-    print(f"{len(tests) - len(bad)} of {len(tests)} passed" + (f"; failed: {', '.join(bad)}" if bad else ""))
+    good = [path for path in tests if path.name not in bad and path.name not in untried]
+    print(f"{len(good)} of {len(tests)} passed" + "".join(f"; {what}: {', '.join(names)}" for what, names in (("failed", bad), ("not tried, or not all of it", untried), ("not good yet in", weak)) if names))
     sys.exit(1 if bad else 0)
 
 

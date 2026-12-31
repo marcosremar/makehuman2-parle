@@ -77,7 +77,7 @@ def test_every_outfit_can_be_sewn():
 
 
 def test_the_opening_text_has_every_word():
-    text = toon_outfits.__doc__
+    text = Path(toon_outfits.__file__).read_text(encoding="utf-8").split('"""')[1]  # not `__doc__`: from Python 3.13 on that has lost the spaces before its lines
     for word, kinds in toon_clothes.GARMENTS.items():
         assert f"`{word}`" in text, word
         for name, kind in kinds.items():
@@ -117,7 +117,7 @@ def test_a_mistake_is_told():
     signed = {"top": dict(kind="camp_shirt", pattern="plain", colours=dict(cloth=(1, 2, 3), button=(1, 2, 3), under=(1, 2, 3), sign=(1, 2, 3)))}
     assert wrong("guia", signed) == ["guia, top: the colour `mark` is missing"]
     # Two mistakes are told at once.
-    assert said(lambda o: (o["top"].update(pattern="dots"), o["shoes"].update(kind="boots"))).count("|") == 1
+    assert said(lambda o: (o["top"].update(pattern="dots"), o["shoes"].update(kind="clogs"))).count("|") == 1
 
 
 def test_a_kind_without_measures_for_the_sex_is_told():

@@ -3,6 +3,8 @@
 
 The PC takes two Blenders and no third, whoever starts it: a run that goes round the limiter takes the memory of all the others. And
 a run the limiter had no slot for did not fail, it did not start."""
+import contextlib
+import io
 import json
 import os
 import sys
@@ -77,6 +79,36 @@ def test_which_tests_need_blender():
     assert toon_tests.needs_blender(probe)
     probe.write_text("def inside():\n    import bpy\n", encoding="utf-8")
     assert not toon_tests.needs_blender(probe)
+
+
+def test_what_was_not_tried_is_told():
+    told = toon_tests.remarks("ok test_a\n   NOT TRIED: nobody is there\nskipped test_b: no file\nNOT GOOD YET lever 2.2\nSTEP skin is not written yet: skipped\n")
+    assert told == ["NOT TRIED: nobody is there", "skipped test_b: no file", "NOT GOOD YET lever 2.2"] and toon_tests.not_tried(told) == told[:2], told
+    # The whole way: a test that passes and tried nothing is shown and is not counted.
+    folder = FOLDER / "tests"
+    folder.mkdir()
+    for name, says in (("good", "ok"), ("empty", "   NOT TRIED: nobody is there"), ("weak", "NOT GOOD YET lever 2.2")):
+        (folder / f"test_{name}.py").write_text(f"print({says!r})\n", encoding="utf-8")
+    real, asked, out = toon_tests.ROOT, sys.argv, io.StringIO()
+    toon_tests.ROOT, sys.argv = FOLDER, ["toon_tests.py"]
+    try:
+        with contextlib.redirect_stdout(out):
+            toon_tests.main()
+    except SystemExit as said:
+        assert said.code == 0
+    finally:
+        toon_tests.ROOT, sys.argv = real, asked
+    assert "      NOT TRIED: nobody is there\n" in out.getvalue(), out.getvalue()
+    assert out.getvalue().splitlines()[-1] == "2 of 3 passed; not tried, or not all of it: test_empty.py; not good yet in: test_weak.py", out.getvalue()
+
+
+def test_no_blender_is_not_a_pass():
+    real, toon_run.BLENDER = toon_run.BLENDER, str(FOLDER / "no-blender")
+    try:
+        name, _, code, words = toon_tests.run(toon_run.ROOT / "tests/test_toon_pilot.py", True)
+    finally:
+        toon_run.BLENDER = real
+    assert code == 0 and toon_tests.not_tried(toon_tests.remarks(words)), words
 
 
 if __name__ == "__main__":

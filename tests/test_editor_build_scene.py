@@ -149,7 +149,8 @@ if __name__ == "__main__":
         from core.toon import build as program
         where, begun = Path(tempfile.mkdtemp(prefix="toon-build-")), program.blender()
         if begun is None:
-            raise SystemExit("ok nothing to try: there is no Blender on this computer")
+            print("NOT TRIED: there is no Blender on this computer")
+            sys.exit()
         done = subprocess.run([str(begun), "-b", "--factory-startup", "--python-exit-code", "1", "-P", __file__, "--", str(where)], capture_output=True, text=True, encoding="utf-8", errors="replace")
         print("\n".join(line for line in done.stdout.splitlines()[-60:] if line.strip()))
         if done.returncode:
