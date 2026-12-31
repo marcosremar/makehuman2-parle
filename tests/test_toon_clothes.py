@@ -373,14 +373,50 @@ def test_no_skin_comes_through_a_tee_as_the_arms_go_up():
         some = np.flatnonzero(struck(points, -out, cloth, 0.0005, 0.030))
         some = some[~struck(points[some], out[some], cloth, 0.0, 0.060)]
         assert not len(some), (aside, ahead, len(some), "places of the skin before the cloth", points[some[:3]].round(3))
-    # What is over the joints, beside an open edge or an arm in sight stays, and what goes mostly with the trunk goes in by little, straight to the middle.
+    # What is over the joints, beside an open edge or an arm in sight stays, and what goes mostly with the trunk goes in straight to the middle, by up to
+    # 50 mm (it was 20: right under the seam that lay in the way of the fold as soon as the arms were ahead). What goes with both, a little with the arm, goes over the pit to the joint like the rest.
     gone = step - before
     moved, arm = np.linalg.norm(gone, axis=1) > 1e-6, ways[:, ["Arm" in bone or "Hand" in bone for bone in look.bones]].sum(axis=1)
     rims = top.cloth.at[np.concatenate([top.cut.neck, top.cut.front[0], top.cut.back[0], *(top.cloth.pieces[name].grid[0] for name in ("left", "right"))])]
-    trunk = moved & (arm < 0.44)
+    trunk, both = moved & (arm < 0.055), moved & (arm > 0.15) & (arm < 0.44) & (skin.points[:, 2] > top.cloth.at[np.concatenate([top.cut.left, top.cut.right])][:, 2].min() + 0.03)
     assert moved.sum() > 50 and arm[moved].max() < 1 - 1e-6 and (skin.points + before)[moved, 2].max() < look.joints["LeftArm"][2] + 0.031
     assert np.linalg.norm(skin.points[moved][:, None] - rims[None], axis=2).min() > 0.014
-    assert trunk.any() and np.abs(gone[trunk, 1:]).max() < 1e-9 and (gone[trunk, 0] * skin.points[trunk, 0]).max() <= 0 and np.abs(gone[trunk, 0]).max() <= 0.0201
+    assert trunk.any() and np.abs(gone[trunk, 1:]).max() < 1e-9 and (gone[trunk, 0] * skin.points[trunk, 0]).max() <= 0 and np.abs(gone[trunk, 0]).max() <= 0.0501
+    away = lambda some, more: np.min([np.linalg.norm((skin.points + before + more)[some] - look.joints[side + "Arm"], axis=1) for side in ("Left", "Right")], axis=0)
+    assert both.any() and (away(both, gone) < away(both, 0 * gone)).all()
+
+
+def test_a_sleeve_beside_a_belt_goes_with_the_arm():
+    """The elbow of short arms hangs as low as the belt a jersey is tucked in under: everything of the jersey as low as that went with the belt, and both sleeves stood out like wings from there down."""
+    from toon_wardrobe import layer, skirt
+    from toon_city import tucked
+    look = person("female", whole=True)
+    look.collar, look.name = toon_clothes.neckline_of(look), "nobody"
+    top, below = tucked(layer("long_tee", (240, 240, 235)), skirt((30, 42, 78)))
+    toon_outfits.OUTFITS["nobody"] = {"top": top, "bottom": below}
+    try:
+        made = toon_clothes.hung_on(look)
+    finally:
+        del toon_outfits.OUTFITS["nobody"]
+    cloth, belt = made["top"].cloth, made["bottom"].cloth.pieces["band"].grid
+    high = made["bottom"].cloth.at[np.unique(belt[belt >= 0])][:, 2].max()
+    arm = made["top"].follow[:, ["Arm" in bone or "Hand" in bone or "Helper" in bone for bone in look.bones]].sum(axis=1)
+    for name in ("left", "right"):
+        rows = cloth.pieces[name].grid
+        low = np.flatnonzero((cloth.at[rows][..., 2] < high + 0.03).all(axis=1))
+        assert len(low) >= 2 and arm[rows[low]].min() > 0.95, (name, len(low), arm[rows[low]].min())
+        # And its rings are as far from each other as elsewhere: none of it was drawn in under the belt.
+        assert np.ptp(cloth.at[rows[low]].mean(axis=1), axis=0).max() > 0.6 * (high - cloth.at[rows[0]][:, 2].mean())
+
+
+def test_the_rows_of_a_sleeve_keep_their_order_under_the_arm():
+    turn, along = np.linspace(0, 2 * np.pi, 13)[:-1], np.array([0.0, 0.05, 0.08, 0.10, 0.11, 0.115, 0.108, 0.12])
+    at = np.stack([np.stack([np.full(12, x), 0.05 * np.cos(turn), 0.05 * np.sin(turn)], axis=1) for x in along])
+    grid = np.arange(96).reshape(8, 12)
+    grid = np.concatenate([grid, grid[:, :1]], axis=1)
+    cloth = SimpleNamespace(at=at.reshape(-1, 3).copy(), pieces={"left": SimpleNamespace(grid=grid)})
+    toon_tops.straight_under_the_arm(cloth)
+    assert (np.diff(cloth.at[grid][..., 0], axis=0) > 0.002).all() and np.allclose(cloth.at[grid[[0, 1, 2, 3, 7], :-1]], at[[0, 1, 2, 3, 7]])
 
 
 def test_trousers_end_inside_a_rubber_boot_whatever_the_height():

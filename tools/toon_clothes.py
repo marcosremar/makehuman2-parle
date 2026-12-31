@@ -171,7 +171,12 @@ def cut_all(look):
     if hangs(look, made):
         toon_tops.over_the_legs(*made["top"], made["bottom"][0])
     elif "bottom" in made and made["bottom"][2].get("belted"):
+        # (Only the trunk of it: a sleeve that hangs beside the belt was squeezed under it from the elbow down, and stood out like a wing.)
+        top = made["top"][0]
+        sleeves = np.setdiff1d(np.arange(len(top.at)), toon_tops.of_the_trunk(top))
+        stays = top.at[sleeves].copy()
         toon_skirts.tucked_in(*made["top"][:2], *made["bottom"][:2])
+        top.at[sleeves] = stays
     return made
 
 
@@ -484,7 +489,8 @@ def goings(look, cuts):
         # What is tucked in under a belt goes as the belt: with its own weights a corner of it came out over that at the side, as the arms came down.
         cloth, low = cuts["top"][0], cuts["bottom"][0]
         band = SimpleNamespace(points=low.at, triangles=low.triangles("band"))
-        some = np.flatnonzero(np.isfinite(cloth.at).all(axis=1) & (cloth.at[:, 2] < low.at[np.unique(low.pieces["band"].grid), 2].max() + 0.040))
+        some = toon_tops.of_the_trunk(cloth)
+        some = some[np.isfinite(cloth.at[some]).all(axis=1) & (cloth.at[some, 2] < low.at[np.unique(low.pieces["band"].grid), 2].max() + 0.040)]
         if len(some):
             triangle, shares, _ = near(cloth.at[some], band)
             much = (1 - eased((cloth.at[some, 2] - low.at[np.unique(low.pieces["band"].grid), 2].max()) / 0.040))[:, None]
@@ -757,15 +763,16 @@ def as_the_cloth(look, made, step, reach=(0.015, 0.040), most=0.035):
     return out
 
 
-def to_the_joints(look, made, step, ways, much=0.50, aside=0.020, mixed=(0.45, 0.60), alone=0.04, reach=(0.015, 0.040), near_=(0.060, 0.090), up=(-0.010, 0.030), down=(0.020, 0.050)):
+def to_the_joints(look, made, step, ways, much=0.80, aside=0.050, mixed=(0.45, 0.60), alone=0.04, reach=(0.0145, 0.028), near_=(0.090, 0.130), up=(-0.010, 0.030), down=(0.050, 0.090), both=(0.06, 0.14), over=(-0.03, 0.0), most=0.90):
     """The steps with the skin under the armholes of a top drawn in out of the way of its folds. Skin that goes with arm and trunk at once (`ways`, of `as_the_cloth`) is thrown into a
     deep fold before the armpit as the arm comes up, together with the cloth over it: 8 mm under the sheet it lay beside the fold, or its large faces stretched right across it, in sight. So
     what goes mostly with the arm (from `mixed`[0] to [1], though not what goes with the arm but for `alone` or less) goes `much` of the way to the joint of the arm, which stays when the arm
     turns: nearer to it the fold is the same one, only smaller, and lies inside that of the cloth. What goes mostly with the trunk may not, halfway to the joint it would come out where the fold
     is: it goes `aside` metres towards the middle of the body, off the side the arm comes down on, and none that is `down` under the armhole. Nothing nearer than `reach` to an open edge,
-    farther than `near_` from a seam, or `up` over the joint."""
+    farther than `near_` from a seam, or `up` over the joint. Skin of the pit itself, that goes a little with the arm (from `both`) and lies over the lowest point of the seam (`over`), goes
+    `most` of the way to the joint as well: in the hollow between arm and trunk it lies under neither sheet, and stood out below a raised arm as a slab with straight edges."""
     top = made.get("top")
-    if top is None or not hasattr(top.cut, "loose"):
+    if top is None or any(not hasattr(top.cut, word) for word in ("left", "right", "neck", "front", "back")) or not {"left", "right"} <= set(top.cloth.pieces):
         return step
     skin, cloth, cut, step = look.skin, top.cloth, top.cut, step.copy()
     away = lambda places, line: np.sqrt(((places[:, None] - line[None]) ** 2).sum(axis=-1)).min(axis=1)
@@ -775,24 +782,25 @@ def to_the_joints(look, made, step, ways, much=0.50, aside=0.020, mixed=(0.45, 0
     some = np.flatnonzero(covered & (np.linalg.norm(skin.points - joints, axis=1) < 0.25))
     if not len(some):
         return step
-    arm = ways[some][:, [any(word in bone for word in ("Arm", "Hand", "Elbow", "Wrist", "ShoulderHelper")) for bone in look.bones]].sum(axis=1)
+    arms = [any(word in bone for word in ("Arm", "Hand", "Elbow", "Wrist", "ShoulderHelper")) for bone in look.bones]
+    arm = ways[some][:, arms].sum(axis=1)
     ring, way = cloth.at[np.concatenate([cut.left, cut.right])], joints[some] - skin.points[some] - step[some]
     mostly = eased((arm - mixed[0]) / (mixed[1] - mixed[0]))
     share = eased((up[1] + way[:, 2]) / (up[1] - up[0]))
-    triangle, _, _ = near(skin.points[some] + step[some], SimpleNamespace(points=cloth.at, triangles=cloth.triangles("front", "back", "left", "right")))
-    share *= eased((inside_of(cloth, cut, triangle, skin.points[some]) - reach[0]) / (reach[1] - reach[0]))
+    share *= eased((inside_of(cloth, cut, skin.points[some], skin.weights[some][:, arms].sum(axis=1) > 0.5) - reach[0]) / (reach[1] - reach[0]))
     share *= eased((near_[1] - away(skin.points[some], ring)) / (near_[1] - near_[0]))
+    much = much + (most - much) * eased((0.70 - arm) / 0.15)
+    low = ring[:, 2].min() - skin.points[some, 2]
+    mostly = np.maximum(mostly, eased((arm - both[0]) / (both[1] - both[0])) * eased((over[1] - low) / (over[1] - over[0])))
     step[some] += (share * mostly * eased((1 - arm) / alone) * much)[:, None] * way
-    share *= eased((down[1] - (ring[:, 2].min() - skin.points[some, 2])) / (down[1] - down[0]))
+    share *= eased((down[1] - low) / (down[1] - down[0]))
     step[some, 0] += share * (1 - mostly) * np.where(left[some, 0], -aside, aside)
     return step
 
 
-def inside_of(cloth, cut, triangle, places):
-    """How far places are from the open edges of what they lie under, given the `triangle` of front, back and sleeves over each: neckline and hem under the trunk, the end of the sleeve under a
-    sleeve. The side of the breast is a finger's breadth from the end of a sleeve and yet never in sight, as the arm in it is."""
-    # (`triangles` tells one half of all the squares after the other.)
-    sleeve = triangle % len(cloth.quads("front", "back", "left", "right")) >= len(cloth.quads("front", "back"))
+def inside_of(cloth, cut, places, sleeve):
+    """How far places are from the open edges of what they lie under, by whether each belongs to an arm (`sleeve`): neckline and hem for the trunk, the end of the sleeve for an
+    arm. The side of the breast is a finger's breadth from the end of a sleeve and yet never in sight, as the arm in it is."""
     ends = np.concatenate([cloth.pieces[name].grid[0] for name in ("left", "right")])
     out = np.zeros(len(places))
     for some, edge in ((sleeve, ends), (~sleeve, np.concatenate([cut.neck, cut.front[0], cut.back[0]]))):

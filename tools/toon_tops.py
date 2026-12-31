@@ -1357,6 +1357,24 @@ def fallen(cloth, m, look, how, sinks=0.0060, waves=0.0024, reach=0.55):
         cloth.at[grid[:-1, :-1]] = at[:-1]
 
 
+def straight_under_the_arm(cloth, rows=4):
+    """The last `rows` of a short sleeve under the arm, where they lie over each other on a round trunk: spread evenly between the ring before them and the seam. There the sleeve is but a finger long, and drawn in off
+    the trunk and off the arm its rows changed places: faces that looked the other way were a black hole in the sleeve as the arm went up."""
+    for name in ("left", "right"):
+        if name not in cloth.pieces:
+            continue
+        grid = cloth.pieces[name].grid
+        first, at = max(len(grid) - 1 - rows, 0), cloth.at[grid[:, :-1]]
+        faces = unit(np.cross(np.roll(at, -1, axis=1)[:-1] - at[:-1], at[1:] - at[:-1]))
+        # (Against the face of the ring before them: of two that lie on each other neither tells which is the wrong one.)
+        wrong = (dot(faces[first:], np.broadcast_to(faces[first - 1:first], faces[first:].shape)) < 0.2).any(axis=0) & (np.linalg.norm(at[-1] - at[first], axis=1) < 0.045)
+        wrong = wrong | np.roll(wrong, 1)
+        much = np.maximum.reduce([share * np.roll(wrong, by) for by, share in ((0, 1.0), (1, 0.67), (-1, 0.67), (2, 0.33), (-2, 0.33))])[None, :, None]
+        share = np.linspace(0, 1, len(grid) - first)[:, None, None]
+        at[first:] += much * ((1 - share) * at[first] + share * at[-1] - at[first:])
+        cloth.at[grid[:, :-1]] = at
+
+
 def puffed(cloth, m, look, how):
     """Short sleeves gathered a little on the shoulder: from the first third on they stand out all round but under the arm and fall straight from there to the hem, which stands off as well."""
     for name in ("left", "right"):
@@ -2432,6 +2450,7 @@ def tee(look, how):
     over_all_skin(cloth, m, look)
     if getattr(look, "whole", False):
         fallen(cloth, m, look, how)
+        straight_under_the_arm(cloth)
     if how.get("pattern") in STREWN:
         # What was drawn on since, over the shoulders and under the arms, would draw the flowers out with it.
         lay_top(cloth, m, level_for(how))
@@ -2505,6 +2524,8 @@ def shirt(look, how):
     off_arm(cloth, m, how)
     over_all_skin(cloth, m, look)
     if getattr(look, "whole", False):
+        if not how.get("long"):
+            straight_under_the_arm(cloth)
         m.soft = [(name, line, CRISP * high, wide, way) for name, line, high, wide, way in creases + (LONG_CREASES if how.get("long") else SLEEVE_CREASES)]
         m.lit = dict(TRUNK_LIT)
     m.inside = measured(cloth, m)
@@ -2978,13 +2999,18 @@ def shares_of(sheet, cloth, m, part):
     return (far - low) / (top - low), px / (top - low)
 
 
-def evenly(sheet, part, far):
+def evenly(sheet, cloth, part, far):
     """How high each point of a sleeve lies on who stands if it hung straight: as high as it does between the elbow and the shoulder, and from there by the cloth alone. With the arm down the cap of a sleeve is crumpled,
-    and stripes that went by its true height broke into bits there; a real one is cut from striped cloth, and its stripes run round it."""
+    and stripes that went by its true height broke into bits there; a real one is cut from striped cloth, and its stripes run round it.
+    And as wide everywhere as the cloth is long: what was drawn on after the sleeve was laid flat gave one ring of it under the seam twice its length, and the stripe that fell there was twice as wide."""
+    piece = cloth.pieces[part.name]
+    rows = np.maximum.accumulate(piece.uv[..., 1].mean(axis=1)) + 1e-6 * np.arange(len(piece.grid))
+    long = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(cloth.at[piece.grid], axis=0), axis=2).mean(axis=1))])
+    up = np.interp(part.v, rows, long) + np.minimum(part.v - rows[0], 0) + np.maximum(part.v - rows[-1], 0)
     there = larger(sheet.there.astype(np.float32))[part.box] > 0.5
     high = part.v[there]
     some = (part.v > np.quantile(high, 0.35)) & (part.v < np.quantile(high, 0.70)) & there
-    return (part.v + np.median(far[some] - part.v[some])).astype(np.float32)
+    return (up + np.median(far[some] - up[some])).astype(np.float32)
 
 
 def weave_on(sheet, cloth, m, part, garment):
@@ -2997,7 +3023,7 @@ def weave_on(sheet, cloth, m, part, garment):
     trunk, weave = part.name in ("front", "back"), toon_patterns.woven(pattern, colours, cut, sheet.scale)
     if cut.get("level"):
         far = heights_on(sheet, part, places=sheet.stood)[0]
-        return weave(part.u, (far if trunk else evenly(sheet, part, far)) - m.hem)
+        return weave(part.u, (far if trunk else evenly(sheet, cloth, part, far)) - m.hem)
     return weave(part.u, part.v + lifted(sheet, part) if trunk and pattern not in STREWN else part.v)
 
 
