@@ -86,6 +86,24 @@ def evenly_woven(cloth, m):
         flattened(cloth, (name,), {name: unit(np.gradient(cloth.at[grid], axis=0))}, grid[0], {name: grid.shape[1] // 2}, 5.0)
 
 
+def gathered_in(cloth, look, over=0.050, off=0.0050):
+    """The ends of trousers that are in rubber boots, laid close round the shin: right over the rim, within `over` metres, what is too much of the leg is taken together in a few soft folds. As wide in the shaft as
+    they hang, the boot that goes round them was a bucket."""
+    foot, knee, skin = look.joints["LeftFoot"], look.joints["LeftLeg"], look.skin
+    rim = foot[2] + toon_shoes.SHOES["wellingtons"]["tall"] * (knee[2] - foot[2])
+    some = np.unique(np.concatenate([piece.grid[piece.grid >= 0] for piece in cloth.pieces.values()]))
+    some = some[cloth.at[some, 2] < rim + over]
+    shin = SimpleNamespace(points=skin.points, triangles=skin.triangles[(skin.points[skin.triangles][..., 2] < knee[2] + 0.05).all(axis=1)])
+    triangle, shares, place = near(cloth.at[some], shin, 8)
+    way = unit((shares[:, :, None] * skin.normals[shin.triangles[triangle]]).sum(axis=1))
+    much = eased((rim + over - cloth.at[some, 2]) / over)
+    side = np.sign(cloth.at[some, 0])
+    turn = np.arctan2(*(cloth.at[some, :2] - np.stack([side * (foot[0] + knee[0]) / 2, 0 * side + (foot[1] + knee[1]) / 2], axis=1)).T)
+    folds = 0.0026 * np.cos(6 * turn + side) * np.exp(-((cloth.at[some, 2] - rim - 0.022) / 0.014) ** 2)
+    far = np.maximum(dot(cloth.at[some] - place, way), 0)
+    cloth.at[some] += (folds - much * np.maximum(far - off, 0))[:, None] * way
+
+
 def into_a_boot(look, garment, how):
     """The measures of long trousers whose ends are in rubber boots, or those they had: from the knee down close to the leg, and ending in the middle of the shaft. (Hung over it they left of a boot nothing but
     its foot, and that was a lump.)"""
@@ -137,6 +155,7 @@ def cut_all(look):
         booted = into_a_boot(look, outfit.get("shoes"), how)
         made["bottom"] = (*kind.cut(look, booted, over, None if booted is not how else toon_shoes.in_a_leg(look, outfit.get("shoes"))), booted)
         if booted is not how:
+            gathered_in(made["bottom"][0], look)
             evenly_woven(*made["bottom"][:2])
             # What the shaft of the boot has to go round.
             leg = made["bottom"][0]
