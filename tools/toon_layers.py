@@ -105,9 +105,8 @@ def gathered(cloth, m, how, legs, look):
     band = np.array([wide[ribs & (np.abs((turn - angle + np.pi) % (2 * np.pi) - np.pi) < np.radians(9))].max(initial=0.0) for angle in ANGLES])
     band = softened(np.where(band > 0, band, np.nan)[None] if (band > 0).all() else filled(np.where(band > 0, band, np.nan)[None]), 12.0, even=False)[0]
     much = 1 - eased((up - deep - 0.002) / 0.030)
-    # (On our own figures all the way: their thighs meet as they stand, and the band goes straight over the hollow at the fork. The made-up bodies have a gap there, and it is to lie on the trousers.)
-    least, most = (-np.inf, np.inf) if getattr(look, "whole", False) else (-0.005, 0.004)
-    wide = wide + much * np.clip(np.interp(turn, ANGLES, band, period=2 * np.pi) - wide, least, most)
+    # (By no more than this, or it would stand out from the trousers at the fork and cut into the thighs at the sides.)
+    wide = wide + much * np.clip(np.interp(turn, ANGLES, band, period=2 * np.pi) - wide, -0.005, 0.004)
     roll = how["drawn_in"][1] * np.exp(-0.5 * ((up - deep - 0.020) / 0.014) ** 2)
     cloth.at[some, :2] = m.body.origin[:2] + ((wide + roll)[:, None] * unit(way))[:, :2]
     if getattr(look, "whole", False):
@@ -389,13 +388,15 @@ def paint_layer(sheet, cloth, m, how, colours):
             hem, along = np.full(uv.shape[1], 0.9 * deep), part.u
             if name in ("front", "back"):
                 # On who stands: as the legs come together the cloth behind is pushed together in the middle, and drawn on it at rest the ribs were bunched there and their seam hung down in a point.
-                stood = m.stood[cloth.pieces[name].grid[:6]]
-                far = np.concatenate([np.zeros((1, uv.shape[1])), np.cumsum(np.linalg.norm(np.diff(stood, axis=0), axis=2), axis=0)])
-                hem = np.array([np.interp(deep, far[:, column], uv[:6, column, 1]) for column in range(uv.shape[1])])
-                gone = np.concatenate([np.zeros((6, 1)), np.cumsum(np.linalg.norm(np.diff(stood, axis=1), axis=2), axis=1)], axis=1)
-                gone = gone / gone[:, -1:] * gone[1, -1]
+                stood = m.stood[cloth.pieces[name].grid[:8]]
+                way = stood - np.concatenate([m.stood[cloth.pieces[side].grid[0]] for side in ("front", "back")]).mean(axis=0)
+                # The seam at one height over the edge, but for the slow rise of that; the ribs straight up, by the angle round the hips.
+                edge = np.polynomial.Polynomial.fit(np.linspace(-1, 1, uv.shape[1]), stood[0, :, 2], 4)(np.linspace(-1, 1, uv.shape[1]))
+                hem = np.array([np.interp(edge[column] + 0.96 * deep, stood[:, column, 2], uv[:8, column, 1]) for column in range(uv.shape[1])])
+                turn = np.unwrap(np.arctan2(way[..., 1], way[..., 0]), axis=1)
+                turn *= np.linalg.norm(way[1, :, :2], axis=1).mean() * np.sign(turn[1, -1] - turn[1, 0])
                 # Every row by itself, for between two rows a column leans.
-                rows, high = np.stack([np.interp(part.u[0], uv[row, :, 0], gone[row]) for row in range(6)]), np.stack([np.interp(part.u[0], uv[row, :, 0], uv[row, :, 1]) for row in range(6)])
+                rows, high = np.stack([np.interp(part.u[0], uv[row, :, 0], turn[row]) for row in range(8)]), np.stack([np.interp(part.u[0], uv[row, :, 0], uv[row, :, 1]) for row in range(8)])
                 along = np.stack([np.interp(part.v[:, column], high[:, column], rows[:, column]) for column in range(part.u.shape[1])], axis=1)
             line = np.stack([uv[1, :, 0], hem], axis=1)
             share = cover(part.v - np.interp(part.u, *line.T), part.px)
