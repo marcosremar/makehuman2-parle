@@ -978,7 +978,7 @@ MAY = ("trim", "rib_stripe", "sleeves", "zip", "button", "lining", "thread", "bu
 # A long coat of wool for her: two rows of buttons, closed far over, and a belt of its own cloth.
 BELTED = dict(aslant=((0.80, 0.066), (0.0, 0.068)), closes=0.80, gap=((0.80, -0.004), (0.24, -0.005), (0.0, -0.008)), buttons=((0.795, 0.042), (0.795, -0.042), (0.50, 0.046), (0.50, -0.046)), belt=(0.655, 0.034), flaps=None, welt=None, lapel=(0.074, 0.038, 0.048))
 # (How rough each is, and how much light it throws back.)
-LOOKS_LIKE = {"puffer": (0.40, 0.30), "bomber": (0.62, 0.10), "denim_jacket": (0.86, 0.0), "overcoat": (0.96, 0.0), "trench": (0.78, 0.05), "leather": (0.36, 0.45)}
+LOOKS_LIKE = {"puffer": (0.40, 0.30), "bomber": (0.82, 0.03), "denim_jacket": (0.86, 0.0), "overcoat": (0.96, 0.0), "trench": (0.78, 0.05), "leather": (0.36, 0.45)}
 
 
 def kind_of(word):
