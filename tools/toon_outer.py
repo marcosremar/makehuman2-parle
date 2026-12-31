@@ -53,7 +53,7 @@ LONG = {
     "trench": {sex: {**COAT[sex], "fabric": "poplin", "under_hips": 0.205, "low": 20, "turn": 0.014, "closes": 0.80, "gap": ((0.80, -0.004), (0.24, -0.004), (0.0, 0.010)), "lapel": (0.066, 0.036, 0.046), "collar_wide": 0.044,
                      "buttons": ((0.84, 0.052), (0.84, -0.052), (0.52, 0.056), (0.52, -0.056), (0.30, 0.068), (0.30, -0.068)), "button": 0.0145, "flaps": None, "belt": (0.680, 0.036), "tabs": True} for sex in COAT},
     "leather": {sex: {**COAT[sex], "under_hips": 0.020, "low": 14, "closes": 0.52, "gap": ((0.52, 0.020), (0.30, 0.022), (0.0, 0.026)), "turn": 0.012, "lapel": (0.066, 0.034, 0.044), "collar_wide": 0.040, "over": 0.0065,
-                      "buttons": (), "flaps": None, "thick": 0.0042, "zips": True, "vent": None, "sleeve_buttons": None} for sex in COAT},
+                      "buttons": (), "flaps": None, "welt": None, "thick": 0.0042, "zips": True, "vent": None, "sleeve_buttons": None} for sex in COAT},
 }
 
 

@@ -93,9 +93,9 @@ def sport(part):
 def fleece(part): return 0.6 * rough(part, 0.0040, 0.0040) + 0.4 * rough(part, 0.009, 0.009, 3)
 
 
-def leather(part, wide=0.0075):
+def leather(part, wide=0.0046):
     """Grain: small cushions, none like the next, with creases between them."""
-    wide = max(wide, 5 * part.px)
+    wide = max(wide, 3.5 * part.px)
     x, y = part.u / wide, part.v / wide
     column, row = np.floor(x).astype(int), np.floor(y).astype(int)
     least, second = np.full(x.shape, np.inf), np.full(x.shape, np.inf)
@@ -123,7 +123,7 @@ def made(form, lean, dark, cloudy): return SimpleNamespace(form=form, lean=lean,
 
 FABRICS = {
     "jersey": made(jersey, 0.20, 0.035, 0.022), "knit": made(knit, 0.46, 0.110, 0.020), "twill": made(twill, 0.15, 0.025, 0.028), "poplin": made(poplin, 0.16, 0.030, 0.014),
-    "linen": made(linen, 0.26, 0.060, 0.022), "wool": made(wool, 0.24, 0.065, 0.030), "suiting": made(suiting, 0.09, 0.030, 0.010), "sport": made(sport, 0.075, 0.020, 0.006), "fleece": made(fleece, 0.24, 0.040, 0.030), "leather": made(leather, 0.24, 0.045, 0.030),
+    "linen": made(linen, 0.26, 0.060, 0.022), "wool": made(wool, 0.24, 0.065, 0.030), "suiting": made(suiting, 0.09, 0.030, 0.010), "sport": made(sport, 0.075, 0.020, 0.006), "fleece": made(fleece, 0.24, 0.040, 0.030), "leather": made(leather, 0.17, 0.045, 0.030),
     "nylon": made(nylon, 0.20, 0.020, 0.012), "quilt": made(quilt, 0.42, 0.100, 0.015),
     # Denim has its colours from its painter (`toon_legs.washed`); here it gets the relief alone. Satin is smooth.
     # Crepe has a fine grain and falls heavily: with the little it shines (`satin`) it is what an evening dress is made of; quite smooth it was latex.

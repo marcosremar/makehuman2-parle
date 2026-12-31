@@ -158,7 +158,42 @@ def finer(cloth, sheet, follow):
         start += int(good.sum())
     weights = toon_tailor.strongest(np.nan_to_num(np.concatenate(weights)))
     apart = SimpleNamespace(at=np.concatenate(at), pieces=pieces)
-    return toon_tailor.mesh_of(apart, SimpleNamespace(uv=lambda name: uv[name]), weights)
+    return sewn(*toon_tailor.mesh_of(apart, SimpleNamespace(uv=lambda name: uv[name]), weights))
+
+
+def sewn(points, faces, uv, weights):
+    """The same mesh, where a face that has a seam with two smaller ones has their place too, as three triangles: it lies on its thread as one stands, but once the bones moved there was a slit."""
+    a = np.array([corner for face in faces for corner in face])
+    b = np.array([corner for face in faces for corner in face[1:] + face[:1]])
+    own = np.repeat(np.arange(len(faces)), [len(face) for face in faces])
+    _, same = np.unique(np.round(points, 6), axis=0, return_inverse=True)
+    pairs = np.sort(np.stack([same.ravel()[a], same.ravel()[b]], axis=1), axis=1)
+    _, number, times = np.unique(pairs, axis=0, return_inverse=True, return_counts=True)
+    rim = np.flatnonzero((times[number.ravel()] == 1) & (pairs[:, 0] != pairs[:, 1]))
+    if not len(rim):
+        return points, faces, uv, weights
+    places = np.unique(np.concatenate([a[rim], b[rim]]))
+    middle = (points[a[rim]] + points[b[rim]]) / 2
+    far = np.concatenate([np.linalg.norm(part[:, None] - points[places][None], axis=2) for part in np.array_split(middle, len(middle) // 500 + 1)])
+    # (An edge no longer than a few of these distances has its own ends for the nearest.)
+    found = np.flatnonzero((far.min(axis=1) < 2e-6) & (np.linalg.norm(points[a[rim]] - points[b[rim]], axis=1) > 1e-4))
+    faces, more, extra = [list(face) for face in faces], [], {}
+    for one in found:
+        edge, twin = rim[one], places[far[one].argmin()]
+        extra.setdefault(own[edge], {})[int(a[edge])] = len(points) + len(more)
+        more.append((points[twin], (uv[a[edge]] + uv[b[edge]]) / 2, weights[twin]))
+    for number, new in extra.items():
+        around = []
+        for corner in faces[number]:
+            around += [corner, new[corner]] if corner in new else [corner]
+        # From the first new place on, so that no triangle lies along its edge alone.
+        at = around.index(next(iter(new.values())))
+        around = around[at:] + around[:at]
+        faces[number] = [around[0], around[1], around[2]]
+        faces += [[around[0], around[k], around[k + 1]] for k in range(2, len(around) - 1)]
+    if more:
+        points, uv, weights = (np.concatenate([old, np.array([one[k] for one in more])]) for k, old in enumerate((points, uv, weights)))
+    return points, faces, uv, weights
 
 
 def put_between(cloth, fallen):

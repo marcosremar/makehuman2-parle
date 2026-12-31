@@ -46,8 +46,10 @@ FONTS = {"hand": ("Lobster Two:bold", "Kaushan Script", "FreeSerif:bold:italic")
 DRAPES = ("tee", "long_tee", "shirt", "jumper", "dress", "skirt", "suit", "blazer", "coat", "hoodie", "bomber", "denim_jacket", "overcoat", "trench", "leather",
           "trousers", "suit_trousers", "jeans", "shorts", "denim_shorts")
 
-# What falls by itself (`toon_drape`), in a city whose CITY says `simulated`: a coat, a dress. (Not trousers: in the same trial they lost by it. Nor what is quilted or knitted.)
-FALLS = ("dress", "skirt", "suit", "blazer", "coat", "overcoat", "trench", "leather")
+# What falls by itself (`toon_drape`), in a city whose CITY says `simulated`: what hangs in folds, a dress, a skirt, a coat with a belt. (Not trousers, suits, overcoats and leather: seen side by side
+# they lost by it. Nor what is quilted or knitted.) The tailored ones get the finer mesh alone (`toon_finer`).
+FALLS = ("dress", "skirt", "trench")
+TAILORED = ("suit", "blazer", "coat", "overcoat", "leather")
 
 
 def look_of(who, look):
@@ -59,11 +61,13 @@ def look_of(who, look):
     for word, kinds in (("draped", DRAPES), ("simulated", FALLS)):
         if city.get(word):
             told = with_word(told, word, city[word], kinds)
+    if city.get("simulated"):
+        told = with_word(told, "finer", 1.0, TAILORED)
     return told
 
 
 def with_word(look, word, much, kinds):
-    """A look whose garments of some `kinds` have a word in their cut: `draped`, cloth that falls in large folds, or `simulated`, cloth that falls by itself."""
+    """A look whose garments of some `kinds` have a word in their cut: `draped`, cloth that falls in large folds, `simulated`, cloth that falls by itself, or `finer`, more faces."""
     outfit = {part: {**one, "cut": {**one.get("cut", {}), word: much}, "firm": {**one.get("firm", {}), word: much}} if part in ("top", "bottom") and one["kind"] in kinds else one
               for part, one in look["outfit"].items()}
     return {**look, "outfit": outfit}

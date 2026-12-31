@@ -22,6 +22,7 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import toon_drape  # noqa: E402
+import toon_finer  # noqa: E402
 import toon_dresses  # noqa: E402
 import toon_jackets  # noqa: E402
 import toon_layers  # noqa: E402
@@ -192,6 +193,8 @@ def hung_on(look):
                 below = [(places, faces[(places[faces, 2] < high).all(axis=1)])]
             band = cuts["bottom"][0].pieces.get("band") if word == "top" and below and cuts["bottom"][2].get("belted") else None
             toon_drape.simulated(*cuts[word], ways[word], look, below, None if band is None else below[0][0][np.unique(band.grid), 2].max())
+        elif word in cuts and cuts[word][2].get("finer"):
+            cuts[word][0].finer = toon_finer.parted(cuts[word][0])
     around = np.concatenate([samples(look.skin, 1)] + [samples(SimpleNamespace(points=cloth.at, triangles=cloth.triangles())) for cloth, _, _ in cuts.values()])
     for word, (cloth, cut, how) in cuts.items():
         light = open_sky(cloth.at, cloth.normals(), around)[:, None]

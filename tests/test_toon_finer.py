@@ -70,6 +70,14 @@ def test_no_seam_opens():
         assert not len(gaps) or gaps.max() < 0.0005, (word, np.sort(gaps)[-20:])
 
 
+def test_no_seam_opens_when_the_bones_move():
+    # Each bone goes its own way: no more open edges may come of it than of the garment as it was cut (whose buttons, that only lie on it, do go apart from it).
+    for word in COATED:
+        ways = np.random.default_rng(3).normal(0, 0.02, (meshes(word)[0][3].shape[1], 3))
+        before, after = (len(rims(points + weights @ ways, triangles)) - len(rims(points, triangles)) for points, triangles, _, weights in meshes(word))
+        assert after <= before, (word, before, after)
+
+
 def test_a_line_that_is_round_gets_rounder_and_a_corner_stays():
     turn = np.linspace(0, 2 * np.pi, 13)
     ring = np.stack([np.cos(turn), np.sin(turn), 0 * turn], axis=1)
