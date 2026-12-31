@@ -32,8 +32,8 @@ from toon_tops import (  # noqa: E402
 SLEEVE = dict(arm_out=0.006, arm_lean=6.0, close=0.0070, long=0.95, cuff=0.045, fuller=0.0055, slim=0.0170)
 COLLAR = ((0.04, 0.0046), (0.30, 0.0066), (0.66, 0.0076), (0.92, 0.0074), (1.0, 0.0058), (0.97, 0.0036), (0.74, 0.0014), (0.55, -0.0018))
 OF = {
-    "jumper": dict(fabric="ribs", over=0.0030, thick=0.0046, folded=0.018, ribbed=0.044, drawn_in=(0.0060, 0.0040), rib=0.0088, soft=0.8),
-    "hoodie": dict(over=0.0040, thick=0.0048, folded=0.018, ribbed=0.048, drawn_in=(0.0060, 0.0050), rib=0.0082, hood=0.125, pouch=(0.112, 0.076, 0.130), soft=0.8),
+    "jumper": dict(fabric="ribs", over=0.0030, thick=0.0046, folded=0.018, ribbed=0.044, drawn_in=(0.0060, 0.0075), rib=0.0088, soft=0.8),
+    "hoodie": dict(over=0.0040, thick=0.0048, folded=0.018, ribbed=0.048, drawn_in=(0.0060, 0.0100), rib=0.0082, hood=0.125, pouch=(0.112, 0.076, 0.130), soft=0.8),
     "long_tee": dict(over=0.0012, thick=0.0034, folded=0.018, cuff=0.026, fuller=0.002, soft=1.0),
     "track_top": dict(over=0.0035, thick=0.0040, folded=0.016, ribbed=0.034, drawn_in=(0.0050, 0.0045), rib=0.0070, closes="zip", neck="high", band=0.036, band_up=-0.004, band_profile=COLLAR, inside=0.25, soft=0.7),
     "raincoat": dict(over=0.0060, thick=0.0040, folded=0.024, cuff=0.034, fuller=0.0, long=1.0, flaps=(0.058, 0.036, 0.105), hood_full=0.72, crisp=1.0, gleam=0.34, closes="snaps", neck="high", band=0.024, band_up=-0.004, band_profile=COLLAR, inside=0.25, hood=0.150, soft=0.8, further=0.095,
@@ -117,7 +117,13 @@ def gathered(cloth, m, how, legs, look, own=None, theirs=None):
     # (By no more than this, or it would cut into the thighs at the sides; and never out, for ribs draw: a tee, that rests on the hips as well, lay closer than they did.)
     wide = wide + much * np.clip(np.interp(turn, ANGLES, band, period=2 * np.pi) - wide, -0.009, -0.0025)
     roll = how["drawn_in"][1] * np.exp(-0.5 * ((up - deep - 0.020) / 0.014) ** 2)
-    cloth.at[some, :2] = m.body.origin[:2] + ((wide + roll)[:, None] * unit(way))[:, :2]
+    wide = wide + roll
+    if getattr(look, "whole", False):
+        # What is full over ribs that grip stands out over them all round, and goes in to the waist from there: on who is narrow over the hips it went on up from the band without a step, and nobody saw that that draws.
+        over = up - deep
+        full = np.interp(turn, ANGLES, band, period=2 * np.pi) - 0.0025 + 0.48 * how["drawn_in"][1] * eased((over - 0.002) / 0.022) - 0.30 * np.maximum(over - 0.022, 0) - 0.030 * eased((over - 0.040) / 0.040)
+        wide = np.where(over > 0.002, np.maximum(wide, full), wide)
+    cloth.at[some, :2] = m.body.origin[:2] + (wide[:, None] * unit(way))[:, :2]
     if getattr(look, "whole", False):
         in_even_columns(cloth)
         if legs is not None and own is not None:
@@ -231,16 +237,21 @@ def hooded(cloth, m, how, outside):
 def strings(cloth, m, outside, apart=0.026, plain=None, lift=0.0024):
     """The two ends of the cord of a hood, that hang down in front."""
     top = cloth.at[m.neck][:, 2].min()
+    # (Clear of the hood that lies over the neckline: under its edge the eyelets were not seen, and the cords came from behind it.)
+    lies = cloth.at[np.unique(m.hood[m.hood >= 0])] if hasattr(m, "hood") else np.zeros((0, 3))
+    lies = lies[(np.abs(np.abs(lies[:, 0]) - apart) < 0.012) & (lies[:, 1] < np.median(lies[:, 1]))]
+    top = min(top, lies[:, 2].min(initial=top) - 0.003)
     for name, side, long, sway in (("cord one", -1, 0.100, 0.0050), ("cord two", 1, 0.078, -0.0036)):
         # It comes out of its hole, falls in a slack bow and ends in a knot; one is longer than the other.
         share = np.linspace(0, 1, 9)
-        x, z = side * (apart + 0.009 * share ** 1.5) + sway * np.sin(1.35 * np.pi * share), top + 0.004 - long * share
+        x, z = side * (apart + 0.009 * share ** 1.5) + sway * np.sin(1.35 * np.pi * share), top - 0.004 - long * share
         at = met_from_the_front(outside, x, z)
         up = unit(laid_on(outside, at, 1.0) - laid_on(outside, at, 0.0))
         toon_legs.tube(cloth, name, at + lift * up, up, 0.0021 * (1 + 1.1 * np.exp(-((share - 0.90) / 0.045) ** 2) + 0.25 * (share > 0.93)))
         if plain:
             cloth.plain[name] = plain
-        button_at(cloth, name + " hole", at[0] + (0, 0, 0.0015), outside, 0.0062, 0.0, plain="button")
+        # An eyelet of metal, clear below the edge of the hood: of the colour of the cloth nobody saw one, and the cords began on it.
+        button_at(cloth, name + " hole", at[0], outside, 0.0074, 0.0006, plain="zip metal", sewn=False)
     nowhere(cloth)
 
 

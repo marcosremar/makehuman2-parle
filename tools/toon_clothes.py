@@ -132,6 +132,10 @@ def inks(garment):
     own = garment["colours"]
     darker = lambda cloth: tuple((0.80 + 0.14 * (sum(cloth) / 765) ** 2) * part for part in cloth)
     colours = {"button": darker(own["cloth"]), "under": WHITE, **own}
+    drawn = sorted((sum(own[word]), word) for word in ("cloth", "dark", "light", "stripe", "line") if word in own)
+    if {"dark", "line"} & set(own) and drawn[-1][0] > 700 and sum(colours["button"]) > 600 and drawn[0][0] < 450:
+        # Pale buttons on a check with white in it were gone wherever one fell on that: there they are of its darkest thread.
+        colours["button"] = tuple(0.80 * part for part in own[drawn[0][1]])
     # (The thread a button is sewn on with, darker than that or, on a dark one, paler; the metal of a zip.)
     horn = colours["button"]
     colours["button thread"] = tuple(0.42 * part for part in horn) if sum(horn) > 210 else tuple(70 + 0.8 * part for part in horn)

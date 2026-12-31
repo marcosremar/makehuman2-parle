@@ -574,8 +574,8 @@ def taut(heights, far):
 
 
 # The jersey of a T-shirt: so fine that from two steps away one sees none of it. With the stitches of the common one, darker in their hollows, a white tee was streaked with grey from the chest to the hem, and with the
-# clouds of that it looked unwashed.
-toon_weave.FABRICS["fine_jersey"] = toon_weave.made(toon_weave.jersey, 0.09, 0.004, 0.007)
+# clouds of that it looked unwashed. (And flatter than any other: seen along the shoulder, where the light grazes it, each stitch was a dark speck and the outline of a white tee was torn.)
+toon_weave.FABRICS["fine_jersey"] = toon_weave.made(toon_weave.jersey, 0.050, 0.004, 0.007)
 
 # How much of the hollow between chest and hips a top goes straight over, at the sides, in front and behind: the rest it follows.
 OVER_THE_WAIST = (0.12, 0.50, 0.30)
@@ -591,7 +591,7 @@ def to_the_figure(cloth, m, how, legs, look, own, theirs):
     swing = how.get("swing")
     wide = (swing[0][1] if np.ndim(swing[0]) else swing[0]) if swing else 0.0
     much = 1 - 0.6 * eased((wide - 0.050) / 0.020)
-    more, ease = 0.010 if how.get("closes") in ("snaps", "double") else 0.0, 0.012
+    more, ease = 0.006 if how.get("closes") in ("snaps", "double") else 0.0, 0.012
     if how.get("ribbed") or how.get("long"):
         ease += 0.007
     body, stood = m.body, SimpleNamespace(points=standing(cloth.at, own, look), triangles=cloth.triangles("front", "back"))
@@ -606,7 +606,7 @@ def to_the_figure(cloth, m, how, legs, look, own, theirs):
     side, front, back = np.abs(np.sin(ANGLES)) ** 2, np.maximum(np.cos(ANGLES), 0) ** 2, np.maximum(-np.cos(ANGLES), 0) ** 2
     over, off = OVER_THE_WAIST[0] * side + OVER_THE_WAIST[1] * front + OVER_THE_WAIST[2] * back, how["thick"] + more + ON_THE_HIPS[0] * side + ON_THE_HIPS[1] * front + ON_THE_HIPS[2] * back
     # Beside the hips it lies nearer than in front and behind: there the outline is, and what stands off in it is seen as a box.
-    ease = ease * (1 - 0.6 * np.maximum(side, back))
+    ease = ease * (1 - np.maximum(0.78 * side, 0.6 * back))
     up = (heights - hem)[:, None]
     # Just over the hem it falls out a little and in again: so one sees that it rests on the hips, and its edge does not go on as the side of a cone.
     near_ = under + over * (taut(heights, under) - under) + off + (ease + more) * eased((up - 0.012) / 0.050) + 0.4 * ease * np.exp(-0.5 * ((up - 0.052) / 0.022) ** 2)
@@ -772,8 +772,13 @@ def clear_in_a_step(cloth, some, follow, legs, theirs, look, gap=0.005, step=(30
     worn = SimpleNamespace(points=legs.at, triangles=faces)
     triangle, shares, place = near(cloth.at[some], worn)
     beside_ = np.linalg.norm(cloth.at[some] - place, axis=1) < 0.060
-    under = (shares[:, :, None] * theirs[faces[triangle]]).sum(axis=1)
     much, edges, out = np.zeros((len(cloth.at), 1)), cloth.edges(), follow.copy()
+    # (Evened out over the cloth: over the fork the nearest place is of the one leg here and of the other a finger beside it, and the tail of a coat was torn into a step there.)
+    below = follow.copy()
+    below[some] = (shares[:, :, None] * theirs[faces[triangle]]).sum(axis=1)
+    for _ in range(10):
+        below[some] = 0.4 * below[some] + 0.6 * cloth.mean(below, edges)[some]
+    under = below[some] / below[some].sum(axis=1, keepdims=True)
     for _ in range(rounds_):
         found = np.zeros(len(some))
         for turns in (step, step[::-1]):
@@ -2002,7 +2007,14 @@ def buttons_on(cloth, m, how, outside):
     top = outside.points[m.front[-1, m.front.shape[1] // 2]][2] - 0.012
     count = int(round((top - m.hem - 0.05) / how["button_step"])) + 1
     for number, height in enumerate(np.linspace(top, m.hem + 0.05, count)):
-        button_at(cloth, f"button {number}", (m.bend(height), m.body.at(height, 0.0)[1], height), outside, how["button"], 0.0031 if "placket" in cloth.pieces else 0.0)
+        start, lift = np.array([m.bend(height), m.body.at(height, 0.0)[1], height]), 0.0
+        if "placket" in cloth.pieces:
+            # On the strip as high as that lies there: between two of its rows it goes straight over the hollow of the chest, and one button was sunk in it but for its middle.
+            triangle, shares, place = near(start[None], outside)
+            normal = unit((shares[:, :, None] * outside.normals[outside.triangles[triangle]]).sum(axis=1))[0]
+            strip = near(place + 0.012 * normal, SimpleNamespace(points=cloth.at, triangles=cloth.triangles("placket")))[2][0]
+            lift = float(np.clip(dot(strip - place[0], normal) + 0.0003, 0.0031, 0.0090))
+        button_at(cloth, f"button {number}", start, outside, how["button"], lift)
 
 
 # The pocket of a shirt (metres): half as wide as it is, how deep at its sides and in the middle, and where its upper edge is from the lowest point of the opening.
@@ -2198,7 +2210,7 @@ def tee(look, how):
     m.inside = measured(cloth, m)
     banded(cloth, m, how)
     if getattr(look, "whole", False):
-        hem_rolls(cloth, how, ("front", "back"), 0.0016, cloth.normals("front", "back", "left", "right"))
+        hem_rolls(cloth, how, ("front", "back"), 0.0009, cloth.normals("front", "back", "left", "right"))
     hem, above = (np.concatenate([m.front[row], m.back[row, 1:]]) for row in (0, 1))
     turned_in(cloth, "hem", hem, above, how["thick"], how["folded"])
     for name in ("left", "right"):
@@ -2438,8 +2450,8 @@ def pulls(cloth, m, look, coat=0.0):
         if stout > 0.3:
             # A belly holds the cloth: under it that comes in from the one side in a bow, on the other it falls from it to the hem, two together.
             fan("front", (one * 0.97, belly - 0.034), [(one * 0.14, belly - 0.104), (one * 0.44, belly - 0.066), (one * 0.52, belly - 0.132)], 0.0026 * stout, 0.0090, 0.016, 0.0052 * stout)
-            if not coat:
-                fan("front", (-one * 0.52, belly - 0.006), [(-one * 0.66, hem + 0.006), (-one * 0.44, hem + 0.030), (-one * 0.80, hem + 0.050)], 0.0024 * stout, 0.0115, 0.0, 0.0056 * stout)
+            # On the other the cloth hangs from the armpit past the belly and dies out beside it, and by the seam a short one comes in over the hip. (Two that fell from the belly itself began in open cloth, a dent from nowhere.)
+            fan("front", (-one * 0.97, belly + 0.020), [(-one * 0.50, belly - 0.040), (-one * 0.64, belly - 0.076)], 0.0021 * stout, 0.0090, 0.012, 0.0030 * stout)
         else:
             rest = hem + 0.42 * (waist - hem)
             fan("front", (-one * 0.97, rest), [(-one * u(0.04, 0.18), rest + 0.034), (-one * 0.38, rest + 0.074), (-one * 0.48, rest - 0.012)], 0.0025 * max(hips, 0.7), 0.0085, 0.012, 0.0042 * hips)
@@ -2449,12 +2461,15 @@ def pulls(cloth, m, look, coat=0.0):
     fan("back", (one * 0.97, small + 0.016), [(-one * u(0.10, 0.30), small - 0.020), (one * u(0.10, 0.24), small - 0.046), (one * 0.44, small + 0.006), (one * 0.52, small - 0.066)], 0.0028 * max(hollow, 0.85), 0.0090, 0.018, 0.0060 * hollow)
     # (These are creases alone: a swelling in the mesh so near over the hips, however low, bore the hem off them.)
     fan("back", (-one * 0.97, small - 0.022), [(-one * u(0.18, 0.30), small - 0.072), (-one * 0.54, small - 0.022)], 0.0021 * max(hollow, 0.8), 0.0080, 0.010)
-    fan("back", (-one * 0.97, pit - 0.014), [(-one * u(0.10, 0.24), pit - 0.078), (-one * 0.40, pit - 0.126), (-one * 0.46, pit - 0.016)], 0.0025, 0.0085, 0.006, 0.0050)
+    fan("back", (-one * 0.97, pit - 0.014), [(-one * u(0.10, 0.24), pit - 0.078), (-one * 0.40, pit - 0.126), (-one * 0.46, pit - 0.016)], 0.0034, 0.0095, 0.006, 0.0062)
+    # And from the other armpit up over the shoulder blade, shorter: with the one alone the upper back was blank from two steps away.
+    fan("back", (one * 0.97, pit - 0.008), [(one * u(0.30, 0.42), pit - 0.050), (one * 0.52, pit - 0.092)], 0.0028, 0.0085, 0.006, 0.0046)
     if coat:
-        # Held by a stud as well, the cloth goes from there to the armpit, and lower down to the other side.
-        fan("front", (-one * 0.12, pit - u(0.075, 0.110)), [(-one * 0.86, pit - 0.028), (-one * 0.60, pit - 0.066), (-one * 0.46, pit - 0.120)], 0.0028 * coat, 0.0085, 0.010, 0.0050 * coat)
-        low = hem + u(0.36, 0.44) * (pit - hem)
-        fan("front", (one * 0.12, low), [(one * 0.70, low + 0.030), (one * 0.48, low - 0.012)], 0.0026 * coat, 0.0085, 0.010, 0.0044 * coat)
+        # Held by the studs or buttons as well: from the armpit the cloth is drawn to one of them, and lower down from the side seam to another. (Told from the stud outwards they were deepest beside it and gone halfway,
+        # two stamps in open cloth.)
+        fan("front", (-one * 0.97, pit - 0.026), [(-one * 0.15, pit - u(0.085, 0.110)), (-one * 0.34, pit - 0.128), (-one * 0.52, pit - 0.052)], 0.0025 * coat, 0.0085, 0.008, 0.0044 * coat)
+        low = hem + u(0.40, 0.46) * (pit - hem)
+        fan("front", (one * 0.97, low + 0.026), [(one * 0.15, low), (one * 0.44, low - 0.034)], 0.0022 * coat, 0.0085, 0.012, 0.0036 * coat)
     return mesh, map_
 
 
@@ -2676,7 +2691,7 @@ def finished(sheet, cloth, m, how, ground, trim=None, arms=None):
             sheet.colour[part.box] = ground * 0.985 if trim is None else trim
             ribs = eased(np.minimum(part.v - 0.003, part.v.max() - 0.004 - part.v) / 0.003)
             wave = np.cos(2 * np.pi * part.u / RIB)
-            sheet.bump[part.box] += (0.00026 * wave * ribs).astype(np.float32)
+            sheet.bump[part.box] += ((0.00015 if "inside" not in how else 0.00026) * wave * ribs).astype(np.float32)
             sheet.colour[part.box] *= (1 - 0.035 * np.maximum(-wave, 0) * ribs)[..., None].astype(np.float32)
             if "inside" in how:
                 # Where it stands over a hollow of the neck one looks into it. As light as its face, its inner side went on up the neck there in steps.
@@ -2897,10 +2912,12 @@ LOOSE_FOLDS = [
 ]
 
 
-# Down a long sleeve: pushed together inside the elbow and over the cuff. (Two that were pulled from the armpit came out behind the shoulder of who is stout, as a ring there: the creases do it, `LONG_CREASES`.)
+# Down a long sleeve: pushed together inside the elbow and over the cuff. No arm like the other: the same three on both were a stamp. (Two that were pulled from the armpit came out behind the shoulder of who is stout, as a ring there: the creases do it, `LONG_CREASES`.)
 ELBOW_FOLDS = [
-    ("left", [(0.08, 0.60), (0.24, 0.565), (0.40, 0.590)], 0.0075, 0.0090, "pulled"), ("left", [(0.06, 0.52), (0.22, 0.490), (0.38, 0.480)], 0.0080, 0.0090, "pulled"),
-    ("left", [(0.10, 0.44), (0.24, 0.425), (0.36, 0.395)], 0.0060, 0.0090, "pulled"), ("left", [(0.60, 0.30), (0.74, 0.270), (0.90, 0.285)], 0.0050, 0.0085, "pulled"),
+    ("left", [(0.08, 0.60), (0.24, 0.565), (0.42, 0.590)], 0.0075, 0.0090, "pulled", "alone"), ("left", [(0.06, 0.52), (0.20, 0.490), (0.33, 0.480)], 0.0080, 0.0090, "pulled", "alone"),
+    ("left", [(0.10, 0.44), (0.24, 0.425), (0.36, 0.395)], 0.0060, 0.0090, "pulled", "alone"), ("left", [(0.60, 0.30), (0.74, 0.270), (0.90, 0.285)], 0.0050, 0.0085, "pulled", "alone"),
+    ("right", [(0.94, 0.565), (0.80, 0.520), (0.60, 0.505)], 0.0085, 0.0100, "pulled", "alone"), ("right", [(0.93, 0.470), (0.79, 0.450), (0.68, 0.410)], 0.0062, 0.0088, "pulled", "alone"),
+    ("right", [(0.42, 0.245), (0.28, 0.225), (0.12, 0.250)], 0.0055, 0.0085, "pulled", "alone"),
 ]
 
 
