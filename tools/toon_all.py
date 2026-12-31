@@ -4,8 +4,9 @@
 
 Our own movements are worked out for each body and then led out of clothes, skin, things and the other person (`toon_clear`), the partner being the next body of the list.
 With `--game`, the movements in FOLDER/NAME.json (as the game lays them on that body) are led out too. One file a movement: OUT/NAME/own/*.json and OUT/NAME/game/*.json, each
-{"told": what was in, what still is, how far a hand was led; "clip": the movement, or null when nothing had to change}. The movements in a shop, at a till, over a counter and in the street (`toon_shop`, `toon_till`, `toon_day`) are made and checked in the same run, and so are those that two do together (`toon_pair`), each body with the next of the list:
-OUT/NAME-NEXT/pair/*.json, {"told": what was measured, "wrong": what is not good, "apart": how far apart they stand, "clips": {NAME: movement, NEXT: movement}}. What is there already is left alone, so a run that was stopped goes on; a new body wants a new OUT."""
+{"told": what was in, what still is, how far a hand was led; "clip": the movement, or null when nothing had to change}. The movements in a shop, at a till, over a counter, in the street, at home, in talk, on the way and of the whole body (`toon_shop`, `toon_till`, `toon_day`) are made and checked in the same run, and so are those that two do together (`toon_pair`), each body with the next of the list:
+OUT/NAME-NEXT/pair/*.json, {"told": what was measured, "wrong": what is not good, "apart": how far apart they stand, "clips": {NAME: movement, NEXT: movement}}. What is there already is left alone, so a run that was stopped goes on; a new body wants a new OUT.
+`--only` takes names of movements, with spaces between them; one that is not there is told and nothing is made."""
 import json
 import sys
 import time
@@ -14,7 +15,7 @@ from pathlib import Path
 sys.path[:0] = [str(Path(__file__).resolve().parent), str(Path(__file__).resolve().parents[1])]
 import toon_clear as clear  # noqa: E402
 
-KEPT = ("times", "turns", "hips", "props", "partner", "moved")
+KEPT = ("times", "turns", "hips", "props", "partner", "moved", "face", "feet")
 
 
 def own_moves():
@@ -48,13 +49,34 @@ def one_body(out, glb, mate=None, game=None, part=(0, 1), only=()):
     return rows
 
 
+def day_moves():
+    import toon_day
+    import toon_shop
+    import toon_till
+    return {**toon_shop.SHOP, **toon_till.TILL, **toon_day.all_moves()}
+
+
+def kept(name):
+    """What is written of a movement that `shop` makes."""
+    import toon_walk
+    return toon_walk.KEPT if name in toon_walk.WALK else KEPT
+
+
+def unknown(only, bodies, game=None):
+    """The names of `only` that nothing here makes for these bodies."""
+    import toon_pair
+    there = {*own_moves(), *day_moves(), *(toon_pair.PAIR if len(bodies) > 1 else ())}
+    for glb in bodies if game else ():
+        there |= set(json.loads((Path(game) / f"{Path(glb).stem.split('-')[0]}.json").read_text())["clips"])
+    return [n for n in only if n not in there]
+
+
 def shop(out, glb, mate=None, part=(0, 1), only=()):
     """The movements in a shop and of a day: each is made to stay out of everything from the start, so nothing is led away, only checked on every picture (`toon_sure`). Gives {movement: what is not good}."""
     import toon_day
     import toon_shop
     import toon_sure
-    import toon_till
-    day = toon_day.all_moves(); made = {**toon_shop.SHOP, **toon_till.TILL, **day}; name = Path(glb).stem.split("-")[0]; bad = {}; worn = other = None
+    day = toon_day.all_moves(); made = day_moves(); name = Path(glb).stem.split("-")[0]; bad = {}; worn = other = None
     for n in [n for n in sorted(made) if not only or n in only][part[0]::part[1]]:
         path = Path(out) / name / "own" / f"{n}.json"
         if not path.exists():
@@ -66,10 +88,10 @@ def shop(out, glb, mate=None, part=(0, 1), only=()):
                     other = clear.Worn.read(str(mate)); other.body.worn = other; toon_shop.at_rest(other.body)
                 pair = (other, made[clip["partner"]["clip"]](other.body))
             if n in day:
-                told, wrong = toon_day.looked(worn, clip)
+                told, wrong = toon_day.checked(worn, n, clip)
             else:
                 told = toon_sure.sure(worn, clip, pair); wrong = toon_sure.wrong(told)
-            written(path, json.loads(json.dumps({**told, "wrong": wrong}, default=float)), json.loads(json.dumps({k: clip[k] for k in KEPT if k in clip}, default=lambda o: o.tolist())))
+            written(path, json.loads(json.dumps({**told, "wrong": wrong}, default=lambda o: o.tolist())), json.loads(json.dumps({k: clip[k] for k in kept(n) if k in clip}, default=lambda o: o.tolist())))
         bad[n] = json.loads(path.read_text())["told"]["wrong"]; print(name, n, "; ".join(bad[n]) or "good", flush=True)
     return bad
 
@@ -103,7 +125,9 @@ def main(argv):
                 game = value
             else:
                 part = tuple(map(int, value.split("/")))
-    out, *bodies = argv; bad = []
+    out, *bodies = argv; bad = []; none = unknown(only, bodies, game)
+    if none:
+        raise SystemExit(f"no such movement for {len(bodies)} {'bodies' if len(bodies) > 1 else 'body'}: {', '.join(none)}")
     for k, glb in enumerate(bodies):
         for n, told in one_body(out, glb, bodies[(k + 1) % len(bodies)], game, part, only).items():
             deep = max(clear.deepest(told["after"]), clear.deepest({"body": told.get("body in", {})}))
