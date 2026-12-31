@@ -168,36 +168,66 @@ def two_kisses(A, B):
 
 
 HUG = (0, .66)  # how far apart they stand before they step in
+# Where a hand may lie in a hug, the best first. Right, over the shoulder: how far (m) from the middle of the back, how far down behind the shoulder (radians: nought is its top), how much higher and farther out it goes over, how high the elbow is.
+RIGHT = [(x, a, up, out, e) for up, out, e in ((0, 0, -.15), (.05, .05, -.15), (.05, .10, .8), (.10, .06, .8)) for x, a in ((.11, .785), (.14, .5), (.11, .4), (.15, .2), (.17, 0))]
+# Left, round under the arm: how far (m) from the middle to one's own side, how far under the shoulders, how much wider it goes round.
+LEFT = [(x, y, w) for w in (0, .04) for x, y in ((.02, .22), (.07, .24), (.11, .26), (.11, .32), (.15, .28), (.15, .36))]
 
 
 def hug(A, B):
     """Both step in, the right arm goes over the other's shoulder and the left one round under the arm; the heads go past each other; a pat, and back."""
-    T = {"go": .25, "in": 1.25, "off": 2.70, "back": 3.70}; end = 4.2; people = (A, B)
+    T = {"go": .25, "in": 1.25, "off": 2.70, "back": 3.70}; end = 4.2; people = (A, B); stride = [1.0, .02]  # how much of the step the foot goes, and how far aside
 
     def body(x, ahead, hands=None):
-        step, heel = max(.08, ahead / .62), float(np.clip(3.5 * ahead ** 2, .03, .50))
-        feet = {"Left": [(0, (0, 0), 0, 0), (.35, (0, 0), 0, 0), (.90, (.02, step), 0, 0), (2.85, (.02, step), 0, 0), (3.45, (0, 0), 0, 0), (end, (0, 0), 0, 0)], "Right": [(0, (0, 0), 0, 0), (.85, (0, 0), 0, 0), (1.25, (0, 0), 0, heel), (2.65, (0, 0), 0, heel), (2.95, (0, 0), 0, 0), (end, (0, 0), 0, 0)]}
+        step, heel = max(.08, ahead / .62) * stride[0], float(np.clip(3.5 * ahead ** 2, .03, .50))
+        feet = {"Left": [(0, (0, 0), 0, 0), (.35, (0, 0), 0, 0), (.90, (stride[1], step), 0, 0), (2.78, (stride[1], step), 0, 0), (3.40, (0, 0), 0, 0), (end, (0, 0), 0, 0)], "Right": [(0, (0, 0), 0, 0), (.85, (0, 0), 0, 0), (1.25, (0, 0), 0, heel), (2.65, (0, 0), 0, heel), (2.95, (0, 0), 0, 0), (end, (0, 0), 0, 0)]}
         side = .055; hips = [(0, (0, 0, 0)), (.3, (0, 0, 0)), (T["in"], (side, 0, ahead)), (T["off"], (side, 0, ahead)), (T["back"], (0, 0, 0)), (end, (0, 0, 0))]; row = lambda v: [(0, 0), (.4, 0), (T["in"], v), (T["off"], v), (T["back"] - .1, 0), (end, 0)]
         return solve(x.body, end, hands or {}, look=[(0, (0, 0, 0)), (.6, (0, .02, 0)), (T["in"], (.20, .06, -.10)), (T["off"], (.20, .06, -.10)), (T["off"] + .5, (0, 0, .02)), (end, (0, 0, 0))], bend=row(.10), tilt=row(-.05), hips=hips, feet=feet, seed=95, after=0, sway=.4, upright=True)
     i, j = int(round(T["in"] * FPS)) + 3, int(round(T["off"] * FPS)) - 3; lo, hi = .02, .30
-    for _ in range(7):  # in as far as the clothes just touch
-        mid = (lo + hi) / 2; clips = [body(x, mid) for x in people]; deep = max(v[0] for v in bodies(A, B, clips, HUG, [i, (i + j) // 2, j]).values()); lo, hi = (mid, hi) if deep < .8 else (lo, mid)
-    ahead = lo; bare = [body(x, ahead) for x in people]; lift = [{s: 0.0 for s in SIDES} for _ in people]
-    for _ in range(4):  # a hand that lies in the other's clothes (short arms come to the shoulder at another slope) is laid higher, as much as it was in them
-        out = []
-        for k, (me, you) in enumerate(((A, B), (B, A))):
-            q = over(posed(you, bare[1 - k], (i + j) // 2), HUG); trunk = np.isin(you.strong, ("Spine", "Spine1", "Spine2", "LeftShoulder", "RightShoulder")) & (abs(q[:, 1]) < 9); high = you.body.high; b = me.body
+    for _ in range(7):  # in as far as the clothes just touch, and as the knees go along
+        mid = (lo + hi) / 2; clips = [body(x, mid) for x in people]; deep = max(v[0] for v in bodies(A, B, clips, HUG, range(i - 3, j + 5, 4)).values()); lo, hi = (mid, hi) if deep < .8 and max(legs(x, c)[0] for x, c in zip(people, clips)) < 15 else (lo, mid)
+    ahead = lo; whole = range(0, int(end * FPS) + 1, 2); best = None
+    for part, out in ((1.0, .02), (1.0, .05), (.85, .02), (.85, .05), (1.0, -.01), (.70, .02), (.70, .05), (.55, .03)):  # on the way in and out the legs pass each other: the foot is set where they do so without touching
+        stride[:] = part, out; d = max(v[0] for v in bodies(A, B, [body(x, ahead) for x in people], HUG, whole).values())
+        if best is None or d < best[0] - .05:
+            best = d, part, out
+        if d < .8:
+            break
+    stride[:] = best[1:]; bare = [body(x, ahead) for x in people]; lift = [{s: 0.0 for s in SIDES} for _ in people]
+    places = [{"Right": RIGHT[0], "Left": LEFT[0]} for _ in people]
 
-            def back(x, y):  # the clothes on the back, as I see them
-                near = q[trunk & (abs(q[:, 0] - x) < .03) & (abs(q[:, 1] - y) < .03)]; return np.array([x, y, near[:, 2].max()])
-            mid = float(q[trunk][:, 0].mean()); near = q[trunk & (abs(q[:, 0] - mid + .11) < .025)]; up_ = near[(near @ [0, .7, .7]).argmax()] * [0, 1, 1] + [mid - .11, .004 + .7 * lift[k]["Right"], .004 + .7 * lift[k]["Right"]]; low_ = back(mid + .02, high - .22) + [0, 0, .006 + lift[k]["Left"]]; P = np.array([b.knuckle * .9, b.palm() + .002, 0]); start = bare[k]["places"]
-            S = {s: np.asarray(start[s + "Arm"])[(i + j) // 2] for s in SIDES}
-            chest = q[trunk & (abs(q[:, 1] - high + .20) < .04)]; wide, deep = np.ptp(chest[:, 0]) / 2, float(chest[:, 2].mean()); f1, p1, f2, p2 = [.25, -.62, .72], [0, -.75, -.65], [-1, .22, .10], [0, 0, -1]
-            above = np.array([mid - .13, high + .13, deep - .02]); beside = np.array([mid + wide + .09, high - .24, deep - .03]); fa, pa, fb, pb = [.25, -.1, 1], [.5, -.85, 0], [-.35, .1, 1], [-1, 0, -.3]  # over the shoulder, and round under the arm: the same way in and out
-            right = [(0, None), (T["go"], None), (.72, S["Right"] + [-.12, .06, .24], [.1, .30, 1], [.7, -.5, -.2], P), (1.02, above, fa, pa, P), (T["in"] + .05, up_, f1, p1, P), (1.75, up_, f1, p1, P), (1.90, up_ + [0, .016, .016], f1, p1, P), (2.05, up_, f1, p1, P), (T["off"] - .1, up_, f1, p1, P), (2.88, above + [0, .01, 0], fa, pa, P), (3.2, S["Right"] + [-.13, -.02, .20], [.1, .1, 1], [.9, -.3, -.2], P), (T["back"], None), (end, None)]
-            left = [(0, None), (T["go"], None), (.75, S["Left"] + [.14, -.26, .18], [-.1, .1, 1], [-1, 0, -.2], P), (1.05, beside, fb, pb, P), (T["in"] + .1, low_, f2, p2, P), (T["off"] - .1, low_, f2, p2, P), (2.88, beside, fb, pb, P), (3.2, S["Left"] + [.14, -.28, .12], [-.1, -.2, 1], [-1, 0, -.2], P), (T["back"], None), (end, None)]
-            shape = lambda lies: [(0, "loose"), (.5, "open"), (T["in"], lies), (T["off"], lies), (3.2, "loose"), (end, "loose")]  # noqa: E731
-            c = body(me, ahead, {"Right": Hand(right, shape("over"), elbow=(1.0, -.15, .1), bulge=0), "Left": Hand(left, shape("flat"), elbow=(1.0, -.5, 0), bulge=0)}); c["marks"] = T; out.append(c)
+    def held(k, place):
+        """One of the two with the arms round the other: `place` says where each hand lies and how wide it goes round."""
+        me, you = people[k], people[1 - k]; q = over(posed(you, bare[1 - k], (i + j) // 2), HUG); trunk = np.isin(you.strong, ("Spine", "Spine1", "Spine2", "LeftShoulder", "RightShoulder")) & (abs(q[:, 1]) < 9); high = you.body.high; b = me.body; (aside, slope, clear_, out_, lift_) = place["Right"]; (nearer, lower, room) = place["Left"]
+
+        def back(x, y):  # the clothes on the back, as I see them
+            near = q[trunk & (abs(q[:, 0] - x) < .03) & (abs(q[:, 1] - y) < .03)]; near = near if len(near) else q[trunk & (abs(q[:, 1] - y) < .03)]; return np.array([x, y, near[:, 2].max()])
+        mid = float(q[trunk][:, 0].mean()); aside = min(aside, mid - float(q[trunk][:, 0].min()) - .03); near = q[trunk & (abs(q[:, 0] - mid + aside) < .025)]; up_ = near[(near @ [0, np.cos(slope), np.sin(slope)]).argmax()] * [0, 1, 1] + [mid - aside, .004 + .7 * lift[k]["Right"], .004 + .7 * lift[k]["Right"]]; low_ = back(mid + nearer, high - lower) + [0, 0, .006 + lift[k]["Left"]]; P = np.array([b.knuckle * .9, b.palm() + .002, 0]); start = bare[k]["places"]
+        S = {s: np.asarray(start[s + "Arm"])[(i + j) // 2] for s in SIDES}
+        chest = q[trunk & (abs(q[:, 1] - high + .20) < .04)]; wide, deep = np.ptp(chest[:, 0]) / 2, float(chest[:, 2].mean()); f1, p1, f2, p2 = [.25, -.62, .72], [0, -.75, -.65], [-1, .22, .10], [0, 0, -1]
+        above = np.array([mid - aside - .02 - out_, high + .13 + clear_, deep - .02]); beside = np.array([mid + wide + .09 + room, high - lower - .02, deep - .03]); behind = np.array([mid + wide + .02 + room, high - lower, low_[2] + .03 + room]); fa, pa, fb, pb, fc, pc = [.25, -.1, 1], [.5, -.85, 0], [-.35, .1, 1], [-1, 0, -.3], [-.8, .15, .6], [-.5, 0, -.85]  # over the shoulder, and round under the arm: the same way in and out
+        right = [(0, None), (T["go"], None), (.72, S["Right"] + [-.12 - out_, .06, .24], [.1, .30, 1], [.7, -.5, -.2], P), (1.02, above, fa, pa, P), (T["in"] + .05, up_, f1, p1, P), (1.75, up_, f1, p1, P), (1.90, up_ + [0, .016, .016], f1, p1, P), (2.05, up_, f1, p1, P), (T["off"] - .1, up_, f1, p1, P), (2.88, above + [0, .01, 0], fa, pa, P), (3.2, S["Right"] + [-.13 - out_, -.02, .20], [.1, .1, 1], [.9, -.3, -.2], P), (T["back"], None), (end, None)]
+        left = [(0, None), (T["go"], None), (.75, S["Left"] + [.14, -.26, .18], [-.1, .1, 1], [-1, 0, -.2], P), (1.05, beside, fb, pb, P), *([(1.20, behind, fc, pc, P)] if room else []), (T["in"] + .1, low_, f2, p2, P), (T["off"] - .1, low_, f2, p2, P), *([(2.74, behind, fc, pc, P)] if room else []), (2.88, beside, fb, pb, P), (3.2, S["Left"] + [.14, -.28, .12], [-.1, -.2, 1], [-1, 0, -.2], P), (T["back"], None), (end, None)]
+        shape = lambda lies: [(0, "loose"), (.5, "open"), (T["in"], lies), (T["off"], lies), (3.2, "loose"), (end, "loose")]  # noqa: E731
+        c = body(me, ahead, {"Right": Hand(right, shape("over"), elbow=(1.0, lift_, .1), bulge=0), "Left": Hand(left, shape("flat"), elbow=(1.0, -.5, 0), bulge=0)}); c["marks"] = T; return c
+
+    def into_other(k, c, other, frames):
+        """How deep (mm) each arm is in the other: while it lies there, and on its way."""
+        me, you = people[k], people[1 - k]; _, own, hips = clear.laid_out(me.body, c); K = clear.walk(me.body, own, hips); them = sure_.person(you, other, HUG, PI, len(own)); told = {}
+        for s in SIDES:
+            deep = {n: max([1000 * float(v.max(initial=0)) for name, _, v, _ in rows if name.startswith("the other ")] or [0]) for n, rows in clear.looked(me, *K, s, frames, them, thin=2).items()}; told[s] = max([v for n, v in deep.items() if i <= n <= j] or [0]), max([v for n, v in deep.items() if not i <= n <= j] or [0])
+        return told
+    for k in range(2):  # short arms do not come round a broad back, nor over a high shoulder down to the shoulder blade: each hand lies where this arm gets to without going through the other
+        best = {}
+        for n in range(max(len(RIGHT), len(LEFT))):
+            place = {"Right": RIGHT[min(n, len(RIGHT) - 1)], "Left": LEFT[min(n, len(LEFT) - 1)]}; told = into_other(k, held(k, place), bare[1 - k], range(24, 100, 3))
+            for s in SIDES:
+                worth = told[s][0] + .7 * told[s][1] + .15 * n
+                if s not in best or worth < best[s][0]:
+                    best[s] = worth, place[s], told[s]
+        places[k] = {s: best[s][1] for s in SIDES}
+    for _ in range(4):  # a hand that lies in the other's clothes (short arms come to the shoulder at another slope) is laid higher, as much as it was in them
+        out = [held(k, places[k]) for k in range(2)]
         worst = 0.0
         for k, (me, you) in enumerate(((A, B), (B, A))):
             m = len(out[k]["times"]); _, own, hips = clear.laid_out(me.body, out[k]); K = clear.walk(me.body, own, hips); them = sure_.person(you, out[1 - k], HUG, PI, m)
@@ -206,7 +236,23 @@ def hug(A, B):
                 lift[k][s] += d + .002 if d > .0008 else 0; worst = max(worst, d)
         if worst < .0008:
             break
-    return settled(A, B, out, HUG, 2), HUG
+    best = None
+    for turn in range(3):  # what leads the arms out of the other may leave a hand in the air over the back: it is laid as much nearer, and led out again
+        c = settled(A, B, out, HUG, 2); t = sure(A, B, c, HUG); deep = max([v[0] for k in "AB" for x in t[k]["hands"].values() for v in x.values()], default=0); off = [reached(A, B, c, HUG, k) for k in range(2)]; worst = max(max(0, deep - 1), .5 * max(0, max(v for o in off for v in o.values()) - .7 * NEAR["left hand on the other"]))
+        if best is None or worst < best[0]:
+            best = worst, c
+        if worst == 0 or turn == 2:
+            break
+        for k in range(2):
+            for s in SIDES:
+                lift[k][s] -= .001 * max(0, off[k][s] - 4)
+        out = [held(k, places[k]) for k in range(2)]
+    return best[1], HUG
+
+
+def reached(A, B, clips, gap, k, t=1.75):
+    """How far (mm) each hand of one of the two is from the other while it should lie on them."""
+    i = int(round(t * FPS)); here = [posed(A, clips[0], i), over(posed(B, clips[1], i), gap)]; me, you = (A, B)[k], (A, B)[1 - k]; tree = cKDTree(here[1 - k][np.char.find(you.strong.astype(str), "Hand") < 0]); return {s: 1000 * float(tree.query(here[k][np.char.startswith(me.strong.astype(str), s + "Hand")])[0].min()) for s in SIDES}
 
 
 def air(A, B, clips, gap, cell=.005):
@@ -218,10 +264,29 @@ def air(A, B, clips, gap, cell=.005):
     left = [x[2] - front[k] for x in q for k in [tuple(np.round(x[:2] / cell).astype(int))] if k in front]; return float(min(left, default=0.0))
 
 
-def alike(make, apart=meet.APART, aside=meet.PALMS[0], most=.04):
-    """Both do the same, each for themselves. No two hands are alike, so a little air stays between them: the two stand nearer by just that much."""
+def pressed(A, B, clips, gap, frames):
+    """How deep (m) the arms of either go into the other person at these pictures, by the surfaces and not by their points."""
+    worst = 0.0
+    for k, (me, you) in enumerate(((A, B), (B, A))):
+        _, own, hips = clear.laid_out(me.body, clips[k]); K = clear.walk(me.body, own, hips); them = sure_.person(you, clips[1 - k], gap, PI, len(own))
+        for s in SIDES:
+            worst = max([worst] + [float(v.max(initial=0)) for rows in clear.looked(me, *K, s, frames, them).values() for name, _, v, _ in rows if name.startswith("the other's") or name.startswith("the other ")])
+    return worst
+
+
+def alike(make, apart=meet.APART, aside=meet.PALMS[0], most=.04, soft=.0008):
+    """Both do the same, each for themselves. No two hands are alike, so a little air stays between them: the two stand nearer by just that much. The air is told by points up to 8 mm apart, and fingers
+    of two sizes may lie between those of the other: where the skins go into each other by more than `soft`, the two stand farther apart again, no farther than they must."""
     def both(A, B):
-        clips = [windows.solved(x, make(x.body))[0] for x in (A, B)]; at = (float(2 * aside), apart); return clips, (at[0], round(apart - float(np.clip(air(A, B, clips, at) - .0005, -most, most)), 4))
+        clips = [windows.solved(x, make(x.body))[0] for x in (A, B)]; x = float(2 * aside); near = apart - float(np.clip(air(A, B, clips, (x, apart)) - .0005, -most, most)); m = clips[0]["marks"]; frames = list(range(int(m["touch"] * FPS) - 4, int(np.ceil(m["off"] * FPS)) + 5)); deep = lambda z: pressed(A, B, clips, (x, z), frames)
+        if deep(near) > soft:
+            lo, hi = near, near + .004
+            while deep(hi) > soft and hi < near + .03:
+                lo, hi = hi, hi + .004
+            for _ in range(3):
+                mid = (lo + hi) / 2; lo, hi = (lo, mid) if deep(mid) <= soft else (mid, hi)
+            near = hi
+        return clips, (x, round(near, 4))
     return both
 
 

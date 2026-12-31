@@ -197,28 +197,33 @@ def chosen(ways, make, sides, a, z, few=3):
     rows = [(score + 3 * (HOW.index(e) % len(ARCS)), w, e, False) for score, w, x in pairs for e in HOW if e[0] == x]
     done_, learnt = [], {}  # what hit something on the way: the next to try has another way of it
     hopes = lambda x: x[0] + learnt.get(x[2][0], 0) + learnt.get(x[2][1], 0) + learnt.get(x[1], 0)
-    while rows and len(done_) < 14:
-        k = min(range(len(rows)), key=lambda k: hopes(rows[k]))
-        if len(done_) > 1 and any(clean(x[1]) and x[0] <= hopes(rows[k]) for x in done_):  # what is left does not look better than what is there
-            break
-        score, w, e, seen = rows.pop(k)
-        if not seen:  # only what comes to the head of the row is looked at for what it hits
-            c = make(*w, e, True); rows.append((score + 4 * into(b_of(c), c, 21), w, e, True)); continue
-        c = make(*w, e)
-        for s in SIDES if getattr(b_of(c), "worn", None) else ():
-            for _ in range(3):  # the arm that does nothing, led out of the way of the trunk
-                ts, d, worst = idle_by(b_of(c), c, s) if s not in sides else (0, 0, 0)
-                if worst < .0008:
-                    break
-                b = b_of(c); b.idle = {**getattr(b, "idle", {}), s: (ts, 2.2 * d + (np.interp(ts, *b.idle[s]) if s in getattr(b, "idle", {}) else 0))}; c = make(*w, e)
-        c["wing"] = round(winged(b_of(c), c, sides)); c["into"] = round(into(b_of(c), c, 60), 1); c["into"] = c["into"] if c["into"] > .8 else round(into(b_of(c), c, 9999), 1); c["poke"] = round(poking(b_of(c), c), 1); done_.append((worth(c) + 4 * c["into"] + 6 * max(0, c["poke"] - 1) + 3 * (HOW.index(e) % len(ARCS)), c, w, e))
-        if c["into"] > .8:
-            for x in e:
-                learnt[x] = learnt.get(x, 0) + 2 * min(c["into"], 6)
-        if max(c.get("leans", [0])) > 1.0:  # the wrist does not come round with the elbow there
-            learnt[e[0]] = learnt.get(e[0], 0) + 12
-        if not clean(c):
-            learnt[w] = learnt.get(w, 0) + 3 * min(c["into"] + max(0, c["poke"] - 1.5), 6)
+    def tried(most):
+        """Works out the ways in `rows`, the most hopeful first, till there are so many or what is left looks no better."""
+        while rows and len(done_) < most:
+            k = min(range(len(rows)), key=lambda k: hopes(rows[k]))
+            if len(done_) > 1 and any(clean(x[1]) and x[0] <= hopes(rows[k]) for x in done_):  # what is left does not look better than what is there
+                break
+            score, w, e, seen = rows.pop(k)
+            if not seen:  # only what comes to the head of the row is looked at for what it hits
+                c = make(*w, e, True); rows.append((score + 4 * into(b_of(c), c, 21), w, e, True)); continue
+            c = make(*w, e)
+            for s in SIDES if getattr(b_of(c), "worn", None) else ():
+                for _ in range(6):  # the arm that does nothing, led out of the way of the trunk
+                    ts, d, worst = idle_by(b_of(c), c, s) if s not in sides else (0, 0, 0)
+                    if worst < .0008:
+                        break
+                    b = b_of(c); b.idle = {**getattr(b, "idle", {}), s: (ts, 2.2 * d + (np.interp(ts, *b.idle[s]) if s in getattr(b, "idle", {}) else 0))}; c = make(*w, e)
+            c["wing"] = round(winged(b_of(c), c, sides)); c["into"] = round(into(b_of(c), c, 60), 1); c["into"] = c["into"] if c["into"] > .8 else round(into(b_of(c), c, 9999), 1); c["poke"] = round(poking(b_of(c), c), 1); done_.append((worth(c) + 4 * c["into"] + 6 * max(0, c["poke"] - 1) + 3 * (HOW.index(e) % len(ARCS)), c, w, e))
+            if c["into"] > .8:
+                for x in e:
+                    learnt[x] = learnt.get(x, 0) + 2 * min(c["into"], 6)
+            if max(c.get("leans", [0])) > 1.0:  # the wrist does not come round with the elbow there
+                learnt[e[0]] = learnt.get(e[0], 0) + 12
+            if not clean(c):
+                learnt[w] = learnt.get(w, 0) + 3 * min(c["into"] + max(0, c["poke"] - 1.5), 6)
+    tried(14)
+    if not any(clean(x[1]) for x in done_):  # a thick arm beside a broad trunk: the quick look does not see that the elbow has to keep farther off, so that is asked for now
+        far = max((x[3][0] for x in done_ if x[1]["into"] == min(y[1]["into"] for y in done_)), default=0); best = list(dict.fromkeys(x[2] for x in sorted(done_, key=lambda x: x[1]["into"])))[:2]; rows[:] = [(0.0, w, e, True) for w in best for e in HOW if e[0] > far and e[0] not in {x[3][0] for x in done_ if x[2] == w}]; learnt.clear(); tried(len(done_) + 8)
     _, c, w, e = min(done_, key=lambda x: (not clean(x[1]), x[0])); c["way"] = [*w, HOW.index(e)]; b_of(c).idle = {}; return c
 
 
