@@ -373,17 +373,17 @@ def test_no_skin_comes_through_a_tee_as_the_arms_go_up():
         some = np.flatnonzero(struck(points, -out, cloth, 0.0005, 0.030))
         some = some[~struck(points[some], out[some], cloth, 0.0, 0.060)]
         assert not len(some), (aside, ahead, len(some), "places of the skin before the cloth", points[some[:3]].round(3))
-    # What is over the joints, beside an open edge or an arm in sight stays, and what goes mostly with the trunk goes in straight to the middle, by up to
-    # 50 mm (it was 20: right under the seam that lay in the way of the fold as soon as the arms were ahead). What goes with both, a little with the arm, goes over the pit to the joint like the rest.
+    # What is over the joints, beside an open edge or an arm in sight stays, and what goes mostly with the trunk goes in by little, straight to the middle.
     gone = step - before
     moved, arm = np.linalg.norm(gone, axis=1) > 1e-6, ways[:, ["Arm" in bone or "Hand" in bone for bone in look.bones]].sum(axis=1)
     rims = top.cloth.at[np.concatenate([top.cut.neck, top.cut.front[0], top.cut.back[0], *(top.cloth.pieces[name].grid[0] for name in ("left", "right"))])]
-    trunk, both = moved & (arm < 0.055), moved & (arm > 0.15) & (arm < 0.44) & (skin.points[:, 2] > top.cloth.at[np.concatenate([top.cut.left, top.cut.right])][:, 2].min() + 0.03)
+    trunk = moved & (arm < 0.44)
     assert moved.sum() > 50 and arm[moved].max() < 1 - 1e-6 and (skin.points + before)[moved, 2].max() < look.joints["LeftArm"][2] + 0.031
     assert np.linalg.norm(skin.points[moved][:, None] - rims[None], axis=2).min() > 0.014
-    assert trunk.any() and np.abs(gone[trunk, 1:]).max() < 1e-9 and (gone[trunk, 0] * skin.points[trunk, 0]).max() <= 0 and np.abs(gone[trunk, 0]).max() <= 0.0501
-    away = lambda some, more: np.min([np.linalg.norm((skin.points + before + more)[some] - look.joints[side + "Arm"], axis=1) for side in ("Left", "Right")], axis=0)
-    assert both.any() and (away(both, gone) < away(both, 0 * gone)).all()
+    assert trunk.any() and np.abs(gone[trunk, 1:]).max() < 1e-9 and (gone[trunk, 0] * skin.points[trunk, 0]).max() <= 0 and np.abs(gone[trunk, 0]).max() <= 0.0201
+    # Nor does the step after it take what goes with the trunk farther: by 50 mm up into the armhole it lay in the fold, and came out of it as the arms went ahead.
+    last = toon_clothes.folded_in(look, top, step, ways)
+    assert np.abs(last - step)[arm < 0.44].max() == 0
 
 
 def test_a_sleeve_beside_a_belt_goes_with_the_arm():

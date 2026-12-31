@@ -663,6 +663,7 @@ def folded_in(look, top, step, ways, wide=0.10, under=0.0060, by=0.0060, times=1
     some = skin.triangles[close[skin.triangles].all(axis=1)]
     if not len(some):
         return step
+    arm = ways[:, [any(word in bone for word in ("Arm", "Hand", "Elbow", "Wrist", "ShoulderHelper")) for bone in look.bones]].sum(axis=1)
     place, faces = places_of(skin.points), cloth.triangles("front", "back", "left", "right")
     middle = np.where(skin.points[:, :1] > 0, rings[0].mean(axis=0), rings[1].mean(axis=0))
     level = normals_of(cloth.at, faces)
@@ -680,7 +681,8 @@ def folded_in(look, top, step, ways, wide=0.10, under=0.0060, by=0.0060, times=1
             own = -(shares[:, :, None] * level[faces[triangle]]).sum(axis=1).reshape(len(some), -1, 3).mean(axis=1)
             for corner in range(3):
                 np.add.at(inward, place[some[over, corner]], own[over])
-        go = out[place]
+        # (Not what goes with the trunk: drawn up to the middle of the armhole, by 50 mm, it lay in the fold of the armpit and came out of it as soon as the arms went ahead.)
+        go = out[place] & (arm > 0.45)
         if not go.any():
             break
         step[go] += by * unit(0.7 * unit(inward[place[go]]) + 0.3 * unit((middle - skin.points - step)[go]))
@@ -763,14 +765,13 @@ def as_the_cloth(look, made, step, reach=(0.015, 0.040), most=0.035):
     return out
 
 
-def to_the_joints(look, made, step, ways, much=0.80, aside=0.050, mixed=(0.45, 0.60), alone=0.04, reach=(0.0145, 0.028), near_=(0.090, 0.130), up=(-0.010, 0.030), down=(0.050, 0.090), both=(0.06, 0.14), over=(-0.03, 0.0), most=0.90):
+def to_the_joints(look, made, step, ways, much=0.80, aside=0.020, mixed=(0.45, 0.60), alone=0.04, reach=(0.0145, 0.028), near_=(0.090, 0.130), up=(-0.010, 0.030), down=(0.050, 0.090), most=0.90):
     """The steps with the skin under the armholes of a top drawn in out of the way of its folds. Skin that goes with arm and trunk at once (`ways`, of `as_the_cloth`) is thrown into a
     deep fold before the armpit as the arm comes up, together with the cloth over it: 8 mm under the sheet it lay beside the fold, or its large faces stretched right across it, in sight. So
     what goes mostly with the arm (from `mixed`[0] to [1], though not what goes with the arm but for `alone` or less) goes `much` of the way to the joint of the arm, which stays when the arm
     turns: nearer to it the fold is the same one, only smaller, and lies inside that of the cloth. What goes mostly with the trunk may not, halfway to the joint it would come out where the fold
     is: it goes `aside` metres towards the middle of the body, off the side the arm comes down on, and none that is `down` under the armhole. Nothing nearer than `reach` to an open edge,
-    farther than `near_` from a seam, or `up` over the joint. Skin of the pit itself, that goes a little with the arm (from `both`) and lies over the lowest point of the seam (`over`), goes
-    `most` of the way to the joint as well: in the hollow between arm and trunk it lies under neither sheet, and stood out below a raised arm as a slab with straight edges."""
+    farther than `near_` from a seam, or `up` over the joint."""
     top = made.get("top")
     if top is None or any(not hasattr(top.cut, word) for word in ("left", "right", "neck", "front", "back")) or not {"left", "right"} <= set(top.cloth.pieces):
         return step
@@ -791,7 +792,6 @@ def to_the_joints(look, made, step, ways, much=0.80, aside=0.050, mixed=(0.45, 0
     share *= eased((near_[1] - away(skin.points[some], ring)) / (near_[1] - near_[0]))
     much = much + (most - much) * eased((0.70 - arm) / 0.15)
     low = ring[:, 2].min() - skin.points[some, 2]
-    mostly = np.maximum(mostly, eased((arm - both[0]) / (both[1] - both[0])) * eased((over[1] - low) / (over[1] - over[0])))
     step[some] += (share * mostly * eased((1 - arm) / alone) * much)[:, None] * way
     share *= eased((down[1] - low) / (down[1] - down[0]))
     step[some, 0] += share * (1 - mostly) * np.where(left[some, 0], -aside, aside)
