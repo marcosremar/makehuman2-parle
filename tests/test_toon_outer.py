@@ -144,6 +144,39 @@ def test_the_edge_of_a_double_breasted_coat_hangs_straight():
         assert np.ptp(edge[:, 0]) < 0.035, (sex, np.round(edge[:, 0], 3))
 
 
+def test_the_upper_side_of_a_long_coat_lies_before_the_under_one_down_to_the_hem():
+    """Near the hem the under side had come out before the upper one, and the lips folded in there hung out under it, each with weights of its own: a torn corner."""
+    for sex in SEXES:
+        for kind in ("overcoat", "trench"):
+            look, hung = worn(kind, sex)
+            part = hung["top"]
+            stood, front = toon_tailor.standing(part.cloth.at, part.follow, look), part.cloth.pieces["front"].grid
+            column = int(np.flatnonzero(front[0] == part.cut.left_edge[0])[0])
+            for row in range(5):
+                upper, under = (stood[some[some >= 0]] for some in (front[row, column:], front[row, :column]))
+                over = upper[upper[:, 0] < under[:, 0].max()]
+                under = under[np.argsort(under[:, 0])]
+                before = np.interp(over[:, 0], under[:, 0], under[:, 1]) - over[:, 1]
+                assert len(over) and before.min() > 0.003, (sex, kind, row, np.round(before, 4))
+            lip = part.cloth.pieces["hem"].grid
+            on_it = np.isin(lip[3], front[0])
+            assert np.allclose(part.follow[lip[1, on_it]], part.follow[lip[3, on_it]], atol=1e-6), (sex, kind)
+
+
+def test_the_seams_of_a_quilted_jacket_are_puckered():
+    look, hung = worn("puffer", "male")
+    garment = told("puffer")
+    sheet = toon_clothes.laid_out(hung["top"], toon_clothes.inks(garment), 512)
+    part = sheet.part("front")
+    line = np.array([(part.u.min(), part.v.mean()), (part.u.max(), part.v.mean())])
+    before = sheet.bump.copy()
+    toon_outer.puckered(sheet, part, [line], 5)
+    form = (sheet.bump - before)[part.box]
+    off = np.abs(part.v - part.v.mean())
+    assert 0.5 * toon_outer.PUCKERS.high < form.max() <= toon_outer.PUCKERS.high + 1e-6, form.max()
+    assert np.abs(form[off > 1.1 * toon_outer.PUCKERS.long]).max() == 0, "gone before the middle of the quilt"
+
+
 def test_a_belt_never_cuts_into_who_wears_it():
     """On a fat man the coat was drawn in at its belt closer than his belly allows: skin and what is worn under it lay outside, over the belt and below it."""
     for sex in SEXES:
