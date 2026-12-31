@@ -155,7 +155,7 @@ def test_all_fingers_of_a_fist_bend_alike_and_the_thumb_closes_it():
     from scipy.spatial import cKDTree
     for radius, slant in ((H.STAFF, .2), (.007, 0.0), (H.KNIFE[0], .45)):
         g = H.fist(M.BODY, radius, "Right", slant); s = grip.skin(M.BODY, "Right"); v = g.shape; near = v[:12].reshape(4, 3); assert np.abs(np.diff(near[:, :2], axis=0)).max() < .6 and near[:, :2].sum(1).min() > .6, near.round(2)  # none straight beside closed ones
-        p = s.posed(v); assert cKDTree(p[~s.of("Thumb")]).query(p[s.of("Thumb3")])[0].min() < .006 and v[14] > .5 * np.linalg.norm(v[12:15]), v[12:17].round(2)  # it stands out of the palm and comes down on the fingers
+        p = s.posed(v); assert cKDTree(p[~s.of("Thumb")]).query(p[s.of("Thumb3")])[0].min() < .006 and p[s.of("Thumb3")][:, 1].max() > g.at[1] + radius, v[12:17].round(2)  # it goes over the bar, not beside it, and comes down on the fingers
         w, _ = H.loosed(M.BODY, g); u = ((v - w)[:12] / np.where(abs(v[:12] - [.12, .22, .10] * 4) > .1, v[:12] - np.array([.12, .22, .10] * 4), np.nan)); assert np.nanmax(u) - np.nanmin(u) < .01  # they open together
 
 
