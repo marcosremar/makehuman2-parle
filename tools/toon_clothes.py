@@ -91,10 +91,11 @@ def into_a_boot(look, garment, how):
         return how
     foot, knee = look.joints["LeftFoot"], look.joints["LeftLeg"]
     table = toon_legs.WIDE if how["loose"] == "wide" else how["loose"]
-    close = lambda level, wide: wide + (min(wide, 5.0) - wide) * float(eased((level - 1.05) / 0.35))
+    # (Close to it from over the rim on: that is a third of the way down the shin, and the shaft goes round what is in it.)
+    close = lambda level, wide: wide + (min(wide, 5.0) - wide) * float(eased((level - 0.92) / 0.30))
     # (`over` is a share of the height of who wears them.)
     floor, tall = look.skin.points[:, 2].min(), np.ptp(look.skin.points[:, 2])
-    return {**how, "loose": tuple((level, close(level, wide), nearer * (1 - float(eased((level - 1.05) / 0.35)))) for level, wide, nearer in table), "longer": 0.0, "cuff": None,
+    return {**how, "loose": tuple((level, close(level, wide), nearer * (1 - float(eased((level - 0.92) / 0.30)))) for level, wide, nearer in table), "longer": 0.0, "cuff": None,
             "over": (foot[2] - floor + 0.30 * (knee[2] - foot[2])) / tall, "hangs": 0.0, "room": 0.003,
             # (Shorter, so with fewer threads: as many as down to the shoe lay so close at the top of the thigh that they ran into each other, and the weave was drawn out there to a wavy ring.)
             "low": int(round(0.68 * how["low"]))}
