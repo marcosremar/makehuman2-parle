@@ -52,7 +52,7 @@ def of_a_tee(kind, sex):
 COAT = toon_jackets.A_COAT
 LONG = {
     "overcoat": {sex: {**COAT[sex], "under_hips": 0.225, "low": 20, "turn": 0.016, "closes": 0.70, "gap": ((0.70, -0.004), (0.24, -0.007), (0.0, -0.012)), "lapel": (0.064, 0.038, 0.046), "collar_wide": 0.042,
-                       "aslant": ((0.70, 0.024), (0.0, 0.024)), "buttons": ((0.66, 0.0), (0.50, 0.0), (0.34, 0.0)), "button": 0.0158, "flaps": (0.62, 0.42, 0.056, 0.038)} for sex in COAT},
+                       "aslant": ((0.70, 0.024), (0.0, 0.024)), "buttons": ((0.66, 0.0), (0.50, 0.0), (0.34, 0.0)), "button": 0.0158, "flaps": (0.62, 0.42, 0.056, 0.040), "flap_proud": 0.0060} for sex in COAT},
     "trench": {sex: {**COAT[sex], "fabric": "poplin", "under_hips": 0.205, "low": 20, "turn": 0.014, "closes": 0.88, "gap": ((0.88, -0.004), (0.24, -0.005), (0.0, -0.008)), "lapel": (0.066, 0.036, 0.046), "collar_wide": 0.044,
                      "buttons": ((0.84, 0.052), (0.84, -0.052), (0.52, 0.056), (0.52, -0.056), (0.30, 0.068), (0.30, -0.068)), "button": 0.0145, "flaps": None, "aslant": ((0.88, 0.072), (0.52, 0.078), (0.0, 0.080)), "belt": (0.680, 0.036), "tabs": True} for sex in COAT},
     "leather": {sex: {**COAT[sex], "under_hips": -0.032, "low": 14, "closes": 0.36, "gap": ((0.36, -0.004), (0.0, -0.004)), "aslant": ((0.36, 0.046), (0.0, 0.030)), "turn": 0.004, "lapel": (0.076, 0.036, 0.046), "collar_wide": 0.040, "over": 0.0065,
@@ -305,6 +305,8 @@ def tailored(look, how):
     if how.get("belt"):
         belted(cloth, m, how, outside)
         m.lit.update({"belt": 0.45, "belt end": 0.45, "buckle": 0.6})
+    if how.get("tabs"):
+        strapped(cloth, m, how, outside)
     if how.get("zips"):
         belted(cloth, m, how, outside)
         studded(cloth, m, look, how, outside)
@@ -340,6 +342,57 @@ def studded(cloth, m, look, how, outside):
         tall[1:-1, 1:3] = 0.0032
         sewn_on(cloth, f"pull {number}", "front", flat, tall, outside.normals)
         cloth.plain[f"pull {number}"] = "buckle"
+
+
+# The straps on the shoulders of a trench coat: how long, half as wide as they are; those round its sleeves: how far over the hem, half as high as they are, how far they stand off (metres).
+TABS, STRAPS = (0.054, 0.0165), (0.048, 0.0125, 0.0048)
+
+
+def strapped(cloth, m, how, outside):
+    """What a trench coat has from the soldiers: a strap on each shoulder, from the seam of the sleeve to a point under the collar with a button in it, and one round each sleeve, with a buckle behind."""
+    long, half = TABS
+    top = cloth.pieces["front"].grid
+    ends = np.array([[row[row >= 0][0], row[row >= 0][-1]] for row in top[-3:] if (row >= 0).any()])
+    for side, name in ((1, "tab left"), (-1, "tab right")):
+        # Where the seams of the shoulder and of the sleeve meet: the outermost place of the uppermost row.
+        start = max((cloth.at[place] for place in ends.ravel()), key=lambda at: side * at[0] + at[2])
+        along = np.array([0.0, 0.03, 0.35, 0.70, 0.90, 1.0]) * long
+        narrow = np.array([1.0, 1.0, 1.0, 1.0, 0.72, 0.10])
+        across = np.array([-1.0, -0.94, 0.0, 0.94, 1.0])
+        ask = start + np.stack(np.broadcast_arrays(-side * along[:, None] + side * 0.004, narrow[:, None] * half * across[None], 0.35 * along[:, None]), axis=-1)
+        triangle, shares, place = near(ask.reshape(-1, 3), outside)
+        normal = unit((shares[:, :, None] * outside.normals[outside.triangles[triangle]]).sum(axis=1))
+        high = np.full(ask.shape[:2], 0.0046)
+        high[:, (0, -1)], high[(0, -1), :] = -0.0010, -0.0010
+        grid = cloth.piece(name, np.full(high.shape, -1))
+        cloth.at[grid.ravel()] = place + high.ravel()[:, None] * normal
+        if (cloth.normals(name)[grid[2, 2]] @ normal.reshape(*grid.shape, 3)[2, 2]) < 0:
+            cloth.at[grid] = cloth.at[grid][:, ::-1]
+        rolled(cloth, name)
+        cloth.plain[name] = "cloth"
+        goes_with(cloth, grid.ravel(), outside)
+        # (A name of its own for each: `buttons_whole` takes together what begins with the same two words.)
+        button_at(cloth, f"button {name.replace(' ', '-')}", place.reshape(*grid.shape, 3)[3, 2], outside, 0.0074, 0.0044, sides=14)
+    up, half, high = STRAPS
+    normals = cloth.normals("left", "right")
+    for name in ("left", "right"):
+        flat = cloth.pieces[name].uv
+        low, one, two = np.nanmin(flat[..., 1]) + up, np.nanmin(flat[0, :, 0]), np.nanmax(flat[0, :, 0])
+        u = np.linspace(one, two, flat.shape[1])
+        rows = np.array([-1.0, -0.92, 0.0, 0.92, 1.0]) * half
+        strip = np.stack(np.broadcast_arrays(u[None], low + rows[:, None]), axis=-1)
+        sewn_on(cloth, f"{name} strap", name, strip, np.repeat(np.array([-0.0010, 0.92, 1.0, 0.92, -0.0010])[:, None] * np.array([1.0, high, high, high, 1.0])[:, None], len(u), axis=1), normals)
+        # The buckle on it, where the sleeve looks out and back.
+        middle, wide, tall = one + (0.36 if name == "left" else 0.64) * (two - one), 0.0105, 1.28 * half
+        turn = np.linspace(0, 2 * np.pi, 17)
+        square = np.stack([np.sign(np.cos(turn)) * np.abs(np.cos(turn)) ** 0.35 * wide, np.sign(np.sin(turn)) * np.abs(np.sin(turn)) ** 0.35 * tall], axis=1)
+        ring = np.array([1.0, 0.97, 0.72, 0.70])[:, None, None] * square[None] + (middle, low)
+        sewn_on(cloth, f"{name} strap buckle", name, ring, np.repeat(np.array([0.0, high + 0.0030, high + 0.0030, 0.0])[:, None], 17, axis=1), normals)
+        # (Of its own colour, and so no longer a place on the map of the sleeve.)
+        del cloth.upon[f"{name} strap buckle"]
+        cloth.hidden.add(f"{name} strap buckle")
+        cloth.plain[f"{name} strap buckle"] = "buckle"
+        goes_with(cloth, cloth.pieces[f"{name} strap buckle"].grid.ravel(), SimpleNamespace(points=cloth.at.copy(), triangles=cloth.triangles(name)))
 
 
 def buttons_whole(cloth, follow, cut, look):

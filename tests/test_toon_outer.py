@@ -163,6 +163,24 @@ def test_the_upper_side_of_a_long_coat_lies_before_the_under_one_down_to_the_hem
             assert np.allclose(part.follow[lip[1, on_it]], part.follow[lip[3, on_it]], atol=1e-6), (sex, kind)
 
 
+def test_the_straps_of_a_trench_coat_lie_on_it():
+    """On each shoulder one with a button of its own on it, round each sleeve one with a buckle. (Two buttons named alike went as one, and hung in the air beside the neck.)"""
+    for sex in SEXES:
+        look, hung = worn("trench", sex)
+        part = hung["top"]
+        cloth = part.cloth
+        stood = toon_tailor.standing(cloth.at, part.follow, look)
+        for side, word in ((1, "left"), (-1, "right")):
+            strap, button = (stood[np.unique(cloth.pieces[name].grid)] for name in (f"tab {word}", f"button tab-{word}"))
+            assert (side * strap[:, 0]).min() > 0.03, (sex, word)
+            away = np.linalg.norm(button[:, None] - strap[None], axis=2).min(axis=1)
+            assert away.max() < 0.018, (sex, word, away.max())
+            buckle = stood[np.unique(cloth.pieces[f"{word} strap buckle"].grid)]
+            sleeve = SimpleNamespace(points=stood, triangles=cloth.triangles(word))
+            away = np.linalg.norm(toon_tailor.near(buckle, sleeve)[2] - buckle, axis=1)
+            assert away.max() < 0.012, (sex, word, away.max())
+
+
 def test_the_seams_of_a_quilted_jacket_are_puckered():
     look, hung = worn("puffer", "male")
     garment = told("puffer")
