@@ -30,7 +30,9 @@ ROLL, GATHERS = (0.0130, 0.024, 0.026), (18, 0.0060, 0.0085)
 # How much larger the folds of the trunk and of the sleeves are than told (high, broad).
 LOUD = (2.00, 1.45), (1.60, 1.45)
 # How much darker a hollow is for each metre it lies lower than what is about it.
-SHADE = 48.0
+SHADE = 40.0
+# The crease under a fold, on the map alone: how broad it is as a share of the fold, how deep (metres), and how much darker at the most. Without it a fold was a smudge.
+CREASE = (0.26, 0.0044, 0.40)
 
 
 def ridge(far, wide, hangs):
@@ -38,6 +40,12 @@ def ridge(far, wide, hangs):
     lower = 0.78 if hangs else 0.95
     out = np.exp(-0.5 * (far / (wide * np.where(far < 0, lower, 1.25))) ** 2)
     return out - 0.50 * np.exp(-0.5 * ((far + 2.0 * wide) / (0.9 * wide)) ** 2)
+
+
+def crease(far, wide, along):
+    """The crease in which a fold ends below, seen across (0..1): sharp towards the fold that lies over it, running out on the other side; deepest where the fold comes from, gone at its end."""
+    off = (far + 1.15 * wide) / (CREASE[0] * wide)
+    return np.exp(-0.5 * (off / np.where(off > 0, 0.70, 1.8)) ** 2) * eased((0.92 - along) / 0.60) * eased(along / 0.10)
 
 
 def beside(line, x, y, around=None):
@@ -81,14 +89,16 @@ def folds_of(slack):
     return SimpleNamespace(trunk=trunk, arms=arms, gathers=gathers)
 
 
-def on_the_trunk(at, slack):
-    """How far out of its smooth round each place of the trunk goes (metres), for places as one stands."""
+def on_the_trunk(at, slack, creases=False):
+    """How far out of its smooth round each place of the trunk goes (metres), for places as one stands. `creases`: how deep each lies in a crease instead (0..1)."""
     turn = np.degrees(np.arctan2(at[..., 0] - slack.middle[0], slack.middle[1] - at[..., 1]))
     long = max(slack.pit - slack.low, 0.05)
     x, up, out = np.radians(turn) * slack.wide, at[..., 2] - slack.low, np.zeros(turn.shape)
+    deep = np.zeros(turn.shape)
     for line, high, wide, hangs in slack.folds.trunk:
         far, along = beside([(np.radians(a) * slack.wide, share * long) for a, share in line], x, up, 2 * np.pi * slack.wide)
         out += high * ridge(far, wide, hangs) * eased((1 - along) / 0.40) * (0.35 + 0.65 * eased(along / 0.40))
+        deep = np.maximum(deep, crease(far, wide, along) * min(high / 0.014, 1)) if creases else deep
     if slack.ribs:
         high, over, tall = ROLL
         uneven = 0.75 + 0.25 * np.sin(np.radians(3 * turn) + slack.seed % 7) * np.cos(np.radians(2 * turn))
@@ -101,10 +111,17 @@ def on_the_trunk(at, slack):
     # Nothing on the ribs themselves nor on the hem, little where the arms hang, none down the middle, where the zip or the buttons and a print are, and none over the armpits.
     out *= eased(up / 0.010) * eased((slack.pit + 0.030 - at[..., 2]) / 0.040)
     calm = eased((np.abs(turn) - 4) / 12) if slack.opens else 1.0
-    return slack.much * np.maximum(out * (0.35 + 0.65 * calm), -0.0040)
+    # Nor do they run over a pocket: its strip went over them in a zigzag.
+    flat = 1.0
+    for side, low, high in slack.pockets:
+        far = np.hypot(np.radians(turn - side) * slack.wide, up - np.clip(up, low, high))
+        flat = flat * (1 - 0.90 * eased((0.050 - far) / 0.034))
+    if creases:
+        return min(slack.much, 1) * deep * calm * flat * eased((up - 0.012) / 0.015) * eased((slack.pit + 0.030 - at[..., 2]) / 0.040)
+    return slack.much * np.maximum(out * (0.35 + 0.65 * calm) * flat, -0.0040)
 
 
-def on_an_arm(at, slack, name):
+def on_an_arm(at, slack, name, creases=False):
     """The same for a sleeve, at rest: (how far out, which way)."""
     arm, told = slack.arms[name], []
     for one, two, begins in arm.bones:
@@ -122,11 +139,15 @@ def on_an_arm(at, slack, name):
     share = eased(0.5 + (told[1][0] - told[0][0]) / 0.030 + (told[0][4] + told[1][4]) / 0.060)
     size, off, aside, ahead, up = (share.reshape(share.shape + (1,) * (a.ndim - share.ndim)) * a + (1 - share.reshape(share.shape + (1,) * (a.ndim - share.ndim))) * b for a, b in zip(*told))
     ways, turn, out = off / np.maximum(np.linalg.norm(off, axis=-1), 1e-9)[..., None], np.degrees(np.arctan2(aside, ahead)), np.zeros(at.shape[:-1])
+    deep = np.zeros(at.shape[:-1])
     # (`up`: metres from the elbow, more than 0 towards the shoulder.)
     for where, line, high, wide, hangs in slack.folds.arms[name]:
         base = {"cuff": arm.cuff, "elbow": 0.0, "pit": arm.pit}[where]
         far, along = beside([(np.radians(a) * arm.wide, base + h) for a, h in line], np.radians(turn) * arm.wide, up, 2 * np.pi * arm.wide)
         out += high * ridge(far, wide, hangs) * eased(along / 0.30) * eased((1 - along) / 0.30)
+        deep = np.maximum(deep, crease(far, wide, along) * min(high / 0.009, 1)) if creases else deep
+    if creases:
+        return min(slack.much, 1) * deep * eased((up - arm.cuff - 0.004) / 0.008) * eased((arm.pit - up) / 0.035), ways
     out += 0.0030
     out *= eased((up - arm.cuff) / 0.008) * eased((arm.pit - up) / 0.035)
     return slack.much * np.maximum(out, -0.0035), ways
@@ -155,7 +176,12 @@ def loosened(cloth, m, how, follow, look):
             way = (shoulder - elbow) / np.linalg.norm(shoulder - elbow)
             slack.arms[side] = SimpleNamespace(bones=((elbow, shoulder, True), (wrist, elbow, False)), cuff=low + how.get("ribbed", how.get("cuff", 0.02)), pit=((cloth.at[rim] - elbow) @ way).min() if len(rim) else 0.10,
                                                wide=float(np.median(np.linalg.norm(far, axis=1))))
-    slack.folds = folds_of(slack)
+    slack.folds, slack.pockets = folds_of(slack), []
+    for name in ("welt left", "welt right"):
+        if name in cloth.pieces:
+            strip = stood[np.unique(cloth.triangles(name))]
+            middle = strip.mean(axis=0) - slack.middle
+            slack.pockets.append((np.degrees(np.arctan2(middle[0], -middle[1])), strip[:, 2].min() - slack.low, strip[:, 2].max() - slack.low))
     cloth.finer = toon_finer.parted(cloth, {**toon_finer.PARTED, "front": (2, 2), "back": (2, 2)})
     fine, there = toon_finer.parted_places(cloth, cloth.finer), {}
     ways = lambda name: toon_finer.spread_out(np.where((cloth.pieces[name].grid >= 0)[..., None], follow[cloth.pieces[name].grid], np.nan), *cloth.finer[name])
@@ -197,14 +223,16 @@ def told_on(sheet, cloth):
     slack = cloth.slack
     names = ("front", "back", *(("left", "right") if slack.arms else ()))
     drawn, there = spread(sheet, np.concatenate([slack.stood, slack.rest], axis=1), names=names)
-    high = np.zeros((sheet.size, sheet.size), np.float32)
+    high, deep = np.zeros((2, sheet.size, sheet.size), np.float32)
     for name in names:
         box = sheet.part(name).box
         half = tuple(slice(one.start // 2, (one.stop + 1) // 2) for one in box)
-        far = on_the_trunk(drawn[half][..., :3], slack) if name in ("front", "back") else on_an_arm(drawn[half][..., 3:].astype(float), slack, name.capitalize())[0]
-        full = np.zeros(drawn.shape[:2])
-        full[half] = far
-        high[box] = larger(full)[box]
+        for sheet_, creases in ((high, False), (deep, True)):
+            far = on_the_trunk(drawn[half][..., :3], slack, creases) if name in ("front", "back") else on_an_arm(drawn[half][..., 3:].astype(float), slack, name.capitalize(), creases)[0]
+            full = np.zeros(drawn.shape[:2])
+            full[half] = far
+            sheet_[box] = larger(full)[box]
     light = np.clip(sheet.colour.mean(axis=2), 0, 1)
     shade = 0.7 * SHADE * (high - blurred(high, 26)) + 1.1 * SHADE * (high - blurred(high, 9))
-    sheet.colour *= (1 + np.clip(shade * (1 - 0.6 * light ** 2), -0.32, 0.10))[..., None].astype(np.float32)
+    sheet.colour *= ((1 + np.clip(shade * (1 - 0.6 * light ** 2), -0.32, 0.10)) * (1 - CREASE[2] * deep * (1 - 0.35 * light ** 2)))[..., None].astype(np.float32)
+    sheet.bump -= CREASE[1] * deep
