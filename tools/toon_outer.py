@@ -885,7 +885,7 @@ def rows_of(cloth, name, row):
 
 
 # The little creases at the seams of a quilted jacket: how far apart (metres), how far they run out at the most, how high they are, how much darker beside them.
-PUCKERS = SimpleNamespace(apart=0.0150, long=0.034, high=0.0030, shade=0.34)
+PUCKERS = SimpleNamespace(apart=0.0150, long=0.034, high=0.0019, shade=0.30)
 
 
 def puckered(sheet, part, lines, seed):
@@ -913,7 +913,7 @@ def puckered(sheet, part, lines, seed):
             form[there] = np.maximum(form[there], out * eased(far / 0.0080))
     sheet.bump[part.box] += PUCKERS.high * form
     hollow = form - blurred(form, max(int(round(0.006 / part.px)), 2))
-    sheet.colour[part.box] *= (1 + np.clip(PUCKERS.shade * 1.6 * hollow, -PUCKERS.shade, 0.05))[..., None].astype(np.float32)
+    sheet.colour[part.box] *= (1 + np.clip(PUCKERS.shade * 1.6 * hollow, -PUCKERS.shade, 0.0))[..., None].astype(np.float32)
 
 
 def paint_short(sheet, cloth, m, how, colours):
