@@ -2606,7 +2606,8 @@ LONG_CREASES = [
 
 def pulls(cloth, m, look, coat=0.0):
     """Where the cloth of a top is held on this body, and the folds that come of it: (those in the mesh, their creases on the map), rows as in the tables above. Each begins where something holds the cloth, at an
-    armpit or at a stud, and dies out on its way. No two bodies have the same ones, and no side is like the other: which one is drawn more is told by the measures of the body. (With one table for all of them, five women had the same two dents before the belly.)
+    armpit or at a stud, and dies out on its way. No two bodies have the same ones, and no side is like the other: which one is drawn more is told by the measures of the body. (With one table for all of them,
+    five women had the same two dents before the belly.)
     A `coat` (1.0) is held by the studs down its front as well, and stiff cloth breaks from them across to the armpits; a shirt by its buttons, less of it."""
     pit, hem = m.hole[:, 2].min(), m.hem
     heights = np.arange(hem, pit + 0.021, 0.008)
@@ -2616,7 +2617,6 @@ def pulls(cloth, m, look, coat=0.0):
     at = lambda values, some, best: heights[some][best(values[some])]
     chance = np.random.default_rng(int(round(1e4 * (side.sum() + 3 * front.sum() + 7 * back.sum()))))
     m.stamp = int(round(1e4 * (side.sum() + 3 * front.sum() + 7 * back.sum())))
-    waist = at(side, among(hem + 0.10, pit - 0.05), np.argmin) if np.ptp(side[among(hem, pit - 0.05)]) > 0.012 else hem + 0.55 * (pit - hem)
     value = lambda values, height: float(np.interp(height, heights, values))
     mesh, map_ = [], []
 
@@ -2661,16 +2661,16 @@ def pulls(cloth, m, look, coat=0.0):
         tip = min(0.62 * 0.5 * value(side, chest) / 0.075, 0.62)
         # The bust holds the cloth, and from the armpits it is drawn to it: on the one side over it and under it, on the other less. Under that it hangs. (One that began under the bust itself or low at the side seam was a
         # dent in open cloth.)
-        asks(1.4, "front", (one * 0.97, pit - u(0.012, 0.030)), [(one * (tip - u(0.10, 0.34)), chest - u(-0.020, 0.020)), (one * u(0.40, 0.56), chest - u(0.050, 0.080))], 0.0025, 0.0085, 0.006, 0.0032)
-        asks(0.7, "front", (-one * 0.97, pit - u(0.016, 0.034)), [(-one * u(0.36, 0.52), chest - u(0.030, 0.060)), (-one * u(0.50, 0.64), chest - u(0.070, 0.095))], 0.0016, 0.0085, 0.006, 0.0022)
+        asks(1.4, "front", (one * 0.97, pit - u(0.012, 0.030)), [(one * (tip - u(0.10, 0.34)), chest - u(-0.020, 0.020)), (one * u(0.40, 0.56), chest - u(0.050, 0.080))], 0.0032, 0.0085, 0.006, 0.0042)
+        asks(0.7, "front", (-one * 0.97, pit - u(0.016, 0.034)), [(-one * u(0.36, 0.52), chest - u(0.030, 0.060)), (-one * u(0.50, 0.64), chest - u(0.070, 0.095))], 0.0024, 0.0085, 0.006, 0.0026)
     else:
-        asks(1.4, "front", (one * 0.97, pit - u(0.014, 0.034)), [(one * u(0.02, 0.30), pit - u(0.050, 0.100)), (one * u(0.36, 0.56), pit - u(0.110, 0.150))], 0.0026, 0.0085, 0.008, 0.0034)
+        asks(1.4, "front", (one * 0.97, pit - u(0.014, 0.034)), [(one * u(0.02, 0.30), pit - u(0.050, 0.100)), (one * u(0.36, 0.56), pit - u(0.110, 0.150))], 0.0028, 0.0085, 0.008, 0.0042)
         if not coat:
             asks(0.7, "front", (-one * 0.97, pit - u(0.020, 0.044)), [(-one * u(0.38, 0.52), pit - u(0.080, 0.110)), (-one * u(0.50, 0.64), pit - u(0.120, 0.150))], 0.0018, 0.0080, 0.004, 0.0024)
     # Behind from both armpits down to the small of the back, on the one side farther than on the other. All of them come from where one sees the cloth held: those that began at the side seam, over a hip or under a belly,
     # had nothing beside them that drew them, and were taken for stains and damage.
-    asks(1.5, "back", (-one * 0.97, pit - u(0.010, 0.026)), [(-one * u(0.00, 0.24), pit - u(0.120, 0.160)), (-one * u(0.24, 0.40), pit - u(0.050, 0.080))], 0.0021, 0.0095, 0.006, 0.0034)
-    asks(1.0, "back", (one * 0.97, pit - u(0.008, 0.024)), [(one * u(0.16, 0.36), pit - u(0.080, 0.130)), (one * u(0.44, 0.58), pit - u(0.120, 0.150))], 0.0018, 0.0090, 0.006, 0.0027)
+    asks(1.5, "back", (-one * 0.97, pit - u(0.010, 0.026)), [(-one * u(0.00, 0.24), pit - u(0.120, 0.160)), (-one * u(0.24, 0.40), pit - u(0.050, 0.080))], 0.0021, 0.0095, 0.006, 0.0038)
+    asks(1.0, "back", (one * 0.97, pit - u(0.008, 0.024)), [(one * u(0.16, 0.36), pit - u(0.080, 0.130)), (one * u(0.44, 0.58), pit - u(0.120, 0.150))], 0.0018, 0.0090, 0.006, 0.0032)
     if coat:
         # Held by the studs or buttons as well: from the armpit the cloth is drawn to one of them, and lower down from the side seam to another. (Told from the stud outwards they were deepest beside it and gone halfway,
         # two stamps in open cloth.)
