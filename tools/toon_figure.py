@@ -64,7 +64,7 @@ FIGURES = {
         arm=((0.2, 0.0985), (0.5, 0.092), (0.95, 0.0745), (1.25, 0.080), (1.6, 0.0615), (1.9, 0.045), (2.1, 0.0375))),
     # A great round belly on narrow hips, narrow sloping shoulders, a short thick neck, thick arms, sturdy calves on small feet.
     "tiao": dict(
-        stout=True, yoke=1.0, hips=0.24, belly=(0.23, 0.440, 0.475, 0.50),
+        stout=True, yoke=1.0, hips=0.24, belly=(0.21, 0.415, 0.500, 0.50),
         side=dict(front=((0.0, 0.050), (0.12, 0.030), (0.36, 0.010), (0.55, 0.075), (0.70, 0.088), (0.95, 0.0)), back=((-0.02, 0.055), (0.16, 0.062), (0.36, 0.0), (0.55, -0.016), (0.72, -0.012), (0.88, 0.0))),
         targets={**MEASURE(waist_circ_incr=1.2, underbust_circ_incr=0.2, hips_circ_decr=0.2, shoulder_dist_decr=0.4, neck_circ_incr=0.6), "stomach/stomach-pregnant-incr": 0.2, "torso/torso-scale-depth-incr": 0.3, "torso/torso-scale-horiz-decr": 0.7},
         scale=1.16, slope=0.12, long=dict(thigh=0.88, shin=0.88, trunk=0.97, neck=0.80, shoulder=0.74, upperarm=0.92, forearm=0.90), size=dict(body=0.84, hand=0.80, foot=0.90),

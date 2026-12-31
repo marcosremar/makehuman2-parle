@@ -257,6 +257,17 @@ def test_the_kind_of_hair_tells_what_nobody_has_told():
     assert toon_people.stripes((toon_people.WHITE, 3), (toon_people.RED, 1))["cut"]["repeat"] > 0
 
 
+def test_what_is_in_the_body_is_no_slider_too():
+    """The body of `parle-tiao` is built from his words. The same words as sliders in the file beside it made him fat twice in the editor and in what it exports."""
+    with tempfile.TemporaryDirectory() as folder:
+        who, path = person("parle-tiao-casa"), Path(folder) / "parle-tiao-casa.json"
+        told = toon_people.document(who)
+        assert "shape" not in told and told["form"]
+        for shape, left in ((None, None), (who["shape"], None), ({**who["shape"], "belly": 0.9}, {**who["shape"], "belly": 0.9}), ({"belly": 0.1}, {"belly": 0.1})):
+            path.write_text(json.dumps({**told, **({"shape": shape} if shape else {})}), encoding="utf-8")
+            assert person(str(path)).get("shape") == left, shape
+
+
 def test_it_is_data_only():
     loaded = [ast.unparse(node) for node in ast.parse((TOOLS / "toon_people.py").read_text(encoding="utf-8")).body if isinstance(node, (ast.Import, ast.ImportFrom))]
     assert not loaded, "the table is read by tests, sheets and steps alike: it loads nothing, but for a person of the editor or one told in words what reads them"

@@ -109,6 +109,15 @@ def test_the_file():
     fails(lambda: Person.read(path), "newer")
 
 
+def test_a_shape_that_is_in_the_body_is_not_laid_over_it():
+    from core.toon import describe
+    path, words = FOLDER / "gordo.json", {"kind": "toon-person", "version": 1, "base": "parle-gordo-casa", "sex": "male", "years": 65, "form": "stout"}
+    shape = describe.shape_of("stout", 65)
+    for told, left in ((shape, {}), ({**shape, "belly": 0.9}, {**shape, "belly": 0.9})):
+        path.write_text(json.dumps({**words, "shape": told}), encoding="utf-8")
+        assert Person.read(path).shape() == left
+
+
 def test_what_becomes_known_of_the_base_later():
     """Nobody wrote down what the old cast wears; those who make the parts tell it one after the other, and who was saved before keeps it."""
     before, after, files = FOLDER / "before.json", FOLDER / "after.json", workshop.files
