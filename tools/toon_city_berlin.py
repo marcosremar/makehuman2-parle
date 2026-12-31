@@ -5,6 +5,7 @@
 """
 from toon_city import curly, with_on
 from toon_city_newyork import OLIVE, RUST, STEEL, long_over
+from toon_outer import BELTED
 from toon_people import BLACK, checks, dress_shoes, jeans, made, shirt, shorts, sneakers, stripes, tee, trousers, wears
 from toon_wardrobe import CHARCOAL, MILK, STONE, apart_from, boots, calm, darker, deep, layer, light, lighter, one_of
 
@@ -18,10 +19,10 @@ def clube(p):
 
 def galeria(p):
     """From one gallery to the next: a long dark coat, a jumper with a colour under it, wide trousers."""
-    ink = one_of(p.who, "coat", (46, 48, 54), PETROL, (92, 86, 78), (66, 34, 44))
+    ink = one_of(p.who, "coat", (46, 48, 54), PETROL, (138, 84, 54), (84, 34, 46))
     under = one_of(p.who, "polo", MUSTARD, MILK, BRICK, (170, 176, 180))
     legs = {**trousers(SOOT if light(ink) > 0.20 else (112, 108, 104)), "cut": dict(wider=0.35)}
-    return wears(long_over("overcoat", ink, under, button=darker(ink, 0.4)), legs, sneakers(MILK, detail=SOOT) if p.her else dress_shoes((34, 30, 30)))
+    return wears(long_over("overcoat", ink, under, button=darker(ink, 0.4), **(dict(cut=BELTED, buckle=darker(ink, 0.3)) if p.her else {})), legs, boots((36, 32, 32)) if p.her else dress_shoes((34, 30, 30)))
 
 
 def kreuzberg(p):
@@ -57,7 +58,7 @@ def turm(b, ink, ball):
 
 def feira(p):
     """Sunday at the flea market: a jacket of black or pale denim, wide trousers in a warm colour, a kerchief or a scarf from one of the stalls."""
-    pale = one_of(p.who, "wash", True, False)
+    pale = not p.her
     jacket = layer("denim_jacket", (136, 160, 186) if pale else (64, 66, 74), button=(190, 186, 176), thread=(222, 206, 176) if pale else (150, 150, 156))
     legs = {**trousers(one_of(p.who, "legs", (132, 74, 48), (96, 94, 62), (168, 134, 84))), "cut": dict(wider=0.30)}
     return wears(jacket, legs, sneakers(MILK, detail=SOOT), worn=with_on(p, scarf=dict(cloth=one_of(p.who, "found", MUSTARD, BRICK, PETROL), small=True)))

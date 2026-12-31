@@ -4,6 +4,7 @@
     What people wear in New York, for `toon_cities`: the street in autumn, the snow, the office in Manhattan, Brooklyn on a Saturday, a night out.
 """
 from toon_city import curly, with_on
+from toon_outer import BELTED
 from toon_people import BLACK, NAVY, WHITE, dots, dress, dress_shoes, heels, jeans, made, sneakers, suit, tee, trousers, wears
 from toon_wardrobe import CHARCOAL, MILK, STONE, apart_from, boots, calm, darker, deep, jeans_for, layer, light, lighter, one_of, with_a_tie
 
@@ -36,7 +37,7 @@ def escritorio(p):
     ink = one_of(p.who, "coat", CAMEL, (58, 60, 68), (34, 42, 64), (108, 104, 100))
     under = MILK if light(ink) < 0.35 else (44, 42, 46)
     legs = made("suit_trousers", (44, 46, 54) if light(ink) > 0.28 else (92, 92, 98), {})
-    return wears(long_over("overcoat", ink, under, button=darker(ink, 0.45)), legs, heels((40, 30, 30)) if p.her else dress_shoes((54, 34, 26)))
+    return wears(long_over("overcoat", ink, under, button=darker(ink, 0.45), **(dict(cut=BELTED, buckle=darker(ink, 0.3)) if p.her else {})), legs, heels((40, 30, 30)) if p.her else dress_shoes((54, 34, 26)))
 
 
 def brooklyn(p):

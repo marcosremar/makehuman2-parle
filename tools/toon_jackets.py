@@ -1099,7 +1099,7 @@ def paint_jacket(sheet, cloth, m, how, colours):
         for side in (1, -1):
             line = np.stack([on_the_map(cloth, m, np.array([side * (out + more)]), height(share))[0] for share, more in ((0.80, 0.004), (0.60, 0.0), (0.375, 0.002))])
             sewn_line(sheet, part, bent(line, 8), 0.55)
-    if how["blouse"] is not None:
+    if how["blouse"] is not None and not how.get("aslant"):
         # The buttonholes on the other side of an open jacket.
         for share, aside in how["buttons"]:
             hole = on_the_map(cloth, m, np.array([aside - 0.008, aside + 0.008]), np.array([m.low + share * way] * 2))

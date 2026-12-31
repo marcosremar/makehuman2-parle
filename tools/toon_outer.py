@@ -49,9 +49,9 @@ def of_a_tee(kind, sex):
 COAT = toon_jackets.JACKETS["coat"]
 LONG = {
     "overcoat": {sex: {**COAT[sex], "under_hips": 0.225, "low": 20, "turn": 0.016, "closes": 0.70, "gap": ((0.70, -0.004), (0.24, -0.004), (0.0, 0.010)), "lapel": (0.064, 0.038, 0.046), "collar_wide": 0.042,
-                       "buttons": ((0.66, 0.030), (0.50, 0.031), (0.34, 0.034)), "button": 0.0158, "flaps": (0.62, 0.42, 0.056, 0.038)} for sex in COAT},
+                       "aslant": ((0.70, 0.024), (0.0, 0.024)), "buttons": ((0.66, 0.0), (0.50, 0.0), (0.34, 0.0)), "button": 0.0158, "flaps": (0.62, 0.42, 0.056, 0.038)} for sex in COAT},
     "trench": {sex: {**COAT[sex], "fabric": "poplin", "under_hips": 0.205, "low": 20, "turn": 0.014, "closes": 0.80, "gap": ((0.80, -0.004), (0.24, -0.004), (0.0, 0.010)), "lapel": (0.066, 0.036, 0.046), "collar_wide": 0.044,
-                     "buttons": ((0.84, 0.052), (0.84, -0.052), (0.52, 0.056), (0.52, -0.056), (0.30, 0.068), (0.30, -0.068)), "button": 0.0145, "flaps": None, "belt": (0.680, 0.036), "tabs": True} for sex in COAT},
+                     "buttons": ((0.84, 0.052), (0.84, -0.052), (0.52, 0.056), (0.52, -0.056), (0.30, 0.068), (0.30, -0.068)), "button": 0.0145, "flaps": None, "aslant": ((0.80, 0.066), (0.52, 0.078), (0.0, 0.080)), "belt": (0.680, 0.036), "tabs": True} for sex in COAT},
     "leather": {sex: {**COAT[sex], "under_hips": -0.032, "low": 14, "closes": 0.36, "gap": ((0.36, -0.004), (0.0, -0.004)), "aslant": ((0.36, 0.046), (0.0, 0.030)), "turn": 0.004, "lapel": (0.076, 0.036, 0.046), "collar_wide": 0.040, "over": 0.0065,
                       "buttons": (), "flaps": None, "welt": None, "thick": 0.0042, "zips": True, "hem_belt": (0.021, 0.026), "vent": None, "sleeve_buttons": None} for sex in COAT},
 }
@@ -727,7 +727,10 @@ def paint_long(sheet, cloth, m, how, colours):
             sheet.bump[part.box] += (0.00012 * grain + 0.00045 * crumpled).astype(np.float32)
             sheet.colour[part.box] *= (1 + 0.03 * grain + 0.07 * crumpled)[..., None].astype(np.float32)
         elif how.get("belt"):
-            if name.startswith("belt"):
+            if not how.get("tabs"):
+                # (A belt of the coat's own cloth.)
+                pass
+            elif name.startswith("belt"):
                 sheet.colour[part.box] = 0.66 * ground
                 low, high = np.nanmin(cloth.pieces[name].uv[..., 1]), np.nanmax(cloth.pieces[name].uv[..., 1])
                 left, right = np.nanmin(cloth.pieces[name].uv[..., 0]), np.nanmax(cloth.pieces[name].uv[..., 0])
@@ -737,11 +740,11 @@ def paint_long(sheet, cloth, m, how, colours):
         if not how.get("zips"):
             # A nap in which no two threads are quite of one colour; the weave comes from `toon_weave`.
             nap = mottled(part.u.shape, 31 + number, (max(0.0022 / part.px, 1), max(0.0014 / part.px, 1)))
-            sheet.colour[part.box] *= (1 + (0.045 if not how.get("belt") else 0.02) * nap)[..., None].astype(np.float32)
+            sheet.colour[part.box] *= (1 + (0.045 if not how.get("tabs") else 0.02) * nap)[..., None].astype(np.float32)
     front, back = sheet.part("front"), sheet.part("back")
     uv = cloth.pieces["front"].uv
     middle, low = uv.shape[1] // 2, how["low"]
-    if how.get("belt"):
+    if how.get("tabs"):
         # The flap for the rain over the shoulders, sewn on behind and before the right one.
         flat = cloth.pieces["back"].uv
         line = rows_of(cloth, "back", low + 1)
@@ -780,6 +783,8 @@ def paint_long(sheet, cloth, m, how, colours):
 # ---- the words
 
 MAY = ("trim", "rib_stripe", "sleeves", "zip", "button", "lining", "thread", "buckle", "apron")
+# A long coat of wool for her: two rows of buttons, closed far over, and a belt of its own cloth.
+BELTED = dict(aslant=((0.74, 0.060), (0.0, 0.066)), closes=0.74, gap=((0.74, -0.004), (0.0, -0.004)), buttons=((0.80, 0.044), (0.80, -0.044), (0.50, 0.046), (0.50, -0.046)), belt=(0.655, 0.034), flaps=None, welt=None, lapel=(0.074, 0.038, 0.048))
 # (How rough each is, and how much light it throws back.)
 LOOKS_LIKE = {"puffer": (0.40, 0.30), "bomber": (0.62, 0.10), "denim_jacket": (0.86, 0.0), "overcoat": (0.96, 0.0), "trench": (0.78, 0.05), "leather": (0.36, 0.45)}
 
