@@ -70,6 +70,20 @@ def worth_saying(words):
     return {word: value for word, value in words.items() if word not in SILENT or word == "sex" or value != SILENT[word]}
 
 
+def not_twice(words):
+    """The words of a file without a shape that is in the body already. The body of one of our own (`parle-...`) is built from the words of `form`; files of before 2026-12-31 told the same words
+    once more as sliders, and laid over that body they made a stout man half as broad again. A shape somebody changed by hand is theirs and stays."""
+    if words.get("shape") and words.get("form") and Path(str(words.get("base", ""))).name.startswith("parle-"):
+        from core.toon import describe
+        try:
+            told = describe.shape_of(words["form"], words.get("years"))
+        except KeyError:
+            return words        # a line in words nobody knows here
+        if words["shape"] == told:
+            return {word: value for word, value in words.items() if word != "shape"}
+    return words
+
+
 class Person:
     def __init__(self, words=None):
         self.words = plain(words or {})
@@ -88,7 +102,7 @@ class Person:
         if beside and beside.is_file():
             told = json.loads(beside.read_text(encoding="utf-8"))
             if told.get("kind") == KIND:
-                return cls({**told, "base": base})
+                return cls({**not_twice(told), "base": base})
         who = re.sub("^cast-", "", stem)
         rio = cls.of_rio(who)
         if rio is not None:
@@ -121,7 +135,7 @@ class Person:
             raise ValueError(f"{Path(path).name} is not a person of this editor")
         if words.get("version", 1) > VERSION:
             raise ValueError(f"{Path(path).name} was written by a newer editor")
-        return cls(worth_saying({**cls.of_base(words), **words}))
+        return cls(worth_saying({**cls.of_base(words), **not_twice(words)}))
 
     @classmethod
     def of_base(cls, words):
