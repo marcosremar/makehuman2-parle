@@ -45,7 +45,7 @@ def test_a_band_of_ribs_keeps_its_own_form():
 
 def test_no_rib_is_finer_than_the_map_shows():
     # On a map half as fine the lines would beat with its points: they grow broader there, and lean as much.
-    for name in ("jersey", "twill", "wool"):
+    for name in ("jersey", "twill", "wool", "suiting"):
         assert abs(np.percentile(lean_of(made_of(name, 0.0025), 0.0025), 98) / weave.FABRICS[name].lean - 1) < 0.05, name
 
 
@@ -54,7 +54,7 @@ def test_twice_the_same():
 
 
 def test_who_says_nothing_gets_the_cloth_of_the_kind():
-    assert weave.fabric_of("tee", {}) == "jersey" and weave.fabric_of("suit", {}) == "wool"
+    assert weave.fabric_of("tee", {}) == "jersey" and weave.fabric_of("suit", {}) == "suiting" and weave.fabric_of("coat", {}) == "wool"
     assert weave.fabric_of("shirt", dict(fabric="linen")) == "linen" and weave.fabric_of("dress", dict(satin=0.3)) == "satin"
     try:
         weave.fabric_of("tee", dict(fabric="straw"))

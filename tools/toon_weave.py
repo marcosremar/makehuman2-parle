@@ -76,6 +76,12 @@ def wool(part, wide=0.030):
     return 0.65 * np.sin(2 * np.pi * (part.v + 1.0 * zigzag) / period(part, 0.0056)) + 0.35 * rough(part, 0.003, 0.003)
 
 
+def suiting(part):
+    """A worsted, pressed smooth: fine ribs that slant steeply, clear and all alike. (Broad herringbone under a felt was the cloth of a winter coat, and a suit of it looked like foam.)"""
+    line = 4.6 * part.px
+    return 0.9 * np.sin(2 * np.pi * (part.u + 0.5 * part.v) / line) + 0.1 * rough(part, 0.003, 0.003)
+
+
 def fleece(part): return 0.6 * rough(part, 0.0040, 0.0040) + 0.4 * rough(part, 0.009, 0.009, 3)
 
 
@@ -109,7 +115,7 @@ def made(form, lean, dark, cloudy): return SimpleNamespace(form=form, lean=lean,
 
 FABRICS = {
     "jersey": made(jersey, 0.20, 0.035, 0.022), "knit": made(knit, 0.46, 0.110, 0.020), "twill": made(twill, 0.15, 0.025, 0.028), "poplin": made(poplin, 0.16, 0.030, 0.014),
-    "linen": made(linen, 0.26, 0.060, 0.022), "wool": made(wool, 0.24, 0.065, 0.030), "fleece": made(fleece, 0.24, 0.040, 0.030), "leather": made(leather, 0.24, 0.045, 0.030),
+    "linen": made(linen, 0.26, 0.060, 0.022), "wool": made(wool, 0.24, 0.065, 0.030), "suiting": made(suiting, 0.09, 0.030, 0.010), "fleece": made(fleece, 0.24, 0.040, 0.030), "leather": made(leather, 0.24, 0.045, 0.030),
     "nylon": made(nylon, 0.20, 0.020, 0.012), "quilt": made(quilt, 0.42, 0.100, 0.015),
     # Denim has its colours from its painter (`toon_legs.washed`); here it gets the relief alone. Satin is smooth.
     "denim": made(twill, 0.26, 0.030, 0.0), "satin": None, "smooth": None,
@@ -118,7 +124,7 @@ FABRICS = {
 # What each kind of garment is made of, if the outfit does not say.
 BY_KIND = {
     "shirt": "poplin", "camp_shirt": "poplin", "blouse": "poplin", "dress": "linen", "sundress": "linen", "skirt": "twill", "apron": "linen",
-    "suit": "wool", "blazer": "wool", "suit_trousers": "wool", "coat": "wool", "overcoat": "wool", "trench": "twill", "whites": "twill", "scrubs": "poplin",
+    "suit": "suiting", "blazer": "suiting", "suit_trousers": "suiting", "coat": "wool", "overcoat": "wool", "trench": "twill", "whites": "twill", "scrubs": "poplin",
     "trousers": "twill", "slacks": "twill", "shorts": "twill", "bermudas": "twill", "trunks": "nylon", "jeans": "denim", "denim_shorts": "denim", "denim_skirt": "denim", "denim_jacket": "denim",
     "jumper": "knit", "hoodie": "fleece", "track_top": "nylon", "raincoat": "smooth", "puffer": "nylon", "bomber": "twill", "leather": "leather",
 }
