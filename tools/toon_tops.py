@@ -1664,8 +1664,10 @@ def collar_on(cloth, m, how, outside, lift=None):
         # (`flush`: its front corners stand no farther ahead than the edge of the leaf, or they look out from behind it as a second collar.)
         rows.append(frame(base + share * stand - (0.004 if share == 0 else 0), inner - 0.0004 - hidden, max(share, how.get("flush", 0.0)))[None])
     places = np.concatenate(rows)
-    if not (more or longer):
-        places = (places + places[:, ::-1] * FLIP) / 2
+    # Both sides are the mean of the two, and the uneven leaves differ from that by a few millimetres: each by itself on cloth that lies uneven, one fell to half of the other.
+    even = (places + places[:, ::-1] * FLIP) / 2
+    apart = np.linalg.norm(places - even, axis=-1, keepdims=True)
+    places = even + (places - even) * (np.minimum(1, 0.005 / np.maximum(apart, 1e-9)) if more or longer else 0)
     grid = cloth.piece("collar", np.full(places.shape[:2], -1))
     cloth.at[grid] = places
     cloth.pair(grid, grid[:, ::-1])
@@ -1946,7 +1948,7 @@ def tank(look, how):
 
 
 # The collar of a shirt that is worn open, laid over the one of the table: a stand of two or three centimetres, a leaf of four that covers it behind and lies on the collar bones with its two points.
-TURNED_DOWN = dict(stand=(0.021, 0.030), leaf=(0.051, 0.014), leaf_to=0.7, point_to=30.0, slant=0.0, open_from=22.0, flush=0.9, uneven=(0.0, 0.0), off=(0.0050, 0.0040), collar_columns=34)
+TURNED_DOWN = dict(stand=(0.021, 0.030), leaf=(0.047, 0.014), leaf_to=0.7, point_to=30.0, open_from=22.0, uneven=(1.0, 0.02), off=(0.0050, 0.0040), collar_columns=34)
 # How deep the creases are on the woven cloth of a shirt, against those of a T-shirt.
 CRISP = 0.85
 
@@ -2118,20 +2120,22 @@ LONG_CREASES = [
     ("right", [(0.06, 0.525), (0.17, 0.500), (0.27, 0.515)], 0.0015, 0.0052, DOWN), ("right", [(0.38, 0.270), (0.26, 0.245), (0.13, 0.260)], 0.0014, 0.0050, DOWN),
 ]
 # How much of the shade of the folds that are in the mesh is painted on it as well, on our own figures: the light of the scene draws them by itself, and all of it again on the map was a stain.
-MESH_SHADE = 0.40
+MESH_SHADE = 0.50
 
 
-def folded(sheet, cloth, m):
-    """The folds of the mesh of a top on its map (see `creased`)."""
-    creased(sheet, cloth, m.folds)
-    if getattr(m, "soft", None):
-        sheet.relief *= MESH_SHADE
+def darkened(sheet, part, share):
+    """A piece of the map darker by a share (0..1 for each point), less on light cloth, as the shade of a seam is; who takes the paint apart (`sheet.lines`) gets it by itself."""
+    if sheet.lines is None:
+        sheet.colour[part.box] *= (1 - share * calmer(sheet, sheet.colour[part.box]))[..., None].astype(np.float32)
+    else:
+        sheet.lines[part.box] = 1 - (1 - sheet.lines[part.box]) * (1 - share.astype(np.float32))
 
 
 def softly_folded(sheet, cloth, m):
     """The creases of a top on its painted map: in the relief, and their hollows a little darker, or nobody sees them in even light."""
     fold = larger(folds(sheet.places, sheet.there, fold_lines(cloth, m.soft)))
     sheet.bump += fold
+    sheet.relief *= MESH_SHADE
     sheet.colour *= (1 - 0.17 * np.clip(-fold / 0.0013, 0, 1) + 0.03 * np.clip(fold / 0.0030, 0, 1))[..., None]
 
 
@@ -2155,7 +2159,7 @@ def paint_tee(sheet, cloth, m, how, colours):
     yoke; on the sleeves round the arm, the first where the highest one of the trunk meets the seam in front; a plain ribbed band, stitched hems."""
     white, line = (np.array(colours[word], np.float32) / 255 for word in ("cloth", "stripe"))
     period, wide = how["stripe"]
-    folded(sheet, cloth, m)
+    creased(sheet, cloth, m.folds)
     first, last, on_arm = stripes_of(cloth, m, how)
     for name in ("front", "back", "left", "right"):
         part = sheet.part(name)
@@ -2197,22 +2201,23 @@ def finished(sheet, cloth, m, how, ground, trim=None, arms=None):
         for down in (0.0, 0.0046):
             stitched(sheet, part, np.abs(part.v - (hem - 0.002 - down)), part.u - part.u.min(), 0.0, thread)
         fallen = eased((part.v - hem) / 0.0012) * eased((hem + 0.0050 - part.v) / 0.0038)
-        sheet.colour[part.box] *= (1 - 0.13 * fallen * calmer(sheet, sheet.colour[part.box]))[..., None].astype(np.float32)
+        darkened(sheet, part, 0.11 * fallen)
     for name in ("front", "back"):
         part, lines = sheet.part(name), edges_of(cloth, name, how["low"], how["under"])
-        for word, line in lines.items():
+        # (The neckline first: its thread takes the colour of the cloth, not that of the shade of another seam.)
+        for word, line in reversed(lines.items()):
             if word == "top" and "neck" in m.edges:
                 # The two shoulders, and between them the neckline: beside its band one sees the row that holds that down.
                 shoulders = how["seam"] + 1
+                seam_on(sheet, part, line[shoulders - 1:len(line) - shoulders + 1], 0.0012, 0.0024, 0.86 * sheet.colour[part.box], 0.0052, 0.14)
                 for one in (line[:shoulders], line[-shoulders:]):
-                    seam_on(sheet, part, one, 0.0014, 0.0026, colour_deep=0.20)
-                seam_on(sheet, part, line[shoulders - 1:len(line) - shoulders + 1], 0.0012, 0.0024, 0.86 * sheet.colour[part.box], 0.0052, 0.18)
+                    seam_on(sheet, part, one, 0.0014, 0.0026, colour_deep=0.15)
             else:
-                seam_on(sheet, part, line, 0.0014 if word != "side 0" else 0.0009, 0.0026, colour_deep=0.20 if word != "side 0" else 0.12)
+                seam_on(sheet, part, line, 0.0014 if word != "side 0" else 0.0009, 0.0026, colour_deep=0.15 if word != "side 0" else 0.10)
     for name in sleeves:
         part, uv = sheet.part(name), cloth.pieces[name].uv
         for line in (uv[-1], uv[:, 0], uv[:, -1]):
-            seam_on(sheet, part, line, 0.0014, 0.0026, colour_deep=0.20)
+            seam_on(sheet, part, line, 0.0014, 0.0026, colour_deep=0.15)
     for name in cloth.pieces:
         if name.split(" ")[0] == "band":
             part = sheet.part(name)
@@ -2235,7 +2240,7 @@ def said(colours, *words):
 def paint_plain(sheet, cloth, m, how, colours):
     """Jersey of one colour; of another, if the outfit names a `trim`, the bands and the ends of the sleeves. A tank top is knitted in ribs that go up it."""
     ground, trim = said(colours, "cloth", "trim")
-    folded(sheet, cloth, m)
+    creased(sheet, cloth, m.folds)
     for name in ("front", "back", "left", "right"):
         if name in cloth.pieces:
             part = sheet.part(name)
@@ -2288,7 +2293,7 @@ def paint_print(sheet, cloth, m, how, colours):
     """The T-shirts of Rio: jersey of one colour or with a pattern all over it, sleeves of another, bands round it, level on who stands and as high on the sleeves as on the
     trunk; a print on the chest and one on the back; the band of the neck and the ends of the sleeves in the colour `trim`."""
     ground, trim, arms = said(colours, "cloth", "trim", "sleeves")
-    folded(sheet, cloth, m)
+    creased(sheet, cloth, m.folds)
     for name in ("front", "back", "left", "right"):
         part = sheet.part(name)
         own = name in ("left", "right") and arms is not None
@@ -2304,7 +2309,7 @@ def paint_print(sheet, cloth, m, how, colours):
 def paint_palms(sheet, cloth, m, how, colours):
     """Jersey with palm trees all over it."""
     ground, trim, white = said(colours, "cloth", "trim", "palm")
-    folded(sheet, cloth, m)
+    creased(sheet, cloth, m.folds)
     for name in ("front", "back", "left", "right"):
         sheet.colour[sheet.part(name).box] = ground
     printed(sheet, cloth, [[(palm, white)]], (0.050, 0.054), (0.080, 0.068), how["folded"] + 0.042)
@@ -2314,7 +2319,7 @@ def paint_palms(sheet, cloth, m, how, colours):
 def paint_flowers(sheet, cloth, m, how, colours):
     """Small flowers in two colours all over, and between them dots."""
     ground, trim, one, two, middle = said(colours, "cloth", "trim", "flower", "other", "middle")
-    folded(sheet, cloth, m)
+    creased(sheet, cloth, m.folds)
     for name in ("front", "back"):
         sheet.colour[sheet.part(name).box] = ground
     apart, low = (0.046, 0.031), how["folded"] + 0.016
@@ -2327,7 +2332,7 @@ def paint_flowers(sheet, cloth, m, how, colours):
 def paint_diamonds(sheet, cloth, m, how, colours):
     """Diamonds, one in the other, in rows, and between them small ones that are only a line."""
     ground, trim, one, two, line = said(colours, "cloth", "trim", "diamond", "inner", "line")
-    folded(sheet, cloth, m)
+    creased(sheet, cloth, m.folds)
     for name in ("front", "back"):
         sheet.colour[sheet.part(name).box] = ground
     apart, low = (0.118, 0.062), how["folded"] + 0.050
@@ -2367,7 +2372,7 @@ def paint_club(sheet, cloth, m, how, colours):
     """A football shirt: broad upright stripes of two colours, a narrow light one between, out from the middle of the front and of the back; the sleeves of the first
     colour with two lines over the hem; a shield on the heart side. Plain shoulders for who names a colour for them (`yoke`)."""
     first, second, line, trim, yoke = said(colours, "cloth", "second", "line", "trim", "yoke")
-    folded(sheet, cloth, m)
+    creased(sheet, cloth, m.folds)
     wide, narrow = how["club"]
     period = 2 * (wide + narrow)
     for name in ("front", "back"):
@@ -2506,12 +2511,13 @@ def sewn(sheet, cloth, m, how, colours, weave, thread):
         own.setdefault("yoke", own["collar"])
     cloth_of = lambda word: (lambda part, up: np.broadcast_to(own[word], part.u.shape + (3,))) if word in own else weave
     thread_of = lambda word: 0.80 * own[word] if word in own else thread
-    folded(sheet, cloth, m)
+    creased(sheet, cloth, m.folds)
     for name in ("front", "back", "left", "right", "collar"):
         hem = how["cuff"] if how.get("long") and name in ("left", "right") else how["folded"]
         part = sheet.part(name)
         up = lifted(sheet, part) if name in ("front", "back") else 0.0
-        aside, dip = drawn_along(sheet, part)
+        # (With creases of its own on the map the cloth needs less of that.)
+        aside, dip = drawn_along(sheet, part, 0.5, 0.35) if getattr(m, "soft", None) else drawn_along(sheet, part)
         sheet.colour[part.box] = (cloth_of("collar") if name == "collar" else weave)(SimpleNamespace(u=part.u + aside, v=part.v, px=part.px), up + dip)
         if name in ("left", "right"):
             cut_apart(sheet, part, up, part.v - hem, cloth_of("cuffs"), aside=0.5 * PLAID, above=0.4 * PLAID)
@@ -2567,7 +2573,7 @@ def sewn(sheet, cloth, m, how, colours, weave, thread):
         cut_apart(sheet, part, up, far - FORWARD, cloth_of("yoke"))
         beside_it = eased(1 - np.abs(far - FORWARD - 0.0012) / 0.0026)
         sheet.bump[part.box] -= (0.0012 * beside_it).astype(np.float32)
-        sheet.colour[part.box] *= (1 - 0.16 * beside_it * calmer(sheet, sheet.colour[part.box]))[..., None].astype(np.float32)
+        darkened(sheet, part, 0.16 * beside_it)
     # The back: the yoke across the shoulder blades.
     part, uv = sheet.part("back"), cloth.pieces["back"].uv
     yoke = np.array([(np.nanmin(uv[..., 0]), 0.0), (np.nanmax(uv[..., 0]), 0.0)]) + (0, np.nanmin(uv[-1, :, 1]) - 0.055)
