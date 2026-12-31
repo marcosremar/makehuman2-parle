@@ -50,7 +50,7 @@ JACKETS = {
                        hang=(0.60, 0.25, 0.35), waist=0.075, fall=0.92, drape=0.002, waves=6.0, thick=0.0038, folded=0.018, long=0.93, cuff=0.034, fuller=0.0,
                        over=0.0070, wider=0.010, open_from=36.0, closes=0.52, gap=((0.52, 0.0225), (0.40, 0.0240), (0.28, 0.0320), (0.14, 0.0500), (0.0, 0.0780)), turn=0.068, bow=1.05,
                        lapel=(0.050, 0.030, 0.038), collar_wide=0.034, rise=0.016, buttons=((0.50, 0.036), (0.34, 0.038)), button=0.0085, sleeve_ends=None,
-                       flaps=(0.60, 0.290, 0.044, 0.030), blouse=0.615, sign_at=(0.080, 0.015), fitted=dict(swing=((0.012, 0.010, 0.008), 0.075, -0.020, 0.012), taken=0.85, cone=0.35, shaped=(0.0150, 0.0))),
+                       flaps=(0.60, 0.290, 0.044, 0.030), blouse=0.615, sign_at=(0.080, 0.015), fitted=dict(swing=((0.012, 0.010, 0.008), 0.075, -0.020, 0.012), taken=0.85, cone=0.35, shaped=(0.0080, 0.0))),
     },
 }
 # A coat for the few cold days: a blazer that goes down over the hips, with long sleeves and pockets with flaps, over a polo neck, on men and women alike.
@@ -128,13 +128,16 @@ def set_off(cloth, m, look, how):
     cloth.at[trunk, :2] += (more / far)[:, None] * (cloth.at[trunk] - m.body.origin)[:, :2]
 
 
-def hung_behind(cloth, m, how, much=0.50):
-    """An open jacket hangs from the shoulder blades to the seat and only half goes in with the back between the two: drawn in all the way, it stood out over the seat as a ball."""
-    for grid in (m.back[:how["low"] + 4],):
+def hung_behind(cloth, m, how, much=0.62, aside=0.22):
+    """An open jacket hangs from the shoulder blades to the seat and little more than a third of it goes in with the back between the two: drawn in all the way, it stood out over the seat as a ball. At the sides, from the armhole to the hip,
+    even less of the waist is told (`aside`): it is cut in one calm line, and one that followed the waist of a figure with wide hips was a pot under a neck."""
+    for grid in (m.front[:how["low"] + 4], m.back[:how["low"] + 4]):
         off = (cloth.at[grid] - m.body.origin) * (1, 1, 0)
         far = np.linalg.norm(off, axis=2)
         behind = eased((off[..., 1] / far - 0.45) / 0.40)
-        more = much * behind * (taut(far, cloth.at[grid][..., 2]) - far) * eased((how["low"] + 3 - np.arange(len(grid))) / 4)[:, None]
+        # (Before, round to the edge, it lies on the belly as it did.)
+        hangs = np.maximum(much * behind, aside * eased((np.abs(off[..., 0]) / far - 0.45) / 0.40))
+        more = hangs * (taut(far, cloth.at[grid][..., 2]) - far) * eased((how["low"] + 3 - np.arange(len(grid))) / 4)[:, None]
         cloth.at[grid] += (off / far[..., None]) * more[..., None]
     cloth.mirrored()
 
@@ -166,7 +169,8 @@ def falls_close(cloth, m, look, how, reach=0.62):
         if how["blouse"] is None:
             # A closed one hangs from where the belly is widest: drawn in again under that it was a barrel.
             for row in range(rows - 2, -1, -1):
-                soft[row] = np.maximum(soft[row], soft[row + 1] - 0.0012)
+                # (At the sides it may go in again to the hips: straight down from there it was a box.)
+                soft[row] = np.maximum(soft[row], soft[row + 1] - 0.0012 - 0.0030 * eased((np.abs(off[row, :, 0]) / far[row] - 0.55) / 0.35))
         else:
             # Behind, an open jacket hangs from where the seat is widest nearly straight down: drawn in again under that it was a balloon.
             behind = eased((off[..., 1] / far - 0.30) / 0.45)
@@ -608,6 +612,36 @@ def taut(high, along):
     return out
 
 
+def cut_straight(rows, meets, under, off, bow=0.0010):
+    """The leaf of a collar (`rows`, from its edge up to its fold) with its edge in one line, from the point to where it goes in at the fold of the jacket's (column `meets`): in one plane, bowed once and no more than it takes
+    to lie `off` over the jacket. Laid on the lapel place by place that edge went up and down with all that lies under it: from three quarters it was scalloped."""
+    rows = rows.copy()
+    count = len(rows)
+    share = np.linspace(1, 0, count + 1)[:count, None, None]
+    sides, high = (np.arange(meets + 1), -1 - np.arange(meets + 1)), bow
+    lines = []
+    for columns in sides:
+        edge = rows[0, columns]
+        long = np.append(0.0, np.cumsum(np.linalg.norm(np.diff(edge, axis=0), axis=1)))
+        t = long / long[-1]
+        line = edge[0] + t[:, None] * (edge[-1] - edge[0])
+        along = unit(edge[-1] - edge[0])
+        triangle, shares, _ = near(line, under)
+        normal = unit((shares[:, :, None] * under.normals[under.triangles[triangle]]).sum(axis=1))
+        # One way out for the whole of it, square to the line.
+        out = normal[1:-1].mean(axis=0)
+        out = unit(out - (out @ along) * along)
+        need = first_met(under, line, np.broadcast_to(out, line.shape), 0.05)
+        need, round_ = np.where(np.isfinite(need), need + off, 0), 4 * t * (1 - t)
+        inner = (t > 0.12) & (t < 0.88)
+        # (Both alike, the one that lies over the thicker lapel says how much.)
+        high = min(max(high, (need[inner] / round_[inner]).max(initial=0.0)), 0.012)
+        lines.append((line, round_[:, None] * out))
+    for columns, (line, bowed) in zip(sides, lines):
+        rows[:, columns] += share * (line + high * bowed - rows[0, columns])[None]
+    return rows
+
+
 def out_over_the_lapels(skin):
     """Lays the leaf of the shirt's collar with its two points out on the lapels. Round behind and at the sides it is as close to the neck as the other (`down_the_neck`); in front it hangs taut from its fold over the edge
     of the jacket and lies flat on that. Between the two its edge comes up to the very fold of the jacket's collar and goes in behind it there: a leaf that sank through the jacket little by little showed a torn edge."""
@@ -690,9 +724,13 @@ def out_over_the_lapels(skin):
         rows = places[row] + hangs[row][..., None] * normals[row]
         # Both points alike, though one lapel lies over the other.
         rows = (rows + rows[:, ::-1] * FLIP) / 2
+        rows = cut_straight(rows, meets, jacket_, how["thick"] + OUT_OVER["off"])
+        rows = (rows + rows[:, ::-1] * FLIP) / 2
         # It goes as the jacket where it lies on it, and towards the fold as that.
         triangle, shares, _ = near(rows.reshape(-1, 3), jacket_)
-        much = ((under[row] > 0) * (hangs[row] - under[row] < 0.004) * np.linspace(1, 0, count + 1)[:count, None] ** 0.5).reshape(-1, 1)
+        # (All of a leaf alike, or its straight edge went up and down again as soon as the arms hung.)
+        lies = np.clip((meets + 1 - ahead) / 2, 0, 1) * (high > 0)[:, ahead <= meets].any()
+        much = (lies * np.linspace(1, 0, count + 1)[:count, None] ** 0.5).reshape(-1, 1)
         cloth.like.append((grid[:count].ravel(), np.concatenate([jacket_.triangles[triangle], np.broadcast_to(grid[count], (count, len(fold))).reshape(-1, 1)], axis=1), np.concatenate([much * shares, 1 - much], axis=1)))
         m.leaf_short = np.ones(len(fold))
         return rows - cloth.at[grid[:count]]

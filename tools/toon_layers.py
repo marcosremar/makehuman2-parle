@@ -501,7 +501,13 @@ def paint_layer(sheet, cloth, m, how, colours):
     elif how.get("closes") == "double":
         # The upper half is cut over to the one side: its edge runs down beside the outer row of buttons.
         top = uv[-1, middle, 1]
-        edge = np.array([(line_at + aside, high) for high, aside in ((0.0, 0.074), (0.55 * top, 0.076), (0.90 * top, 0.084), (top + 0.010, 0.060)) for line_at in [np.interp(high, uv[:, middle, 1], uv[:, middle, 0])]])
+        # (In one soft bow, and up to where the collar is sewn on there: it had a corner beside the second button and ended a finger under the collar on who has a bust.)
+        end = float(np.interp(uv[-1, middle, 0] + 0.062, uv[-1, middle:, 0], uv[-1, middle:, 1])) + 0.006
+        share = np.linspace(0, 1, 25)
+        aside = np.interp(share, (0, 0.55, 0.86, 1), (0.074, 0.077, 0.078, 0.062))
+        for _ in range(8):
+            aside[1:-1] = (aside[:-2] + 2 * aside[1:-1] + aside[2:]) / 4
+        edge = np.stack([np.interp(share * end, uv[:, middle, 1], uv[:, middle, 0]) + aside, share * end], axis=1)
         seam_on(sheet, part, edge, 0.0020, 0.0032, thread, 0.0050, 0.30)
     for flat, open_ in ((getattr(m, "pouch", None), "sides"), (getattr(m, "breast", None), "top"), *((flat, "under") for flat in getattr(m, "flaps", []))):
         if flat is not None:
