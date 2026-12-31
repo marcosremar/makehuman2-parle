@@ -59,7 +59,7 @@ JACKETS["coat"] = {sex: {**JACKETS["blazer"]["female"], "under_hips": 0.120, "lo
 # the body; `head`: how far the top of the sleeve stands out beyond the seam it is set in by; `shaped`: how far it is taken in at the waist and how far it goes out again to the hem, at the sides and half of that
 # before and behind; `sleeve_even`: how much of the forms of the arm its sleeves leave out (0..1); `welt`: the breast pocket, how far beside the lapel, how high (share of the way from the hem to under the arm),
 # half as wide as it is and how deep; `collar_out`: whether the two points of a shirt's collar lie out over the lapels of a closed jacket, or in the opening and under them; `vent`: how high the slit in the back goes, a share of the same way; `sleeve_buttons`: how many, how far apart, how large.
-TAILORED = dict(collar_out=True, square=0.0235, head=0.0036, sleeve_slim=0.10, shaped=(0.0080, 0.0005), sleeve_even=0.75, welt=(0.012, 1.010, 0.036, 0.016), vent=0.40, sleeve_buttons=(3, 0.0150, 0.0056))
+TAILORED = dict(collar_out=True, square=0.0350, head=0.0036, sleeve_slim=0.10, shaped=(0.0080, 0.0005), sleeve_even=0.75, welt=(0.012, 1.010, 0.036, 0.016), vent=0.40, sleeve_buttons=(3, 0.0150, 0.0056))
 # How the collar of a closed jacket and that of the shirt in it lie about the neck, whatever the cuts of `toon_words` say of the two: they were found when the leaf of the shirt lay out over the whole collar of the jacket,
 # and that stood as a shelf round a wide white funnel. Now each hugs what is in it: the shirt the neck, its two points down on its own front, and round behind a leaf no longer than down to where the jacket covers it; and the
 # collar of the jacket stands up close round that, a finger lower, and falls again as far as to hide the seam it is sewn on by.
@@ -171,7 +171,7 @@ def over_the_chest(cloth, m, look, how, room=0.0060):
     cloth.mirrored()
 
 
-def round_the_shoulder(cloth, m, look, rows=9, times=14):
+def round_the_shoulder(cloth, m, look, rows=9, times=5):
     """The top of a sleeve in one soft line from the seam down the arm: where the rows that bend out of the armhole met the rings about the arm it broke in a corner, and under that lay a dent."""
     for name in ("left", "right"):
         some = cloth.pieces[name].grid[-rows - 1:, :-1]
@@ -254,7 +254,7 @@ def set_in(cloth, m, look, how):
         end = cloth.at[seam][cloth.at[seam][:, 2].argmax()]
         # Broad along the shoulder towards the neck, short down the sleeve.
         off = (cloth.at - end) * (side, 1, 1)
-        far = np.sqrt((off[:, 0] / np.where(off[:, 0] < 0, 0.095, 0.060)) ** 2 + (off[:, 1] / 0.085) ** 2 + (off[:, 2] / 0.075) ** 2)
+        far = np.sqrt((off[:, 0] / np.where(off[:, 0] < 0, 0.095, 0.030)) ** 2 + (off[:, 1] / 0.085) ** 2 + (off[:, 2] / 0.075) ** 2)
         cloth.at[:, 2] += how["square"] * np.exp(-far ** 2) * (cloth.at[:, 0] * side > 0.03)
 
 
@@ -494,12 +494,27 @@ def first_met(surface, at, way, start=0.06):
     return far
 
 
+def held_by_the_neck(cloth, m, fold):
+    """The fold of the jacket's collar goes with the head and the neck as the fold of the shirt's does that it lies on (`fold`, places of that), and less and less so to its edge, which goes as the shoulders. Where all of
+    it went as these the two came apart as soon as the arms hung: a dark gap at both corners of the neck."""
+    angle = lambda places: m.collar.angle(cloth.at[places])
+    around, order = angle(m.lapel[5]), np.argsort(angle(fold))
+    turn = angle(fold)[order]
+    after = np.clip(np.searchsorted(turn, around), 1, len(turn) - 1)
+    share = np.clip((around - turn[after - 1]) / (turn[after] - turn[after - 1]), 0, 1)
+    held = eased((np.degrees(np.abs(around)) - 28) / 24)
+    for row, much in ((1, 0.08), (2, 0.28), (3, 0.58), (4, 0.88), (5, 0.95), (6, 0.95), (7, 0.70)):
+        places, own = m.lapel[row], much * held
+        cloth.like.append((places, np.stack([places, fold[order[after - 1]], fold[order[after]]], axis=1), np.stack([1 - own, own * (1 - share), own * share], axis=1)))
+
+
 def down_the_neck(skin):
     """Lays the leaf of the shirt's collar as one that is buttoned lies: it falls from its fold close down the neck, its two points on the front of the shirt, and at the sides and behind it goes in under the collar of the
     jacket, that stands close round it. (It once lay out over the lapels; from there round to the back it was a white funnel, wider than the neck by a hand, with a torn edge where it went in.)"""
     def lift(cloth, m, how, grid):
         count, up = how["leaf_rows"], m.collar.axes[2]
         fold = cloth.at[grid[count]]
+        held_by_the_neck(cloth, m, grid[count])
         angle = m.collar.angle(fold)
         front = np.degrees(np.abs(angle))
         out = fold - m.collar.origin
@@ -547,6 +562,7 @@ def out_over_the_lapels(skin):
     def lift(cloth, m, how, grid):
         count, up, fine = how["leaf_rows"], m.collar.axes[2], 40
         fold = cloth.at[grid[count]]
+        held_by_the_neck(cloth, m, grid[count])
         angle = m.collar.angle(fold)
         front = np.degrees(np.abs(angle))
         out = fold - m.collar.origin
@@ -620,6 +636,8 @@ def out_over_the_lapels(skin):
             hangs[:, 1:-1] = np.maximum((hangs[:, :-2] + 2 * hangs[:, 1:-1] + hangs[:, 2:]) / 4, np.maximum(own, under)[:, 1:-1])
         row = np.linspace(fine, 0, count + 1).round().astype(int)[:count]
         rows = places[row] + hangs[row][..., None] * normals[row]
+        # Both points alike, though one lapel lies over the other.
+        rows = (rows + rows[:, ::-1] * FLIP) / 2
         # It goes as the jacket where it lies on it, and towards the fold as that.
         triangle, shares, _ = near(rows.reshape(-1, 3), jacket_)
         much = ((under[row] > 0) * (hangs[row] - under[row] < 0.004) * np.linspace(1, 0, count + 1)[:count, None] ** 0.5).reshape(-1, 1)

@@ -213,9 +213,48 @@ def leaf_under_the_jacket(top):
     return under.reshape(leaf.shape), np.degrees(np.abs(m.collar.angle(fold)))
 
 
-def test_the_points_of_the_shirts_collar_lie_on_its_front():
-    """In sight beside the button, and where the opening is narrow well under the lapels, never half through them. (They once lay out over the lapels, on a leaf that stood off the neck by a hand.)"""
+def tucked_in():
+    """The suit with the points of the shirt's collar in the opening of the jacket and under its lapels, not over them."""
+    from unittest import mock
+    if "in" not in MADE:
+        with mock.patch.dict(MADE, clear=True), mock.patch.dict(toon_jackets.TAILORED, collar_out=False):
+            made = worn("suit", True)
+        MADE["in"] = made
+    return MADE["in"]
+
+
+def test_the_points_of_the_shirts_collar_lie_over_the_lapels():
     _, top = worn("suit", True)
+    under, front = leaf_under_the_jacket(top)
+    assert top.how["collar_out"] and np.nanmax(under[:3, front < 55]) < 0.0005, under[:3, front < 55].round(4)
+    # It lies flat on them: its point no more than a finger's breadth over what it lies on.
+    point = under[0, front < 20]
+    assert np.isfinite(point).all() and point.min() > -0.012, (point.round(4), "the points reach the lapels and lie on them")
+    # And its edge nowhere turns up over the leaf it belongs to.
+    leaf, up = top.cloth.pieces["collar"].grid, top.cut.collar.axes[2]
+    down = toon_tailor.dot(top.cloth.at[leaf[1]] - top.cloth.at[leaf[0]], up)
+    assert down[1:-1].min() > -0.002, down.round(4)
+
+
+def test_the_points_of_that_collar_are_even():
+    _, top = worn("suit", True)
+    edge = top.cloth.at[top.cut.collar_grid[0]]
+    assert np.abs(edge - edge[::-1] * (-1, 1, 1)).max() < 0.003, np.abs(edge - edge[::-1] * (-1, 1, 1)).max()
+
+
+def test_the_two_collars_go_as_one_at_their_folds():
+    """The fold of the jacket's goes with the neck as that of the shirt in it, or a gap opens between them as the arms hang."""
+    for _, top in (worn("suit", True), tucked_in()):
+        fold, roll = top.cut.collar_grid[top.how["leaf_rows"]], top.cut.lapel[5]
+        roll = roll[np.degrees(np.abs(top.cut.collar.angle(top.cloth.at[roll]))) > 60]
+        nearest = np.linalg.norm(top.cloth.at[roll][:, None] - top.cloth.at[fold][None], axis=2).argmin(axis=1)
+        apart = np.abs(top.follow[roll] - top.follow[fold[nearest]]).max()
+        assert apart < 0.15, apart
+
+
+def test_the_points_of_the_shirts_collar_lie_on_its_front():
+    """In sight beside the button, and where the opening is narrow well under the lapels, never half through them, where it is worn in (`collar_out` False)."""
+    _, top = tucked_in()
     under, front = leaf_under_the_jacket(top)
     ahead = np.nan_to_num(under[:, front < 40], nan=-1.0)
     assert not ((ahead > 0.0005) & (ahead < 0.0030)).any(), ahead.round(4)
@@ -227,10 +266,14 @@ def test_the_points_of_the_shirts_collar_lie_on_its_front():
 
 
 def test_the_collar_of_the_shirt_is_close_round_the_neck():
-    look, top = worn("suit", True)
-    grid, count = top.cut.collar_grid, top.how["leaf_rows"]
-    far = np.linalg.norm(toon_tailor.near(top.cloth.at[grid[: count + 1]].reshape(-1, 3), look.skin)[2] - top.cloth.at[grid[: count + 1]].reshape(-1, 3), axis=1)
-    assert far.max() < 0.016 and far.min() > 0.004, (far.min(), far.max(), "it hugs the neck and does not lie in it")
+    for out, (look, top) in ((True, worn("suit", True)), (False, tucked_in())):
+        grid, count = top.cut.collar_grid, top.how["leaf_rows"]
+        # (Where its points lie out on the lapels they are as far off as these.)
+        some = grid[: count + 1][:, np.degrees(np.abs(top.cut.collar.angle(top.cloth.at[grid[count]]))) > (75 if out else 0)]
+        far = np.linalg.norm(toon_tailor.near(top.cloth.at[some].reshape(-1, 3), look.skin)[2] - top.cloth.at[some].reshape(-1, 3), axis=1)
+        assert far.max() < 0.016 and far.min() > 0.004, (out, far.min(), far.max(), "it hugs the neck and does not lie in it")
+        fold = np.linalg.norm(toon_tailor.near(top.cloth.at[grid[count]], look.skin)[2] - top.cloth.at[grid[count]], axis=1)
+        assert fold.max() < 0.016, (out, fold.max(), "nor is it a funnel in front")
 
 
 def test_the_first_button_holds_the_collar():
@@ -282,13 +325,13 @@ def test_a_lapel_moves_as_what_it_lies_on():
 
 def test_the_shirts_collar_goes_in_under_that_of_the_jacket():
     """From the shoulders round behind the edge of the leaf is under the jacket, and a finger of the leaf is in sight over it, no more."""
-    _, top = worn("suit", True)
-    under, front = leaf_under_the_jacket(top)
-    behind = front > 75
-    assert np.nanmin(under[0, behind]) > 0.0005 and np.isfinite(under[0, behind]).all(), under[0, behind].round(4)
-    fold, lapel = top.cloth.at[top.cut.collar_grid[top.how["leaf_rows"]]], top.cloth.at[top.cut.lapel]
-    seen = fold[len(fold) // 2, 2] - lapel[:, lapel.shape[1] // 2, 2].max()
-    assert 0.006 < seen < 0.028, (seen, "of the shirt over the collar behind")
+    for _, top in (worn("suit", True), tucked_in()):
+        under, front = leaf_under_the_jacket(top)
+        behind = front > 75
+        assert np.nanmin(under[0, behind]) > 0.0005 and np.isfinite(under[0, behind]).all(), under[0, behind].round(4)
+        fold, lapel = top.cloth.at[top.cut.collar_grid[top.how["leaf_rows"]]], top.cloth.at[top.cut.lapel]
+        seen = fold[len(fold) // 2, 2] - lapel[:, lapel.shape[1] // 2, 2].max()
+        assert 0.006 < seen < 0.028, (seen, "of the shirt over the collar behind")
 
 
 def test_trousers_go_up_to_where_one_sees_them():
