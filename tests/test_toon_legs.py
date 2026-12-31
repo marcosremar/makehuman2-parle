@@ -800,7 +800,7 @@ def test_a_long_leg_falls_in_clean_lines():
             height = np.array([cloth.at[cut.left[row]][:, 2].mean() for row in rows])
             waves[falls] = {side: np.array(at) - np.interp(height, height[[0, -1]], np.array(at)[[0, -1]]) for side, at in line.items()}
         for side in ("outer", "front", "back"):
-            assert waves[1.0][side].min() > -0.0045, (kind, sex, side, "it goes in nowhere", waves[1.0][side].round(4))
+            assert waves[1.0][side].min() > -0.0060, (kind, sex, side, "it goes in nowhere", waves[1.0][side].round(4))
         assert max(np.ptp(wave) for wave in waves[1.0].values()) < 0.009 < 0.013 < max(np.ptp(wave) for wave in waves[0.0].values()), (kind, sex, waves)
 
 

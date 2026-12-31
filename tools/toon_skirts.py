@@ -103,10 +103,11 @@ def skirt(look, how, top=None, shoe=None):
                         lift=lambda angle: np.zeros(np.shape(angle)))
     m.stands = cloth.at.copy()
     m.follow = hung_on_both(cloth, look, m.stands)
-    cloth.at = at_rest(m.stands, m.follow, look)
+    cloth.at = at_rest(m.stands, m.follow, look, toon_legs.INWARD)
     ring, above = (np.concatenate([front[row], back[row, 1:]]) for row in (0, 1))
     turned_in(cloth, "hem", ring, above, how["thick"], how["folded"])
     lined(cloth, m, fork)
+    floored(cloth, m, look)
     m.follow = np.concatenate([m.follow, np.zeros((len(cloth.at) - len(m.follow), m.follow.shape[1]))])
     flattened(cloth, ("front", "back"), {"front": UP, "back": UP}, ring, {"front": across // 2, "back": across // 2})
     m.open, m.hem_low = [ring], cloth.at[ring, 2].min()
@@ -185,11 +186,11 @@ def in_pairs(follow, mirror, most=4):
     return out / np.maximum(out.sum(axis=1, keepdims=True), 1e-9)
 
 
-def at_rest(places, follow, look):
-    """Where places have to lie at rest to be there when the person stands."""
+def at_rest(places, follow, look, inward=2.5):
+    """Where places have to lie at rest to be there when the person stands (`inward`: as in `standing`)."""
     out = places.copy()
     for _ in range(12):
-        out += places - standing(out, follow, look, toon_legs.INWARD)
+        out += places - standing(out, follow, look, inward)
     return out
 
 
@@ -200,10 +201,34 @@ def lined(cloth, m, fork, off=0.0042):
     for name in ("front", "back"):
         wall = cloth.pieces[name].grid[rows][:, ::-2]
         grid = cloth.piece(f"{name} inside", np.full(wall.shape, -1))
-        cloth.at[grid] = cloth.at[wall] - off * normals[wall] + (np.arange(len(rows)) == 0)[:, None, None] * 0.0030 * UP
+        # (It has half as many threads as the hem folded in: down there it stays farther off, or the one came through the other in dark teeth.)
+        cloth.at[grid] = cloth.at[wall] - (off + 0.0045 * (np.arange(len(rows)) < 2)[:, None, None]) * normals[wall] + (np.arange(len(rows)) == 0)[:, None, None] * 0.0030 * UP
         cloth.hidden.add(f"{name} inside")
         cloth.plain[f"{name} inside"] = "cloth"
     m.inside = {name: (cloth.pieces[f"{name} inside"].grid, cloth.pieces[name].grid[rows][:, ::-2]) for name in ("front", "back")}
+
+
+def floored(cloth, m, look, over=0.045, steps=4):
+    """A dark sheet across the inside, from the front to the back a little over the hem, that the legs go through. Of who stands nobody sees it; of who sits the front lies on the thighs and the back hangs under
+    them, and between the two one looked in from the front as far as the seat: there this sheet hangs then."""
+    half = m.front.shape[1] // 2
+    row = int(np.argmin(np.abs(m.stands[m.front[:, half], 2] - m.stands[m.front[0, half], 2] - over)))
+    ahead, behind = m.front[row], m.back[row][::-1]
+    share = np.linspace(0, 1, steps + 1)[:, None, None]
+    # (A trifle narrower than the skirt, that its edge does not come through that.)
+    places, follow = ((1 - share) * of[ahead] + share * of[behind] for of in (m.stands, m.follow))
+    middle = places.mean(axis=(0, 1))
+    places = middle + (places - middle) * (0.97, 0.96, 1)
+    follow = strongest(follow.reshape(-1, follow.shape[2]))
+    grid = cloth.piece("floor inside", np.full(places.shape[:2], -1))
+    cloth.at[grid] = at_rest(places.reshape(-1, 3), follow, look, toon_legs.INWARD).reshape(places.shape)
+    if cloth.normals("floor inside")[grid].mean(axis=(0, 1))[2] > 0:
+        # Turned about: it is seen from below.
+        grid = cloth.piece("floor inside", grid[::-1])
+        follow = follow.reshape(places.shape[:2] + (-1,))[::-1].reshape(follow.shape)
+    cloth.hidden.add("floor inside")
+    cloth.plain["floor inside"] = "cloth"
+    m.floor = grid.ravel(), follow
 
 
 def given(look, m, how):
@@ -222,6 +247,7 @@ def goes(cloth, m, look, follow):
     out[hem[:3]] = out[hem[3]]
     for grid, wall in m.inside.values():
         out[grid] = out[wall]
+    out[m.floor[0]] = m.floor[1]
     return out
 
 
@@ -283,6 +309,10 @@ def paint_skirt(sheet, cloth, m, how, colours, denim=False):
             pocket = np.array([(place + side * share * half, top - down) for share, down in ((0.52, 0.0), (0.58, 0.040), (0.72, 0.062), (0.985, 0.070))])
             seam_on(sheet, part, pocket, 0.0012, 0.0022, colour_deep=0.45)
             stitch(sheet, part, pocket - (0, 0.006), thread)
+    if "cloth" in sheet.plain:
+        # The inside, where hardly any light comes.
+        x, y = sheet.plain["cloth"]
+        sheet.colour[y - 5:y + 20, x - 5:x + 20] = 0.42 * ground
     if "band" in cloth.pieces:
         band = sheet.part("band")
         sheet.colour[band.box] = np.array(colours["band"], np.float32) / 255 if "band" in colours else 0.97 * ground

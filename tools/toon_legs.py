@@ -683,6 +683,10 @@ def cut_legs(look, how, top=None, shoe=None):
         cloth.at[right] = cloth.at[left[:, ::-1]] * FLIP
         shut_sheets(cloth, left, low, standing(cloth.at, follows(cloth, look, "bottom"), look, INWARD))
         spread_out(cloth, left, low)
+        if short:
+            evened_down(cloth, left, low)
+            cloth.at[right] = cloth.at[left[:, ::-1]] * FLIP
+            shut_sheets(cloth, left, low, standing(cloth.at, follows(cloth, look, "bottom"), look, INWARD))
     if not short:
         # The hem is a little higher in front, and no part of the end of the leg is in the shoe.
         out, slant, soft = 0.0, how["slant"], 0.09 + 0.03 * rest
@@ -869,6 +873,17 @@ def spread_out(cloth, grid, low, most=3.0):
         much = eased(step.max() / max(step.mean(), 1e-6) - most) * eased((row - low + 7.5) / 3) * eased((low + 5.5 - row) / 3)
         if much > 0:
             cloth.at[some[1:-1]] += much * (even_steps(line, len(some)) - line)[1:-1]
+
+
+def evened_down(cloth, grid, low, times=8, columns=9):
+    """Each round about the fork is closed and spread by itself, and from one to the next the edge jumped: behind, the two legs met in a ragged line with dark teeth. The threads beside the seam are made
+    even along themselves, those next to it the most; the seam itself stays."""
+    rows = np.arange(max(low - 9, 1), min(low + 5, len(grid) - 1))
+    count = grid.shape[1]
+    much = np.concatenate([[0], np.linspace(1, 0, columns)])
+    much = 0.5 * np.concatenate([much, np.zeros(count - 2 * len(much)), much[::-1]])[None, :, None] * np.minimum(eased((rows - rows[0] + 1) / 3), eased((rows[-1] + 1 - rows) / 3))[:, None, None]
+    for _ in range(times):
+        cloth.at[grid[rows]] += much * ((cloth.at[grid[rows - 1]] + cloth.at[grid[rows + 1]]) / 2 - cloth.at[grid[rows]])
 
 
 def shut_at_the_fork(cloth, grid, low, columns=5):
