@@ -52,8 +52,8 @@ def noite(p):
     if p.her:
         ink = one_of(p.who, "night", (30, 28, 34), (104, 20, 40), (24, 74, 62), (34, 36, 84))
         gold = (206, 168, 98)
-        # Tied behind the neck, with bare shoulders and a narrow skirt, all of one heavy crepe with a little shine.
-        cut = dict(belted=True, sleeved=False, band=(0.022, 0.0050, 0.0), longer=0.10 if p.years < 50 else 0.20, wider=-0.45, gathered=1.0, blind=True, fabric="crepe", satin=0.12)
+        # Tied behind the neck, with bare shoulders and a narrow skirt, all of one heavy crepe.
+        cut = dict(belted=True, sleeved=False, band=(0.022, 0.0050, 0.0), longer=0.10 if p.years < 50 else 0.20, wider=-0.45, gathered=1.0, blind=True, fabric="crepe")
         gown = dress(ink)
         return wears(dict(gown, colours={**gown["colours"], "band": (190, 150, 84), "button": (242, 212, 142)}, cut=cut), None, heels((214, 172, 96)), worn=with_on(p, hoops=None, studs=dict(colour=gold)))
     ink = one_of(p.who, "suit", (34, 36, 44), (32, 40, 66), (74, 26, 36))
