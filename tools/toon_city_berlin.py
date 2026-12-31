@@ -28,9 +28,9 @@ def galeria(p):
 
 
 def kreuzberg(p):
-    """Kreuzberg in spring: a bomber of olive green, the lining of the ribs in the same, trousers of black, light shoes."""
+    """Kreuzberg in spring: a bomber with dark ribs and a stripe in them of the orange on its back, trousers of black, light shoes."""
     ink = one_of(p.who, "bomber", OLIVE, SOOT, BRICK, PETROL)
-    return wears(layer("bomber", ink, dict(closes="zip"), trim=darker(ink, 0.25), zip=(196, 198, 202), back="berlin-costas"), {**trousers(SOOT if light(ink) > 0.18 else (128, 120, 104)), "cut": dict(wider=0.2)}, sneakers(MILK, detail=ink))
+    return wears(layer("bomber", ink, dict(closes="zip"), trim=darker(ink, 0.62), rib_stripe=(232, 116, 40), zip=(150, 152, 158), back="berlin-costas"), {**trousers(SOOT if light(ink) > 0.18 else (128, 120, 104)), "cut": dict(wider=0.2)}, sneakers(MILK, detail=ink))
 
 
 def inverno(p):

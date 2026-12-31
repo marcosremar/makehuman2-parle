@@ -1281,8 +1281,9 @@ def paint_jacket(sheet, cloth, m, how, colours):
     column = int(np.argmin(np.abs(m.shares - 0.66)))
     if how["blouse"] is None:
         hole = np.array([(flat[0, column, 0], flat[0, 0, 1] + 0.009), (flat[0, column, 0] + 0.004, flat[0, 0, 1] + 0.024)])
-        lit_edge(sheet, part, hole, 0.0055, 0.14)
-        seam_on(sheet, part, hole, 0.0012, 0.0028, colour_deep=0.36)
+        # (Sewn round, a raised edge with a fine line in it: deep and dark it was a tear in the cloth.)
+        lit_edge(sheet, part, hole, 0.0050, 0.10)
+        seam_on(sheet, part, hole, 0.0005, 0.0014, colour_deep=0.22)
     for column, more in ((long - 5, 1), (count - (long - 5), -1)):
         seam_on(sheet, part, np.array([flat[0, column], flat[-3, column + more]]), 0.0020, 0.0032, colour_deep=0.55)
         lit_edge(sheet, part, np.array([flat[0, column], flat[-3, column + more]]) + (0, 0.0030), 0.0030, 0.16)
@@ -1300,7 +1301,27 @@ def paint_jacket(sheet, cloth, m, how, colours):
     if how["blouse"] is None:
         thread = 0.86 * np.array(collar_of(inner), np.float32) / 255
         for aside in (-0.016, 0.016):
-            seam_on(sheet, part, np.array([(aside, part.v.min()), (aside, part.v.max())]), 0.0010, 0.0022, colour_deep=0.14)
+            seam_on(sheet, part, np.array([(aside, part.v.min()), (aside, part.v.max())]), 0.0010, 0.0022, colour_deep=0.14 if "tie" in cloth.pieces else 0.30)
+        if "tie" not in cloth.pieces:
+            # With no tie over them one sees the buttons of the shirt, each with its shade, and the soft folds between them. (Without these it was a white bib.)
+            flat, grid, places = cloth.pieces["bib"].uv, cloth.pieces["bib"].grid, np.zeros((len(cloth.at), 2))
+            places[grid[grid >= 0]] = flat[grid >= 0]
+            shirt = SimpleNamespace(points=cloth.at, triangles=cloth.triangles("bib"))
+            for name in [name for name in cloth.pieces if name.startswith("button shirt")]:
+                middle = cloth.at[np.unique(cloth.triangles(name))].mean(axis=0)
+                corners, shares, _ = near(middle[None], shirt)
+                # (They stand on the strip, whose middle is the middle of the map: the nearest place can be a fold beside it.)
+                aside, up = 0.0, (shares[0][:, None] * places[shirt.triangles[corners[0]]]).sum(axis=0)[1]
+                far = np.hypot(part.u - aside, part.v - up + 0.0012)
+                sheet.colour[part.box] *= (1 - 0.42 * np.exp(-(np.maximum(far - how["shirt_button"], 0) / 0.0018)))[..., None].astype(np.float32)
+                for side in (-1, 1):
+                    fold = np.where(part.u * side > 0.016, np.abs(part.v - up - 0.024 + 0.35 * (part.u * side - 0.016)), 1.0)
+                    dies = np.exp(-((np.abs(part.u) - 0.016) / 0.030) ** 2)
+                    sheet.bump[part.box] += (0.0018 * dies * np.exp(-(fold / 0.0060) ** 2)).astype(np.float32)
+                    sheet.colour[part.box] *= (1 - 0.10 * dies * np.exp(-(np.abs(fold - 0.0070) / 0.0045) ** 2))[..., None].astype(np.float32)
+            if "under button" in sheet.plain:
+                x, y = sheet.plain["under button"]
+                sheet.colour[y - 5:y + 5, x - 5:x + 5] = np.float32((0.80, 0.76, 0.69))
         leaf, rows = cloth.pieces["collar"].uv, how["leaf_rows"]
         seam_on(sheet, sheet.part("collar"), np.concatenate([leaf[rows:0:-1, 0], leaf[0], leaf[1:rows + 1, -1]]), 0.0, 0.0022, thread, 0.0055, 0.0)
         m.over.append(cloth.at[m.collar_grid[0]])
