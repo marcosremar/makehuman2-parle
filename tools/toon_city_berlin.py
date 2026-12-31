@@ -4,7 +4,7 @@
     What people wear in Berlin, for `toon_cities`: black in the clubs, long coats between the galleries, denim in Kreuzberg, down in January, and the park in July.
 """
 from toon_city import curly, with_on
-from toon_city_newyork import OLIVE, RUST, long_over
+from toon_city_newyork import OLIVE, RUST, STEEL, long_over
 from toon_people import BLACK, checks, dress_shoes, jeans, made, shirt, shorts, sneakers, stripes, tee, trousers, wears
 from toon_wardrobe import CHARCOAL, MILK, STONE, apart_from, boots, calm, darker, deep, layer, light, lighter, one_of
 
@@ -13,7 +13,7 @@ SOOT, MUSTARD, PETROL, BRICK = (36, 36, 40), (206, 152, 44), (30, 84, 96), (150,
 
 def clube(p):
     """The clubs: a jacket of black leather over a black polo neck, black jeans, heavy boots."""
-    return wears(long_over("leather", (34, 32, 34), one_of(p.who, "polo", (24, 24, 28), (146, 148, 154), (120, 30, 36))), jeans("black"), boots((30, 28, 30)))
+    return wears(long_over("leather", (34, 32, 34), one_of(p.who, "polo", (24, 24, 28), (146, 148, 154), (120, 30, 36)), buckle=STEEL), jeans("black"), boots((30, 28, 30)))
 
 
 def galeria(p):

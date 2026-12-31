@@ -7,7 +7,7 @@ from toon_city import curly, with_on
 from toon_people import BLACK, NAVY, WHITE, dots, dress, dress_shoes, heels, jeans, made, sneakers, suit, tee, trousers, wears
 from toon_wardrobe import CHARCOAL, MILK, STONE, apart_from, boots, calm, darker, deep, jeans_for, layer, light, lighter, one_of, with_a_tie
 
-CAMEL, TAXI, OLIVE, RUST, FOREST = (184, 140, 92), (246, 190, 44), (92, 96, 62), (168, 78, 44), (36, 74, 58)
+CAMEL, TAXI, OLIVE, RUST, FOREST, STEEL = (184, 140, 92), (246, 190, 44), (92, 96, 62), (168, 78, 44), (36, 74, 58), (150, 152, 160)
 
 
 def long_over(kind, cloth, under, **more):

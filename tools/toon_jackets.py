@@ -306,13 +306,21 @@ def close_to_the_neck(cloth, m, how, skin, room=0.0120):
     cloth.at[some] = np.where(np.linalg.norm(step, axis=1)[:, None] > 1e-5, off_skin(skin, cloth.at[some] + step, 0.0060), cloth.at[some])
 
 
-def edge_line(how, m, top, rows):
+def aslant(how, m, heights):
+    """How far to the wearer's right a front that closes aslant does so, at these heights (metres; `aslant`: pairs of a share of the way up and how far). Of any other jacket nought."""
+    if not how.get("aslant"):
+        return np.zeros_like(heights)
+    shares, aside = (np.array(some)[::-1] for some in zip(*how["aslant"]))
+    return np.interp((heights - m.low) / (m.hole[0][2] - m.low), shares, aside)
+
+
+def edge_line(how, m, top, rows, side=1):
     """The edge of the wearer's left side as one sees it from in front, (x, z) from the corner at the hem up to the neck at `top`; the hem beside the corner; how many of its rows are
     under the lapel; and where the others stand along it (shares)."""
     way = m.hole[0][2] - m.low
     height = lambda share: m.low + share * way
     shares, aside = (np.array(some)[::-1] for some in zip(*how["gap"]))
-    at = lambda z: np.interp((z - m.low) / way, shares, aside)
+    at = lambda z: np.interp((z - m.low) / way, shares, aside) - side * aslant(how, m, z)
     turn, first = how["turn"], int(round(how["closes"] * how["low"]))
     start, middle = height(how["closes"]), np.array([at(m.low + how["turn"]) + how["turn"], m.low + how["turn"]])
     # The corner is a quarter of a round, half of it on the edge and half on the hem.
@@ -351,7 +359,7 @@ def half(cloth, m, how, side):
     gone = np.linspace(np.radians(how["open_from"]), turned[-1], 60)
     fine = np.stack([np.interp(gone, turned, line[:, axis]) for axis in range(5)], axis=1)
     top = np.concatenate([even_steps(fine, neck - 1), at[old[rows, neck + 1:arm + 1]]])
-    edge, turn, first, m.shares = edge_line(how, m, top[0], rows)
+    edge, turn, first, m.shares = edge_line(how, m, top[0], rows, side)
     edge = np.concatenate([seen_at(edge[:-1]), top[:1]])
     hem = at[old[0, :arm + 1]]
     beside = np.linspace(turn[-1][0], hem[-1][0], len(top) - len(turn) + 1)[1:]
@@ -394,7 +402,8 @@ def opened(cloth, m, how):
         normals = cloth.normals("front", "back")
         for grid, out in ((left, 0.0012), (right, -0.0056)):
             some = np.unique(grid[grid >= 0])
-            cloth.at[some] += (out * eased((0.034 - np.abs(cloth.at[some][:, 0]) * np.where(cloth.at[some][:, 0] * (1 if out > 0 else -1) > 0, 1, 0)) / 0.024)
+            aside = (cloth.at[some][:, 0] + aslant(how, m, cloth.at[some][:, 2])) * (1 if out > 0 else -1)
+            cloth.at[some] += (out * eased((0.034 - np.maximum(aside, 0)) / 0.024)
                                * (cloth.at[some][:, 2] < cloth.at[left[first + 3, 0]][2]))[:, None] * normals[some]
 
 
@@ -712,6 +721,7 @@ def blouse_in(cloth, below, room=0.0045):
 def worn_under(cloth, m, look, how, base, outside):
     """What one sees of a shirt or of a blouse in the opening: a front that goes on under both edges, up to a band round the neck; the shirt closed, with its collar."""
     left = cloth.at[m.left_edge]
+    left[:, 0] += aslant(how, m, left[:, 2])
     if how["blouse"] is None:
         # Down to under the button, that closes the jacket.
         # (Wider below: there the lapels of somebody broad stand off and one saw the skin beside a narrow front; and narrower than its lower edge, the front was folded over beside its buttons.)
@@ -721,7 +731,7 @@ def worn_under(cloth, m, look, how, base, outside):
         low = np.stack([np.linspace(-0.030, 0.030, 5), np.zeros(5), np.full(5, left[m.first, 2] - 0.030)], axis=1)
     else:
         height = blouse_end(look, how)
-        sides = left[left[:, 2] > height + 0.015] + (0.034, 0, 0)
+        sides = left[left[:, 2] > height + 0.015] + (0.034 if not how.get("aslant") else 0.048, 0, 0)
         half_ = np.interp(height, left[:, 2], left[:, 0]) + 0.036
         low = np.stack([np.linspace(-half_, half_, 9), np.zeros(9), np.full(9, height)], axis=1)
     sides = even_steps(sides, 9)

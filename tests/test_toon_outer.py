@@ -91,6 +91,21 @@ def test_the_sides_give_way_to_the_arms_and_the_front_stays():
             assert np.nanmax(moved) < 0.10, (kind, sex, "no spikes", np.nanmax(moved))
 
 
+def test_a_jacket_of_leather_closes_aslant_to_the_right():
+    """Its left side goes over the right one, both edges beside the middle on the wearer's right, farther out above than at the hem; and no stud is off the leather."""
+    for sex in SEXES:
+        _, hung = worn("leather", sex)
+        cloth, cut = hung["top"].cloth, hung["top"].cut
+        left, right = (cloth.at[edge[2:cut.first - 1]] for edge in (cut.left_edge, cut.right_edge))
+        over = right[:, 0] - left[:, 0]
+        assert (left[:, 0] < -0.015).all() and left[-1, 0] < left[0, 0] - 0.005, (sex, left[:, 0])
+        assert (over > 0.002).all() and (left[:, 1] < right[:, 1]).all(), (sex, over, "the left one lies over the right")
+        leather = cloth.at[np.unique(cloth.triangles("lapel", "front"))]
+        for name in [name for name in cloth.pieces if name.startswith(("button", "pull"))]:
+            some = np.unique(cloth.triangles(name))
+            assert np.linalg.norm(cloth.at[some].mean(axis=0) - leather, axis=1).min() < 0.020, (sex, name)
+
+
 def test_the_knitted_cap_covers_the_crown_and_touches_no_brow():
     for times in (1.0, 1.15):
         face = head(times)

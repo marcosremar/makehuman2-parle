@@ -52,8 +52,8 @@ LONG = {
                        "buttons": ((0.66, 0.030), (0.50, 0.031), (0.34, 0.034)), "button": 0.0158, "flaps": (0.62, 0.42, 0.056, 0.038)} for sex in COAT},
     "trench": {sex: {**COAT[sex], "fabric": "poplin", "under_hips": 0.205, "low": 20, "turn": 0.014, "closes": 0.80, "gap": ((0.80, -0.004), (0.24, -0.004), (0.0, 0.010)), "lapel": (0.066, 0.036, 0.046), "collar_wide": 0.044,
                      "buttons": ((0.84, 0.052), (0.84, -0.052), (0.52, 0.056), (0.52, -0.056), (0.30, 0.068), (0.30, -0.068)), "button": 0.0145, "flaps": None, "belt": (0.680, 0.036), "tabs": True} for sex in COAT},
-    "leather": {sex: {**COAT[sex], "under_hips": 0.020, "low": 14, "closes": 0.52, "gap": ((0.52, 0.020), (0.30, 0.022), (0.0, 0.026)), "turn": 0.012, "lapel": (0.066, 0.034, 0.044), "collar_wide": 0.040, "over": 0.0065,
-                      "buttons": (), "flaps": None, "welt": None, "thick": 0.0042, "zips": True, "vent": None, "sleeve_buttons": None} for sex in COAT},
+    "leather": {sex: {**COAT[sex], "under_hips": -0.032, "low": 14, "closes": 0.36, "gap": ((0.36, -0.004), (0.0, -0.004)), "aslant": ((0.36, 0.046), (0.0, 0.030)), "turn": 0.004, "lapel": (0.076, 0.036, 0.046), "collar_wide": 0.040, "over": 0.0065,
+                      "buttons": (), "flaps": None, "welt": None, "thick": 0.0042, "zips": True, "hem_belt": (0.021, 0.026), "vent": None, "sleeve_buttons": None} for sex in COAT},
 }
 
 
@@ -295,7 +295,41 @@ def tailored(look, how):
     if how.get("belt"):
         belted(cloth, m, how, outside)
         m.lit.update({"belt": 0.45, "belt end": 0.45, "buckle": 0.6})
+    if how.get("zips"):
+        belted(cloth, m, how, outside)
+        studded(cloth, m, look, how, outside)
+        m.lit.update({"belt": 0.45, "buckle": 0.6})
     return cloth, m
+
+
+def zip_lines(cloth, m, how):
+    """Where the zips of a jacket of leather run on the map of its front, each from its lower end up: one for the hand on each side and one on the breast of the left."""
+    uv, low = cloth.pieces["front"].uv, how["low"]
+    middle, half = uv.shape[1] // 2, np.nanmax(uv[low // 2, :, 0])
+    rise = uv[low, middle, 1] if np.isfinite(uv[low, middle, 1]) else np.nanmax(uv[low, :, 1])
+    return [np.array(line) for line in (((0.66 * half, 0.26 * rise), (0.46 * half, 0.52 * rise)), ((-0.66 * half, 0.26 * rise), (-0.46 * half, 0.52 * rise)), ((0.40 * half, 0.78 * rise), (0.74 * half, 0.90 * rise)))]
+
+
+def studded(cloth, m, look, how, outside):
+    """What is of metal on a jacket of leather, and the straps on its shoulders: a press stud on each point of the lapels and of the collar, one on each strap, and the pull of each zip."""
+    lapel = SimpleNamespace(points=cloth.at.copy(), triangles=cloth.triangles("lapel"))
+    lapel.normals = normals_of(lapel.points, lapel.triangles)
+    for number, share in enumerate((toon_jackets.NOTCH[0], toon_jackets.NOTCH[2])):
+        column = int(np.argmin(np.abs(m.shares - share)))
+        for side, at in (("left", column), ("right", m.lapel.shape[1] - 1 - column)):
+            inward = at + (-1 if number == 0 else 1) * (1 if side == "left" else -1)
+            place = 0.62 * cloth.at[m.lapel[1, at]] + 0.38 * cloth.at[m.lapel[2, inward]]
+            button_at(cloth, f"button {side} {number}", place, lapel, 0.0058, 0.0004, plain="buckle", sewn=False)
+    for number, line in enumerate(zip_lines(cloth, m, how)):
+        way = unit(line[0] - line[1])
+        off = np.array([way[1], -way[0]])
+        along, across = np.array([-0.002, -0.001, 0.004, 0.019, 0.022, 0.023]), np.array([-1, -0.72, 0.72, 1])
+        wide = np.array([0.0026, 0.0026, 0.0026, 0.0040, 0.0040, 0.0034])
+        flat = line[1] + along[:, None, None] * way + (wide[:, None] * across[None])[..., None] * off
+        tall = np.zeros(flat.shape[:2])
+        tall[1:-1, 1:3] = 0.0032
+        sewn_on(cloth, f"pull {number}", "front", flat, tall, outside.normals)
+        cloth.plain[f"pull {number}"] = "buckle"
 
 
 def hangs_long(cloth, m, look, follow):
@@ -534,18 +568,23 @@ def beside_the_arms(cloth, m, look, follow, gap=0.0040, air=0.0100, under=0.0170
 
 def belted(cloth, m, how, outside):
     """The belt of a trench coat: once round the waist over the coat, which it draws in, with its buckle before the middle and one end that hangs."""
-    share, wide = how["belt"]
-    height = m.low + share * (m.hole[0][2] - m.low)
+    if how.get("belt"):
+        share, wide = how["belt"]
+        height, drawn = m.low + share * (m.hole[0][2] - m.low), 1.0
+    else:
+        # (The one along the hem of a jacket of leather: so far over it, and hardly drawn in.)
+        up, wide = how["hem_belt"]
+        height, drawn = m.low + up, 0.50
     trunk = np.unique(cloth.triangles(*[name for name in cloth.pieces if name.split(" ")[0] not in ("left", "right", "bib", "band", "under")]))
     origin = m.body.origin
     # Drawn in where it lies, fuller above and below.
     up = cloth.at[trunk, 2] - height
-    much = -0.0170 * np.exp(-0.5 * (up / 0.026) ** 2) + 0.0060 * (np.exp(-0.5 * ((up - 0.055) / 0.024) ** 2) + np.exp(-0.5 * ((up + 0.060) / 0.028) ** 2))
+    much = drawn * (-0.0170 * np.exp(-0.5 * (up / 0.026) ** 2) + 0.0060 * (np.exp(-0.5 * ((up - 0.055) / 0.024) ** 2) + np.exp(-0.5 * ((up + 0.060) / 0.028) ** 2)))
     cloth.at[trunk] += much[:, None] * unit((cloth.at[trunk] - origin) * (1, 1, 0))
     surface = SimpleNamespace(points=cloth.at.copy(), triangles=cloth.triangles("front", "back"))
     heights = np.arange(height - 0.05, height + 0.05, 0.005)
     around = Rounds(origin, axes_of(UP), heights, softened(spanned(filled(rounds(surface, origin, axes_of(UP), heights))), 12.0, 1.0))
-    profile, count = ((0.0, 0.0010), (0.05, 0.0082), (0.5, 0.0090), (0.95, 0.0082), (1.0, 0.0010)), 60
+    profile, count = ((0.0, 0.0010), (0.05, 0.0082), (0.5, 0.0090), (0.95, 0.0082), (1.0, 0.0010)) if how.get("belt") else ((0.0, 0.0002), (0.04, 0.0036), (0.5, 0.0040), (0.96, 0.0036), (1.0, 0.0002)), 60
     turn = np.linspace(-np.pi, np.pi, count + 1)[:-1]
     grid = np.full((len(profile), count + 1), -1)
     grid[:, :-1] = cloth.piece("belt", grid[:, :-1])
@@ -559,12 +598,15 @@ def belted(cloth, m, how, outside):
     half, tall = 0.026, 0.62 * wide
     corners = np.array([(-half, -tall), (half, -tall), (half, tall), (-half, tall), (-half, -tall)])
     line = np.concatenate([np.linspace(one, two, 5)[:-1] for one, two in zip(corners[:-1], corners[1:])] + [corners[:1]])
-    places = around.at(height + line[:, 1], line[:, 0] / float(around.far(height, 0.0)), 0.0125)
-    toon_legs.tube(cloth, "buckle", places, np.tile([0.0, -1.0, 0.0], (len(line), 1)), 0.0046)
+    places = around.at(height + line[:, 1], line[:, 0] / float(around.far(height, 0.0)), 0.0125 if how.get("belt") else 0.0066)
+    toon_legs.tube(cloth, "buckle", places, np.tile([0.0, -1.0, 0.0], (len(line), 1)), 0.0046 if how.get("belt") else 0.0030)
     cloth.plain["buckle"] = "buckle"
     # (Each end of a tube is one place: the numbers left over there would have none.)
     cloth.at[~np.isfinite(cloth.at).all(axis=1)] = places[0]
     goes_with(cloth, np.unique(cloth.pieces["buckle"].grid), surface)
+    cloth.plain["belt"] = "cloth"
+    if not how.get("belt"):
+        return
     rows, across = np.linspace(0, 1, 9), np.linspace(-1, 1, 5)
     x = 0.040 + 0.052 * rows[:, None] ** 0.7 + 0.017 * across[None]
     z = height + 0.010 - 0.165 * rows[:, None] - 0.006 * across[None]
@@ -578,7 +620,7 @@ def belted(cloth, m, how, outside):
     turned_in(cloth, "belt end edge", ring, inner, 0.0028, 0.006)
     rolled(cloth, "belt end")
     goes_with(cloth, np.concatenate([strip.ravel(), cloth.pieces["belt end edge"].grid[:3].ravel()]), surface)
-    for name in ("belt", "belt end", "belt end edge"):
+    for name in ("belt end", "belt end edge"):
         cloth.plain[name] = "cloth"
 
 
@@ -717,26 +759,22 @@ def paint_long(sheet, cloth, m, how, colours):
         def toothed(part, line):
             far, along = far_from(line, part, 0.02)
             far = np.where(np.isfinite(far), far, 1.0)
-            tape, teeth = cover(far - 0.0062, part.px), cover(far - 0.0030, part.px)
+            tape, teeth = cover(far - 0.0046, part.px), cover(far - 0.0019, part.px)
             sheet.colour[part.box] = mixed(sheet.colour[part.box], 0.45 * ground, tape)
-            sheet.colour[part.box] = mixed(sheet.colour[part.box], metal, teeth * (0.62 + 0.38 * np.cos(2 * np.pi * along / 0.0058)))
+            sheet.colour[part.box] = mixed(sheet.colour[part.box], metal, teeth * (0.60 + 0.32 * np.cos(2 * np.pi * along / 0.0042)))
             sheet.bump[part.box] += (0.0008 * teeth).astype(np.float32)
         # One slit for the hand on each side, one on the breast of the left, one up each sleeve.
-        half = np.nanmax(uv[low // 2, :, 0])
-        rise = uv[low, middle, 1] if np.isfinite(uv[low, middle, 1]) else np.nanmax(uv[low, :, 1])
-        for side in (1, -1):
-            toothed(front, np.array([(side * 0.74 * half, 0.20 * rise), (side * 0.52 * half, 0.48 * rise)]))
-        toothed(front, np.array([(0.42 * half, 0.80 * rise), (0.72 * half, 0.90 * rise)]))
+        for line in zip_lines(cloth, m, how):
+            toothed(front, line)
         for name in ("left", "right"):
             part, grid = sheet.part(name), cloth.pieces[name].uv
             column = grid.shape[1] // 4 if name == "left" else 3 * grid.shape[1] // 4
             toothed(part, grid[1:7, column])
-        # The inner edge of the open front has its teeth too.
-        for edge in (m.left_edge, m.right_edge):
-            place = {number: spot for number, spot in zip(cloth.pieces["front"].grid.ravel(), uv.reshape(-1, 2))}
-            line = np.array([place[number] for number in edge[:m.first + 1] if number in place])
-            if len(line) > 1:
-                toothed(front, line + (0.0045 * np.sign(line[:, :1].mean()), 0))
+        # The zip it is closed with, along the edge that lies over the other and on up beside the fold of the lapel.
+        place = {number: spot for number, spot in zip(cloth.pieces["front"].grid.ravel(), uv.reshape(-1, 2))}
+        line = np.array([place[number] for number in m.left_edge[1:m.first + 1] if number in place])
+        if len(line) > 1:
+            toothed(front, line + (0.0070, 0))
 
 
 # ---- the words

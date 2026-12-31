@@ -4,7 +4,7 @@
     What people wear in Rome, for `toon_cities`: linen in the heat, a suit without a tie in the evening, leather on the scooter, a trench coat when the plane trees turn, Sunday lunch.
 """
 from toon_city import with_on
-from toon_city_newyork import CAMEL, long_over
+from toon_city_newyork import CAMEL, STEEL, long_over
 from toon_people import NAVY, WHITE, checks, dots, dress, dress_shoes, heels, jeans, made, sandals, shirt, shorts, sneakers, stripes, suit, tee, trousers, wears
 from toon_wardrobe import MILK, STONE, apart_from, calm, darker, deep, jeans_for, layer, light, lighter, one_of, skirt
 
@@ -35,7 +35,7 @@ def noite(p):
 
 def vespa(p):
     """On the scooter: a jacket of brown leather over a light polo neck, jeans, soft shoes."""
-    return wears(long_over("leather", one_of(p.who, "skin", (118, 70, 42), (84, 50, 36), (146, 92, 54)), one_of(p.who, "polo", MILK, (226, 210, 180), (54, 70, 100))), jeans("blue" if not p.her else "light"),
+    return wears(long_over("leather", one_of(p.who, "skin", (118, 70, 42), (84, 50, 36), (146, 92, 54)), one_of(p.who, "polo", MILK, (226, 210, 180), (54, 70, 100)), buckle=STEEL), jeans("blue" if not p.her else "light"),
                  dress_shoes((92, 54, 36)) if not p.her else sneakers(MILK, detail=(118, 70, 42)))
 
 
