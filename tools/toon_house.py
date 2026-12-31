@@ -177,7 +177,7 @@ def ring_bell(b):
             return tidy(weighed([(0, 0), (.5, 0), (1.3, -.5), (1.8, -.4), (2.9, .7), (3.8, .5), (end, 0)], lambda: done(b, end, {"Right": (pieces, [(0, "loose"), (T["go"] + .15, "loose"), (T["touch"] - .25, shape), (T["off"] + .10, shape), (T["back"] - .25, "loose"), (end, "loose")])},
                              [(0, (0, 0, 0)), (.12, (0, 0, 0)), (.45, glance(b, spot)), (T["out"], glance(b, spot)), (2.15, ("at", face)), (2.6, (-.05, .04, -.13)), (3.0, (-.03, .03, -.13)), (3.5, (.28, -.04, .02)), (3.8, (.26, -.03, .02)), (end, (0, 0, 0))], low, fix, elbow=elbow, twist=.10, hips=.0), aside=.022, tilt=.03), b)
         c = met(b, make, goals, end, quick=quick); c["props"] = {"wall": {"pieces": intercom(), "track": things.rows([spot + [0, 0, .004]], np.eye(3))}, "button": {"pieces": [things.tube(.011, .010, (0, 0, .005), "#e8ebed", "z")], "track": things.rows(button, np.eye(3))}}; c["marks"] = T; c["met"] = at_met(c, goals); return c
-    return chosen([(r, d) for r in (.1, .5, .9) for d in (-.15, .1, .35)], one, ("Right",), T["go"], T["back"], 2)
+    return chosen([(r, d) for r in (.1, .35, .6) for d in (-.15, .1)], one, ("Right",), T["go"], T["back"], 2)
 
 
 # ---- the door
@@ -195,7 +195,7 @@ def knock(b):
 
     def one(rise, roll, how, quick=False):
         elbow, arc = how; elbow = np.add(carried(b, elbow), [1.5 * b.belly(), 0, 0]); fore = lambda x: frame([.12, np.sin(x), np.cos(x)], [np.sin(roll) * .9, -np.cos(x) * np.cos(roll), np.sin(x) * np.cos(roll)]); F = fore(rise); G = fore(rise + .42); z = (p @ F.T)[:, 2]; tip = p[z > z.max() - .003].mean(0); tip = tip + F.T @ [0, 0, z.max() - (F @ tip)[2]]
-        goals = [(f"knock {i + 1}", "Right", x, x, foremost(b, ["Index", "Middle"], [0, 0, -1.0]), spot - [0, 0, .0004]) for i, x in enumerate(hit)]
+        goals = [(f"knock {i + 1}", "Right", x, x, foremost(b, ["Index", "Middle"], [0, 0, -1.0]), spot - [0, 0, .0004]) for i, x in enumerate(hit)] + [(f"off the door {i + 1}", "Right", x + 1 / FPS, x + 1 / FPS, foremost(b, ["Index", "Middle"], [0, 0, -1.0]), spot - [0, 0, .003]) for i, x in enumerate(hit)]
 
         def make(low, fix):
             a = spot - F @ tip; q = spot + [0, .035, -.085] - F @ tip - (G - F) @ (.35 * tip); wait = spot + [-.03, .03, -.06] - G @ tip; keys = [(hit[0] - .13, q, G)]
@@ -205,7 +205,7 @@ def knock(b):
             return tidy(weighed([(0, 0), (.5, 0), (1.2, -.5), (1.9, -.4), (3.0, .6), (3.6, .4), (end, 0)], lambda: done(b, end, {"Right": (pieces, [(0, "loose"), (T["go"] + .1, "loose"), (hit[0] - .3, shape), (hit[2] + .30, shape), (T["back"] - .2, "loose"), (end, "loose")])},
                              [(0, (0, 0, 0)), (.12, (0, 0, 0)), (.45, glance(b, spot)), (hit[1], glance(b, spot)), (2.1, ("at", face)), (2.5, (-.12, .06, -.14)), (3.1, (-.10, .05, -.13)), (3.6, (0, .0, 0)), (end, (0, 0, 0))], low, fix, elbow=elbow, twist=.10, hips=.0), aside=.022, tilt=.03), b)
         c = met(b, make, goals, end, quick=quick, fade=4); c["props"] = {"door": {"pieces": leaf(), "track": things.rows([spot], np.eye(3))}}; c["marks"] = T; c["met"] = at_met(c, goals); return c
-    return chosen([(r, o) for r in (.0, .3, .6) for o in (0, .5, 1.0)], one, ("Right",), T["go"], T["back"], 2)
+    return chosen([(r, o) for r in (.0, .3, .6) for o in (.2, .5, .75)], one, ("Right",), T["go"], T["back"], 2)
 
 
 # ---- round bars: handles, sticks
@@ -432,7 +432,7 @@ def claw(b, skew=0.0, slope=0.0):
 
 def chop(b):
     """The knife in one hand, what is cut held by the bent fingers of the other, a good way from the blade: cuts it into slices with small falls of the wrist and the forearm, stops, and looks at them."""
-    stands, near, k = stove(b); top = KITCHEN + BOARD; turn_ = .50; cuts = 6; T = {"go": .55, "off": .55 + cuts * turn_, "end": .55 + cuts * turn_ + 1.5}; end = T["end"]; t = times(end); hit = [T["go"] + turn_ * (i + .55) for i in range(cuts)]; yaw = .35; along_, ahead = np.array([np.cos(yaw), 0, -np.sin(yaw)]), np.array([np.sin(yaw), 0, np.cos(yaw)]); first = np.array([-.025, top + GREEN, near + .08 + .11 * k + .2 * b.belly()]); reach_ = SLICE * (cuts + 1) + .080
+    stands, near, k = stove(b); top = KITCHEN + BOARD; turn_ = .50; cuts = 6; T = {"go": .55, "off": .55 + cuts * turn_, "end": .55 + cuts * turn_ + 1.5}; end = T["end"]; t = times(end); hit = [T["go"] + turn_ * (i + .55) for i in range(cuts)]; yaw = .50; along_, ahead = np.array([np.cos(yaw), 0, -np.sin(yaw)]), np.array([np.sin(yaw), 0, np.cos(yaw)]); first = np.array([-.012, top + GREEN, near + .08 + .11 * k + .2 * b.belly()]); reach_ = SLICE * (cuts + 1) + .080
     step = np.interp(t, [T["go"]] + [x + d for x in hit for d in (.06, turn_ - .10)][:-1], [0] + [i + u for i in range(cuts) for u in (0, 1)][:-1]) + 1; step = gaussian_filter1d(step, 1.2, mode="nearest")
     lift = track([(0, .10)] + [q for i, x in enumerate(hit) for q in ((x - .23, 1), (x, 0), (x + .035, 0))] + [(hit[-1] + .45, .35), (hit[-1] + .9, .10), (end, .10)], t, .04)[:, 0]
     tilt = .05 + .20 * lift; point = first + np.outer(SLICE * step, along_) + ahead * .055 - [0, GREEN, 0]; edge = KNIFE[3] - .012; y = np.stack([ahead[0] * np.cos(tilt), -np.sin(tilt), ahead[2] * np.cos(tilt)], 1); z = np.stack([-ahead[0] * np.sin(tilt), -np.cos(tilt), -ahead[2] * np.sin(tilt)], 1); R = np.stack([np.cross(y, z), y, z], 2); blade = KNIFE[1] / 2 + KNIFE[2] - .045; at = point - y * blade - z * (edge - .004) + np.outer(.040 * lift + .0012, UP)
@@ -445,9 +445,9 @@ def chop(b):
             s = .06 + .5 * low
             return tidy(weighed([(0, -.2), (.5, -.35), (2.0, -.15), (T["off"], -.35), (T["off"] + .8, .25), (end, -.2)], lambda: done(b, end, {"Right": ([Ride(0, end, at, F, g.at)], [(0, g.shape), (end, g.shape)]), "Left": ([Ride(0, end, still, np.broadcast_to(G, (len(t), 3, 3)), h.at)], [(0, h.shape), (end, h.shape)])},
                              [(0, glance(b, first, .3)), (T["off"], glance(b, first + [.02, 0, 0], .3)), (T["off"] + .4, (-.10, .30, -.05)), (T["off"] + .9, (-.08, .28, -.06)), (end, glance(b, first, .3))], .5 * low, fix, elbow=elbow, twist=.0, hips=.0, after=.05), aside=.02, tilt=.02, stoop=[(0, s), (end, s)]), b, tuple(SIDES))
-        c = met(b, make, goals, end, most=.6, quick=quick); c["leans"] = [max(0, c.get("leans", [0])[0] - 5)]; p, W = with_hand(b, c, "Right", g); c["props"] = {"knife": {"pieces": knife(), "track": things.rows(p, W), "held": [[0, end, "right"]]}, "food": {"pieces": [things.tube(GREEN, .17, (0, 0, 0), "#5fa045", "y"), things.tube(GREEN - .003, .1704, (0, 0, 0), "#dcebc0", "y")], "track": things.rows([first + along_ * (SLICE * cuts + .0855)], np.stack([np.cross(along_, UP), along_, UP], 1))}, **slices(first, along_, hit, t, top), "table": {**stands, "pieces": stands["pieces"] + moving([things.box((.42, BOARD, .27), (0, BOARD / 2, 0), "#d8b27a")], first * [1, 0, 1] + [.06, 0, 0] - [0, 0, near])}}
+        c = met(b, make, goals, end, most=.6, quick=quick); c["leans"] = [max(0, c.get("leans", [0])[0] - 5)]; p, W = with_hand(b, c, "Right", g); down_ = [int(round(x * FPS)) for x in hit]; c["missed"]["edge on the board"] = round(1000 * max(float(np.linalg.norm((p + W @ cuts_ - at - R @ cuts_)[i])) for i in down_), 2); c["props"] = {"knife": {"pieces": knife(), "track": things.rows(p, W), "held": [[0, end, "right"]]}, "food": {"pieces": [things.tube(GREEN, .17, (0, 0, 0), "#5fa045", "y"), things.tube(GREEN - .003, .1704, (0, 0, 0), "#dcebc0", "y")], "track": things.rows([first + along_ * (SLICE * cuts + .0855)], np.stack([np.cross(along_, UP), along_, UP], 1))}, **slices(first, along_, hit, t, top), "table": {**stands, "pieces": stands["pieces"] + moving([things.box((.42, BOARD, .27), (0, BOARD / 2, 0), "#d8b27a")], first * [1, 0, 1] + [.06, 0, 0] - [0, 0, near])}}
         c["far"] = far_of("knife"); c["grips"] = [("Right", "knife", g, 0, end)]; c["marks"] = T; c["met"] = at_met(c, goals); return c
-    return chosen([(s, r, u, d) for s in (.75, .95) for r in (.3, .55) for u in (.6,) for d in (.45, .6)], one, tuple(SIDES), 0, end, 2)
+    return chosen([(s, r, u, d) for s in (.75, .95) for r in (.55, .8) for u in (.6,) for d in (.45, .6)], one, tuple(SIDES), 0, end, 2)
 
 
 def slices(first, along_, hit, t, top):
