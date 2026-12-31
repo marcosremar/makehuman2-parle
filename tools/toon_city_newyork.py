@@ -50,7 +50,7 @@ def noite(p):
     """A night out: she in the little black dress or one as deep as wine, he in a dark suit without a tie."""
     if p.her:
         ink = one_of(p.who, "night", (30, 28, 34), (104, 20, 40), (24, 74, 62), (34, 36, 84))
-        return wears(dict(dress(ink), cut=dict(satin=0.32, belted=True, band=(0.034, 0.0066, 0.0), longer=0.04 if p.years < 50 else 0.14, wider=-0.40)), None, heels((214, 172, 96)))
+        return wears(dict(dress(ink), cut=dict(satin=0.32, belted=True, sleeved=True, band=(0.034, 0.0066, 0.0), longer=0.04 if p.years < 50 else 0.14, wider=-0.40)), None, heels((214, 172, 96)))
     ink = one_of(p.who, "suit", (34, 36, 44), (32, 40, 66), (74, 26, 36))
     jacket, below = suit(ink, (40, 40, 46) if light(ink) > 0.15 else MILK)
     return wears(jacket, below, dress_shoes((30, 26, 26)))

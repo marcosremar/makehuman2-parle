@@ -14,7 +14,7 @@ def passeio(p):
     """Through the old town in the heat: he in a linen shirt and light trousers, she in a summer dress with a belt."""
     if p.her:
         cloth = one_of(p.who, "dress", dots(POMPEII, LINEN), LEMON, dots((34, 72, 110), LINEN), TERRACOTTA, (92, 128, 104))
-        return wears(dict(dress(cloth), cut=dict(belted=True, longer=0.06, wider=0.15)), None, sandals((84, 46, 30)))
+        return wears(dict(dress(cloth), cut=dict(belted=True, sleeved=True, band=(0.030, 0.0060, 0.0), longer=0.12, wider=0.15)), None, sandals((84, 46, 30)))
     ink = one_of(p.who, "shirt", SKY_, MILK, (222, 186, 160), stripes((MILK, 3), (SKY_, 2), repeat=0.018))
     return wears(shirt(ink), trousers(one_of(p.who, "legs", (222, 208, 180), (180, 160, 128), (62, 78, 104))), dress_shoes((128, 78, 46)))
 
@@ -23,7 +23,7 @@ def noite(p):
     """The evening on the square: he in a light suit without a tie, she in a dress as red as the walls of Pompeii or as green as a bottle."""
     if p.her:
         ink = one_of(p.who, "night", POMPEII, (28, 82, 66), (40, 34, 40), (120, 36, 78))
-        return wears(dict(dress(ink), cut=dict(satin=0.34, belted=True, band=(0.034, 0.0066, 0.0), longer=0.10, wider=-0.25)), None, heels((206, 160, 88)))
+        return wears(dict(dress(ink), cut=dict(satin=0.34, belted=True, sleeved=True, band=(0.034, 0.0066, 0.0), longer=0.10, wider=-0.25)), None, heels((206, 160, 88)))
     ink = one_of(p.who, "suit", (178, 160, 130), (70, 96, 138), (112, 118, 104), (52, 60, 86))
     jacket, below = suit(ink, MILK)
     return wears(jacket, below, dress_shoes((118, 70, 42)))
