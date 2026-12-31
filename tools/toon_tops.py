@@ -2966,6 +2966,9 @@ def shares_of(sheet, cloth, m, part):
         way = np.clip((aside[middle] - aside[left]) / (aside[right] - aside[left]), 0, 1)
         far = far.copy()
         far[:, middle] = far[:, [left]] * (1 - way) + far[:, [right]] * way
+    if part.name in ("left", "right"):
+        # (Round a sleeve they run straight: by its true height they were chevrons on the outside of the arm.)
+        far = evenly(sheet, part, far)
     return (far - low) / (top - low), px / (top - low)
 
 
@@ -2985,11 +2988,30 @@ def weave_on(sheet, cloth, m, part, garment):
     ground = np.array(colours["cloth"], np.float32) / 255
     if pattern not in toon_patterns.PATTERNS:
         return np.broadcast_to(ground, part.u.shape + (3,))
+    if pattern == "dots":
+        return round_dots(sheet, part, colours, cut)
     trunk, weave = part.name in ("front", "back"), toon_patterns.woven(pattern, colours, cut, sheet.scale)
     if cut.get("level"):
         far = heights_on(sheet, part, places=sheet.stood)[0]
         return weave(part.u, (far if trunk else evenly(sheet, part, far)) - m.hem)
     return weave(part.u, part.v + lifted(sheet, part) if trunk and pattern not in STREWN else part.v)
+
+
+def round_dots(sheet, part, colours, cut):
+    """The dots of `toon_patterns` where they are on the map, but each as round and as large as the others on the body: drawn on the map, they were broad eggs over a bust and narrow ones beside it."""
+    wide = cut.get("repeat", toon_patterns.PATTERNS["dots"].repeat)
+    # How the cloth lies there: what a step along the map is on the body (metres a metre).
+    places = np.stack([blurred(larger(sheet.places[..., axis]), 3)[part.box] for axis in range(3)], axis=-1)
+    along, up = (np.gradient(places, axis=axis) / max(float(np.abs(np.diff(way)).mean()), 1e-9) for axis, way in ((1, part.u[0]), (0, part.v[:, 0])))
+    uu, vv, uv = dot(along, along), dot(up, up), dot(along, up) * np.sign(part.u[0, -1] - part.u[0, 0]) * np.sign(part.v[-1, 0] - part.v[0, 0])
+    least = np.sqrt(np.maximum((uu + vv) / 2 - np.sqrt(((uu - vv) / 2) ** 2 + uv ** 2), 0.05))
+    far = np.full(part.u.shape, np.inf)
+    for at in (0.0, wide / 2):
+        u, v = ((way - at + wide / 2) % wide - wide / 2 for way in (part.u, part.v))
+        far = np.minimum(far, np.sqrt(np.maximum(uu * u * u + vv * v * v + 2 * uv * u * v, 0)))
+    ground, ink = (np.array(colours[word], np.float32) / 255 for word in ("cloth", "dot"))
+    # (Smaller where the cloth is drawn together, or they run into each other.)
+    return mixed(np.broadcast_to(ground, part.u.shape + (3,)), ink, cover(far - 0.17 * wide * np.clip(1.35 * least, 0.6, 1.0), part.px))
 
 
 def bands_on(sheet, cloth, m, how, part, shade=1.0):
