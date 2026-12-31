@@ -117,7 +117,7 @@ def test_a_mistake_is_told():
     signed = {"top": dict(kind="camp_shirt", pattern="plain", colours=dict(cloth=(1, 2, 3), button=(1, 2, 3), under=(1, 2, 3), sign=(1, 2, 3)))}
     assert wrong("guia", signed) == ["guia, top: the colour `mark` is missing"]
     # Two mistakes are told at once.
-    assert said(lambda o: (o["top"].update(pattern="dots"), o["shoes"].update(kind="boots"))).count("|") == 1
+    assert said(lambda o: (o["top"].update(pattern="dots"), o["shoes"].update(kind="clogs"))).count("|") == 1
 
 
 def test_a_kind_without_measures_for_the_sex_is_told():
