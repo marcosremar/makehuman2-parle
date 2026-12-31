@@ -531,6 +531,17 @@ SWIM = {"top": ("tee", "trim", dict(swing=(-0.044, 0.045, -0.004, 0.012), lower=
         "bottom": ("shorts", "waistband", dict(upper=0.045, over_knee=0.150, room=0.017, ease=(0.0080, 0.0050), flare=0.004, tails=0.0))}
 
 
+# What falls by itself (`toon_drape`), for its folds come from the cloth: a dress and a skirt. (Not trousers and suits, which are pressed, nor what is quilted or knitted: seen side by side they lost by it.) What is
+# tailored gets the finer mesh alone (`toon_finer`), for the line of its shoulders and lapels.
+FALLS, TAILORED = ("dress", "skirt"), ("suit", "blazer", "coat")
+
+
+def fallen(outfit):
+    """An outfit with those words in the cuts of its garments; what a cut says of it itself stays."""
+    word = lambda one: {"simulated": 1.0} if one["kind"] in FALLS else {"finer": 1.0} if one["kind"] in TAILORED else {}
+    return {part: {**one, "cut": {**word(one), **one.get("cut", {})}} if part in ("top", "bottom") and word(one) else one for part, one in outfit.items()}
+
+
 # A dress that is no wear for home (`toon_wardrobe`) is two garments of one cloth: a bodice that ends at the waist and over it a wide skirt to the knee (`toon_skirts`), that has a lining and lies over the thighs of who sits.
 # The bodice is the one tied at the neck (`tied`), or one with short sleeves.
 HOME_DRESS = {"tied": ("dress", dict(hem_at=0.555, low=12)),
@@ -545,11 +556,13 @@ def home_dress(outfit, sleeved=False):
         return outfit
     kind, cut = HOME_DRESS["sleeved" if (top.get("cut") or {}).get("sleeved", sleeved) else "tied"]
     # (How long and how wide the skirt is may be told of the dress: one for a party is longer and has less cloth, or more.)
-    told = {word: top["cut"][word] for word in ("longer", "wider", "belted", "band", "sleeved") if word in top.get("cut", {})}
-    top = {**top, "cut": {word: value for word, value in top.get("cut", {}).items() if word not in told}}
+    told = {word: top["cut"][word] for word in ("longer", "wider", "belted", "band", "sleeved", "buckle") if word in top.get("cut", {})}
+    # (So may its neckline and its sleeves, those of a dress for the evening.)
+    neat = {word: top["cut"][word] for word in ("round", "sleeve_long") if word in top.get("cut", {})}
+    top = {**top, "cut": {word: value for word, value in top.get("cut", {}).items() if word not in told and word not in neat}}
     # Over a belt the bodice lies close to the waist, and there is no knot on it.
     sewn = {} if not told.get("belted") else {"sewn_waist": True} if kind == "dress" else dict(swing=None, hang=(0.30, 0.0, 0.20), waist=0.02, drape=0.0, lower=-0.02, sleeve_long=0.46, puff=0.010)
-    return {**outfit, "top": {**top, "kind": kind, "cut": {**top.get("cut", {}), **cut, **sewn}, "whole": True}, "bottom": {**copy.deepcopy(top), "kind": "skirt", "cut": {**top["cut"], **HOME_SKIRT, **told}, "whole": True}}
+    return {**outfit, "top": {**top, "kind": kind, "cut": {**top.get("cut", {}), **cut, **sewn, **(neat if kind != "dress" else {})}, "whole": True}, "bottom": {**copy.deepcopy(top), "kind": "skirt", "cut": {**top["cut"], **HOME_SKIRT, **told}, "whole": True}}
 
 
 def swim_of(outfit):

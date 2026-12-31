@@ -390,8 +390,9 @@ def at_rest(places, follow, look, inward=2.5):
     return out
 
 
-def lined(cloth, m, fork, off=0.0042, every=1):
-    """The inside, from the hem up to the fork: on each thread of the cloth (over a fold a longer step cut through it and showed as a white wedge at the hem), a little farther in and seen from within."""
+def lined(cloth, m, fork, off=0.0042, every=2):
+    """The inside, from the hem up to the fork: every second thread of the cloth (in deep folds each: over one of those a longer step cut through the cloth and showed as a
+    white wedge at the hem), a little farther in and seen from within."""
     rows = [row for row in range(0, len(m.front), 2) if cloth.at[m.front[row, 0], 2] < fork + 0.03]
     normals = cloth.normals("front", "back")
     for name in ("front", "back"):

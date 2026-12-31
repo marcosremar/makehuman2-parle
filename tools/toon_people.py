@@ -852,7 +852,7 @@ def in_words(who, look):
     import toon_words
 
     of_all, by_hand = toon_words.worn_by(one["sex"], form), CUTS.get(who, {}).get(look, {})
-    said["outfit"] = toon_words.swim_of(said["outfit"])
+    said["outfit"] = toon_words.fallen(toon_words.swim_of(said["outfit"]))
     # (A dress of the wardrobe stays one; that of the three looks is a T-shirt and shorts.)
     said["outfit"] = toon_words.home_of(said["outfit"], years) if look in LOOKS else toon_words.home_dress(said["outfit"], sleeved=who in SLEEVED)
     for word, garment in said["outfit"].items():
