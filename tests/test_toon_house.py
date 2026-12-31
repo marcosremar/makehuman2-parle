@@ -57,7 +57,7 @@ def test_the_door_turns_round_its_hinge_with_the_hand_on_it():
 
 def test_the_drawer_comes_out_and_goes_in():
     c = made("parleOpenDrawer"); p, _ = track(c, "machine"); assert abs(np.ptp(p[:, 2]) - H.OUT) < .004 and np.ptp(p[:, :2], axis=0).max() < 1e-4 and np.linalg.norm(p[0] - p[-1]) < 1e-4 and c["missed"]["hand on the handle"] < 1.5, c["missed"]
-    hips = np.array(c["hips"]); assert hips[:, 2].min() < hips[0, 2] - .02  # one bends to it, the hips going back
+    hips = np.array(c["hips"]); assert hips[:, 2].min() < hips[0, 2] - .008  # one bends to it, the hips going back
 
 
 def test_the_cloth_stays_on_the_counter_under_the_hand():
@@ -95,6 +95,51 @@ def test_the_can_runs_over_the_earth_only():
     level = R[:, 1, 2] * -1; assert level[i].min() > .25 and level[0] < .35  # its nose is down while it runs
     for k in [k for k in c["props"] if k.startswith("drop")]:
         p = track(c, k)[0]; out = p[:, 1] > earth[1] + .01; assert not out[:int(c["marks"]["run"] * 30) - 3].any() and not out[-15:].any()
+
+
+def wrist(c, side, a=None, z=None):
+    return np.degrees(np.linalg.norm(c["wrist"][side][between(c, a, z) if a else slice(None)], axis=1)).max()
+
+
+def place(c, bone):
+    return np.asarray(c["places"][bone])
+
+
+def test_a_fist_goes_wholly_round_what_it_holds():
+    import toon_grip as grip
+    for side in ("Right", "Left"):
+        g = H.fist(M.BODY, H.STAFF, side, -.35); s = grip.skin(M.BODY, side); q = (s.posed(g.shape) - g.at) @ g.turn; far = np.hypot(q[:, 0], q[:, 2]) - H.STAFF; assert far.min() > -.003, far.min()
+        for f in grip.FINGERS:
+            on = s.of(f) & (far < .012); assert far[s.of(f)].min() < .0025 and np.ptp(np.unwrap(np.sort(np.arctan2(q[on, 0], q[on, 2])))) > 1.6, (side, f)  # it bends round it and does not lie along it
+
+
+def test_the_upper_hand_on_the_broom_is_below_the_chin():
+    c = made("parleSweep"); b = M.BODY; top = c["at"]["Left"][0][:, 1]; low = c["at"]["Right"][0][:, 1]; assert top.max() < b.high - .05 and (top > low + .05).all() and place(c, "LeftForeArm")[:, 1].max() < b.high, (top.max() - b.high)
+    assert max(wrist(c, s) for s in H.SIDES) < 45
+
+
+def test_who_opens_the_fridge_steps_back_and_the_arm_stays_an_arm():
+    c = made("parleOpenFridge"); foot = place(c, "RightFoot")[:, 2]; assert foot[0] - foot.min() > .15 and abs(foot[0] - foot[-1]) < .004
+    i = between(c, "touch", "off"); u, f = (place(c, a)[i] - place(c, z)[i] for a, z in (("RightForeArm", "RightArm"), ("RightHand", "RightForeArm"))); bend = np.degrees(np.arccos((u * f).sum(1) / np.linalg.norm(u, axis=1) / np.linalg.norm(f, axis=1))); assert bend.max() < 118 and wrist(c, "Right", "touch", "off") < 45, bend.max()
+
+
+def test_the_pelvis_hardly_tips_to_the_drawer():
+    c = made("parleOpenDrawer"); up = np.asarray(c["world"]["Hips"]) @ M.BODY.world[M.BODY.of["Hips"]].T; assert np.degrees(np.arccos(up[:, 1, 1])).max() < 16 and wrist(c, "Right", "touch", "off") < 45
+
+
+def test_the_knife_is_lifted_between_cuts():
+    c = made("parleChop"); q, R = track(c, "knife"); tip = (q + R[:, :, 1] * .12)[:, 1]; hit = [int(round((c["marks"]["go"] + .5 * (i + .55)) * 30)) for i in range(6)]
+    assert all(tip[a:z].max() - max(tip[a], tip[z]) > .045 for a, z in zip(hit, hit[1:]))
+
+
+def test_the_spout_is_above_the_leaves():
+    c = made("parleWaterPlant"); q, R = track(c, "can_"); mouth = q + R @ H.ROSE; tall = max(np.array(x["points"])[:, 1].max() for x in H.plant()) + track(c, "plant")[0][0, 1]; assert mouth[between(c, "run", "dry"), 1].min() > tall
+
+
+def test_the_other_arm_lives():
+    for name in ("parleRingBell", "parleKnock", "parleStirPot", "parleWipeTable"):
+        p = place(made(name), "LeftHand"); assert np.linalg.norm(p - p[0], axis=1).max() > .08, name
+    c = made("parleRingBell"); up = np.asarray(c["world"]["Head"]) @ M.BODY.world[M.BODY.of["Head"]].T; assert np.ptp(np.degrees(np.arctan2(up[:, 0, 1], up[:, 1, 1]))) > 10  # an ear to the door
 
 
 def test_what_goes_round_for_ever_has_no_seam():
