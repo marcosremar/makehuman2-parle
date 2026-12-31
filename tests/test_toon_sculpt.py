@@ -1,7 +1,8 @@
-"""Trousers with folds in their mesh (`tools/toon_sculpt.py`), on the made-up person of `toon_dressed.py`: run with `python tests/test_toon_sculpt.py` (numpy only; about a minute)."""
+"""Trousers and shorts with folds in their mesh (`tools/toon_sculpt.py`), on the made-up person of `toon_dressed.py`: run with `python tests/test_toon_sculpt.py` (numpy only; about a minute)."""
 import functools
 import sys
 from pathlib import Path
+from types import SimpleNamespace
 
 import numpy as np
 
@@ -16,6 +17,7 @@ from toon_dressed import person, run_all, standing_over  # noqa: E402
 
 CLOTH = {"trousers": dict(pattern="plain", colours=dict(cloth=(120, 120, 80))), "suit_trousers": dict(pattern="plain", colours=dict(cloth=(40, 44, 60))),
          "jeans": dict(pattern="denim", colours=dict(cloth=(50, 70, 120), worn=(130, 150, 190), thread=(200, 150, 90)))}
+SHORT = {"shorts": dict(pattern="plain", colours=dict(cloth=(200, 96, 62))), "denim_shorts": CLOTH["jeans"]}
 MOST = 25000
 
 
@@ -24,7 +26,7 @@ def worn(kind, sex="male", much=None, name="nobody", **cut):
     """Somebody whole in trousers and shoes and nothing over them, hung but not painted."""
     look = person(sex, whole=True)
     look.collar, look.name = toon_clothes.neckline_of(look), name
-    garment = dict(kind=kind, cut={**cut, **({} if much is None else {"sculpted": much})}, **CLOTH[kind])
+    garment = dict(kind=kind, cut={**cut, **({} if much is None else {"sculpted": much})}, **{**CLOTH, **SHORT}[kind])
     toon_outfits.OUTFITS[name] = dict(bottom=garment, shoes=dict(kind="sneakers", pattern="plain", colours=dict(cloth=(240, 240, 240), sole=(250, 250, 250), detail=(20, 20, 20))))
     try:
         return look, garment, toon_clothes.hung_on(look)
@@ -49,7 +51,7 @@ def test_without_the_word_nothing_changes():
         assert np.array_equal(plain.cloth.at, none.cloth.at, equal_nan=True), kind
 
 
-def test_what_is_close_or_short_has_none():
+def test_what_is_close_has_none():
     how = dict(sculpted=1.0, over=0.045, colours=dict(cloth=(120, 120, 80)))
     assert "sculpted" not in toon_sculpt.asked("trousers", {**how, "wider": -0.75}) and "sculpted" not in toon_sculpt.asked("shorts", how)
     assert toon_sculpt.asked("trousers", how)["over"] < 0.045, "it reaches the shoe"
@@ -59,7 +61,43 @@ def test_what_is_close_or_short_has_none():
 def test_only_the_cities_that_say_so_have_it():
     cut = lambda who, look: toon_cities.look_of(who, look)["outfit"]["bottom"]["cut"].get("sculpted")
     assert cut("rafael", "paris_livraria") == toon_sculpt.MUCH["trousers"] and cut("rafael", "paris_noite") == toon_sculpt.MUCH["suit_trousers"] and cut("rafael", "lisbon_santos") == toon_sculpt.MUCH["jeans"]
-    assert cut("rafael", "barcelona_praia") is None and {name for name, city in toon_cities.CITIES.items() if city.get("sculpted")} == {"paris", "barcelona", "lisbon"}
+    assert cut("rafael", "barcelona_praia") == toon_sculpt.MUCH["shorts"] and cut("rafael", "newyork_parque") is None and {name for name, city in toon_cities.CITIES.items() if city.get("sculpted")} == {"paris", "barcelona", "lisbon"}
+
+
+def test_the_map_is_nowhere_folded_over_itself():
+    # (Over broad thighs some rounds of the finer net lay lower on the map than those under them: dark wedges with teeth, in front under the fork.)
+    for kind, sex, hung in [(kind, sex, hung) for kind, sex, (_, _, hung) in all_of_them()] + [(kind, sex, worn(kind, sex, toon_sculpt.MUCH[kind])[2]) for kind in SHORT for sex in ("male", "female")]:
+        for name in ("left", "right"):
+            uv = hung["bottom"].cloth.pieces[name].uv
+            one, two = uv[1:, 1:] - uv[:-1, :-1], uv[1:, :-1] - uv[:-1, 1:]
+            area = one[..., 0] * two[..., 1] - one[..., 1] * two[..., 0]
+            assert np.diff(uv[..., 1], axis=0).min() > 0, (kind, sex, name, "a thread goes down")
+            # (Under the fork, beside the seam where the map is cut, two of them may be as thin as a line.)
+            assert (area * np.sign(np.median(area)) <= 0).sum() <= 2, (kind, sex, name)
+
+
+def test_a_map_that_lies_over_itself_is_drawn_apart():
+    grid = np.arange(60).reshape(20, 3)
+    up, aside = np.meshgrid(0.01 * np.arange(20), 0.01 * np.arange(3), indexing="ij")
+    piece = SimpleNamespace(grid=grid, uv=np.stack([aside, up - 0.03 * np.exp(-((up - 0.10) / 0.01) ** 2)], axis=-1))
+    before = piece.uv.copy()
+    toon_sculpt.unfolded(SimpleNamespace(at=np.stack([aside, 0 * up, up], axis=-1).reshape(-1, 3), pieces={"left": piece}), "left")
+    assert np.diff(before[..., 1], axis=0).min() < 0 < 0.0044 < np.diff(piece.uv[..., 1], axis=0).min()
+    assert np.allclose(piece.uv[0], before[0], atol=1e-6) and np.allclose(piece.uv[-4:], before[-4:]) and np.array_equal(piece.uv[..., 0], before[..., 0])
+
+
+def test_short_ones_have_a_few_low_folds():
+    for kind in SHORT:
+        for sex in ("male", "female"):
+            plain, hung = worn(kind, sex)[2]["bottom"].cloth, worn(kind, sex, toon_sculpt.MUCH[kind])[2]["bottom"].cloth
+            assert not hasattr(plain, "sculpted") and len(plain.triangles()) < len(hung.triangles()) < 14000, (kind, sex, len(hung.triangles()))
+            assert np.isfinite(hung.at[np.unique(hung.triangles())]).all() and 0.001 < np.abs(hung.sculpted.out).max() < 0.014, (kind, sex, np.abs(hung.sculpted.out).max())
+
+
+def test_white_trousers_are_not_burnt_out():
+    cloth = lambda who, look: toon_cities.look_of(who, look)["outfit"]["bottom"]["colours"]["cloth"]
+    assert 195 < min(cloth("rafael", "barcelona_castell")) < max(cloth("rafael", "barcelona_castell")) <= toon_sculpt.PALEST
+    assert max(cloth("rafael", "lisbon_azulejo")) == 214, "what is not white stays as it was told"
 
 
 def test_it_has_more_triangles_but_not_too_many():

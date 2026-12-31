@@ -51,7 +51,7 @@ DRAPES = ("tee", "long_tee", "shirt", "jumper", "dress", "skirt", "suit", "blaze
 # they lost by it. Nor what is quilted or knitted.) The tailored ones get the finer mesh alone (`toon_finer`).
 FALLS = ("dress", "skirt")
 TAILORED = ("suit", "blazer", "coat", "overcoat", "trench", "leather")
-# And `sculpted`: long trousers with folds in their mesh, by kinds and how much of them each (`toon_sculpt.MUCH`).
+# And `sculpted`: trousers and shorts with folds in their mesh, by kinds and how much of them each (`toon_sculpt.MUCH`).
 
 
 def look_of(who, look):
@@ -68,6 +68,7 @@ def look_of(who, look):
     if city.get("sculpted"):
         for kind, much in toon_sculpt.MUCH.items():
             told = with_word(told, "sculpted", city["sculpted"] * much, (kind,))
+        told = toon_sculpt.in_shade(told)
     return told
 
 
