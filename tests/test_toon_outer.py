@@ -135,6 +135,15 @@ def test_a_button_of_a_long_coat_stays_round():
                 assert wide.max() < 1.15 * wide.min(), (kind, sex, name, wide)
 
 
+def test_the_edge_of_a_double_breasted_coat_hangs_straight():
+    """As the legs come together its edge went along, from beside the buttons to the middle at the hem."""
+    for sex in SEXES:
+        look, hung = worn("trench", sex)
+        part = hung["top"]
+        edge = toon_tailor.standing(part.cloth.at, part.follow, look)[part.cut.left_edge[2:part.cut.first]]
+        assert np.ptp(edge[:, 0]) < 0.035, (sex, np.round(edge[:, 0], 3))
+
+
 def test_a_belt_never_cuts_into_who_wears_it():
     """On a fat man the coat was drawn in at its belt closer than his belly allows: skin and what is worn under it lay outside, over the belt and below it."""
     for sex in SEXES:
