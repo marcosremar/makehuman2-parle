@@ -2323,9 +2323,11 @@ def pulls(cloth, m, look, coat=0.0):
         else:
             rest = hem + 0.42 * (waist - hem)
             fan("front", (-one * 0.97, rest), [(-one * u(0.04, 0.18), rest + 0.034), (-one * 0.38, rest + 0.074), (-one * 0.48, rest - 0.012)], 0.0025 * max(hips, 0.7), 0.0085, 0.012, 0.0042 * hips)
+    # (On who has no waist the narrowest place is right under the arms: there both met in one knot, and the back below was blank.)
+    small = min(waist, hem + 0.62 * (pit - hem))
     # Behind the small of the back holds it, from the one side nearly across, over the seat; higher up on the other side the shoulder blade.
-    fan("back", (one * 0.97, waist + 0.016), [(-one * u(0.10, 0.30), waist - 0.020), (one * u(0.10, 0.24), waist - 0.046), (one * 0.44, waist + 0.006), (one * 0.52, waist - 0.066)], 0.0028 * max(hollow, 0.85), 0.0090, 0.018, 0.0060 * hollow)
-    fan("back", (-one * 0.97, waist - 0.022), [(-one * u(0.18, 0.30), waist - 0.072), (-one * 0.54, waist - 0.022)], 0.0021 * max(hollow, 0.8), 0.0080, 0.010, 0.0030 * hollow)
+    fan("back", (one * 0.97, small + 0.016), [(-one * u(0.10, 0.30), small - 0.020), (one * u(0.10, 0.24), small - 0.046), (one * 0.44, small + 0.006), (one * 0.52, small - 0.066)], 0.0028 * max(hollow, 0.85), 0.0090, 0.018, 0.0060 * hollow)
+    fan("back", (-one * 0.97, small - 0.022), [(-one * u(0.18, 0.30), small - 0.072), (-one * 0.54, small - 0.022)], 0.0021 * max(hollow, 0.8), 0.0080, 0.010, 0.0030 * hollow)
     fan("back", (-one * 0.97, pit - 0.014), [(-one * u(0.10, 0.24), pit - 0.078), (-one * 0.40, pit - 0.126), (-one * 0.46, pit - 0.016)], 0.0025, 0.0085, 0.006, 0.0050)
     if coat:
         # Held by a stud as well, the cloth goes from there to the armpit, and lower down to the other side.
@@ -2386,10 +2388,11 @@ def draped(places, there, lines):
         some, far, along = beside(points, line, 5.0 * wide)
         gone = np.append(0.0, np.cumsum(np.linalg.norm(np.diff(line, axis=0), axis=1)))
         on_it = np.stack([np.interp(along * gone[-1], gone, line[:, axis]) for axis in range(3)], axis=1)
-        t = np.where(dot(points[some] - on_it, way) > 0, 1.0, -1.0) * far / (wide * (0.60 + 0.80 * along))
-        # (How far along it a place is goes by the straight way from end to end: by the nearest place of a line that sags, what lies over its bow jumped from one half of it to the other, a torn edge.)
-        chord = line[-1] - line[0]
-        along = np.clip((points[some] - line[0]) @ chord / (chord @ chord), 0, 1)
+        # How far along it a place is goes by the straight way from end to end, and which side it is on by what lies square to that: by the nearest place of a line that sags, what lies over its bow jumped from one half
+        # of it to the other, and beside the end of a steep one the height alone told the wrong side. Both were torn edges on the chest.
+        chord = unit(line[-1] - line[0])
+        along = np.clip((points[some] - line[0]) @ chord / np.linalg.norm(line[-1] - line[0]), 0, 1)
+        t = np.where((points[some] - on_it) @ (way - (way @ chord) * chord) > 0, 1.0, -1.0) * far / (wide * (0.60 + 0.80 * along))
         share = high * eased(along / 0.16) * (1 - along ** 1.5)
         behind, before = np.exp(-(np.abs(np.minimum(t, 0)) / 1.9) ** 1.5), np.exp(-(np.maximum(t, 0) / 0.62) ** 2)
         crest, hollow = share * np.where(t < 0, behind, before), share * 0.46 * np.exp(-((t - 1.15) / 0.62) ** 2)
@@ -2399,9 +2402,17 @@ def draped(places, there, lines):
 
 
 def crease_lines(cloth, rows):
-    """The creases of a table as lines on the cloth: (line, high, wide, way)."""
-    # (Drawn on the grid of the piece, so it lies on the cloth all the way: put down on the nearest place of it afterwards, one jumped over a dent of a coat and left a scar there.)
-    return [(on(cloth, name, bent(np.asarray(shares, float), 12)), high, wide, np.asarray(way, float)) for name, shares, high, wide, way in rows]
+    """The creases of a table as lines on the map, flat (metres, the third way 0): (line, high, wide, way), where `way` too is turned from the world into the map. On a belly the straight way between the ends of a
+    line runs under the cloth and the height tells nothing of which side of a steep fold a place is on: measured in the room, folds had torn edges on every chest."""
+    out = []
+    for name, shares, high, wide, way in rows:
+        line = on(cloth, name, bent(np.asarray(shares, float), 12), "uv")
+        middle = np.clip(np.mean(shares, axis=0), 0.05, 0.95)
+        steps = middle + np.array([(-0.04, 0), (0.04, 0), (0, -0.04), (0, 0.04)])
+        room, flat = on(cloth, name, steps), on(cloth, name, steps, "uv")
+        turned = sum(float(np.dot(way, unit(room[k + 1] - room[k]))) * unit(flat[k + 1] - flat[k]) for k in (0, 2))
+        out.append((np.pad(line, ((0, 0), (0, 1))), high, wide, np.append(unit(turned), 0.0)))
+    return out
 
 
 # How much of the light its paint says a cloth throws back (see there).
@@ -2410,15 +2421,17 @@ COTTON = np.float32((0.925, 0.920, 0.905))
 
 def softly_folded(sheet, cloth, m):
     """The creases of a top on its painted map: in the relief, and their hollows a little darker, or nobody sees them in even light."""
-    # Each lies on the cloth all the way: over a belly the straight pieces of a line ran under it, and where its two sides met was a row of teeth.
     # And each piece of cloth has its own: at the armpit a sleeve lies a finger from the trunk as they are cut, and the end of what is drawn from there over the chest was a dent behind the shoulder of the sleeve.
     fold = np.zeros(sheet.there.shape, np.float32)
     for name in ("front", "back", "left", "right"):
         rows = [row for row in m.soft if row[0] == name]
         if rows and name in cloth.pieces:
+            piece, flat = cloth.pieces[name], np.zeros((len(cloth.at), 3))
+            flat[piece.grid[piece.grid >= 0], :2] = piece.uv[piece.grid >= 0]
             # (One that begins past the edge of the cloth, in a deeper armhole than most, has no place there and is left out.)
-            lines = [(line, *rest) for line, *rest in crease_lines(cloth, rows) if np.isfinite(line).all()]
-            fold += draped(sheet.places, sheet.there & where_lie(sheet, cloth, ("front", "back") if name in ("front", "back") else (name,)), lines)
+            lines = [row for row in crease_lines(cloth, rows) if np.isfinite(row[0]).all() and np.isfinite(row[3]).all()]
+            places, there = spread(sheet, flat, names=[name])
+            fold += draped(places, sheet.there & there & where_lie(sheet, cloth, (name,)), lines)
     fold = larger(fold)
     sheet.bump += fold
     sheet.relief *= MESH_SHADE
