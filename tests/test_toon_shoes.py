@@ -497,8 +497,8 @@ def test_the_strap_of_a_slide_lies_tight_over_the_ball():
     second = m.flat[cloth.pieces["band"].grid]
     under = SimpleNamespace(points=m.flat, triangles=cloth.triangles("strap"))
     under.normals = toon_tailor.normals_of(under.points, under.triangles)
-    over = off_the_skin(SimpleNamespace(skin=under), second[4:-4, 1:-1].reshape(-1, 3))
-    assert over.min() > 0.0008, ("over the strap and not in it", np.round(1000 * over.reshape(len(second) - 8, -1), 1))
+    over = off_the_skin(SimpleNamespace(skin=under), second[2:-2, 1:-1].reshape(-1, 3))
+    assert over.min() > 0.0008, ("over the strap and not in it", np.round(1000 * over.reshape(len(second) - 4, -1), 1))
     assert like(shoe, "sole", PLAIN["insole"], inner) > 0.95 and like(shoe, "sole", PLAIN["shoe"], high(0.02, 0.15)) > 0.9
 
 

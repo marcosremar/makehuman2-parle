@@ -366,6 +366,9 @@ def banded(cloth, name, m, how, lift, columns=23):
     low = m.leg.points[:, 2] < np.interp(bend, steps, crest) + 0.010
     foot = SimpleNamespace(points=m.leg.points, triangles=m.leg.triangles[low[m.leg.triangles].all(axis=1)])
     profile = [(-0.97, 0.0), (-1.0, 0.45), (-0.95, 0.90), (-0.70, 1.08), (-0.35, 1.10), (0.0, 1.10), (0.35, 1.10), (0.70, 1.08), (0.95, 0.90), (1.0, 0.45), (0.97, 0.0)]
+    if "deep" in how:
+        # (The layer on top has fewer rows: nobody sees its edges from beside.)
+        profile = [(-0.97, 0.0), (-0.95, 0.90), (-0.50, 1.10), (0.0, 1.10), (0.50, 1.10), (0.95, 0.90), (0.97, 0.0)]
     sole, deep = m.floor + m.high, how.get("deep", how["thick"] + 0.0006)
     grid = cloth.piece(name, np.full((len(profile), columns), -1))
     for row, (side, high) in enumerate(profile):
@@ -407,7 +410,7 @@ def slide(look, how):
         # (Its edges lie so far inside of those of the broad one, at the inner side, at the outer one and on the ridge.)
         front, back = (np.array(edge) for edge in how["edges"])
         second = dict(how, edges=(front + how["second"] * (back - front), back - how["second"] * (back - front)), thick=0.0024, deep=0.0004)
-        banded(cloth, "band", m, second, 0.0010 + 1.02 * how["thick"], 17)
+        banded(cloth, "band", m, second, 0.0010 + 1.02 * how["thick"], 14)
     on_its_last(cloth, m, how)
     return cloth, m
 
@@ -1159,8 +1162,8 @@ def paint_slide(sheet, cloth, m, places, there, tint, px=0.0010):
     if not m.wrap:
         part, uv = sheet.part("band"), cloth.pieces["band"].uv
         sheet.colour[part.box] = 0.66 * tint("strap")
-        for row, way in ((2, 1), (-3, -1)):
-            stitched(sheet, part, np.abs(part.v - uv[row, 0, 1] - way * 0.0024), part.u, 0.0, paler(tint("strap"), 0.55), 0.0052, 0.0030, 0.0011)
+        for row, way in ((1, 1), (-2, -1)):
+            stitched(sheet, part, np.abs(part.v - uv[row, 0, 1] - way * 0.0030), part.u, 0.0, paler(tint("strap"), 0.55), 0.0052, 0.0030, 0.0011)
     if m.wrap:
         # Where one strap ends on the other: from the back edge at the inner side to the front one at the outer side.
         way = np.linspace(0, 1, 40)
@@ -1309,7 +1312,7 @@ def paint_pump(sheet, cloth, m, places, there, tint, px=0.0010):
     """One colour, sole leather where it treads, darker inside, and a fine seam round the opening."""
     part = sheet.part("sole")
     # (Seen from behind the whole sole of a high shoe is in sight: as dark as the shoe it was one hole with the heel.)
-    sheet.colour[part.box] = mixed(sheet.colour[part.box], mixed(0.8 * LEATHER, tint("sole"), np.float32(0.25)), cover(places[part.box][..., 2] - m.floor - 0.45 * m.high, px))
+    sheet.colour[part.box] = mixed(sheet.colour[part.box], mixed(1.05 * LEATHER, tint("sole"), np.float32(0.15)), cover(places[part.box][..., 2] - m.floor - 0.45 * m.high, px))
     part = sheet.part("upper")
     around = np.where(there[part.box], from_opening(m, places[part.box]), 1.0)
     sheet.bump[part.box] += (0.0006 * cover(around - 0.0030, 2 * px) - 0.0009 * ridge(np.abs(around - 0.0036), 0.0018)).astype(np.float32)
