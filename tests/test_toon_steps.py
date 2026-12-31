@@ -156,6 +156,27 @@ def test_no_foot_scrapes_along_the_floor_beside_its_stance():
         new, told = S.repaired(WORN, shaken(running(WORN, speed, hovers, seconds, stands), seed)); fast = scraping(new, np.array(told["speed"])); assert fast < .10, (speed, seed, fast, told)
 
 
+def test_a_foot_rises_as_recorded_and_only_as_much_more_as_the_floor_asks():
+    """A sole a hand's breadth too low just when it leaves asked for that much there, and the whole step was thrown up for it, the heel to the seat."""
+    high = .08 + .10 * np.sin(np.pi * np.arange(24) / 23) ** 2; at = np.arange(4, 20); need = np.zeros(16); need[1:4] = .05, .08, .04; more = S.raised(high, need, at, 0); assert (more >= need - 1e-9).all() and more.max() < .09 and more[8:].max() < .02, more
+    foot = WORN.body.of["RightFoot"]; highest = lambda clip: C.walk(WORN.body, *C.laid_out(WORN.body, clip)[1:])[0][:, foot, 1].max()
+    for when in (.10, .14, .18):  # the toes point down for a moment, just after they left
+        clip = running(WORN, 1.2, .0, 1.1, .6); t = np.array(clip["times"]) / 1.1; clip["turns"]["RightFoot"] = (Rotation.from_quat(clip["turns"]["RightFoot"]) * Rotation.from_rotvec(np.radians(50 * np.exp(-.5 * (((t - when) % 1) / .035) ** 2))[:, None] * (1, 0, 0))).as_quat().tolist()
+        new, told = S.repaired(WORN, clip); assert highest(new) < highest(clip) + .01 and soles(WORN, new)["Right"][..., 1].min() > -.002, (when, highest(clip), highest(new), told)
+
+
+def test_a_foot_counts_for_nothing_when_thighs_touch():
+    """The many points of a sandal made the few of a thigh that lies in the other fewer still."""
+    worn = person(.085); both = S.Both(worn); body = worn.body; own, hips = C.laid_out(body, made(worn, lambda t: np.array([0, .90, 0]), {s: (lambda t, x=x: np.array([x, .08, 0])) for s, x in (("Left", .06), ("Right", -.06))}, {s: (lambda t: 0.0) for s in S.SIDES}, 1.0))[1:]; deep = both.deep(own, hips)
+    both.of = {s: at[worn.strong[at] != s + "Foot"] for s, at in both.of.items()}; alone = both.deep(own, hips); assert alone > .003 and abs(deep - alone) < .0001, (deep, alone)
+
+
+def test_a_foot_that_is_not_held_to_the_last_picture_lets_the_knee_go_on():
+    """Held on its toes while the hips already went up and on, a foot stopped the knee half way and it trembled as the foot left."""
+    for seed in (1, 2, 3):
+        new, told = S.repaired(WORN, shaken(running(WORN, 1.4, .02, 1.0, .6), seed)); over = max(toon_smooth.faults(np.array(new["turns"][s + b]), True)[0].max() for s in S.SIDES for b in ("UpLeg", "Leg", "Foot")); assert over < .8 and "calm" not in told and scraping(new, np.array(told["speed"])) < .08, (seed, over, told)
+
+
 def test_a_second_time_changes_nothing_that_is_seen():
     new, told = S.repaired(WORN, walking(WORN)); again, told_ = S.repaired(WORN, new); a, b = soles(WORN, new), soles(WORN, again); assert max(abs(a[s] - b[s]).max() for s in a) < .012 and abs(new["speed"][2] - again.get("speed", new["speed"])[2]) < .03, (told, told_)
 
