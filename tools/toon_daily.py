@@ -373,26 +373,6 @@ def take_given(b):
     clip["met"] = {"hand on the handles": [1.75, float(1000 * np.linalg.norm(spot_of(b, clip, "Right", H)[int(1.9 * FPS)] - at - off))]}; return clip
 
 
-def show_id(b):
-    """The document out of the pocket, held out for the other to read, and back."""
-    y = b.at("Hips")[1] - .01; rim, way = b.around(y, 1.15); down, half = [-.02, -1, .42], [.08, -.75, .65]; T = b.tip("Right", "open", "Middle"); tips = np.array([T[0], T[1] + .004, 0]); dip = rim + way * .012; inner = -way; P = b.tip("Right", "pinch"); card = np.array([P[0] + .020, P[1] + .006, .4 * P[2]])
-    at = b.before(-.10, .80, .24 * b.reach / .46 - .01); at[2] = min(at[2], b.at("RightArm")[2] + .74 * (b.reach + .10)); f, p = [.25, .80, .55], [.05, .50, -.85]; end = 5.2
-    right = [(0, None), (.25, None), (.85, dip + [0, .06, -.02] + way * .035, half, inner, tips), (1.15, dip - [0, .055, 0], down, inner, tips), (1.35, dip - [0, .06, 0], down, inner, tips), (1.7, dip + [0, .07, .03] + way * .05, [.1, -.6, .8], inner, tips), (2.35, at, f, p, card), (2.6, at + [0, -.004, 0], f, p, card), (3.5, at + [0, -.002, .004], f, p, card), (4.05, dip + [0, .07, .03] + way * .05, [.1, -.65, .75], inner, tips), (4.4, dip - [0, .05, 0], down, inner, tips), (4.55, dip - [0, .05, 0], down, inner, tips), (5.0, None), (end, None)]
-    pocket = (-.52, .50, -.02); clip = solve(b, end, {"Right": Hand(right, [(0, "loose"), (.55, "loose"), (.85, "flat"), (1.2, "flat"), (1.42, "pinch"), (4.45, "pinch"), (4.6, "flat"), (5.0, "loose"), (end, "loose")], elbow=(.4, -1, -.4), bulge=.03 + .5 * BELLY * b.belly())},
-                 look=[(0, (0, 0, 0)), (.4, pocket), (1.5, pocket), (2.0, ("at", at)), (2.5, (0, 0, 0)), (3.4, (0, .02, .03)), (3.9, pocket), (4.5, pocket), (5.0, (0, 0, 0)), (end, (0, 0, 0))], tilt=[(0, 0), (1.2, -.05), (1.9, 0), (3.9, 0), (4.4, -.05), (end, 0)], twist=[(0, 0), (1.2, -.08), (2.3, .05), (3.5, .05), (4.4, -.08), (end, 0)], hips=[(0, (0, 0, 0)), (1.2, (.018, -.004, 0)), (2.5, (-.008, 0, .012)), (3.5, (-.008, 0, .012)), (4.4, (.018, -.004, 0)), (end, (0, 0, 0))], seed=71, after=.12)
-    t = np.array(clip["times"]); H, F = hand_frame(b, clip, "Right"); place = H + F @ card; turn = np.stack([F[:, :, 2], F[:, :, 1], -F[:, :, 0]], -1); hidden = (t < 1.38) | (t > 4.5); place[hidden] = rim - way * .02 - [0, .09, 0]
-    clip["props"] = {"id": {"pieces": [box((.060, .0016, .088), color="#dfe9e2"), box((.050, .002, .030), (0, -.0004, -.024), "#6fa287"), box((.022, .0024, .028), (.012, -.0004, .018), "#54707f")], "track": rows(place, turn), "held": [[1.38, 4.5, "right"]]}}; clip["met"] = {"card out": [2.5, 0.0]}; return clip
-
-
-def lean_counter(b):
-    """Stands with the right hand on the counter and goes from one leg to the other. Goes round."""
-    top = .98; near = b.front(top) + .05; R = np.array([b.knuckle * .9, b.palm() + .002, 0]); at = np.array([b.at("RightArm")[0] - .10, top, near + .06]); f, p = [.30, -.03, 1], [0, -1, -.05]; end = 9.0
-    def make(u):
-        return solve(b, end, {"Right": Hand([(0, at, f, p, R), (end, at, f, p, R)], [(0, "flat"), (3.0, "flat"), (3.6, "open"), (4.2, "flat"), (end, "flat")], elbow=(.75, -1, -.45), bulge=0)}, look=[(0, (.10, .02, 0)), (1.6, (.32, .04, .02)), (3.2, (.28, 0, .03)), (4.6, (-.12, .06, 0)), (6.6, (-.18, 0, -.02)), (8.0, (.06, .04, 0)), (end, (.10, .02, 0))],
-                     hips=[(0, (-.034, -.012, .01)), (2.2, (-.036, -.012, .012)), (3.4, (.040, -.014, .006)), (6.9, (.038, -.014, .004)), (8.3, (-.032, -.012, .01)), (end, (-.034, -.012, .01))], tilt=[(0, -.045), (2.2, -.045), (3.6, .035), (6.9, .035), (8.4, -.045), (end, -.045)], bend=[(0, .06 + .25 * u), (4.5, .05 + .25 * u), (end, .06 + .25 * u)], twist=[(0, -.04), (3.5, .04), (6.8, .04), (end, -.04)], seed=73, loop=True, after=.03)
-    u = reached(make, (.1, end - .1), 1.4, 6); clip = make(u); clip["depth"] = u; way = spot_of(b, clip, "Right", R); clip["props"] = {"counter": table(b, top, near)}; clip["met"] = {"palm on the counter": [0.0, float(1000 * np.linalg.norm(way - at, axis=1).max())]}; return clip
-
-
 def open_coconut(b):
     """The coconut on the counter in the left hand, three blows of the big knife at its top, the lid comes off and lies beside."""
     near, k = edge(b); r = .078; nut = np.array([.09, TOP + r, near + .19 * k]); L = np.array([b.knuckle * .75, .030, 0]); left_at = nut + r * unit([.90, -.12, -.42]); lf, lp = [-.42, .05, 1], [-1, 0, -.5]; K = np.array([b.knuckle + .002, .034, 0]); end = 5.0
@@ -435,14 +415,6 @@ def weigh(b):
     clip["met"] = {"hand on fruit": [1.18, float(1000 * np.linalg.norm(spot_of(b, clip, "Right", G)[int(1.2 * FPS)] - fruit - up))], "fruit on scale": [2.26, float(1000 * np.linalg.norm(place[int(2.26 * FPS)] - on))]}; return clip
 
 
-def offer_taste(b):
-    """A little cup held out for the other to try, the free hand open under it, brows and head inviting; waits, and draws it back."""
-    k = b.reach / .46; near = b.before(-.06, .62, .10); out = b.before(-.03, .72, .27 * k + .03); f, p = [.45, .02, 1], [1, 0, -.45]; r, h = .026, .05; G = np.array([b.knuckle * 1.18, .040, 0]); lf, lp = [-.65, .02, .8], [-.05, 1, .10]; U = np.array([b.knuckle * .9, b.palm(), 0]); under = np.array([.035, -.075, -.015]); end = 4.4
-    right = [(t, q, f, p, G) for t, q in ((0, near), (.45, near), (1.05, out), (1.3, out - [0, .004, .008]), (2.0, out + [0, .002, -.006]), (2.4, out + [0, .006, .016]), (3.1, out), (3.8, near), (end, near))]; left = [(t, q + under, lf, lp, U) for t, q in ((0, near), (.45, near), (1.1, out), (3.1, out), (3.85, near), (end, near))]
-    clip = solve(b, end, {"Right": Hand(right, [(0, "cup")], elbow=(.45, -1, -.3), bulge=0), "Left": Hand(left, [(0, "open")], elbow=(.5, -1, -.25), bulge=0)}, look=[(0, (0, .30, 0)), (.4, (0, .05, 0)), (1.0, (0, .0, 0)), (1.5, (.05, .10, .10)), (2.2, (.02, -.02, .08)), (2.6, (0, .10, .05)), (3.1, (0, 0, .05)), (3.8, (0, .28, 0)), (end, (0, .30, 0))], bend=[(0, 0), (.45, 0), (1.1, .10), (3.0, .09), (3.8, 0), (end, 0)], tilt=[(0, 0), (1.5, .03), (2.6, .02), (3.8, 0), (end, 0)], hips=[(0, (0, 0, 0)), (1.1, (.014, -.004, .02)), (3.0, (-.01, -.004, .02)), (3.9, (0, 0, 0)), (end, (0, 0, 0))], seed=83, loop=True, after=.03)
-    T = np.array([[0, 0, 1.0], [1, 0, 0], [0, 1, 0]]); H, F = hand_frame(b, clip, "Right"); clip["props"] = {"cup": {"pieces": [tube(r, h, color="#f1efe8"), tube(r * .9, .008, (0, h / 2, 0), "#7b2f4a")], "track": rows(H + F @ G, F @ T), "held": [[0, end, "right"]]}}; clip["met"] = {"held out": [1.1, 0.0]}; return clip
-
-
 # two kisses, as in Rio: first the right cheeks, then the left ones. Everybody brings the cheek to the same place.
 NEAR_BY = .56
 
@@ -471,12 +443,12 @@ def two_kisses(b, out=(0.0, 0.0), light=None, lean=.20, high=None, toes=0.0, par
     clip["partner"] = {"clip": "parleTwoKisses", "at": [0, NEAR_BY], "turn": float(np.pi)}; clip["met"] = {"cheek to the meeting place": [K1, 1000 * worst]}; clip["cheeks"] = [np.round(on_bone(b, clip, "Head", cheek(s)), 4).tolist() for s in (-1, 1)]; clip["depth"] = way[K1][2]; clip["high"] = min(tall); clip["way"] = [np.round(way[k], 3).tolist() for k in (K1, K2)] + [round(step, 3)]; return clip
 
 
-DAILY = {"parleDrinkCup": drink_cup, "parleOpenCoconut": open_coconut, "parleIntoBag": into_bag, "parleGiveBag": give_bag, "parleTakeBag": take_given, "parleShowId": show_id, "parleLeanCounter": lean_counter, "parleWeigh": weigh, "parleOfferTaste": offer_taste, "parleTwoKisses": two_kisses, "parleBagFloor": bag_floor, "parleBagChair": bag_chair, "parlePayCard": lambda b: pay(b, False), "parlePayTap": lambda b: pay(b, True), "parleShakeHands": shake_hands, "parleDoorPull": lambda b: door(b, True), "parleDoorPush": lambda b: door(b, False)}
+DAILY = {"parleDrinkCup": drink_cup, "parleOpenCoconut": open_coconut, "parleIntoBag": into_bag, "parleGiveBag": give_bag, "parleTakeBag": take_given, "parleWeigh": weigh, "parleTwoKisses": two_kisses, "parleBagFloor": bag_floor, "parleBagChair": bag_chair, "parlePayCard": lambda b: pay(b, False), "parlePayTap": lambda b: pay(b, True), "parleShakeHands": shake_hands, "parleDoorPull": lambda b: door(b, True), "parleDoorPush": lambda b: door(b, False)}
 KEPT = ("times", "turns", "hips", "props", "partner", "met", "palm", "moved", "cheeks", "hold", "depth")
 
 
 # begun and stopped (2026-12-26): these will be taken from people filmed doing them; they run, but their grips were not repaired and nobody should use them
-STOPPED = ("parleIntoBag", "parleGiveBag", "parleTakeBag", "parleShowId", "parleLeanCounter", "parleOpenCoconut", "parleWeigh", "parleOfferTaste", "parleTwoKisses")
+STOPPED = ("parleIntoBag", "parleGiveBag", "parleTakeBag", "parleOpenCoconut", "parleWeigh", "parleTwoKisses")
 
 
 # finished as movements, but with a grip that does not keep the limits (four fingers on it, 1 mm, the wrist 21 degrees to the side); to be taken from people filmed doing them
@@ -499,11 +471,8 @@ TOLD = {  # hand, whether it goes round, when it touches, what it is
     "parleIntoBag": ("both", False, 1.12, "Pôr um produto na sacola que a outra mão segura"),
     "parleGiveBag": ("both", False, 1.35, "Entregar a sacola com as duas mãos"),
     "parleTakeBag": ("right", False, 1.75, "Receber a sacola pela alça e baixar ao lado do corpo"),
-    "parleShowId": ("right", False, 2.50, "Mostrar o documento: tira do bolso, mostra, guarda"),
-    "parleLeanCounter": ("right", True, 0.0, "Mão apoiada no balcão, trocando o peso de perna"),
     "parleOpenCoconut": ("both", False, 1.75, "Abrir o coco com o facão: três golpes, a tampa sai"),
     "parleWeigh": ("right", False, 1.18, "Pesar a fruta: põe na balança, lê o número, olha para o freguês"),
-    "parleOfferTaste": ("both", True, 1.05, "Oferecer um copinho para provar, a outra mão embaixo"),
     "parleTwoKisses": ("both", False, 1.25, "Dois beijinhos, um de cada lado (as duas pessoas fazem o mesmo movimento)"),
 }
 
