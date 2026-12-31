@@ -30,7 +30,7 @@
     `top` (modules `toon_tops`, `toon_jackets`, `toon_dresses`)
       tee         a T-shirt of the people of Rio. Colours: `cloth`; may be told: `trim` (neck band and ends of the sleeves), `sleeves`
       shirt       theirs with buttons, open at the neck, the sleeves turned up: `cloth`, `button`; may be told: `collar`, `placket`, `cuffs`, `yoke`
-      suit        a man's jacket with two buttons over a shirt: `cloth`; may be told: `button`, `tie`, and `tie_stripe` across that
+      suit        a man's jacket with two buttons over a shirt: `cloth`; may be told: `button`, `tie`, `tie_stripe` across that, and `square`, silk in the breast pocket
       blazer      a woman's open one over a high neck: as a suit
       coat        a long one over a high neck, for men and women: as a suit
       jumper      a knitted one with ribbed ends (this and the next six are of `toon_layers`): as a tee

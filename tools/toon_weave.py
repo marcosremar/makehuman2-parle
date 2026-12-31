@@ -12,7 +12,7 @@
     One point of the map is about a millimetre, so no thread can be drawn as fine as it is: the weave is that of a doll's clothes, some millimetres from rib to rib, low in the relief and lower still
     in the colour. From two steps away the ribs melt into each other, and what is left is the soft unevenness of a dyed cloth (`cloudy`), without which it looks sprayed on.
 
-    A fabric is a function of a part of the map (`u` across and `v` up it, metres, `px` one point) and gives its form, about -1..1. With it go: `lean`, how much its flanks lean at the most (as a share: 0.2 is
+    A fabric is a function of a part of the map (`u` across and `v` up it, metres, `px` one point) and gives its form, about -1..1. With it go: `yarn` and `seen`, what its threads draw in the colour that is seen from farther off than its ribs, and how clearly; `lean`, how much its flanks lean at the most (as a share: 0.2 is
     eleven degrees; so a coarse one stands higher than a fine one that is seen as well), `dark`, by how much its hollows are darker, and `cloudy`.
 """
 import sys
@@ -55,21 +55,32 @@ def jersey(part): return 0.75 * stitches(part, 0.0040, 0.0040) + 0.25 * rough(pa
 def knit(part): return stitches(part, 0.0105, 0.0085)
 
 
-def twill(part, line=0.0050, lean=0.8):
-    """Ribs that slant. (Drawn as fine as those that stand they looked like rows of beads: what slants crosses the points of the map in steps.)"""
-    line = max(line, 5 * part.px)
-    return 0.8 * np.sin(2 * np.pi * (part.u + lean * part.v) / line) + 0.2 * rough(part, 0.004, 0.004)
+def slanted(part, tall, wide, lean, more=0):
+    """Chance in threads that slant: `tall` metres long, `wide` across, and `lean` metres aside for each up."""
+    form, count = rough(part, tall, wide, more), part.u.shape[1]
+    # (Row by row pushed aside, by shares of a point: by whole ones a thread would go up in steps.)
+    aside = (np.arange(len(form)) * lean) % count
+    whole = np.floor(aside).astype(int)
+    share, column = (aside - whole)[:, None], np.arange(count)[None] + whole[:, None]
+    return ((1 - share) * np.take_along_axis(form, column % count, 1) + share * np.take_along_axis(form, (column + 1) % count, 1)).astype(np.float32)
+
+
+def twill(part, line=0.0044, lean=0.8):
+    """Ribs that slant, none quite as long or as thick as the next. (All alike and in step, as they were, they beat with the points of a picture wherever the cloth is stretched over a hip: swirls as of a finger.)"""
+    line = max(line, 4.2 * part.px)
+    in_step = np.sin(2 * np.pi * (part.u + lean * part.v) / line + 2.6 * slanted(part, 0.012, 0.010, lean, 3))
+    return 0.30 * in_step + 0.75 * slanted(part, 0.009, 0.5 * line, lean, 5)
 
 
 def poplin(part):
     """Fine plain weave: threads both ways, none quite as thick as the next."""
-    return 0.55 * rough(part, 0.022, 0.0016) + 0.55 * rough(part, 0.0016, 0.022, 7)
+    return 0.55 * rough(part, 0.013, 0.0014) + 0.55 * rough(part, 0.0014, 0.013, 7)
 
 
 def crepe(part): return 0.7 * rough(part, 0.0022, 0.0022, 9) + 0.4 * rough(part, 0.010, 0.0030, 4)
 
 
-def linen(part): return 0.60 * rough(part, 0.040, 0.0024) + 0.60 * rough(part, 0.0024, 0.034, 7)
+def linen(part): return 0.60 * rough(part, 0.022, 0.0018) + 0.60 * rough(part, 0.0018, 0.019, 7)
 
 
 def wool(part, wide=0.030):
@@ -118,17 +129,33 @@ def quilt(part, wide=0.052):
     return 2 * cushion - 1
 
 
-def made(form, lean, dark, cloudy): return SimpleNamespace(form=form, lean=lean, dark=dark, cloudy=cloudy)
+def slub(part):
+    """Cotton knit of a yarn that is now a hair thicker and now thinner: short soft streaks that lie across."""
+    return 0.70 * rough(part, 0.0026, 0.026, 31) + 0.45 * rough(part, 0.0030, 0.009, 32)
+
+
+def brushed(part):
+    """Chino, brushed and worn: short fine threads that slant, in a soft grain. (Long ones showed how the cloth is stretched over a hip, in waves.)"""
+    return 0.70 * slanted(part, 0.0065, 0.0024, 0.8, 33) + 0.45 * rough(part, 0.0050, 0.0046, 34)
+
+
+def pebbled(part): return 0.80 * rough(part, 0.0030, 0.0030, 35) + 0.35 * rough(part, 0.0085, 0.0075, 36)
+
+
+def made(form, lean, dark, cloudy, yarn=None, seen=0.0): return SimpleNamespace(form=form, lean=lean, dark=dark, cloudy=cloudy, yarn=yarn, seen=seen)
 
 
 FABRICS = {
-    "jersey": made(jersey, 0.20, 0.035, 0.022), "knit": made(knit, 0.46, 0.110, 0.020), "twill": made(twill, 0.15, 0.025, 0.028), "poplin": made(poplin, 0.16, 0.030, 0.014),
-    "linen": made(linen, 0.26, 0.060, 0.022), "wool": made(wool, 0.24, 0.065, 0.030), "suiting": made(suiting, 0.09, 0.030, 0.010), "sport": made(sport, 0.075, 0.020, 0.006), "fleece": made(fleece, 0.24, 0.040, 0.030), "leather": made(leather, 0.24, 0.045, 0.030),
+    "jersey": made(jersey, 0.20, 0.040, 0.008, slub, 0.024), "knit": made(knit, 0.46, 0.110, 0.020), "twill": made(twill, 0.13, 0.025, 0.008, brushed, 0.030), "poplin": made(poplin, 0.16, 0.030, 0.014),
+    "linen": made(linen, 0.22, 0.048, 0.014), "wool": made(wool, 0.24, 0.065, 0.030), "suiting": made(suiting, 0.09, 0.030, 0.010), "sport": made(sport, 0.075, 0.020, 0.006), "fleece": made(fleece, 0.24, 0.040, 0.014), "leather": made(leather, 0.24, 0.045, 0.030),
     "nylon": made(nylon, 0.20, 0.020, 0.012), "quilt": made(quilt, 0.42, 0.100, 0.015),
+    # The jersey of a T-shirt: so fine that from two steps away one sees none of its stitches. With those of the common one, darker in their hollows, a white tee was streaked with grey from the chest to the hem, and with
+    # clouds it looked unwashed; with nothing at all it was putty. What one sees is the uneven yarn.
+    "fine_jersey": made(jersey, 0.11, 0.008, 0.004, slub, 0.015),
     # Denim has its colours from its painter (`toon_legs.washed`); here it gets the relief alone. Satin is smooth.
     # Crepe has a fine grain and falls heavily: with the little it shines (`satin`) it is what an evening dress is made of; quite smooth it was latex.
-    "crepe": made(crepe, 0.11, 0.030, 0.012),
-    "denim": made(twill, 0.26, 0.030, 0.0), "satin": None, "smooth": None,
+    "crepe": made(crepe, 0.13, 0.034, 0.006, pebbled, 0.026),
+    "denim": made(twill, 0.20, 0.030, 0.0), "satin": None, "smooth": None,
 }
 
 # ---- what a cloth is dyed like: seen from across a room, where no weave is
@@ -138,9 +165,9 @@ FABRICS = {
 PALE = np.float32((0.80, 0.79, 0.80))
 
 
-def herringbone(part, wide=0.017, tall=0.0085):
+def herringbone(part, wide=0.0115, tall=0.0058):
     """Broad stripes of ribs that slant one way and then the other, tone on tone, each stripe as a whole a breath paler or darker than the next."""
-    wide, tall = max(wide, 9 * part.px), max(tall, 6 * part.px)
+    wide, tall = max(wide, 8 * part.px), max(tall, 4.5 * part.px)
     row = part.u / wide
     zigzag = np.abs(row % 2.0 - 1.0) * wide
     return 0.62 * np.sin(2 * np.pi * (part.v + 0.9 * zigzag) / tall) + 0.38 * np.sin(np.pi * row)
@@ -156,19 +183,20 @@ def felted(part):
     return 0.70 * rough(part, 0.0050, 0.0042, 23) + 0.45 * rough(part, 0.022, 0.018, 24)
 
 
-def dye(pale, drawn, much, form, shine=0.0): return SimpleNamespace(pale=pale, drawn=drawn, much=much, form=form, shine=shine)
+def dye(pale, drawn, much, form, shine=0.0, gleam=0.0): return SimpleNamespace(pale=pale, drawn=drawn, much=much, form=form, shine=shine, gleam=gleam)
 
 
 # `pale`: how much of a paler thread the whole cloth has, that near black is dark cloth and no hole in the picture; `drawn` and `much`: what the two tones of the yarn draw, and how clearly; `form`: how much paler it is
-# where a body turns it up to the light or to the one who looks, and `shine` the narrow light down the middle of a limb, on what is stretched over it. All of them are shares of `PALE`: what they do to near black is
+# where a body turns it up to the light or to the one who looks, and `shine` the narrow light down the middle of a limb, on what is stretched over it. `gleam`: how much stronger its own colour is there, which a clear red or blue needs in place of the grey. All of the others are shares of `PALE`: what they do to near black is
 # much, to white next to nothing, and a pale cloth needs none of it.
 DYED = {
-    "suiting": dye(0.026, herringbone, 0.026, 0.064), "twill": dye(0.030, mouline, 0.022, 0.072), "wool": dye(0.030, felted, 0.026, 0.060), "sport": dye(0.016, None, 0.0, 0.060, 0.100),
+    "suiting": dye(0.024, herringbone, 0.026, 0.046, 0.0, 0.10), "twill": dye(0.030, mouline, 0.016, 0.066), "wool": dye(0.030, felted, 0.026, 0.060), "sport": dye(0.016, None, 0.0, 0.060, 0.100),
+    "jersey": dye(0.0, None, 0.0, 0.016, 0.0, 0.07), "fine_jersey": dye(0.0, None, 0.0, 0.016, 0.0, 0.07), "crepe": dye(0.0, None, 0.0, 0.020, 0.030, 0.16),
 }
 
 
 def dye_of(sheet, cloth, name):
-    """How much of a paler thread shows at every place of the map (size x size, a share), None for a cloth that is dyed evenly. No colour changes it: the paint of a garment is a sum of its colours
+    """How much of a paler thread shows at every place of the map, and how much stronger its own colour is there (size x size x 2, shares), None for a cloth that is dyed evenly. No colour changes it: the paint of a garment is a sum of its colours
     (`toon_clothes.taken_apart`)."""
     dyed_, own = DYED.get(name), UNDER_A_JACKET if "lapel" in cloth.pieces else {}
     if dyed_ is None:
@@ -178,21 +206,21 @@ def dye_of(sheet, cloth, name):
     ways, _ = spread(sheet, normals)
     # (As round as the body under it, not as its folds: these have a shade of their own.)
     ahead, up = (blurred(larger(ways[..., axis]), 9) for axis in (1, 2))
-    out = np.zeros(sheet.colour.shape[:2], np.float32)
+    out = np.zeros(sheet.colour.shape[:2] + (2,), np.float32)
     for piece in seen:
         part = sheet.part(piece)
         front, high = np.abs(ahead[part.box]), up[part.box]
         share = dyed_.pale + dyed_.form * (0.75 * np.clip(front, 0, 1) ** 3 + 0.6 * np.clip(high, 0, 1)) + dyed_.shine * np.clip(front, 0, 1) ** 14
         if dyed_.drawn:
             share = share + dyed_.much * np.clip(dyed_.drawn(part), -1.6, 1.6)
-        out[part.box] = np.clip(share, 0, 0.35)
+        out[part.box] = np.stack([np.clip(share, 0, 0.35), dyed_.gleam * np.clip(front, 0, 1) ** 6], axis=-1)
     return out
 
 
 def dyed(sheet, share):
     """The colours a painter left, with the paler thread in them (`dye_of`)."""
     if share is not None:
-        sheet.colour = mixed(sheet.colour, PALE, share).astype(np.float32)
+        sheet.colour = (mixed(sheet.colour, PALE, share[..., 0]) + share[..., 1:] * sheet.colour).astype(np.float32)
 
 
 # What each kind of garment is made of, if the outfit does not say.
@@ -238,4 +266,6 @@ def laid_on(sheet, cloth, name):
         shade = 1 + fabric.dark * np.clip(form, -1, 0.4)
         if fabric.cloudy:
             shade = shade + fabric.cloudy * (rough(part, 0.045, 0.035, 11) + 0.6 * rough(part, 0.012, 0.010, 13))
+        if fabric.yarn:
+            shade = shade + fabric.seen * np.clip(fabric.yarn(part), -2, 2)
         sheet.colour[part.box] *= np.clip(shade, 0.7, 1.08)[..., None].astype(np.float32)

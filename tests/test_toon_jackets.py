@@ -178,7 +178,12 @@ def test_the_slit_behind_is_one_side_over_the_other():
         grid, back = cloth.pieces["vent"].grid, SimpleNamespace(points=cloth.at, triangles=cloth.triangles("back"))
         _, _, place = toon_tailor.near(cloth.at[grid].reshape(-1, 3), back)
         far = np.linalg.norm(cloth.at[grid] - place.reshape(grid.shape + (3,)), axis=2)
-        assert (far[1:4, 2] > 0.0022).all() and far.max() < 0.0060, (kind, far.round(4))
+        assert (far[1:4, 2] > 0.0022).all() and far[3:].max() < 0.0060, (kind, far.round(4))
+        # At the hem it stands open: the corner of the side under it is lifted, by no more than told.
+        hem = cloth.at[cloth.pieces["back"].grid[0]]
+        middle = len(hem) // 2
+        nick = hem[middle, 2] - (hem[middle - 1, 2] + hem[middle + 1, 2]) / 2
+        assert 0.008 < nick < worn(kind)[1].how["opens"] + 0.003 and far[:3].max() < 0.0060 + worn(kind)[1].how["opens"], (kind, nick, far.round(4))
 
 
 def test_buttons_are_darker_than_their_cloth_and_on_white_hardly():

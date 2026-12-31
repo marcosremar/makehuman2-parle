@@ -573,10 +573,6 @@ def taut(heights, far):
     return out
 
 
-# The jersey of a T-shirt: so fine that from two steps away one sees none of it. With the stitches of the common one, darker in their hollows, a white tee was streaked with grey from the chest to the hem, and with the
-# clouds of that it looked unwashed.
-toon_weave.FABRICS["fine_jersey"] = toon_weave.made(toon_weave.jersey, 0.09, 0.004, 0.007)
-
 # How much of the hollow between chest and hips a top goes straight over, at the sides, in front and behind: the rest it follows.
 OVER_THE_WAIST = (0.30, 0.55, 0.50)
 # And how far off the hips its hem lies there, beside its own thickness.

@@ -71,7 +71,7 @@ def test_trousers_as_close_as_leggings_are_of_a_knit_that_stretches():
 def test_a_paler_thread_is_seen_on_dark_cloth_and_not_on_a_pale_one():
     for tone, least, most in ((0.13, 0.03, 0.12), (0.92, 0.0, 0.02)):
         sheet = SimpleNamespace(colour=np.full((8, 8, 3), tone, np.float32))
-        weave.dyed(sheet, np.full((8, 8), 0.10, np.float32))
+        weave.dyed(sheet, np.stack([np.full((8, 8), 0.10, np.float32), np.zeros((8, 8), np.float32)], axis=-1))
         assert least <= np.abs(sheet.colour - tone).max() <= most, tone
 
 
