@@ -777,11 +777,31 @@ def entry(sex, years, line, tone="light-brown", eyes="brown", brows=None, beard=
             "paint": paint_of(sex, total, lines, tone, eyes, brows.get("colour", (40, 28, 24)), blush, beard, freckles, (own or {}).get("lip", (1, 1, 1))), "figure": figure_of(sex, total)}
 
 
+# What is said by hand of the faces of the new people (`toon_new.add`), by name: `row`, a line like those of `OWN` that comes on top of what is `akin` to them, and what is laid over the finished numbers word by
+# word: `head`, `eyes`, `paint`. (They do not stand in OWN: from that `akin` learns what the people of the game have in common.)
+NEW = {}
+
+
+def on_top(row, more):
+    """Two lines like those of `OWN` as one."""
+    out = {group: {**row.get(group, {}), **{name: row.get(group, {}).get(name, 0.0) + value for name, value in more.get(group, {}).items()}} for group in ("head", "more", "eye")}
+    times = {"broad", "full"}
+    out["brows"] = {**row.get("brows", {}), **{name: row.get("brows", {}).get(name, 1.0) * value if name in times else row.get("brows", {}).get(name, 0.0) + value for name, value in more.get("brows", {}).items()}}
+    return {**row, **out, **{group: np.array(row.get(group, 1.0)) * more.get(group, 1.0) for group in ("face", "lips", "cushion")}, **({"lip": more["lip"]} if "lip" in more else {})}
+
+
+def laid_over(first, second):
+    return {**first, **{word: laid_over(first[word], value) if isinstance(value, dict) and isinstance(first.get(word), dict) else value for word, value in second.items()}}
+
+
 def of(name):
     """The numbers of somebody of `toon_people.WORDS`."""
     import toon_people
 
     one, (years, line) = toon_people.PEOPLE["rio-" + name], toon_people.WORDS[name]
+    if name in NEW:
+        made = entry(one["sex"], years, line, one["tone"], one["eyes"], one["brows"], one.get("beard"), one.get("wrinkles"), one.get("blush", 0.5), one.get("freckles", 0), own=on_top(akin(one["sex"], years, line), NEW[name].get("row", {})))
+        return {**laid_over(made, {part: NEW[name][part] for part in ("head", "eyes", "paint") if part in NEW[name]}), "as": f"parle-{name}-trabalho"}
     out = entry(one["sex"], years, line, one["tone"], one["eyes"], one["brows"], one.get("beard"), one.get("wrinkles", 0.0) if years < 60 else one.get("wrinkles"), one.get("blush", 0.5), one.get("freckles", 0),
                 chance=0.0 if name in OWN else 1.0, own=OWN.get(name))
     return {**out, "as": f"parle-{name}-trabalho"}
