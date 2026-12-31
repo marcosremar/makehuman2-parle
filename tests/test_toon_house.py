@@ -108,7 +108,7 @@ def place(c, bone):
 def test_a_fist_goes_wholly_round_what_it_holds():
     import toon_grip as grip
     for side in ("Right", "Left"):
-        g = H.fist(M.BODY, H.STAFF, side, -.35); s = grip.skin(M.BODY, side); q = (s.posed(g.shape) - g.at) @ g.turn; far = np.hypot(q[:, 0], q[:, 2]) - H.STAFF; assert far.min() > -.003, far.min()
+        g = H.fist(M.BODY, H.STAFF, side, .2); s = grip.skin(M.BODY, side); q = (s.posed(g.shape) - g.at) @ g.turn; far = np.hypot(q[:, 0], q[:, 2]) - H.STAFF; assert far.min() > -.003, far.min()
         for f in grip.FINGERS:
             on = s.of(f) & (far < .012); assert far[s.of(f)].min() < .0025 and np.ptp(np.unwrap(np.sort(np.arctan2(q[on, 0], q[on, 2])))) > 1.6, (side, f)  # it bends round it and does not lie along it
 
@@ -148,6 +148,40 @@ def test_what_goes_round_for_ever_has_no_seam():
         for q in c["turns"].values():
             q = np.array(q); assert abs(abs(q[i.start] @ q[i.stop - 1]) - 1) < 1e-4
         assert np.allclose(np.array(c["hips"])[i.start], np.array(c["hips"])[i.stop - 1], atol=1e-4)
+
+
+def test_all_fingers_of_a_fist_bend_alike_and_the_thumb_closes_it():
+    import toon_grip as grip
+    from scipy.spatial import cKDTree
+    for radius, slant in ((H.STAFF, .2), (.007, 0.0), (H.KNIFE[0], .45)):
+        g = H.fist(M.BODY, radius, "Right", slant); s = grip.skin(M.BODY, "Right"); v = g.shape; near = v[:12].reshape(4, 3); assert np.abs(np.diff(near[:, :2], axis=0)).max() < .6 and near[:, :2].sum(1).min() > .6, near.round(2)  # none straight beside closed ones
+        p = s.posed(v); assert cKDTree(p[~s.of("Thumb")]).query(p[s.of("Thumb3")])[0].min() < .006 and v[14] > .5 * np.linalg.norm(v[12:15]), v[12:17].round(2)  # it stands out of the palm and comes down on the fingers
+        w, _ = H.loosed(M.BODY, g); u = ((v - w)[:12] / np.where(abs(v[:12] - [.12, .22, .10] * 4) > .1, v[:12] - np.array([.12, .22, .10] * 4), np.nan)); assert np.nanmax(u) - np.nanmin(u) < .01  # they open together
+
+
+def bowed(c):
+    """How far the trunk leans forward (degrees), one a picture."""
+    up = np.asarray(c["world"]["Spine2"]) @ M.BODY.world[M.BODY.of["Spine2"]].T; return np.degrees(np.arctan2(up[:, 2, 1], up[:, 1, 1]))
+
+
+def test_who_has_opened_a_thing_looks_into_it():
+    for name, least in (("parleOpenFridge", 7), ("parleOpenDrawer", 3)):
+        c = made(name); x = bowed(c)[between(c, "open", "close")]; assert np.ptp(x) > least, (name, np.ptp(x))
+
+
+def test_the_trunk_works_along():
+    assert np.ptp(np.array(made("parleSweep")["hips"])[:, 0]) > .08  # from foot to foot
+    c = made("parleChop"); x = bowed(c); hit = [int(round((c["marks"]["go"] + .5 * (i + .55)) * 30)) for i in range(6)]; assert all(np.ptp(x[a:z]) > .5 for a, z in zip(hit, hit[1:]))
+    c = made("parleWaterPlant"); x = bowed(c); assert x[between(c, "run", "dry")].mean() > x[0] + 5
+
+
+def test_the_button_is_never_swallowed_by_its_plate():
+    c = made("parleRingBell"); button = track(c, "button")[0][:, 2]; assert button.max() + .004 < track(c, "wall")[0][0, 2]
+
+
+def test_the_left_hand_has_a_place_to_be():
+    for name, top, a, z in (("parleStirPot", H.KITCHEN, "loop", "round"), ("parleOpenDrawer", H.LOW + .105, "open", "close")):
+        p = place(made(name), "LeftHand")[between(made(name), a, z)]; assert np.ptp(p, axis=0).max() < .012 and 0 < (p[:, 1] - top).min() < .09, (name, p[0] - [0, top, 0])
 
 
 def test_the_things_are_known_to_the_measure():
