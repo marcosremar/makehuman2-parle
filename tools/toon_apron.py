@@ -87,12 +87,19 @@ def tied(cloth, m, how, hung, legs, follow, look):
     bare = hem > edge - 0.006
     top = min(top, max(edge[bare].min() + 0.004, top - 0.020)) if bare.any() else top
     lack = np.clip(hem - np.minimum(np.where(bare, edge - 0.006, np.inf), top + 0.002), 0, 0.060)
+    # (Of the sleeves nothing.)
+    some = np.setdiff1d(np.arange(len(trunk.points)), np.concatenate([[-1], *(piece.grid.ravel() for name, piece in cloth.pieces.items() if name.split(" ")[0] in ("left", "right", "cuff"))]))
     if lack.any():
-        # (Of the sleeves nothing.)
-        some = np.setdiff1d(np.arange(len(trunk.points)), np.concatenate([[-1], *(piece.grid.ravel() for name, piece in cloth.pieces.items() if name.split(" ")[0] in ("left", "right", "cuff"))]))
         pulled = Rounds(origin, axes, heights[:2], np.tile(no_less(no_less(lack)), (2, 1)))
         places = trunk.points[some]
         trunk.points[some, 2] -= pulled.far(np.full(len(some), heights[0]), pulled.angle(places)) * eased((top + 0.110 - places[:, 2]) / 0.110)
+    # Its tail is put into the trousers, as far as these go up: behind, where no apron is, it hung out under the band like a rag.
+    if np.isfinite(edge).all():
+        ends = Rounds(origin, axes, heights[:2], np.tile(softened(np.minimum(edge - 0.007, top - 0.004)[None], 6.0, 0.0)[0], (2, 1)))
+        places = trunk.points[some]
+        with np.errstate(invalid="ignore"):
+            end = ends.far(np.full(len(some), heights[0]), ends.angle(np.nan_to_num(places)))
+            trunk.points[some, 2] = np.where(places[:, 2] < end, end - 0.004 * np.tanh((end - places[:, 2]) / 0.030), places[:, 2])
     # The skin counts too, where it is that of the trunk.
     own = [number for number, bone in enumerate(bones) if bone.startswith(("Hips", "Spine", "LeftUpLeg", "RightUpLeg"))]
     skin = look.skin.triangles[(look.skin.weights[:, own].sum(axis=1) > 0.9)[look.skin.triangles].all(axis=1)]
@@ -120,9 +127,9 @@ def tied(cloth, m, how, hung, legs, follow, look):
         if len(some) and np.isfinite(trunk.points[some]).all() and np.ptp(trunk.points[some], axis=0).max() < 0.022 and np.isin(some, beneath).any():
             trunk.points[some] = belted.at(height[some], angle[some], -0.0040)
             cloth.at[some] = at_rest(trunk.points[some], hung[some], look)
-    # From there the cloth falls, no nearer to the middle than it was higher up: in front it comes back to the thighs little by little, at the sides, where it is the outline, it goes straight down.
+    # From there the cloth falls: in front it comes back to the thighs little by little, and at the sides, where it is the outline, it goes in with the hips. Straight down from the widest place it stood like a barrel.
     hang, over = close.copy(), softened(spanned(met), 9.0, 2.0)
-    ahead = np.maximum(np.cos(ANGLES), 0) ** 2
+    ahead = 1.0 + 0.6 * np.abs(np.sin(ANGLES)) ** 2
     air = CLEAR + AIR * np.clip((top - heights) / (top - low), 0, 1)
     for row in range(int(np.searchsorted(heights, base)) - 1, -1, -1):
         fresh = eased((base - heights[row]) / 0.024)
@@ -262,7 +269,7 @@ def pocketed(cloth, on, base, told):
 
 def bowed(cloth, on, middle, aside):
     """The bow, `aside` of the middle, of the band's own ribbon: a knot, two loops one looks into and two ends that fall on the cloth, each its own way."""
-    place = lambda at: on(at[..., 0] - aside, middle + at[..., 1], at[..., 2])
+    place = lambda at: on(1.32 * at[..., 0] - aside, middle + 1.32 * at[..., 1], 1.25 * at[..., 2])
     along = np.linspace(0, 1, 23)
     for name, side, long, falls_, opens in (("string one", -1, 0.060, 0.32, 0.0190), ("string two", 1, 0.053, 0.10, 0.0170)):
         # Out from the knot over the top, round at the end and back below, nearer to the cloth; it is turned so that one sees its back and a little of its hollow.
@@ -342,6 +349,11 @@ def painted(sheet, cloth, told, ink):
                 along = part.u - cloth.pieces[name].uv[0, cloth.pieces[name].uv.shape[1] // 2, 0]
                 sheet.colour[part.box] = mixed(sheet.colour[part.box], np.array(line, np.float32) / 255, bands(along, period, wide, part.px))
     part, uv = sheet.part("apron"), cloth.pieces["apron"].uv
+    if told.get("flowers"):
+        # Stitched ones along the hem and thinly over it, as on the Sunday aprons of the fishing towns.
+        from toon_scarves import flowered
+        across, up = np.broadcast_arrays(part.u - uv[..., 0].min(), part.v - uv[..., 1].min())
+        sheet.colour[part.box] = flowered(np.array(sheet.colour[part.box], np.float32), across, up, told["flowers"])
     # (The body of the garment may have got more places since.)
     known = np.zeros((len(cloth.at), 3))
     known[:len(cloth.apron.places)] = cloth.apron.places

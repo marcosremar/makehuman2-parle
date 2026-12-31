@@ -136,6 +136,21 @@ def test_a_scarf_lies_round_the_neck():
     assert 0.12 < short - longer < 0.22
 
 
+def test_the_flowers_of_a_shawl_are_stitched_on_and_not_squeezed():
+    pixel = 0.001
+    u, v = np.meshgrid((np.arange(620) + 0.5) * pixel, (np.arange(200) + 0.5) * pixel)
+    plain = np.ones((*u.shape, 3), np.float32) * np.array((0.5, 0.1, 0.2), np.float32)
+    told = dict(petals=((226, 104, 92), (238, 200, 150)), heart=(250, 222, 130), leaf=(96, 128, 74))
+    out = scarves.flowered(plain, u, v, told)
+    sewn = np.abs(out - plain).max(axis=-1) > 0.08
+    assert (out >= 0).all() and (out <= 1).all() and (plain == plain[0, 0]).all(), "what it is given stays as it is"
+    assert 0.05 < sewn.mean() < 0.40, "flowers on cloth, and not a cloth of flowers"
+    assert sewn[:60].mean() > 1.5 * sewn[100:].mean(), "most of them along the hem"
+    # Where the cloth is half as long, the map is stretched by half: there the flowers stay as tall as they were.
+    half = scarves.flowered(plain, u, v * 0.5, told)
+    assert abs((np.abs(half - plain).max(axis=-1) > 0.08)[:80].mean() - sewn[:40].mean()) < 0.02
+
+
 def test_a_shawl_lies_over_the_shoulders():
     body = pillar(TRUNK)
     neck = scarves.foot_of_the_neck(*body, np.array([0, 0, 1.42]), np.array([0, 0, 1.56]))
