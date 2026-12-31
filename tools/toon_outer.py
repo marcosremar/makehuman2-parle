@@ -235,6 +235,28 @@ def on_the_chest(cloth, m, how, outside, normals):
         m.chest.append((bag, lid))
 
 
+# How much of the hollow under the breast a jacket hangs over, and of that between the two.
+HANGS, SPANS = 0.80, 0.85
+
+
+def off_the_bust(cloth, m, how):
+    """The front of a jacket hangs from where the breast stands out farthest and is spanned from the one side of it to the other: heavy cloth does not follow it in again, and laid on it all round it was a balloon."""
+    trunk = np.unique(np.concatenate([grid[grid >= 0] for grid in (m.front, m.back)]))
+    middle = np.array([0.0, float(cloth.at[trunk, 1].mean()), 0.0])
+    low, high = m.hem + how.get("ribbed", 0.0) + 0.004, m.hole[:, 2].min() + 0.045
+    heights = np.arange(low, high, 0.006)
+    surface = SimpleNamespace(points=cloth.at, triangles=cloth.triangles("front", "back"))
+    far = softened(filled(rounds(surface, middle, axes_of(UP), heights)), 5.0, 1.0)
+    across = np.where(np.cos(ANGLES) > 0, far + SPANS * np.maximum(spanned(far) - far, 0), far)
+    down = across + HANGS * np.maximum(toon_jackets.taut(across, np.repeat(heights[:, None], far.shape[1], axis=1)) - across, 0)
+    # In front alone, less and less towards the sides and up to where the arms begin.
+    ahead = eased((np.cos(ANGLES) - 0.10) / 0.45)
+    more = softened((down - far) * ahead * eased((heights[-1] - heights) / 0.035)[:, None], 6.0, 1.5)
+    more = Rounds(middle, axes_of(UP), heights, np.maximum(more, 0))
+    some = trunk[(cloth.at[trunk, 2] > low) & (cloth.at[trunk, 2] < high)]
+    cloth.at[some] += more.far(cloth.at[some, 2], more.angle(cloth.at[some]))[:, None] * unit((cloth.at[some] - middle) * (1, 1, 0))
+
+
 def shut(look, how):
     """One of the short jackets."""
     cloth, m = cut_top(look, how)
@@ -251,6 +273,7 @@ def shut(look, how):
     off_arm(cloth, m, how)
     over_all_skin(cloth, m, look)
     toon_layers.off_the_body(cloth, m, how["over"])
+    off_the_bust(cloth, m, how)
     into_the_armholes(cloth, m)
     if how.get("ribbed"):
         toon_layers.drawn_by_ribs(cloth, m, how["ribbed"], *how["drawn_in"])
