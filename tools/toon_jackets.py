@@ -67,7 +67,7 @@ TAILORED = dict(collar_out=True, square=0.0350, head=0.0036, sleeve_slim=0.10, s
 # How the collar of a closed jacket and that of the shirt in it lie about the neck, whatever the cuts of `toon_words` say of the two: they were found when the leaf of the shirt lay out over the whole collar of the jacket,
 # and that stood as a shelf round a wide white funnel. Now each hugs what is in it: the shirt the neck, its two points down on its own front, and round behind a leaf no longer than down to where the jacket covers it; and the
 # collar of the jacket stands up close round that, a finger lower, and falls again as far as to hide the seam it is sewn on by.
-HUGGED = dict(rise=0.023, leans=0.10, stands_from=(30.0, 38.0), collar_wide=0.022, over_shoulders=0.40, lapel=(0.052, 0.024, 0.033), wider=0.013)
+HUGGED = dict(rise=0.023, leans=0.10, stands_from=(30.0, 38.0), collar_wide=0.022, over_shoulders=0.47, lapel=(0.054, 0.025, 0.040), wider=0.013)
 SHIRT_COLLAR = dict(stand=(0.013, 0.029), leaf=(0.038, 0.012), leaf_side=(0.013, 60.0, 112.0), off=(0.0040, 0.0025), point_to=14.0, thick=0.0026, leaf_folded=0.004, slant=0.0, even=True, clear=0.0022)
 # The leaf of that collar as it falls: how long it is from its fold to its edge at so many degrees from the middle in front, how many degrees its front edges go apart, and how far its fold and its edge lie over the skin.
 FALLS = dict(long=((8, 0.070), (24, 0.060), (45, 0.034), (75, 0.028), (180, 0.026)), apart=34.0, over=(0.0125, 0.0112, 0.0092))
@@ -93,6 +93,10 @@ NOTCH = (0.760, 0.776, 0.845, 0.895, 0.948, 1.0)
 LEAF = (0.0, 0.07, 0.30, 0.55, 0.80, 1.0)
 # How high lapel and collar lie over the jacket, and how thick their edge is, pressed flat (metres); and how thick the two layers are at the fold behind the neck.
 PRESSED, FOLD_THICK = (0.0032, 0.0022), 0.0024
+# For a man with a belly: how much farther out his shoulders are built, and how much lower, or they were pads (metres); and how much farther than on others the skirt goes in from row to row, before and at the sides.
+PAUNCH = dict(shoulders=0.016, lower=0.007, under=0.0035, aside=0.0070)
+# How much of the bow in the outer edge of a collar is taken out between its corner and the top of the shoulder (0..1).
+STRAIGHT = 0.75
 # A blouse goes this far down into the trousers (metres).
 TUCKED = 0.028
 # How much of the shade under a jacket stays on what is worn under it: deep in the opening, and yet a white shirt is white there.
@@ -173,10 +177,17 @@ def falls_close(cloth, m, look, how, reach=0.62):
             soft[0] = np.minimum(soft[0], soft[1] + 0.0006)
             soft = np.maximum(soft, np.minimum(least, far + 0.020))
         if how["blouse"] is None:
+            paunch, under = how["paunch"], PAUNCH["under"]
+            if paunch:
+                # Under the belly it goes in again, over the hips and no farther out than they ask for. (Not behind: drawn in over the seat there, that stood out under it as a ball.)
+                side = eased((np.abs(off[..., 0]) / far - 0.35) / 0.45)
+                for row in range(rows - 2, -1, -1):
+                    in_ = np.maximum(least[row], soft[row + 1] - (0.0016 + 0.0044 * side[row]))
+                    soft[row] += paunch * (1 - eased((off[row, :, 1] / far[row] - 0.15) / 0.45)) * np.minimum(in_ - soft[row], 0)
             # A closed one hangs from where the belly is widest: drawn in again under that it was a barrel.
             for row in range(rows - 2, -1, -1):
                 # (At the sides it may go in again to the hips: straight down from there it was a box.)
-                soft[row] = np.maximum(soft[row], soft[row + 1] - 0.0012 - 0.0030 * eased((np.abs(off[row, :, 0]) / far[row] - 0.55) / 0.35))
+                soft[row] = np.maximum(soft[row], soft[row + 1] - 0.0012 - under * paunch - (0.0030 + (PAUNCH["aside"] - under) * paunch) * eased((np.abs(off[row, :, 0]) / far[row] - 0.55) / 0.35))
         else:
             # Behind, an open jacket hangs from where the seat is widest nearly straight down: drawn in again under that it was a balloon.
             behind = eased((off[..., 1] / far - 0.30) / 0.45)
@@ -483,10 +494,22 @@ def lapels_on(cloth, m, how, outside, skin, rows=5):
     past = eased((np.minimum(past, past[::-1]) - corner) / 3)[1:-1, None]
     for _ in range(10):
         path[-1][1:-1] += past * ((path[-1][:-2] + 2 * path[-1][1:-1] + path[-1][2:]) / 4 - path[-1][1:-1])
+    # In front it goes straight from the corner to the top of the shoulder, as it is cut: bowed, it was a round bib.
+    turned_ = np.degrees(front)
+    top = int(np.argmax(turned_ > 84)) if (turned_ > 84).any() else 0
+    if top > corner + 3:
+        share_ = np.linspace(0, 1, top - corner + 1)[:, None]
+        for part in (path[-1], path[-1][::-1]):
+            chord = part[corner] + share_ * (part[top] - part[corner])
+            much_ = STRAIGHT * np.sin(np.pi * share_) ** 0.5
+            part[corner:top + 1] += much_ * (chord - part[corner:top + 1])
     path[-1] = laid_on(outside, path[-1], 0.0)
     # At its lower end a lapel comes out of the edge it is folded from.
     start = eased(np.concatenate([m.shares, np.ones(len(line) - 2 * long), m.shares[::-1]]) / 0.10)
     high = start * how.get("proud", PRESSED[0]) + (1 - start) * 0.0004
+    # Over the top of the shoulder it lies closest: one sees it from its end there, from before and from behind, and as thick as elsewhere it was a step in the line of the shoulder.
+    crest = np.exp(-((np.degrees(front) - 88) / 26) ** 2)
+    high = high * (1 - 0.55 * crest)
     edge = laid_on(outside, path[-1], high[:, None])
     b = behind[:, None]
     roll = at + stand * unit(up - how.get("leans", 0.18) * out) + (1 - b) * start[:, None] * (0.0052 * normal - 0.0014 * off) + b * 0.0030 * out
@@ -557,7 +580,7 @@ def lapels_on(cloth, m, how, outside, skin, rows=5):
         ends = np.maximum(dot(roll, up), dot(cloth.at[grid[0]], up)) + 0.0006
         cloth.at[some] -= (held * np.clip(dot(cloth.at[some], up) - ends, 0, None)[..., None]) * up
     # Folded in no deeper than it is wide: at the lower end that came out beyond the edge of the jacket.
-    turned_in(cloth, "lapel edge", grid[0], grid[1], PRESSED[1], np.minimum(0.010, 0.5 * wide)[:, None])
+    turned_in(cloth, "lapel edge", grid[0], grid[1], (PRESSED[1] * (1 - 0.50 * crest))[:, None], np.minimum(0.010, 0.5 * wide)[:, None])
     # The whole of it goes as the cloth it is sewn to and lies on: between the two, as far as each place is from them.
     share = np.broadcast_to((np.arange(1, rows + 2) / (rows + 1))[:, None], (rows + 1, len(line)))
     cloth.like.append((grid[1:-1].ravel(), np.stack([np.broadcast_to(grid[0], share.shape), np.broadcast_to(line, share.shape)], axis=-1).reshape(-1, 2),
@@ -1056,6 +1079,14 @@ def sleeve_buttons(cloth, m, look, how):
 
 # ---- the garment
 
+def paunch_of(look, m):
+    """How much of a belly he has whom a jacket is cut for (0..1): how wide he is between the hips and the arms, against how far apart his shoulders are."""
+    at = without_arms(look)
+    at = at.points[np.unique(at.triangles)]
+    waist = at[np.abs(at[:, 2] - (m.hem + 0.62 * (look.pit - m.hem))) < 0.03]
+    return float(eased((np.abs(waist[:, 0]).max() / abs(look.joints["LeftArm"][0]) - 0.80) / 0.30))
+
+
 def padded(cloth, look, pads, reach=0.075):
     """The shoulders of a suit: over the end of each shoulder the cloth stands up and out by `pads` (metres), softly round it, so that its line goes on level and turns down in a corner."""
     up, out = pads
@@ -1081,6 +1112,8 @@ def jacket(look, how):
     names = ("front", "back", "left", "right")
     base = closed_to_the_neck(cloth, m, look, how)
     m.low = m.hem
+    # On a man with a belly the tailor makes the shoulders and the chest broader, so that the belly is not what is widest, and under it the cloth goes in again to the hem: cut to his girth all the way down it was a box.
+    how["paunch"] = paunch_of(look, m) if how.get("pads") else 0.0
     shaped(cloth, m, how)
     set_off(cloth, m, look, how)
     if how["blouse"] is not None:
@@ -1090,7 +1123,7 @@ def jacket(look, how):
     # Moved out along its normals the cloth of the armpit ran into itself.
     into_the_armholes(cloth, m)
     if how.get("pads"):
-        padded(cloth, look, how["pads"])
+        padded(cloth, look, (how["pads"][0] - PAUNCH["lower"] * how["paunch"], how["pads"][1] + PAUNCH["shoulders"] * how["paunch"]), 0.075 + 0.015 * how["paunch"])
     set_in(cloth, m, look, how)
     round_the_shoulder(cloth, m, look)
     over_the_chest(cloth, m, look, how)

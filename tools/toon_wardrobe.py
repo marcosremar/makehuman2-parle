@@ -26,7 +26,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from toon_people import (  # noqa: E402
     BLACK, BLUE, BROWN, CORAL, CREAM, GOLD, GREEN, GREY, LILAC, LIME, LOOKS, NAVY, ORANGE, PEOPLE, PINE, PINK, RED, SAND, SKY, TEAL, WHITE, WINE, WORDS, YELLOW, checks, chintz, denim_shorts, confetti, dots,
-    dress, dress_shoes, flipflops, foliage, heels, jeans, made, shirt, shorts, slides, slivers, sneakers, stripes, suit, tee, trousers, wears)
+    dress, dress_shoes, flipflops, foliage, heels, horn_on, jeans, made, shirt, shorts, slides, slivers, sneakers, stripes, suit, tee, trousers, wears)
 
 # How each of them dresses (`classic`: quiet and well cut, `bold`: colours and patterns, `sporty`, `young`: loose, of the street), their own colour, and the one that goes with it.
 TASTE = {
@@ -97,12 +97,6 @@ def layer(kind, cloth, cut=None, **colours):
     """One of `toon_layers`, on its colours; `front`, `back` and `bands` as on a T-shirt."""
     more = {word: colours.pop(word) for word in ("front", "back", "bands") if word in colours}
     return made(kind, cloth, colours, cut, **more)
-
-
-def horn_on(cloth):
-    """The horn of the buttons of a coat, so that one sees them on its cloth: dark on a pale one, pale on a dark one."""
-    ground = cloth["colours"]["cloth"] if isinstance(cloth, dict) else cloth
-    return (74, 48, 34) if sum(ground) > 330 else (186, 150, 108)
 
 
 def coat(cloth, under, **cut): return made("coat", cloth, dict(button=horn_on(cloth)), cut, under=made("blouse", under, {}))
