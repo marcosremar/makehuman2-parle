@@ -537,7 +537,7 @@ def over_the_legs(cloth, m, how, legs, slope=0.06):
 
 
 # What hangs over trousers stands off the seat, the belly and the hips by so much at the hem (metres), at the most, and comes back to its own line so far up.
-OFF_SEAT, OFF_BELLY, OFF_HIP, UP_TO = 0.010, 0.014, 0.005, 0.190
+OFF_SEAT, OFF_BELLY, OFF_HIP, UP_TO = 0.012, 0.016, 0.007, 0.190
 
 
 def drawn_near(cloth, m, legs, look, off, much, high):
@@ -2090,17 +2090,17 @@ SLEEVE_FOLDS = [("left", [(0.10, 0.95), (0.17, 0.66), (0.22, 0.30)], 0.0062, 0.0
 TEE_FOLDS = {
     # (No side is like the other, and none begins at the hem: the same pinch over it on each hip, before and behind, was on everybody.)
     "male": [
-        ("front", [(0.965, 0.600), (0.880, 0.530), (0.760, 0.450)], 0.0046, 0.0125, "pulled", "alone"), ("front", [(0.035, 0.600), (0.110, 0.500), (0.170, 0.370)], 0.0040, 0.0120, "pulled", "alone"),
+        ("front", [(0.965, 0.600), (0.880, 0.530), (0.760, 0.450)], 0.0072, 0.0125, "pulled", "alone"), ("front", [(0.035, 0.600), (0.110, 0.500), (0.170, 0.370)], 0.0040, 0.0120, "pulled", "alone"),
         ("front", [(0.985, 0.300), (0.880, 0.245), (0.740, 0.260)], 0.0036, 0.0120, "pulled", "alone"), ("front", [(0.015, 0.215), (0.120, 0.175), (0.240, 0.190)], 0.0032, 0.0115, "pulled", "alone"),
-        ("back", [(0.040, 0.600), (0.150, 0.510), (0.300, 0.440)], 0.0050, 0.0135, "pulled", "alone"), ("back", [(0.960, 0.600), (0.880, 0.500), (0.810, 0.370)], 0.0044, 0.0125, "pulled", "alone"),
+        ("back", [(0.040, 0.600), (0.150, 0.510), (0.300, 0.440)], 0.0072, 0.0135, "pulled", "alone"), ("back", [(0.960, 0.600), (0.880, 0.500), (0.810, 0.370)], 0.0044, 0.0125, "pulled", "alone"),
         ("back", [(0.015, 0.320), (0.160, 0.260), (0.380, 0.280)], 0.0044, 0.0125, "pulled", "alone"), ("back", [(0.985, 0.250), (0.850, 0.210), (0.680, 0.215)], 0.0038, 0.0120, "pulled", "alone"),
         ("right", [(0.880, 0.920), (0.800, 0.600), (0.760, 0.340)], 0.0055, 0.0090, "pulled", "alone"),
     ] + SLEEVE_FOLDS,
     "female": [
-        ("front", [(0.965, 0.600), (0.890, 0.540), (0.800, 0.480)], 0.0040, 0.0115, "pulled", "alone"), ("front", [(0.035, 0.600), (0.100, 0.520), (0.150, 0.410)], 0.0036, 0.0110, "pulled", "alone"),
+        ("front", [(0.965, 0.600), (0.890, 0.540), (0.800, 0.480)], 0.0070, 0.0115, "pulled", "alone"), ("front", [(0.035, 0.600), (0.100, 0.520), (0.150, 0.410)], 0.0036, 0.0110, "pulled", "alone"),
         ("front", [(0.715, 0.500), (0.735, 0.370), (0.700, 0.200)], 0.0036, 0.0140, "pulled", "alone"), ("front", [(0.330, 0.400), (0.345, 0.250), (0.365, 0.090)], 0.0020, 0.0140, "pulled", "alone"),
         ("front", [(0.985, 0.350), (0.880, 0.300), (0.740, 0.315)], 0.0036, 0.0115, "pulled", "alone"), ("front", [(0.015, 0.270), (0.120, 0.225), (0.250, 0.240)], 0.0032, 0.0110, "pulled", "alone"),
-        ("back", [(0.040, 0.600), (0.150, 0.510), (0.310, 0.450)], 0.0046, 0.0125, "pulled", "alone"), ("back", [(0.960, 0.600), (0.880, 0.510), (0.820, 0.400)], 0.0040, 0.0120, "pulled", "alone"),
+        ("back", [(0.040, 0.600), (0.150, 0.510), (0.310, 0.450)], 0.0070, 0.0125, "pulled", "alone"), ("back", [(0.960, 0.600), (0.880, 0.510), (0.820, 0.400)], 0.0040, 0.0120, "pulled", "alone"),
         ("back", [(0.015, 0.370), (0.160, 0.315), (0.390, 0.335)], 0.0044, 0.0120, "pulled", "alone"), ("back", [(0.985, 0.300), (0.850, 0.255), (0.680, 0.260)], 0.0038, 0.0115, "pulled", "alone"),
     ] + SLEEVE_FOLDS,
 }
@@ -2151,6 +2151,16 @@ LONG_CREASES = [
 ]
 # How much of the shade of the folds that are in the mesh is painted on it as well, on our own figures: the light of the scene draws them by itself, and all of it again on the map was a stain.
 MESH_SHADE = 0.50
+
+
+def short_of(line, by=0.005):
+    """A seam up to the armhole drawn until just before it: where its shade lay on that of the armhole there was a dark spot in the armpit."""
+    line = np.asarray(line, float)
+    line = line[np.isfinite(line).all(axis=1)]
+    line = line if line[-1, 1] > line[0, 1] else line[::-1]
+    gone = np.append(0.0, np.cumsum(np.linalg.norm(np.diff(line, axis=0), axis=1)))
+    end = gone[-1] - by
+    return np.concatenate([line[gone < end], [[np.interp(end, gone, line[:, axis]) for axis in range(2)]]])
 
 
 def darkened(sheet, part, share):
@@ -2272,10 +2282,10 @@ def finished(sheet, cloth, m, how, ground, trim=None, arms=None):
                 for one in (line[:shoulders], line[-shoulders:]):
                     seam_on(sheet, part, one, 0.0014, 0.0026, colour_deep=0.15)
             else:
-                seam_on(sheet, part, line, 0.0014 if word != "side 0" else 0.0009, 0.0026, colour_deep=0.15 if word != "side 0" else 0.10)
+                seam_on(sheet, part, short_of(line) if word.startswith("side") else line, 0.0014 if word != "side 0" else 0.0009, 0.0026, colour_deep=0.15 if word != "side 0" else 0.10)
     for name in sleeves:
         part, uv = sheet.part(name), cloth.pieces[name].uv
-        for line in (uv[-1], uv[:, 0], uv[:, -1]):
+        for line in (uv[-1], short_of(uv[:, 0]), short_of(uv[:, -1])):
             seam_on(sheet, part, line, 0.0014, 0.0026, colour_deep=0.15)
     for name in cloth.pieces:
         if name.split(" ")[0] == "band":
@@ -2482,9 +2492,8 @@ LOOSE_FOLDS = [
 ]
 
 
-# Down a long sleeve: pulled from the armpit, pushed together inside the elbow and over the cuff.
+# Down a long sleeve: pushed together inside the elbow and over the cuff. (Two that were pulled from the armpit came out behind the shoulder of who is stout, as a ring there: the creases do it, `LONG_CREASES`.)
 ELBOW_FOLDS = [
-    ("left", [(0.10, 0.77), (0.18, 0.72), (0.24, 0.64)], 0.0070, 0.0105, "pulled"), ("left", [(0.90, 0.77), (0.82, 0.72), (0.77, 0.64)], 0.0070, 0.0105, "pulled"),
     ("left", [(0.08, 0.60), (0.24, 0.565), (0.40, 0.590)], 0.0075, 0.0090, "pulled"), ("left", [(0.06, 0.52), (0.22, 0.490), (0.38, 0.480)], 0.0080, 0.0090, "pulled"),
     ("left", [(0.10, 0.44), (0.24, 0.425), (0.36, 0.395)], 0.0060, 0.0090, "pulled"), ("left", [(0.60, 0.30), (0.74, 0.270), (0.90, 0.285)], 0.0050, 0.0085, "pulled"),
 ]

@@ -96,7 +96,7 @@ def gathered(cloth, m, how, legs, look):
     """The ribs of the hem close round the hips, over what is worn on them, and the cloth over them falls down on them as a soft roll. Comes after the hem lies as it stays (`toon_clothes.hung_on`)."""
     deep, high = how["ribbed"], 0.110
     # (Behind with more air: the seat goes out as the legs come together, and stood out through the ribs in four places on who is stout.)
-    air = how["thick"] + 0.0040 + 0.0075 * np.maximum(-np.cos(ANGLES), 0) ** 0.7
+    air = how["thick"] + 0.0025 + 0.0075 * np.maximum(-np.cos(ANGLES), 0) ** 0.7
     some, up, _ = drawn_near(cloth, m, legs, look, air, lambda up, _: 1 - eased((up - deep) / high), deep + high)
     # The ribs are one band, as wide at its lower edge as at its seam: row by row they followed what is under them, in over the fork and out over the pockets, and had a step at each side and a pinch behind.
     way = (cloth.at[some] - m.body.origin) * (1, 1, 0)
@@ -105,7 +105,9 @@ def gathered(cloth, m, how, legs, look):
     band = np.array([wide[ribs & (np.abs((turn - angle + np.pi) % (2 * np.pi) - np.pi) < np.radians(9))].max(initial=0.0) for angle in ANGLES])
     band = softened(np.where(band > 0, band, np.nan)[None] if (band > 0).all() else filled(np.where(band > 0, band, np.nan)[None]), 12.0, even=False)[0]
     much = 1 - eased((up - deep - 0.002) / 0.030)
-    wide = wide + much * (np.interp(turn, ANGLES, band, period=2 * np.pi) - wide)
+    # (On our own figures all the way: their thighs meet as they stand, and the band goes straight over the hollow at the fork. The made-up bodies have a gap there, and it is to lie on the trousers.)
+    least, most = (-np.inf, np.inf) if getattr(look, "whole", False) else (-0.005, 0.004)
+    wide = wide + much * np.clip(np.interp(turn, ANGLES, band, period=2 * np.pi) - wide, least, most)
     roll = how["drawn_in"][1] * np.exp(-0.5 * ((up - deep - 0.020) / 0.014) ** 2)
     cloth.at[some, :2] = m.body.origin[:2] + ((wide + roll)[:, None] * unit(way))[:, :2]
     if getattr(look, "whole", False):
@@ -200,16 +202,14 @@ def strings(cloth, m, outside):
     nowhere(cloth)
 
 
-def goes_evenly(cloth, m, times=5):
-    """The weights at the head of a long sleeve evened out: each place there goes as the mean of those beside it, a few times over. From the trunk to the arm they changed within two rows of thick cloth, and as the
-    arm came down there was a dent behind the shoulder."""
-    first = m.bend[0]
+def caps_laid(cloth, m):
+    """The heads of long sleeves on the map as long as they are: each column up from the sleeve by the way along the cloth. Pressed flat with the rest of the sleeve, the rows behind a thick shoulder lay on each
+    other, and the knit was drawn three times over there, as a dark ring."""
+    begins = -m.bend[0] - 2
     for name in ("left", "right"):
-        grid = cloth.pieces[name].grid[-first - 5:, :-1]
-        beside = [np.roll(grid, 1, axis=1)[1:-1], np.roll(grid, -1, axis=1)[1:-1], grid[:-2], grid[2:], grid[1:-1]]
-        others = np.stack(beside, axis=-1).reshape(-1, 5)
-        shares = np.broadcast_to([0.15, 0.15, 0.20, 0.20, 0.30], others.shape)
-        cloth.like += [(grid[1:-1].ravel(), others, shares)] * times
+        piece = cloth.pieces[name]
+        gone = np.cumsum(np.linalg.norm(np.diff(cloth.at[piece.grid[begins:]], axis=0), axis=2), axis=0)
+        piece.uv[begins + 1:, :, 1] = piece.uv[begins, :, 1] + gone
 
 
 def goes_as_a_band(cloth, rows=9, times=30):
@@ -304,6 +304,8 @@ def layered(look, how):
     (long_sleeves if how.get("long") else set_sleeves)(cloth, m, look, how)
     settled(cloth, m, look, how)
     lay_top(cloth, m, level_for(how))
+    if how.get("long") and getattr(look, "whole", False):
+        caps_laid(cloth, m)
     if how.get("ribbed") and getattr(look, "whole", False):
         # The ribs on the map as they are on the hips (`in_even_columns`): pressed flat, their lowest rows ran past themselves at the middle of the back.
         for name in ("front", "back"):
@@ -326,7 +328,6 @@ def layered(look, how):
         into_the_armholes(cloth, m)
         if getattr(look, "whole", False):
             evened_caps(cloth, m)
-            goes_evenly(cloth, m)
     if how.get("ribbed"):
         if getattr(look, "whole", False):
             goes_as_a_band(cloth)
@@ -586,6 +587,6 @@ def paint_apron(sheet, cloth, how, colours):
 COLOURS = ("trim", "sleeves", "side", "zip", "button", "lining", "apron", "cord")
 KINDS = {word: SimpleNamespace(how=LAYERS[word], cut=layered, laid=True, sewn=OF[word].get("neck") == "high", colours=("cloth",), patterns={
     name: SimpleNamespace(paint=paint_layer, colours=names, may=COLOURS, rough=rough, hollow=0.16, back=0.4) for name, names in ALL_OVER.items()})
-    for word, rough in (("jumper", 0.95), ("hoodie", 0.93), ("long_tee", 0.90), ("track_top", 0.62), ("raincoat", 0.48), ("whites", 0.86), ("scrubs", 0.86))}
-KINDS["raincoat"].shine = 0.24
+    for word, rough in (("jumper", 0.95), ("hoodie", 0.93), ("long_tee", 0.90), ("track_top", 0.62), ("raincoat", 0.60), ("whites", 0.86), ("scrubs", 0.86))}
+KINDS["raincoat"].shine = 0.17
 KINDS["hoodie"].colours = ("cloth", "cord")
