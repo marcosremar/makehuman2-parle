@@ -1300,6 +1300,9 @@ def tied_over(cloth, shirt, up=0.034):
 
 def trousers(look, how, top=None, shoe=None):
     """Shorts or trousers with their hems folded in."""
+    if how.get("pattern", "plain") != "plain":
+        # (A check shows every bend of the threads: on such cloth the end of a leg hangs as it is, and does not lie in rolls.)
+        how = {word: much for word, much in how.items() if word != "close"}
     of_body, how = "over" in how or "over_knee" in how, as_told(how)
     if of_body:
         # A top that ends higher up than they go does not hang over them.
