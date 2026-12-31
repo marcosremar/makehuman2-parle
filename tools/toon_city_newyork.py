@@ -3,6 +3,7 @@
 
     What people wear in New York, for `toon_cities`: the street in autumn, the snow, the office in Manhattan, Brooklyn on a Saturday, a night out.
 """
+from toon_city import curly, with_on
 from toon_people import BLACK, NAVY, WHITE, dots, dress, dress_shoes, heels, jeans, made, sneakers, suit, tee, trousers, wears
 from toon_wardrobe import CHARCOAL, MILK, STONE, apart_from, boots, calm, darker, deep, jeans_for, layer, light, lighter, one_of
 
@@ -26,7 +27,8 @@ def inverno(p):
     """Snow: a quilted jacket full of down, a thick scarf, dark trousers and boots."""
     ink = one_of(p.who, "puffer", (190, 38, 44), (28, 30, 36), (30, 66, 120), TAXI, (212, 100, 40), (46, 92, 84))
     scarf = apart_from(ink, one_of(p.who, "scarf", (214, 204, 184), (156, 40, 48), (70, 78, 92)), (214, 204, 184), (60, 64, 74))
-    return wears(layer("puffer", ink, scarf=scarf, scarf_stripe=darker(scarf, 0.35)), jeans("dark" if light(ink) > 0.16 and ink[2] < 100 else "black"), boots((66, 46, 36)))
+    return wears(layer("puffer", ink, dict(band=0.034)), jeans("dark" if light(ink) > 0.16 and ink[2] < 100 else "black"), boots((66, 46, 36)),
+                 worn=with_on(p, scarf=dict(cloth=scarf), **({} if curly(p) else dict(beanie=dict(cloth=scarf, stripe=darker(scarf, 0.35), pom=scarf if p.her else None)))))
 
 
 def escritorio(p):
@@ -40,7 +42,8 @@ def escritorio(p):
 def brooklyn(p):
     """Saturday in Brooklyn: a jacket of denim, black trousers or jeans of another wash, shoes with a colour."""
     return wears(layer("denim_jacket", (84, 118, 162), button=(176, 122, 74), thread=(204, 156, 92)), trousers(one_of(p.who, "legs", (46, 46, 52), (150, 126, 92), (86, 88, 62))),
-                 sneakers(one_of(p.who, "feet", MILK, (176, 44, 44), (44, 46, 54)), detail=MILK))
+                 sneakers(one_of(p.who, "feet", MILK, (176, 44, 44), (44, 46, 54)), detail=MILK),
+                 worn=with_on(p, **(dict(beanie=dict(cloth=one_of(p.who, "beanie", RUST, FOREST, TAXI))) if not curly(p) and one_of(p.who, "on", True, False) else {})))
 
 
 def noite(p):

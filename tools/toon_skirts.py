@@ -82,7 +82,8 @@ def skirt(look, how, top=None, shoe=None):
     waist = toon_legs.waist_of(look, how)
     if top and how.get("belted"):
         # Its band is the belt of a dress: it lies over the bodice, in the waist, right under the knot there.
-        waist = top.waist_at - BELTED - how["band"][0]
+        # (A bodice with sleeves is cut as a T-shirt: there the band lies over its hem.)
+        waist = (top.waist_at if hasattr(top, "waist_at") else top.hem + 0.022 + BELTED) - BELTED - how["band"][0]
     elif top and top.hem < waist:
         # Under a top that hangs out one sees no band: it goes on up under that.
         how = {**how, "band": None}

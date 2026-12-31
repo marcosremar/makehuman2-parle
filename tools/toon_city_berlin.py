@@ -3,6 +3,7 @@
 
     What people wear in Berlin, for `toon_cities`: black in the clubs, long coats between the galleries, denim in Kreuzberg, down in January, and the park in July.
 """
+from toon_city import curly, with_on
 from toon_city_newyork import OLIVE, RUST, long_over
 from toon_people import BLACK, checks, dress_shoes, jeans, made, shirt, shorts, sneakers, stripes, tee, trousers, wears
 from toon_wardrobe import CHARCOAL, MILK, STONE, apart_from, boots, calm, darker, deep, layer, light, lighter, one_of
@@ -33,7 +34,8 @@ def inverno(p):
     """January: a quilted jacket in a quiet colour with a scarf in a loud one."""
     ink = one_of(p.who, "puffer", SOOT, PETROL, (96, 100, 72), (84, 60, 92))
     scarf = apart_from(ink, one_of(p.who, "scarf", MUSTARD, (190, 60, 48), (212, 206, 194)), MUSTARD, (212, 206, 194))
-    return wears(layer("puffer", ink, scarf=scarf, scarf_stripe=darker(scarf, 0.30)), jeans("black") if light(ink) > 0.17 else jeans("dark"), boots((44, 38, 36)))
+    return wears(layer("puffer", ink, dict(band=0.034)), jeans("black") if light(ink) > 0.17 else jeans("dark"), boots((44, 38, 36)),
+                 worn=with_on(p, scarf=dict(cloth=scarf), **({} if curly(p) else dict(beanie=dict(cloth=scarf)))))
 
 
 def parque(p):

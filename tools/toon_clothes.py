@@ -465,9 +465,9 @@ def flakes_in(look, top, step, wide=0.10, under=0.0030, times=4):
     return step
 
 
-def folded_in(look, top, step, ways, wide=0.10, under=0.0050, by=0.0060, times=8):
+def folded_in(look, top, step, ways, wide=0.10, under=0.0060, by=0.0060, times=10):
     """The steps with the skin round the armholes far enough under the cloth as one stands as well: what goes with arm and trunk at once (`ways`, of `as_the_cloth`) folds before the armpit as
-    the arm comes down, not quite as the cloth does, and a flake of it stood out of the sleeve. Face by face, towards the middle of the armhole, until none is in sight."""
+    the arm comes down, not quite as the cloth does, and a flake of it stood out of the sleeve. Face by face, into the cloth, until none is in sight."""
     if getattr(top.cut, "left", None) is None or "left" not in top.cloth.pieces:
         return step
     skin, cloth, step = look.skin, top.cloth, step.copy()
@@ -481,20 +481,25 @@ def folded_in(look, top, step, ways, wide=0.10, under=0.0050, by=0.0060, times=8
         return step
     place, faces = places_of(skin.points), cloth.triangles("front", "back", "left", "right")
     middle = np.where(skin.points[:, :1] > 0, rings[0].mean(axis=0), rings[1].mean(axis=0))
+    level = normals_of(cloth.at, faces)
     within = np.array([(a, b, 3 - a - b) for a in range(4) for b in range(4 - a)]) / 3
     poses = [(cloth.at, lambda points: points), (standing(cloth.at, top.follow, look), lambda points: standing(points, ways, look))]
     for _ in range(times):
-        out = np.zeros(place.max() + 1, bool)
+        out, inward = np.zeros(place.max() + 1, bool), np.zeros((place.max() + 1, 3))
         for at, posed in poses:
             here = np.einsum("sk,tkx->tsx", within, posed(skin.points + step)[some]).reshape(-1, 3)
             triangle, shares, on = near(here, SimpleNamespace(points=at, triangles=faces))
             normal = unit((shares[:, :, None] * normals_of(at, faces)[faces[triangle]]).sum(axis=1))
             over = (dot(here - on, normal) > -under).reshape(len(some), -1).any(axis=1)
             out[place[some[over]]] = True
+            # (Into the cloth it is nearest to, that of the arm or that of the trunk, as they are at rest.)
+            own = -(shares[:, :, None] * level[faces[triangle]]).sum(axis=1).reshape(len(some), -1, 3).mean(axis=1)
+            for corner in range(3):
+                np.add.at(inward, place[some[over, corner]], own[over])
         go = out[place]
         if not go.any():
             break
-        step[go] += by * unit((middle - skin.points - step)[go])
+        step[go] += by * unit(0.7 * unit(inward[place[go]]) + 0.3 * unit((middle - skin.points - step)[go]))
     return step
 
 
