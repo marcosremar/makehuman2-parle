@@ -775,9 +775,12 @@ def cut_legs(look, how, top=None, shoe=None):
                 cloth.at[left[:low // 2]] = off_skin(look.skin, cloth.at[left[:low // 2]].reshape(-1, 3), how["thick"] + room.ravel()).reshape(-1, around + 1, 3)
     if of_body and not short and how.get("close") and getattr(look, "whole", False):
         broken_once(cloth, left, low, 0.35 if how.get("over", 0) > 0.050 else 1.0)
-        for skin, off in ((shoe, how["thick"] + 0.0024), (look.skin, how["thick"] + 0.0025)):
-            if skin is not None:
-                cloth.at[left[:low // 2]] = off_skin(skin, cloth.at[left[:low // 2]].reshape(-1, 3), off).reshape(-1, around + 1, 3)
+        if shoe is not None:
+            cloth.at[left[:low // 2]] = off_skin(shoe, cloth.at[left[:low // 2]].reshape(-1, 3), how["thick"] + 0.0024).reshape(-1, around + 1, 3)
+        # (All the way up the leg, with less and less room: ended at one thread it was a step round the calf of leggings.)
+        end = cloth.at[left[:low]]
+        room = 0.0025 * eased(1.2 - (end[..., 2] - end[0, :, 2].mean()) / 0.15)
+        cloth.at[left[:low]] = off_skin(look.skin, end.reshape(-1, 3), how["thick"] + room.ravel()).reshape(-1, around + 1, 3)
     if of_body and not short and how.get("creased"):
         ironed(cloth, left, low, how["creased"])
     cloth.at[right] = cloth.at[left[:, ::-1]] * FLIP
