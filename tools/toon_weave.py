@@ -68,8 +68,9 @@ def slanted(part, tall, wide, lean, more=0):
 def twill(part, line=0.0044, lean=0.8):
     """Ribs that slant, none quite as long or as thick as the next. (All alike and in step, as they were, they beat with the points of a picture wherever the cloth is stretched over a hip: swirls as of a finger.)"""
     line = max(line, 4.2 * part.px)
-    in_step = np.sin(2 * np.pi * (part.u + lean * part.v) / line + 2.6 * slanted(part, 0.012, 0.010, lean, 3))
-    return 0.30 * in_step + 0.75 * slanted(part, 0.009, 0.5 * line, lean, 5)
+    in_step = np.sin(2 * np.pi * (part.u + lean * part.v) / line + 1.2 * slanted(part, 0.012, 0.010, lean, 3))
+    # (And in step enough to be ribs: threads by chance alone, long and all one way, were a fur.)
+    return 0.72 * in_step + 0.30 * slanted(part, 0.006, 0.5 * line, lean, 5)
 
 
 def poplin(part):
@@ -136,7 +137,7 @@ def slub(part):
 
 def brushed(part):
     """Chino, brushed and worn: short fine threads that slant, in a soft grain. (Long ones showed how the cloth is stretched over a hip, in waves.)"""
-    return 0.70 * slanted(part, 0.0065, 0.0024, 0.8, 33) + 0.45 * rough(part, 0.0050, 0.0046, 34)
+    return 0.30 * slanted(part, 0.0045, 0.0024, 0.8, 33) + 0.60 * rough(part, 0.0050, 0.0046, 34)
 
 
 def pebbled(part): return 0.80 * rough(part, 0.0030, 0.0030, 35) + 0.35 * rough(part, 0.0085, 0.0075, 36)
@@ -146,7 +147,7 @@ def made(form, lean, dark, cloudy, yarn=None, seen=0.0): return SimpleNamespace(
 
 
 FABRICS = {
-    "jersey": made(jersey, 0.20, 0.040, 0.008, slub, 0.024), "knit": made(knit, 0.46, 0.110, 0.020), "twill": made(twill, 0.13, 0.025, 0.008, brushed, 0.030), "poplin": made(poplin, 0.16, 0.030, 0.014),
+    "jersey": made(jersey, 0.20, 0.040, 0.008, slub, 0.024), "knit": made(knit, 0.46, 0.110, 0.020), "twill": made(twill, 0.13, 0.025, 0.010, brushed, 0.014), "poplin": made(poplin, 0.16, 0.030, 0.014),
     "linen": made(linen, 0.22, 0.048, 0.014), "wool": made(wool, 0.24, 0.065, 0.030), "suiting": made(suiting, 0.09, 0.030, 0.010), "sport": made(sport, 0.075, 0.020, 0.006), "fleece": made(fleece, 0.24, 0.040, 0.014), "leather": made(leather, 0.24, 0.045, 0.030),
     "nylon": made(nylon, 0.20, 0.020, 0.012), "quilt": made(quilt, 0.42, 0.100, 0.015),
     # The jersey of a T-shirt: so fine that from two steps away one sees none of its stitches. With those of the common one, darker in their hollows, a white tee was streaked with grey from the chest to the hem, and with
@@ -165,12 +166,12 @@ FABRICS = {
 PALE = np.float32((0.80, 0.79, 0.80))
 
 
-def herringbone(part, wide=0.0115, tall=0.0058):
-    """Broad stripes of ribs that slant one way and then the other, tone on tone, each stripe as a whole a breath paler or darker than the next."""
+def herringbone(part, wide=0.0155, tall=0.0078):
+    """Broad stripes of ribs that slant one way and then the other, tone on tone, each stripe as a whole hardly paler or darker than the next: more, and from two steps away it was a suit with pinstripes that waver."""
     wide, tall = max(wide, 8 * part.px), max(tall, 4.5 * part.px)
     row = part.u / wide
     zigzag = np.abs(row % 2.0 - 1.0) * wide
-    return 0.62 * np.sin(2 * np.pi * (part.v + 0.9 * zigzag) / tall) + 0.38 * np.sin(np.pi * row)
+    return 0.80 * np.sin(2 * np.pi * (part.v + 0.9 * zigzag) / tall) + 0.10 * np.sin(np.pi * row)
 
 
 def mouline(part):
