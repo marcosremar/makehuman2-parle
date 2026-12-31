@@ -76,6 +76,10 @@ def drawn(look, how, waist):
     # What is wider than what it hangs on falls in folds, the deeper the farther down.
     down = np.clip((waist - levels) / max(waist - hem, 1e-6), 0, 1)
     out = out + (between(FOLDS, how.get("wider")) * (waist - hem) / 0.45 * down ** 1.6)[:, None] * np.cos(MANY * ANGLES)[None]
+    if how.get("draped") and between(FOLDS, how.get("wider")) > 0.002:
+        # Flutes that begin right under the band, some deeper than others: the folds of before were only at the hem, and from there up it was a smooth cone.
+        flutes = 0.55 * np.cos(MANY * ANGLES) + 0.45 * np.cos((MANY - 3) * ANGLES)
+        out = out + (0.019 * np.clip((waist - levels) / 0.22, 0, 1) ** 1.2 * (0.6 + 0.8 * down))[:, None] * (0.25 + flutes)[None]
     if how.get("belted"):
         # Of a dress it comes out from under the belt: there it is no wider than what the belt lies on, or its upper edge stands out under that like the shade of a lamp.
         close = softened(spanned(met), 5.0, even=False) + 0.0045
@@ -118,7 +122,7 @@ def skirt(look, how, top=None, shoe=None):
     ring, above = (np.concatenate([front[row], back[row, 1:]]) for row in (0, 1))
     turned_in(cloth, "hem", ring, above, how["thick"], how["folded"])
     lined(cloth, m, fork, every=1 if between(FOLDS, how.get("wider")) > 0.004 else 2)
-    floored(cloth, m, look)
+    floored(cloth, m, look, draped=bool(how.get("draped")))
     m.follow = np.concatenate([m.follow, np.zeros((len(cloth.at) - len(m.follow), m.follow.shape[1]))])
     # (Laid flat as it hangs on who stands. As it lies at rest, its cloth is pushed together between the legs, and the squares of a check were drawn out into wedges there.)
     rest, cloth.at = cloth.at, cloth.at.copy()
@@ -232,7 +236,7 @@ def lined(cloth, m, fork, off=0.0042, every=2):
     m.inside = {name: (cloth.pieces[f"{name} inside"].grid, cloth.pieces[name].grid[rows][:, ::-every]) for name in ("front", "back")}
 
 
-def floored(cloth, m, look, over=0.045, steps=4):
+def floored(cloth, m, look, over=0.045, steps=4, draped=False):
     """A dark sheet across the inside, from the front to the back a little over the hem, that the legs go through. Of who stands nobody sees it; of who sits the front lies on the thighs and the back hangs under
     them, and between the two one looked in from the front as far as the seat: there this sheet hangs then."""
     half = m.front.shape[1] // 2
@@ -242,7 +246,7 @@ def floored(cloth, m, look, over=0.045, steps=4):
     # (A trifle narrower than the skirt, that its edge does not come through that.)
     places, follow = ((1 - share) * of[ahead] + share * of[behind] for of in (m.stands, m.follow))
     middle = places.mean(axis=(0, 1))
-    places = middle + (places - middle) * (0.97, 0.96, 1)
+    places = middle + (places - middle) * ((0.90, 0.89, 1) if draped else (0.97, 0.96, 1))
     follow = strongest(follow.reshape(-1, follow.shape[2]))
     grid = cloth.piece("floor inside", np.full(places.shape[:2], -1))
     cloth.at[grid] = at_rest(places.reshape(-1, 3), follow, look, toon_legs.INWARD).reshape(places.shape)

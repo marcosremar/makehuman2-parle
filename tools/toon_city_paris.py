@@ -79,12 +79,12 @@ def livraria(p):
 
 def padaria(p):
     apron = one_of(p.who, "apron", MARINE, BORDEAUX, (74, 84, 92))
-    top = aproned(layer("whites", (246, 244, 240), button=(70, 72, 80), trim=apron), apron, 0.82, waist=p.her)
+    top = aproned(layer("whites", (246, 244, 240), button=(70, 72, 80), trim=apron), apron, 0.82, waist=p.her, stripes=((226, 226, 222), 0.030, 0.0030))
     return wears(top, trousers(small_check((226, 226, 224), (96, 100, 110), repeat=0.024)), loafers((44, 44, 50)) if p.her else sneakers((44, 44, 50), sole=(44, 44, 50)),
                  worn=with_on(p, **({} if curly(p) else dict(beret=dict(cloth=(246, 244, 240), band=apron, wide=0.85)))))
 
 
-CITY = dict(name="paris", called="Paris", looks={
+CITY = dict(name="paris", called="Paris", draped=1.5, looks={
     "passeio": dict(of=passeio, called="walk", formal=1, out=True, warm=1), "cafe": dict(of=cafe, called="café", formal=1, out=True, warm=2), "noite": dict(of=noite, called="evening", formal=2, out=True, warm=1),
     "domingo": dict(of=domingo, called="sunday", formal=1, out=True, warm=2), "livraria": dict(of=livraria, called="bookseller", formal=1, out=True, warm=1, trade=True),
     "padaria": dict(of=padaria, called="baker", formal=1, out=False, warm=1, trade=True)})
