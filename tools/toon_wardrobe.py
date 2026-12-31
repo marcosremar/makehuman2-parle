@@ -26,7 +26,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from toon_people import (  # noqa: E402
     BLACK, BLUE, BROWN, CORAL, CREAM, GOLD, GREEN, GREY, LILAC, LIME, LOOKS, NAVY, ORANGE, PEOPLE, PINE, PINK, RED, SAND, SKY, TEAL, WHITE, WINE, WORDS, YELLOW, checks, chintz, denim_shorts, confetti, dots,
-    dress, dress_shoes, flipflops, foliage, heels, jeans, made, shirt, shorts, slides, slivers, sneakers, stripes, suit, tee, trousers, wears)
+    dress, dress_shoes, flipflops, foliage, heels, horn_on, jeans, made, shirt, shorts, slides, slivers, sneakers, stripes, suit, tee, trousers, wears)
 
 # How each of them dresses (`classic`: quiet and well cut, `bold`: colours and patterns, `sporty`, `young`: loose, of the street), their own colour, and the one that goes with it.
 TASTE = {
@@ -99,7 +99,7 @@ def layer(kind, cloth, cut=None, **colours):
     return made(kind, cloth, colours, cut, **more)
 
 
-def coat(cloth, under, **cut): return made("coat", cloth, {}, cut, under=made("blouse", under, {}))
+def coat(cloth, under, **cut): return made("coat", cloth, dict(button=horn_on(cloth)), cut, under=made("blouse", under, {}))
 def skirt(cloth, **cut): return made("skirt", cloth, {}, cut)
 def boots(shoe): return dict(kind="boots", colours=dict(shoe=shoe))
 def wellingtons(shoe): return dict(kind="wellingtons", colours=dict(shoe=shoe))

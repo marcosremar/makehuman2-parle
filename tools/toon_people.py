@@ -74,8 +74,8 @@ WHITE, CREAM, SAND, BROWN, BLACK, GREY = (244, 242, 236), (238, 226, 200), (206,
 YELLOW, ORANGE, CORAL, RED, WINE, PINK, LILAC = (250, 196, 40), (244, 124, 36), (240, 96, 84), (206, 38, 48), (120, 28, 48), (240, 110, 150), (180, 150, 214)
 GREEN, PINE, LIME, TEAL, SKY, BLUE, NAVY = (24, 134, 80), (16, 104, 84), (200, 240, 60), (30, 160, 160), (120, 190, 230), (28, 84, 180), (28, 40, 78)
 PAVEMENT, GOLD = (24, 24, 28), (236, 184, 72)
-# The buttons of a suit.
-HORN = (150, 108, 74)
+# The buttons of a suit, a blazer and a coat for which nobody asks others: dark horn.
+HORN = (66, 50, 44)
 # Black hair: of the locks, and of what is painted on the skin.
 JET, INK = (57, 39, 32), (34, 24, 20)
 
@@ -144,13 +144,18 @@ def shirt(cloth, collar=None, placket=None, cuffs=None, bands=None, pocket=None,
     return made("shirt", cloth, dict(collar=collar, placket=placket, cuffs=cuffs, button=(246, 244, 238)), cut, bands=bands, pocket=pocket, back=back)
 
 
-def suit(cloth, under, pocket=None, collar=None, button=HORN, tie=None, tie_stripe=None, square=None, **cut):
+def horn_on(cloth):
+    """The horn a tailor takes for the buttons of a cloth: dark, and dyed towards it. (Of one tan for every suit they were what one saw first on a navy one.) On a pale cloth they are of a shade of it (`toon_clothes.inks`)."""
+    return tuple(round(0.55 * horn + 0.36 * own) for horn, own in zip(HORN, cloth)) if sum(cloth) < 560 else None
+
+
+def suit(cloth, under, pocket=None, collar=None, button=None, tie=None, tie_stripe=None, square=None, **cut):
     """Two garments, as the two below: the jacket with what is under it, and the trousers."""
-    return made("suit", cloth, dict(button=button, tie=tie, tie_stripe=tie_stripe, square=square), cut, under=made("shirt", under, dict(collar=collar)), pocket=pocket), made("suit_trousers", cloth, {})
+    return made("suit", cloth, dict(button=button or horn_on(cloth), tie=tie, tie_stripe=tie_stripe, square=square), cut, under=made("shirt", under, dict(collar=collar)), pocket=pocket), made("suit_trousers", cloth, {})
 
 
 def blazer(cloth, under, trousers, pocket=None, button=None, **cut):
-    return made("blazer", cloth, dict(button=button), cut, under=made("blouse", under, {}), pocket=pocket), made("suit_trousers", trousers, {})
+    return made("blazer", cloth, dict(button=button or horn_on(cloth)), cut, under=made("blouse", under, {}), pocket=pocket), made("suit_trousers", trousers, {})
 
 
 def swim(cloth, edge=None, below=None): return made("swim", cloth, dict(edge=edge)), made("swim", below or cloth, dict(edge=edge))

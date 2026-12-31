@@ -534,8 +534,8 @@ SWIM = {"top": ("tee", "trim", dict(swing=(-0.044, 0.045, -0.004, 0.012), lower=
 
 
 # What falls by itself (`toon_drape`), for its folds come from the cloth: a dress and a skirt. (Not trousers and suits, which are pressed, nor what is quilted or knitted: seen side by side they lost by it.) What is
-# tailored gets the finer mesh alone (`toon_finer`), for the line of its shoulders and lapels.
-FALLS, TAILORED = ("dress", "skirt"), ("suit", "blazer", "coat")
+# tailored gets the finer mesh alone (`toon_finer`), for the line of its shoulders and lapels; so is the jacket of a cook, whose stiff collar had a corner at every thread.
+FALLS, TAILORED = ("dress", "skirt"), ("suit", "blazer", "coat", "whites")
 
 
 def fallen(outfit):
