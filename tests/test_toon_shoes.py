@@ -623,7 +623,7 @@ def test_the_opening_of_a_pump_ends_before_the_toes():
         at = toon_shoes.share_of(m, m.collar[:-1])
         front = m.collar[:-1][at > m.first - 0.02]
         assert m.first - 0.03 < at.max() < m.first + 0.045, (thick, "where told", at.max(), m.first)
-        assert np.ptp(front @ np.append(m.aside, 0)) > 0.026, (thick, "nearly straight across (its corners are round), not round one toe", np.ptp(front @ np.append(m.aside, 0)))
+        assert np.ptp(front @ np.append(m.aside, 0)) > 0.030, (thick, "straight across, not round one toe", np.ptp(front @ np.append(m.aside, 0)))
 
 
 def test_the_heel_of_a_laced_shoe_ends_upright():
@@ -734,7 +734,6 @@ def test_all_of_somebody_goes_up_on_heels():
         if kind != "heels":
             assert 0.010 < up[2] < 0.025 and all(np.allclose(step, up) for step in moved.values()) and all(np.allclose(joints[name], look.joints[name] + up) for name in joints), up
             continue
-        # (Fewer of them than before its toe got longer.)
         # The toes in it went straight under its wall, and nothing else: whatever they do in the clips, they do together.
         full = points + 0.0025 * look.skin.normals
         within = toon_shoes.toes_in(shoe, full)
@@ -742,7 +741,7 @@ def test_all_of_somebody_goes_up_on_heels():
         wall.normals = toon_tailor.normals_of(wall.points, wall.triangles)
         front = (points[:, 0] > 0) & (points[:, 2] < shoe.cut.floor + 0.09) & (toon_shoes.share_of(shoe.cut, points) > shoe.cut.first + 0.04)
         before, after = (off_the_skin(SimpleNamespace(skin=wall), places[front]) for places in (full, full + within))
-        assert (before > 0.0005).sum() > 5 and after.max() < 0.0003, ("the toes are in the shoe", (before > 0.0005).sum(), after.max())
+        assert (before > 0.0005).sum() > 10 and after.max() < 0.0003, ("the toes are in the shoe", (before > 0.0005).sum(), after.max())
         assert not within[(points[:, 2] > shoe.cut.floor + 0.12) | (toon_shoes.share_of(shoe.cut, points) < 0.5)].any()
         assert np.allclose(moved["Hair"], up) and np.allclose(moved["Body"][feet == 0], up) and len(moved["Body"]) == count
         assert np.allclose(joints["Hips"], look.joints["Hips"] + up) and set(joints) == {"Hips", "LeftToeBase", "RightToeBase"}

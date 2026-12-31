@@ -49,10 +49,8 @@ def test_a_skirt_falls_in_a_few_calm_folds_that_no_two_sides_have_alike():
         look, hung = worn(belted)
         cut = hung["bottom"].cut
         low, high = cut.folds[cut.front[2]], cut.folds[cut.front[-3]]
-        # (That of a dress for a party falls softer and deeper since 2026-12-31: before, it was as stiff as a box.)
-        most, least = (0.013, -0.009) if belted else (0.010, -0.004)
-        assert 0.005 < low.max() < most and low.min() > least, (belted, low.min(), low.max())
-        assert np.abs(high).max() < (0.0015 if belted else 0.001), (belted, "out of the band it comes smooth", np.abs(high).max())
+        assert 0.005 < low.max() < 0.010 and low.min() > -0.004, (belted, low.min(), low.max())
+        assert np.abs(high).max() < 0.001, (belted, "out of the band it comes smooth", np.abs(high).max())
         assert np.abs(low - low[::-1]).max() > 0.004, (belted, "the same on both sides")
 
 
