@@ -126,6 +126,10 @@ BY_KIND = {
 OWN_FORM = ("band", "cuff", "rib", "cord", "strings")
 
 
+# Of what is worn under a jacket, a piece of the same garment: the shirt is no wool, and a tie is silk.
+UNDER_A_JACKET = {"bib": "poplin", "collar": "poplin", "tie": "smooth"}
+
+
 def fabric_of(kind, how):
     """The name of the cloth of a garment, from its kind and its measures (`how`), in which an outfit may have named one."""
     if how.get("satin"):
@@ -138,11 +142,10 @@ def fabric_of(kind, how):
 
 def laid_on(sheet, cloth, name):
     """The cloth `name` on every piece of a painted map that is seen: its form in the relief, its hollows and its clouds in the colour."""
-    fabric = FABRICS[name]
-    if fabric is None:
-        return
+    own = UNDER_A_JACKET if "lapel" in cloth.pieces else {}
     for piece in cloth.pieces:
-        if piece in cloth.hidden or piece in cloth.upon or any(word in piece for word in OWN_FORM):
+        fabric = FABRICS[own.get(piece, name)]
+        if fabric is None or piece in cloth.hidden or piece in cloth.upon or any(word in piece for word in OWN_FORM):
             continue
         part = sheet.part(piece)
         form = np.asarray(fabric.form(part), np.float32)
