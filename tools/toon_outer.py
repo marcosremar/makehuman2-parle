@@ -46,7 +46,7 @@ def of_a_tee(kind, sex):
 
 
 # The long ones, on the coat of `toon_jackets`. `belt`: how high it is and how broad; `tabs` on the shoulders; `zip`: aslant over the front.
-COAT = toon_jackets.JACKETS["coat"]
+COAT = toon_jackets.A_COAT
 LONG = {
     "overcoat": {sex: {**COAT[sex], "under_hips": 0.225, "low": 20, "turn": 0.016, "closes": 0.70, "gap": ((0.70, -0.004), (0.24, -0.004), (0.0, 0.010)), "lapel": (0.064, 0.038, 0.046), "collar_wide": 0.042,
                        "buttons": ((0.66, 0.030), (0.50, 0.031), (0.34, 0.034)), "button": 0.0158, "flaps": (0.62, 0.42, 0.056, 0.038)} for sex in COAT},
@@ -298,16 +298,16 @@ def tailored(look, how):
     return cloth, m
 
 
-def hangs_long(cloth, m, look, follow):
+def hangs_long(cloth, m, look, follow, still=(), rises=(0.050, 0.170)):
     """The weights of a long coat, and its cut once more by them. Under the hips it goes with both thighs, from the one to the other evenly round the body. It is cut on legs that are apart, and as they come together
-    its hem came in with them, so that it bulged at the hips: as one stands it now falls straight from there, and is carried back from that to the rest."""
+    its hem came in with them, so that it bulged at the hips: as one stands it now falls straight from there, and is carried back from that to the rest. (`still`: pieces that do not hang from it but lie on who wears it, as what is worn under an open one; `rises`: how far over the joints of the hips it begins to go with the thighs, and over how much it comes to go with them alone.)"""
     bones, hip = list(look.bones), look.joints["LeftUpLeg"]
-    trunk = np.unique(cloth.triangles(*[name for name in cloth.pieces if not {"left", "right"} & set(name.split(" ")[:1])]))
+    trunk = np.unique(cloth.triangles(*[name for name in cloth.pieces if not {"left", "right"} & set(name.split(" ")[:1]) and name not in still]))
     at = cloth.at[trunk]
     both = np.zeros((len(trunk), len(bones)))
     left = eased(0.5 + 0.5 * at[:, 0] / hip[0])
     both[:, bones.index("LeftUpLeg")], both[:, bones.index("RightUpLeg")] = left, 1 - left
-    share = 0.94 * eased((hip[2] + 0.050 - at[:, 2]) / 0.170)[:, None]
+    share = 0.94 * eased((hip[2] + rises[0] - at[:, 2]) / rises[1])[:, None]
     legs = [number for number, bone in enumerate(bones) if bone.startswith(("LeftUpLeg", "RightUpLeg", "LeftLeg", "RightLeg"))]
     own = follow[trunk].copy()
     # (What the hips had from one leg alone goes to the hips.)
@@ -354,6 +354,9 @@ def hangs_long(cloth, m, look, follow):
     level = np.median(stood[ring, 2])
     deep = eased((top - stood[:, 2]) / max(top - level, 0.05))
     turn = np.arctan2(stood[ring, 0], middle[1] - stood[ring, 1])
+    if still:
+        # (But for the two round corners of an open one, that stay round.)
+        ring, turn = (some[np.abs(np.degrees(turn)) > 28] for some in (ring, turn))
     order = np.argsort(turn)
     lower = np.interp(np.arctan2(stood[trunk, 0], middle[1] - stood[trunk, 1]), turn[order], (level - stood[ring, 2])[order], period=2 * np.pi) * deep[trunk]
     triangle, shares, _ = near(stood[trunk], SimpleNamespace(points=stood, triangles=faces))
@@ -372,9 +375,102 @@ def hangs_long(cloth, m, look, follow):
         high = trunk[(stood[trunk, 2] > upper[0]) & (stood[trunk, 2] < upper[-1])]
         stood[high] += fuller.far(stood[high, 2], fuller.angle(stood[high]))[:, None] * unit((stood[high] - middle) * (1, 1, 0))
     cloth.at[trunk] = at_rest(stood[trunk], follow[trunk], look)
+    kept = {name: cloth.at[np.unique(cloth.triangles(name))].copy() for name in still if name in cloth.pieces}
     beside_the_arms(cloth, m, look, follow)
+    for name, places in kept.items():
+        cloth.at[np.unique(cloth.triangles(name))] = places
     if "belt" in cloth.pieces:
         belt_drawn(cloth, look, follow, trunk)
+    return follow
+
+
+UNDER_IT = ("bib", "band", "under hem")
+
+
+def hangs_open(cloth, m, look, follow):
+    """An open coat falls as a long one (`hangs_long`), in one line from the chest to its hem; what one sees of the blouse in it stays where it is, on who wears it, and goes in at the waist."""
+    before = cloth.at.copy()
+    # (As one sits it folds in the lap: begun as low as in a long one, the thigh stood out through that fold beside the pocket.)
+    follow = hangs_long(cloth, m, look, follow, UNDER_IT, (0.110, 0.200))
+    falls_straight(cloth, look, follow)
+    for name in ("left", "right"):
+        # The sleeve goes along with its seam, less and less so down the arm: where the seam alone moved the cloth under the arm lay folded on itself.
+        sleeve = cloth.pieces[name].grid
+        went = cloth.at[sleeve[-1]] - before[sleeve[-1]]
+        for row in range(1, 14):
+            cloth.at[sleeve[-1 - row, :-1]] += (1 - eased(row / 14)) * went[:-1]
+    below = getattr(look, "worn_below", None)
+    return tucked_flat(cloth, look, follow, below) if below else follow
+
+
+def falls_straight(cloth, look, follow, flare=0.035, much=(0.30, 0.85, 0.60)):
+    """The sides of an open coat go from under the arms to the hem without a waist and nowhere in again, a little wider and wider. `much` of the hollow over the hips is filled: before, at the sides, behind."""
+    trunk = np.unique(cloth.triangles(*[name for name in cloth.pieces if name.split(" ")[0] not in ("left", "right") and name not in UNDER_IT]))
+    stood, faces = standing(cloth.at, follow, look), cloth.triangles("front", "back")
+    places = np.unique(faces)
+    middle, step = np.array([0.0, float(stood[places, 1].mean()), 0.0]), 0.01
+    top = look.pit - 0.015
+    heights = np.arange(stood[places, 2].min() - 0.01, top, step)
+    far = softened(filled(rounds(SimpleNamespace(points=stood, triangles=faces), middle, axes_of(UP), heights)), 12.0, 1.5)
+    full = toon_jackets.taut(far, np.repeat(heights[:, None], far.shape[1], axis=1))
+    before, aside, behind = much
+    ahead = np.cos(ANGLES)
+    share = np.where(ahead > 0, aside + (before - aside) * eased((ahead - 0.25) / 0.45), aside + (behind - aside) * eased((-ahead - 0.25) / 0.45))
+    want = far + share * (full - far)
+    for row in range(len(heights) - 2, -1, -1):
+        want[row] = np.maximum(want[row], want[row + 1] + flare * step * eased((heights[-1] - heights[row] - 0.05) / 0.08))
+    more = Rounds(middle, axes_of(UP), heights, softened(want - far, 12.0, 1.5) * eased((top - heights) / 0.05)[:, None])
+    some = trunk[stood[trunk, 2] < top]
+    stood[some] += more.far(stood[some, 2], more.angle(stood[some]))[:, None] * unit((stood[some] - middle) * (1, 1, 0))
+    cloth.at[some] = at_rest(stood[some], follow[some], look)
+
+
+def tucked_flat(cloth, look, follow, below, room=0.0050):
+    """The blouse goes in behind the front of the waistband all along its edge, as one stands: a row of its own close under that edge and one right over it, so the edge one sees is that of the trousers.
+    (Its rows lay anywhere, and a face that began before the waistband and ended behind it came through that in a torn corner.)"""
+    grid, hem = cloth.pieces["bib"].grid, cloth.pieces["under hem"].grid
+    legs, stood = standing(below.points, below.weights, look), standing(cloth.at, follow, look)
+    front = SimpleNamespace(points=legs, triangles=below.triangles)
+    skin = SimpleNamespace(points=standing(look.skin.points, look.skin.weights, look), triangles=look.skin.triangles)
+    skin.normals = normals_of(skin.points, skin.triangles)
+    # The edge of the waistband before the belly, and its middle place in one round with those beside it: it lay a finger deeper there, a notch the blouse looked out of.
+    ahead = np.unique(below.triangles)
+    ahead = ahead[(np.abs(legs[ahead, 0]) < 0.05) & (legs[ahead, 1] < np.median(legs[ahead, 1]))]
+    ahead = ahead[legs[ahead, 2] > legs[ahead, 2].max() - 0.008]
+    edge, least = float(np.median(legs[ahead, 2])), np.abs(legs[ahead, 0])
+    inner, beside = ahead[least < 0.004], ahead[(least >= 0.004) & (least < 0.030)]
+    if len(inner) and len(beside):
+        to = legs[beside][np.argsort(np.abs(legs[beside, 0]))[:2]].mean(axis=0)
+        inner = inner[legs[inner, 1] > to[1] + 0.003]
+        legs[inner, 1:] = to[1:]
+        below.points[inner] = at_rest(legs[inner], below.weights[inner], look)
+    before, moved = stood.copy(), []
+    for column in range(grid.shape[1]):
+        thread = grid[:, column]
+        line = before[thread]
+        if line[0, 2] > edge + 0.010 or (np.diff(line[:, 2]) <= 0).any():
+            continue
+        up = np.concatenate([edge + np.array([-0.030, -0.005, 0.008]), np.linspace(edge + 0.008, line[-1, 2], len(thread) - 2)[1:]])
+        at = np.stack([np.interp(up, line[:, 2], line[:, axis]) for axis in range(3)], axis=1)
+        at[:, 2] = up
+        at[2:-1] = off_skin(skin, at[2:-1], 0.0045)
+        met = met_from_the_front(front, at[:3, 0], np.minimum(up[:3], edge - 0.004))[:, 1]
+        # (Behind the waistband by `room`, or by half the way to the skin where there is less; and over it no farther out than that is.)
+        bare = met_from_the_front(skin, at[:3, 0], up[:3])[:, 1]
+        at[:2, 1] = (met + np.clip(0.6 * (bare - met), 0.0020, room))[:2]
+        at[2, 1] = min(met[2] + 0.0015, bare[2] - 0.0045)
+        stood[thread[:-1]] = at[:-1]
+        moved.append(thread[:-1])
+    if not moved:
+        return follow
+    # Its hem goes along with the row it hangs on.
+    stood[hem[:3]] = before[hem[:3]] + stood[hem[3]] - before[hem[3]]
+    moved = np.unique(np.concatenate([*moved, hem.ravel()]))
+    triangle, shares, _ = near(stood[moved], front)
+    held = eased((edge + 0.060 - stood[moved, 2]) / 0.045)[:, None]
+    follow = follow.copy()
+    follow[moved] = strongest((1 - held) * follow[moved] + held * (shares[:, :, None] * below.weights[below.triangles[triangle]]).sum(axis=1))
+    cloth.at[moved] = at_rest(stood[moved], follow[moved], look)
     return follow
 
 
@@ -755,6 +851,8 @@ def kind_of(word):
 
 
 KINDS = {word: kind_of(word) for word in (*SHORT, *LONG)}
+# (The open coat of `toon_jackets` is long enough to hang as these do.)
+toon_jackets.KINDS["coat"].cut, toon_jackets.KINDS["coat"].goes = tailored, hangs_open
 KINDS["overcoat"].goes = KINDS["trench"].goes = hangs_long
 for word in (*SHORT, "leather"):
     KINDS[word].settles = beside_the_arms

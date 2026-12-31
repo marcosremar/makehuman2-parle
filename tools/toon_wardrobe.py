@@ -99,7 +99,13 @@ def layer(kind, cloth, cut=None, **colours):
     return made(kind, cloth, colours, cut, **more)
 
 
-def coat(cloth, under, **cut): return made("coat", cloth, {}, cut, under=made("blouse", under, {}))
+def horn_on(cloth):
+    """The horn of the buttons of a coat, so that one sees them on its cloth: dark on a pale one, pale on a dark one."""
+    ground = cloth["colours"]["cloth"] if isinstance(cloth, dict) else cloth
+    return (74, 48, 34) if sum(ground) > 330 else (186, 150, 108)
+
+
+def coat(cloth, under, **cut): return made("coat", cloth, dict(button=horn_on(cloth)), cut, under=made("blouse", under, {}))
 def skirt(cloth, **cut): return made("skirt", cloth, {}, cut)
 def boots(shoe): return dict(kind="boots", colours=dict(shoe=shoe))
 
