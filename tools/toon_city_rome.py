@@ -4,7 +4,7 @@
     What people wear in Rome, for `toon_cities`: linen in the heat, a suit without a tie in the evening, leather on the scooter, a trench coat when the plane trees turn, Sunday lunch.
 """
 from toon_city import with_on
-from toon_city_newyork import CAMEL, long_over
+from toon_city_newyork import CAMEL, STEEL, long_over
 from toon_people import NAVY, WHITE, checks, dots, dress, dress_shoes, heels, jeans, made, sandals, shirt, shorts, sneakers, stripes, suit, tee, trousers, wears
 from toon_wardrobe import MILK, STONE, apart_from, calm, darker, deep, jeans_for, layer, light, lighter, one_of, skirt
 
@@ -24,10 +24,10 @@ def noite(p):
     """The evening on the square: he in a light suit without a tie, she in a dress as red as the walls of Pompeii or as green as a bottle."""
     if p.her:
         ink = one_of(p.who, "night", (120, 36, 78), POMPEII, (40, 34, 40), (28, 82, 66))
-        # A wide neckline and small sleeves, a sash of the same cloth, and a full skirt that swings.
-        cut = dict(round=(0.0235, 0.0600, 2.4, 0.0112), sleeve_long=0.34, belted=True, sleeved=True, band=(0.040, 0.0066, 0.0), longer=0.28, wider=0.55, fabric="crepe", satin=0.16)
+        # A deep neckline cut to a point and small sleeves, a sash of the same cloth, and a full skirt that swings.
+        cut = dict(round=(0.0220, 0.0780, 1.45, 0.0085), sleeve_long=0.27, belted=True, sleeved=True, band=(0.040, 0.0066, 0.0), longer=0.28, wider=0.55, fabric="crepe", satin=0.16)
         gown = dress(ink)
-        return wears(dict(gown, colours={**gown["colours"], "band": darker(ink, 0.25)}, cut=cut), None, heels((206, 160, 88)), worn=with_on(p, hoops=None, studs=dict(colour=(214, 178, 116))))
+        return wears(dict(gown, colours={**gown["colours"], "band": darker(ink, 0.45)}, cut=cut), None, heels((206, 160, 88)), worn=with_on(p, hoops=None, studs=dict(colour=(214, 178, 116))))
     ink = one_of(p.who, "suit", (178, 160, 130), (70, 96, 138), (112, 118, 104), (52, 60, 86))
     jacket, below = suit(ink, MILK)
     return wears(jacket, below, dress_shoes((118, 70, 42)))
@@ -35,7 +35,7 @@ def noite(p):
 
 def vespa(p):
     """On the scooter: a jacket of brown leather over a light polo neck, jeans, soft shoes."""
-    return wears(long_over("leather", one_of(p.who, "skin", (118, 70, 42), (84, 50, 36), (146, 92, 54)), one_of(p.who, "polo", MILK, (226, 210, 180), (54, 70, 100))), jeans("blue" if not p.her else "light"),
+    return wears(long_over("leather", one_of(p.who, "skin", (118, 70, 42), (84, 50, 36), (146, 92, 54)), one_of(p.who, "polo", MILK, (226, 210, 180), (54, 70, 100)), buckle=STEEL), jeans("blue" if not p.her else "light"),
                  dress_shoes((92, 54, 36)) if not p.her else sneakers(MILK, detail=(118, 70, 42)))
 
 

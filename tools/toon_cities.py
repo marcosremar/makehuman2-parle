@@ -47,10 +47,10 @@ FONTS = {"hand": ("Lobster Two:bold", "Kaushan Script", "FreeSerif:bold:italic")
 DRAPES = ("tee", "long_tee", "shirt", "jumper", "dress", "skirt", "suit", "blazer", "coat", "hoodie", "bomber", "denim_jacket", "overcoat", "trench", "leather",
           "trousers", "suit_trousers", "jeans", "shorts", "denim_shorts")
 
-# What falls by itself (`toon_drape`), in a city whose CITY says `simulated`: what hangs in folds, a dress, a skirt, a coat with a belt. (Not trousers, suits, overcoats and leather: seen side by side
+# What falls by itself (`toon_drape`), in a city whose CITY says `simulated`: what hangs in folds, a dress, a skirt. (Not trousers, suits, coats and leather: seen side by side
 # they lost by it. Nor what is quilted or knitted.) The tailored ones get the finer mesh alone (`toon_finer`).
-FALLS = ("dress", "skirt", "trench")
-TAILORED = ("suit", "blazer", "coat", "overcoat", "leather")
+FALLS = ("dress", "skirt")
+TAILORED = ("suit", "blazer", "coat", "overcoat", "trench", "leather")
 # And `sculpted`: long trousers with folds in their mesh, by kinds and how much of them each (`toon_sculpt.MUCH`).
 
 
