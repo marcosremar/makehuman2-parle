@@ -500,11 +500,20 @@ def tucked_flat(cloth, look, follow, below, room=0.0080):
     ahead = ahead[(np.abs(legs[ahead, 0]) < 0.05) & (legs[ahead, 1] < np.median(legs[ahead, 1]))]
     ahead = ahead[legs[ahead, 2] > legs[ahead, 2].max() - 0.008]
     edge, least = float(np.median(legs[ahead, 2])), np.abs(legs[ahead, 0])
-    inner, beside = ahead[least < 0.004], ahead[(least >= 0.004) & (least < 0.030)]
+    # (On broad hips the two places next to it lie as deep as it does.)
+    inner, beside = ahead[least < 0.012], ahead[(least >= 0.012) & (least < 0.030)]
     if len(inner) and len(beside):
         to = legs[beside][np.argsort(np.abs(legs[beside, 0]))[:2]].mean(axis=0)
         inner = inner[legs[inner, 1] > to[1] + 0.003]
         legs[inner, 1:] = to[1:]
+        # And what is under that edge, as far as it was hollow with it: the blouse looked out there in a speck.
+        some = np.unique(below.triangles)
+        some = some[(np.abs(legs[some, 0]) < 0.012) & (legs[some, 1] < to[1] + 0.030) & (legs[some, 2] > edge - 0.040) & (legs[some, 2] < edge - 0.0005)]
+        wall = lambda x: met_from_the_front(front, np.full(len(some), x), legs[some, 2])[:, 1]
+        hollow = wall(0.0) - (wall(-0.018) + wall(0.018)) / 2
+        some, hollow = some[hollow > 0.002], hollow[hollow > 0.002]
+        legs[some, 1] -= hollow
+        inner = np.concatenate([inner, some])
         below.points[inner] = at_rest(legs[inner], below.weights[inner], look)
     before, moved = stood.copy(), []
     for column in range(grid.shape[1]):
@@ -520,7 +529,7 @@ def tucked_flat(cloth, look, follow, below, room=0.0080):
         # (Behind the waistband by `room`, or by half the way to the skin where there is less; and over it no farther out than that is.)
         bare = met_from_the_front(skin, at[:3, 0], up[:3])[:, 1]
         at[:2, 1] = (met + np.clip(0.75 * (bare - met), 0.0036, room))[:2]
-        at[2, 1] = min(met[2] + 0.0036, bare[2] - 0.0030)
+        at[2, 1] = min(met[2] + 0.0064, bare[2] - 0.0020)
         stood[thread[:-1]] = at[:-1]
         moved.append(thread[:-1])
     if not moved:
