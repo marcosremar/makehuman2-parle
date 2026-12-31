@@ -520,7 +520,9 @@ def over_the_legs(cloth, m, how, legs, slope=0.06):
     beside = [np.roll(more, turn, axis=1) for turn in range(-6, 7)]
     more = softened(np.max(beside, axis=0), 14.0)
     for row in range(1, len(heights)):
-        more[row] = np.maximum(more[row], more[row - 1] - slope * step)
+        # In one line to the armpits: a seat that asks for six centimetres was carried up nearly whole and given back over the last four, and whoever is stout had a shelf under the shoulder blades.
+        line = more[row - 1] * (1 - step / (heights[-1] - heights[row - 1]))
+        more[row] = np.maximum(more[row], np.minimum(more[row - 1] - slope * step, line))
     more = np.maximum(more, 0) * eased((heights[-1] - heights) / 0.04)[:, None]
     if more.max() < 0.0005:
         return
