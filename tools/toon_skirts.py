@@ -484,10 +484,10 @@ def paint_skirt(sheet, cloth, m, how, colours, denim=False):
         sheet.bump[band.box] -= (0.0008 * edge).astype(np.float32)
         sheet.colour[band.box] *= (1 - 0.18 * edge)[..., None].astype(np.float32)
         if how.get("buckle"):
-            buckled(sheet, cloth, band, v, np.array(how["buckle"], np.float32) / 255)
+            strapped(sheet, cloth, band, v, np.array(how["buckle"], np.float32) / 255)
 
 
-def buckled(sheet, cloth, band, v, metal):
+def strapped(sheet, cloth, band, v, metal):
     """A belt of leather: a row of stitches along both of its edges, and a buckle before, a frame of `metal` with its tongue over the end of the belt that goes in under it."""
     grid, uv = cloth.pieces["band"].grid, cloth.pieces["band"].uv
     middle = uv[len(uv) // 2, int(np.argmin(cloth.at[grid[len(grid) // 2], 1])), 0]
