@@ -435,7 +435,7 @@ def figure_of(sex, total):
     heavy, belly = said["trunk"], said["belly"]
     measure = dict(base["measure"])
     # A man with a belly has it in front, as a ball (`belly`): his flanks and his back do not grow as much, or he is a very fat one.
-    round_ = sex == "male" and belly > 0.4 and heavy > 0.3
+    round_ = sex == "male" and belly > 0.3 and heavy > 0.3
     # (A full or a stout woman keeps her waist: it is her hips, her bust and her limbs that are full.)
     measure["waist"] += said["waist"] + (0.2 if round_ else 1.7 if sex == "male" else 0.5) * heavy
     measure["bust"] += said["bust"] + (0.45 if sex == "male" else 0.25) * max(heavy, 0) + 0.3 * said["chest"]
@@ -478,7 +478,13 @@ def figure_of(sex, total):
         # (Who is slim but for it has it as a ball of its own; a heavy trunk is broad already, and on it the ball stands out less. More than 1: a very round one.)
         less, more = (float(np.interp(heavy, (0.15, 0.5, 1), (0, 0.5, 1))), max(belly - 1, 0)) if sex == "male" else (0.0, 0.0)
         ball = min(belly, 1)
-        out["belly"] = rounded((0.36 + 0.03 * ball - 0.10 * less, 0.32 + 0.16 * ball - 0.13 * less + 0.17 * more, 0.27 + 0.29 * ball - 0.19 * less + 0.18 * more, 0.43 + 0.07 * ball))
+        told_ = np.array((0.36 + 0.03 * ball - 0.10 * less, 0.32 + 0.16 * ball - 0.13 * less + 0.17 * more, 0.27 + 0.29 * ball - 0.19 * less + 0.18 * more, 0.43 + 0.07 * ball))
+        if round_:
+            # The belly of a fat man goes ahead and not aside: about as deep as he is broad there (0.82 to 1 on people measured at a body mass index near 38), farthest out at the navel and under it, and
+            # no broader than his hips and chest by more than a hand. As a ball of its own it was broadest over the lowest ribs, an egg from the arms to the fork (Marcos, 2026-12-31).
+            fat = float(np.interp(heavy, (0.3, 0.7), (0, 1)))
+            told_ = (1 - fat) * told_ + fat * np.array((0.22, 0.355 + 0.05 * more, 0.500 + 0.010 * ball + 0.12 * more, 0.48))
+        out["belly"] = rounded(tuple(float(one) for one in told_))
     out["side"] = side_of(sex, heavy, said["chest"], belly)
     yoke = yoke_of(heavy, said["neck"])
     if yoke > 0.2:

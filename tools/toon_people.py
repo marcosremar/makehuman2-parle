@@ -979,6 +979,11 @@ def of_file(path):
             raise KeyError(f"{name}.json begins from {cast or 'nobody'}: of whom is not of Rio it has to say sex, tone, eyes, brows and hair itself")
         from_whom = {**SILENT, "name": name, "old": False, "build": "average", "outfit": {}, "base": cast, "person": cast}
     # A colour is a key in some of the steps: what is a list in the file is a tuple here.
+    if from_whom.get("person", "").startswith("parle-") and "begun" not in from_whom:
+        # What the words say of the shape of one of our own is in the body already (`document`): to a file it is no slider.
+        from_whom = {word: value for word, value in from_whom.items() if word != "shape"}
+        if words.get("shape") == person(begun)["shape"]:
+            words = {word: value for word, value in words.items() if word != "shape"}        # a file of before 2026-12-31
     packed = lambda value: {word: packed(one) for word, one in value.items()} if isinstance(value, dict) else tuple(map(packed, value)) if isinstance(value, list) else value
     # The tag of a picture is `person`-`look`, and is taken apart at the last line between them.
     said = {word: value for word, value in words.items() if word not in ("kind", "version", "base", "kept_old")}
@@ -987,7 +992,8 @@ def of_file(path):
 
 def document(who):
     """An entry as the editor opens a person, the way back from `of_file`: all that is said of them, and as `base` whom of this table they began from, where their measures and their old file
-    are looked up. The chain lays it beside the file it makes."""
-    of_the_chain = {"base", "person", "look", "looks", "code", "begun"}
+    are looked up. The chain lays it beside the file it makes. The body of one of our own (`parle-...`) is built from the words of `form` (`toon_words`): the same words as sliders (`shape`) are not told
+    once more, or the editor lays them over it a second time (a stout man was half as broad again as his file, 2026-12-31)."""
+    of_the_chain = {"base", "person", "look", "looks", "code", "begun"} | ({"shape"} if who["person"].startswith("parle-") and "begun" not in who else set())
     said = {word: value for word, value in who.items() if word not in of_the_chain and (word not in SILENT or value != SILENT[word])}
     return {"kind": "toon-person", "version": 1, "base": who.get("begun", f"{who['person']}-{who['look']}"), **said}

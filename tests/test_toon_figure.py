@@ -45,6 +45,20 @@ def test_who_is_broad_where():
     assert deep("tiao") > 1.5 * deep("rafael"), "the belly carries the shirt"
 
 
+def test_the_belly_of_a_fat_man_goes_ahead():
+    """Measured on fat people he is there 0.8 to 1 times as deep as broad; ours was an egg, 0.71 at the lowest ribs, and stood out to the sides."""
+    for name in ("manoel", "valdir", "tiao"):
+        points = toon_start.shaped(toon_heads.PEOPLE_AND_TARGETS[name]["sex"], variant=name) if name not in made else made[name]
+        joints = toon_start.joints_of(points)
+        weights = toon_start.weights_of(points, joints)[:toon_start.SKIN]
+        trunk = weights[:, [toon_start.NUMBER[bone] for bone in ("Hips", "Spine", "Spine1", "Spine2", "LeftUpLeg", "RightUpLeg")]].sum(axis=1) > 0.6
+        level = (points[:toon_start.SKIN, 1] - joints["LeftUpLeg"][1]) / (joints["Neck"][1] - joints["LeftUpLeg"][1])
+        at = lambda one: points[:toon_start.SKIN][trunk & (np.abs(level - one) < 0.035)]
+        belly, chest, hips = at(0.22), at(0.62), at(-0.10)
+        assert 0.85 < np.ptp(belly[:, 2]) / np.ptp(belly[:, 0]) < 1.15, name
+        assert belly[:, 2].max() > chest[:, 2].max() + 0.05 and np.ptp(belly[:, 0]) < 1.15 * np.ptp(hips[:, 0]), name
+
+
 def test_a_woman_has_a_neck():
     """From the chin to the pit of the throat a quarter to a third of a head (chin and collar met), a word makes it longer or shorter, and chest and shoulders know nothing of it."""
     def neck(points):
