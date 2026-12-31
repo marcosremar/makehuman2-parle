@@ -68,7 +68,7 @@ def pescador(p):
     if p.her:
         # The bright wide skirts of the fishing towns, with an apron over them.
         top = aproned(shirt((244, 240, 230)), deep(cloth, 0.26), 0.62, waist=p.her)
-        return wears(top, skirt(checked, longer=0.10, wider=0.95), flats((60, 44, 38)), worn=with_on(p, scarf=dict(cloth=pattern("dots", dict(cloth=OCHRE, dot=WHITE), repeat=0.03), small=True)))
+        return wears(top, skirt(checked, longer=0.10, wider=0.35), flats((60, 44, 38)), worn=with_on(p, scarf=dict(cloth=pattern("dots", dict(cloth=OCHRE, dot=WHITE), repeat=0.03), small=True)))
     on = dict(sash=dict(cloth=NIGHT, high=0.085, at=0.17, end=0.22))
     return wears(shirt(checked), trousers((62, 62, 70)), boots((52, 58, 60)), worn=with_on(p, **on, **({} if curly(p) else dict(flatcap=dict(cloth=(52, 56, 68))))))
 

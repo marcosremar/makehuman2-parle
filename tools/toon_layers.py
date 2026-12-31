@@ -527,7 +527,8 @@ def tied_over(cloth, m, how, hung, legs, follow, look):
     far = spanned(filled(far))
     # It falls: from above down no nearer to the middle than it was higher up, but for what a belly holds off.
     for row in range(len(heights) - 2, -1, -1):
-        far[row] = np.maximum(far[row], far[row + 1] - 0.20 * (heights[row + 1] - heights[row]))
+        # (Before the legs like a board from a table; at the sides, where nothing carries it, it comes in to the hip under it.)
+        far[row] = np.maximum(far[row], far[row + 1] - ((0.24 + 0.16 * np.sin(ANGLES) ** 2) if told.get("pleats") else 0.20) * (heights[row + 1] - heights[row]))
     far = np.maximum(softened(far, 9.0, 2.0), far - 0.0010)
     # (The cloth of the trousers bends in between the points of the apron: a trifle more air down there.)
     around = Rounds(origin, axes, heights, far)
@@ -537,7 +538,7 @@ def tied_over(cloth, m, how, hung, legs, follow, look):
     rows = np.concatenate([[low, low + 0.012], np.linspace(low + 0.05, top - 0.004, 12)])
     turn = np.linspace(-half, half, columns + 1)
     # (With no tail to hold it off, more air towards the hem, or the knee that goes ahead comes through.)
-    air = 0.0120 if told.get("tucked") else 0.0030
+    air = (0.0080 if told.get("pleats") else 0.0120) if told.get("tucked") else 0.0030
     down = np.clip((top - rows) / (top - low), 0, 1)[:, None]
     # Its folds are not all alike: they begin under the band, and are deepest at the hem.
     # (`gathers`: small ones that the string draws in, which run out a hand below it.)
@@ -551,8 +552,8 @@ def tied_over(cloth, m, how, hung, legs, follow, look):
     cloth.at[grid] = places
     cloth.falls = waves
     if told.get("round"):
-        # The corners below are cut round: there its hem goes up to the sides.
-        up = told["round"] * (top - low) * np.abs(turn / half) ** 5
+        # The corners below are cut round: there its hem goes up to the sides. (And where a fold stands out the hem hangs lower: a soft line.)
+        up = told["round"] * (top - low) * np.abs(turn / half) ** 5 - 0.45 * (waves[0] - waves[0].mean())
         cloth.at[grid] = np.stack([around.at(height + up * share ** 3, turn, clear + air * share + wave) for height, share, wave in zip(rows, down[:, 0], waves)])
     cloth.pair(grid, grid[:, ::-1])
     if told.get("pocket"):
