@@ -27,7 +27,7 @@ from toon_tailor import (  # noqa: E402
     larger,
     ANGLES, FLIP, LEVEL, UP, Cloth, Rounds, axes_of, bands, bent, blurred, but_the_chin, carried_up, coons, cover, creased, curve, dot, eased, even_steps, far_from, filled, flattened, nearest_few,
     calmer, fold_lines, folds, heights_on, laid_on, least, levelled, lifted, met_from_the_front, met_near, missing, mixed, near, no_less, no_wider, normals_of, off_skin, open_rings, over_skin, places_of, rolled, rounds,
-    seam_on, softened, spanned, spread, standing, stands_at, stitched, turned_in, unfolded, unit)
+    seam_on, softened, spanned, spread, standing, strongest, stands_at, stitched, turned_in, unfolded, unit)
 
 # ---- the measures
 
@@ -578,9 +578,9 @@ def taut(heights, far):
 toon_weave.FABRICS["fine_jersey"] = toon_weave.made(toon_weave.jersey, 0.09, 0.004, 0.007)
 
 # How much of the hollow between chest and hips a top goes straight over, at the sides, in front and behind: the rest it follows.
-OVER_THE_WAIST = (0.30, 0.55, 0.50)
+OVER_THE_WAIST = (0.12, 0.50, 0.30)
 # And how far off the hips its hem lies there, beside its own thickness.
-ON_THE_HIPS = (0.0005, 0.0070, 0.0050)
+ON_THE_HIPS = (0.0005, 0.0060, 0.0010)
 
 
 def to_the_figure(cloth, m, how, legs, look, own, theirs):
@@ -606,7 +606,7 @@ def to_the_figure(cloth, m, how, legs, look, own, theirs):
     side, front, back = np.abs(np.sin(ANGLES)) ** 2, np.maximum(np.cos(ANGLES), 0) ** 2, np.maximum(-np.cos(ANGLES), 0) ** 2
     over, off = OVER_THE_WAIST[0] * side + OVER_THE_WAIST[1] * front + OVER_THE_WAIST[2] * back, how["thick"] + more + ON_THE_HIPS[0] * side + ON_THE_HIPS[1] * front + ON_THE_HIPS[2] * back
     # Beside the hips it lies nearer than in front and behind: there the outline is, and what stands off in it is seen as a box.
-    ease = ease * (1 - 0.6 * side)
+    ease = ease * (1 - 0.6 * np.maximum(side, back))
     up = (heights - hem)[:, None]
     # Just over the hem it falls out a little and in again: so one sees that it rests on the hips, and its edge does not go on as the side of a cone.
     near_ = under + over * (taut(heights, under) - under) + off + (ease + more) * eased((up - 0.012) / 0.050) + 0.4 * ease * np.exp(-0.5 * ((up - 0.052) / 0.022) ** 2)
@@ -696,6 +696,81 @@ def folded_again(cloth, m, thick):
     normal = cloth.normals("front", "back")
     for name, high in getattr(cloth, "rolls", {}).items():
         sewn_on(cloth, f"{name} hem roll", name, cloth.pieces[f"{name} hem roll"].uv, high, normal)
+
+
+# How far under the upper side of the thighs of who sits the hem of a shirt ends in front (metres): the cloth goes down between belly and thighs, and one does not look in under it.
+UNDER_A_THIGH = 0.034
+
+
+def on_the_lap(cloth, m, how, follow, legs, theirs, look):
+    """The weights of a top that hangs over the legs, so that on who sits its hem comes to lie on the lap. In front each place goes with the thighs by as much as brings it over them as they come up level, no more: from
+    the skin alone a shirt had it from the thigh at the sides and nothing in the middle, where the skin is that of the belly, and it dived between the legs in a point. And from the one leg to the other that changes
+    over the whole breadth of the front: with each side on its own leg the hem stood in a hard arch over the thigh that was ahead at each step."""
+    bones, joints = list(look.bones), look.joints
+    left, right = (np.array([bone.startswith(side) and "Leg" in bone for bone in bones]) for side in ("Left", "Right"))
+    hip, own = joints["LeftUpLeg"], follow.copy()
+    some = of_the_trunk(cloth)
+    some = some[np.isfinite(cloth.at[some]).all(axis=1)]
+    at = cloth.at[some]
+    # The trousers of who sits, and how high the lap is across: between the thighs the cloth spans from one to the other.
+    seated = legs.at.copy()
+    share = theirs[:, left | right].sum(axis=1)[:, None]
+    seated += share * (np.stack([seated[:, 0], hip[1] + (seated[:, 2] - hip[2]), hip[2] - (seated[:, 1] - hip[1])], axis=1) - seated)
+    seated = seated[np.isfinite(seated).all(axis=1) & (share[:, 0] > 0.75)]
+    seated = seated[(seated[:, 1] < hip[1] - 0.05) & (seated[:, 1] > hip[1] - 0.20)]
+    across = np.linspace(0, 1.3 * abs(hip[0]), 14)
+    lap = np.array([seated[np.abs(np.abs(seated[:, 0]) - x) < 0.02, 2].max(initial=-np.inf) for x in across])
+    lap = np.maximum.accumulate(lap[::-1])[::-1]
+    lap = np.interp(np.abs(at[:, 0]), across, lap) - hip[2] - UNDER_A_THIGH
+    far, up = hip[1] - at[:, 1], at[:, 2] - hip[2]
+    # What hangs over the hem comes down on it in soft folds: a quarter of its height is left.
+    aim = lap + 0.25 * np.maximum(up - (m.hem - hip[2]), 0)
+    much = np.clip((aim - up) / np.maximum(far - up, 0.02), 0, 0.50) * (1 - eased((up - (m.hem - hip[2])) / 0.13))
+    front = eased((np.cos(m.body.angle(at)) + 0.30) / 0.95)
+    old = own[some][:, left | right].sum(axis=1)
+    now = (1 - front) * old + front * much
+    share = 0.5 + 0.5 * np.sin(0.5 * np.pi * np.clip(at[:, 0] / (1.15 * abs(hip[0])), -1, 1))
+    was = own[some][:, left].sum(axis=1) / np.maximum(old, 1e-9)
+    share = front * share + (1 - front) * np.where(old > 1e-6, was, share)
+    values = np.zeros((len(cloth.at), 2))
+    values[some] = np.stack([now, share], axis=1)
+    edges, trunk = cloth.edges(), np.zeros(len(cloth.at), bool)
+    trunk[some] = True
+    for _ in range(14):
+        values[some] = 0.5 * values[some] + 0.5 * cloth.mean(values, edges)[some]
+    now, share = values[some].T
+    rest = own[some].copy()
+    rest[:, left | right] = 0
+    rest *= ((1 - now) / np.maximum(rest.sum(axis=1), 1e-9))[:, None]
+    rest[:, bones.index("LeftUpLeg")], rest[:, bones.index("RightUpLeg")] = now * share, now * (1 - share)
+    own[some] = strongest(rest)
+    return own
+
+
+def with_the_arm(cloth, how, follow, stiff=0.024):
+    """The weights of a top whose short sleeves go with the arms: their hem and what is beside it (`stiff` metres) wholly, as it goes round the arm on its outer side, and from there to the seam of the armhole evenly
+    more as they did. Under the arm half of the hem went with the trunk, and as an arm went up the trim was drawn out there into a broad pale band, with the lining in sight."""
+    if how.get("long"):
+        return follow
+    out = follow.copy()
+    for side in ("left", "right"):
+        if side not in cloth.pieces:
+            continue
+        grid = cloth.pieces[side].grid
+        whole = out[grid[0]]
+        most = whole.max(axis=1)
+        whole = whole[most >= np.quantile(most, 0.5)].mean(axis=0)
+        gone = np.concatenate([np.zeros((1, grid.shape[1])), np.cumsum(np.linalg.norm(np.diff(cloth.at[grid], axis=0), axis=2), axis=0)])
+        share = 1 - eased((gone - stiff) / np.maximum(gone[-1] - stiff, 0.010))[..., None]
+        out[grid] = share * whole + (1 - share) * out[grid]
+        for name, piece in cloth.pieces.items():
+            if name.startswith(side + " ") and name not in cloth.upon:
+                # What is folded in goes as the sleeve over it, or its edge came out through that.
+                rest = np.setdiff1d(piece.grid[piece.grid >= 0], grid)
+                faces = cloth.triangles(side)
+                triangle, shares, _ = near(cloth.at[rest], SimpleNamespace(points=cloth.at, triangles=faces))
+                out[rest] = (shares[:, :, None] * out[faces[triangle]]).sum(axis=1)
+    return strongest(out)
 
 
 def of_the_trunk(cloth):

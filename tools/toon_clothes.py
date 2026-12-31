@@ -175,6 +175,8 @@ def hung_on(look):
         toon_layers.gathered(*cuts["top"], cuts["bottom"][0] if "bottom" in cuts else None, look, ways["top"], ways.get("bottom"))
     if hangs(look, cuts) and "hem" in cuts["top"][0].pieces and not hasattr(cuts["top"][1], "lapel"):
         toon_tops.folded_again(*cuts["top"][:2], cuts["top"][2]["thick"])
+        if hasattr(cuts["bottom"][1], "left"):
+            ways["top"] = toon_tops.on_the_lap(*cuts["top"], ways["top"], cuts["bottom"][0], ways["bottom"], look)
     if "top" in cuts and "bottom" in cuts and cuts["top"][2].get("apron"):
         ways["top"] = toon_layers.tied_over(*cuts["top"], ways["top"], cuts["bottom"][0], ways["bottom"], look)
     if "top" in cuts and getattr(cuts["top"][1], "skirt", None):
@@ -346,6 +348,8 @@ def goings(look, cuts):
             # (A shirt over a belly hangs well before the thighs, and yet they lift it as they come forward.)
             ways["top"] = strongest(carried(cloth.at, ways["top"], low, *((0.030, 0.060) if getattr(look, "whole", False) else (0.016, 0.030))))
         if getattr(look, "whole", False):
+            if "thick" in cuts["top"][2] and hasattr(cuts["top"][1], "left"):
+                ways["top"] = toon_tops.with_the_arm(cloth, cuts["top"][2], ways["top"])
             hip = look.joints["LeftUpLeg"][0]
             ways["top"] = strongest(on_both_legs(cloth.at, ways["top"], look.bones, hip))
             if "bottom" in ways and not hasattr(below, "goes"):
