@@ -1773,7 +1773,7 @@ def collar_on(cloth, m, how, outside, lift=None):
     roll = frame(base + stand, inner + 0.0030, 1.0)
     up = m.collar.axes[2]
     out_ = unit(frame(base + stand, inner + 0.01, 1.0) - frame(base + stand, inner, 1.0))
-    leaves = unit(0.35 * out_ - up)
+    leaves = unit(how.get("soft_roll", 0.35) * out_ - up)
     leaf = curve(roll, edge, leaves, arrive, how["leaf_rows"] + 1)
     rows = [leaf[::-1]]
     rows.append((roll + 0.0028 * up - 0.0022 * out_)[None])
@@ -2112,7 +2112,7 @@ def tank(look, how):
 
 
 # The collar of a shirt that is worn open, laid over the one of the table: a stand of two or three centimetres, a leaf of four that covers it behind and lies on the collar bones with its two points.
-TURNED_DOWN = dict(stand=(0.021, 0.030), leaf=(0.047, 0.014), leaf_to=0.7, point_to=30.0, open_from=22.0, uneven=(1.0, 0.02), off=(0.0030, 0.0030), clear=0.0024, collar_columns=34)
+TURNED_DOWN = dict(stand=(0.015, 0.028), leaf=(0.042, 0.015), leaf_to=0.7, point_to=36.0, open_from=17.0, soft_roll=1.1, uneven=(1.0, 0.02), off=(0.0026, 0.0008), clear=0.0024, collar_columns=34)
 # How deep the creases are on the woven cloth of a shirt, against those of a T-shirt.
 CRISP = 0.85
 
@@ -2386,6 +2386,9 @@ def draped(places, there, lines):
         gone = np.append(0.0, np.cumsum(np.linalg.norm(np.diff(line, axis=0), axis=1)))
         on_it = np.stack([np.interp(along * gone[-1], gone, line[:, axis]) for axis in range(3)], axis=1)
         t = np.where(dot(points[some] - on_it, way) > 0, 1.0, -1.0) * far / (wide * (0.60 + 0.80 * along))
+        # (How far along it a place is goes by the straight way from end to end: by the nearest place of a line that sags, what lies over its bow jumped from one half of it to the other, a torn edge.)
+        chord = line[-1] - line[0]
+        along = np.clip((points[some] - line[0]) @ chord / (chord @ chord), 0, 1)
         share = high * eased(along / 0.16) * (1 - along ** 1.5)
         behind, before = np.exp(-(np.abs(np.minimum(t, 0)) / 1.9) ** 1.5), np.exp(-(np.maximum(t, 0) / 0.62) ** 2)
         crest, hollow = share * np.where(t < 0, behind, before), share * 0.46 * np.exp(-((t - 1.15) / 0.62) ** 2)
