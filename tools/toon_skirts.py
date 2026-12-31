@@ -18,7 +18,7 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import toon_legs  # noqa: E402
 from toon_tailor import (  # noqa: E402
-    ANGLES, UP, Cloth, Rounds, axes_of, creased, eased, even_steps, filled, flattened, near, rolled, rounds, seam_on, softened, spanned, spread, standing, strongest, turned_in, unit)
+    cover, ANGLES, UP, Cloth, Rounds, axes_of, creased, eased, even_steps, filled, flattened, near, rolled, rounds, seam_on, softened, spanned, spread, standing, strongest, turned_in, unit)
 from toon_tops import ALL_OVER, said, weave_on  # noqa: E402
 
 # How far under the waist the belt of a dress ends (metres).
@@ -348,6 +348,29 @@ def paint_skirt(sheet, cloth, m, how, colours, denim=False):
         edge = np.exp(-0.5 * ((v - 0.06) / 0.025) ** 2)
         sheet.bump[band.box] -= (0.0008 * edge).astype(np.float32)
         sheet.colour[band.box] *= (1 - 0.18 * edge)[..., None].astype(np.float32)
+        if how.get("buckle"):
+            buckled(sheet, cloth, band, v, np.array(how["buckle"], np.float32) / 255)
+
+
+def buckled(sheet, cloth, band, v, metal):
+    """A belt of leather: a row of stitches along both of its edges, and a buckle before, a frame of `metal` with its tongue over the end of the belt that goes in under it."""
+    grid, uv = cloth.pieces["band"].grid, cloth.pieces["band"].uv
+    middle = uv[len(uv) // 2, int(np.argmin(cloth.at[grid[len(grid) // 2], 1])), 0]
+    tall = max(float(np.ptp(band.v)), 1e-6)
+    x, y = band.u - middle, (v - 0.5) * tall
+    row = np.exp(-0.5 * ((np.abs(v - 0.5) - 0.34) * tall / 0.0008) ** 2) * (np.cos(2 * np.pi * band.u / 0.0065) > -0.3)
+    sheet.colour[band.box] *= (1 - 0.30 * row)[..., None].astype(np.float32)
+    half, high, wide = 0.0235, 0.41 * tall, 0.0050
+    outer = np.maximum(np.abs(x) - half, np.abs(y) - high)
+    frame = cover(np.maximum(outer, -(outer + wide)), band.px)
+    tongue = cover(np.maximum(np.abs(y) - 0.0019, np.maximum(-half - x, x - half + 0.003)), band.px)
+    shade = np.exp(-0.5 * (np.minimum(np.abs(outer), np.abs(outer + wide)) / 0.0016) ** 2)
+    sheet.colour[band.box] *= (1 - 0.45 * shade * (1 - frame))[..., None].astype(np.float32)
+    # (Lighter along its upper side, where the light falls on it.)
+    lit = metal * (0.86 + 0.24 * np.clip(y / high, -1, 1))[..., None]
+    on = np.maximum(frame, tongue)[..., None]
+    sheet.colour[band.box] = (sheet.colour[band.box] * (1 - on) + np.clip(lit, 0, 1) * on).astype(np.float32)
+    sheet.bump[band.box] += (0.0016 * np.maximum(frame, tongue)).astype(np.float32)
 
 
 def stitch(sheet, part, line, colour, wide=0.0007):

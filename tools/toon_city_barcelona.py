@@ -39,7 +39,7 @@ def passeio(p):
 
 def mosaico(p):
     if p.her:
-        return wears(dict(dress(tiles(p)), cut={**tiles(p)["cut"], "belted": True, "sleeved": True, "band": (0.034, 0.0066, 0.0), "longer": 0.15, "wider": 0.60}), None, sandals((150, 104, 66)))
+        return wears(dict(dress(tiles(p)), cut={**tiles(p)["cut"], "belted": True, "sleeved": True, "band": (0.034, 0.0066, 0.0), "buckle": (196, 160, 84), "longer": 0.15, "wider": 0.60}), None, sandals((150, 104, 66)))
     return wears(shirt(tiles(p)), unlike(tiles(p), one_of(p.who, "below", trousers(LINEN), shorts(LINEN), jeans("light")), trousers((150, 122, 90))), rope_soles((246, 242, 232)))
 
 
@@ -56,7 +56,7 @@ def noite(p):
         ink = one_of(p.who, "noite", (190, 34, 44), (34, 34, 40), (190, 34, 44), (24, 84, 96), (214, 96, 60))
         # As the dresses of those who dance.
         cloth = dots(ink, MILK, repeat=0.044)
-        how = dict(cloth["cut"], belted=True, sleeved=True, band=(0.034, 0.0066, 0.0), longer=0.30, wider=0.70)
+        how = dict(cloth["cut"], belted=True, sleeved=True, band=(0.034, 0.0066, 0.0), buckle=(196, 160, 84), longer=0.30, wider=0.70)
         return wears(dict(dress({**cloth, "colours": {**cloth["colours"], "band": (34, 30, 34) if ink != (34, 34, 40) else (190, 34, 44)}}), cut=how), None, heels(deep(ink, 0.16)))
     ink = one_of(p.who, "jacket", (206, 190, 160), (74, 92, 120), (46, 52, 66), (150, 84, 62))
     jacket, below = suit(ink, one_of(p.who, "under", MILK, (40, 44, 56)))

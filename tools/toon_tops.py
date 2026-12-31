@@ -775,7 +775,8 @@ def cut_top(look, how):
     if "over_knee" in how:
         hem = joints["LeftLeg"][2] + how["over_knee"]
     # (`lower`: the same for one of our own figures, told with their cuts and not with the garment.)
-    hem -= how.get("longer", 0.0) + how.get("lower", 0.0)
+    # (`docked`: what is cut off a tail that nobody sees, or its end shows through the skirt over it.)
+    hem -= how.get("longer", 0.0) + how.get("lower", 0.0) - how.get("docked", 0.0)
     heights = np.arange(min(lowest, hem) - 0.01, joints["LeftArm"][2] + 0.02, 0.01)
     middle = np.array([0.0, float(np.mean(trunk.points[np.unique(trunk.triangles)][:, 1])), 0.0])
     was = rounds(trunk, middle, axes_of(UP), heights)
@@ -2387,7 +2388,7 @@ HIP_FOLDS = [
 # chest, from the sides down over the hips, where the cloth sinks together, up from the hem in a flute; on a sleeve from under the arm and, on a long one, inside the elbow. No side is like the other.
 DRAPED = [
     ("front", [(0.955, 0.600), (0.860, 0.520), (0.720, 0.410)], 0.0085, 0.0135, DOWN), ("front", [(0.045, 0.600), (0.150, 0.500), (0.310, 0.430)], 0.0075, 0.0135, DOWN),
-    ("front", [(0.990, 0.310), (0.860, 0.205), (0.660, 0.175)], 0.0095, 0.0150, DOWN), ("front", [(0.010, 0.250), (0.160, 0.140), (0.360, 0.120)], 0.0085, 0.0150, DOWN),
+    ("front", [(0.990, 0.310), (0.860, 0.205), (0.660, 0.175)], 0.0048, 0.0200, DOWN), ("front", [(0.010, 0.250), (0.160, 0.140), (0.360, 0.120)], 0.0044, 0.0200, DOWN),
     ("front", [(0.800, 0.000), (0.790, 0.130), (0.745, 0.290)], 0.0036, 0.0230, OVER), ("front", [(0.235, 0.000), (0.250, 0.110), (0.300, 0.240)], 0.0034, 0.0230, BACK),
     ("back", [(0.045, 0.600), (0.180, 0.490), (0.380, 0.420)], 0.0090, 0.0145, DOWN), ("back", [(0.955, 0.600), (0.840, 0.510), (0.680, 0.460)], 0.0080, 0.0140, DOWN),
     ("back", [(0.010, 0.330), (0.190, 0.240), (0.430, 0.230)], 0.0095, 0.0150, DOWN), ("back", [(0.990, 0.270), (0.830, 0.180), (0.620, 0.160)], 0.0090, 0.0150, DOWN),

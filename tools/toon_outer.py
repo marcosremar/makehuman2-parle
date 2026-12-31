@@ -433,6 +433,11 @@ def beside_the_arms(cloth, m, look, follow, gap=0.0040, air=0.0100, under=0.0170
         # What is pressed in there falls on from it, and only little by little comes out again.
         for row in range(levels - 2, -1, -1):
             over[row] = np.maximum(over[row], over[row + 1] - 0.0006)
+        if "belt" in cloth.pieces:
+            # Under a belt the coat stands out over the hips, and a hand beside it dented that like a can: it gives way a little, and evenly from the belt down.
+            over = np.minimum(over, 0.010)
+            for row in range(1, levels):
+                over[row] = np.maximum(over[row], over[row - 1] - 0.0010)
         off = np.linalg.norm(places[:, None] - (stood[hole] * (side, 1, 1))[None], axis=2).min(axis=1)
         aside = eased((places[:, 0] - 0.35 * look.joints["LeftArm"][0]) / (0.45 * look.joints["LeftArm"][0]))
         pushed[mine] = -side * between(over, (places[:, 2] - low) / step - 0.5, (places[:, 1] - begins) / step - 0.5) * eased((off - 0.015) / 0.09) * aside

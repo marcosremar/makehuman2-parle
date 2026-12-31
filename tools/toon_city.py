@@ -34,18 +34,18 @@ def shirt(cloth, **cut):
 
 def aproned(garment, colour, long=0.80, waist=False, **more):
     """The apron of a café, tied round the hips over the shirt, whose hem goes in under its band, or round the `waist`, which it draws in; it falls in a few folds and has a pocket sewn on."""
-    told = dict(long=long, up=0.030, half=88.0, band=0.026, tucked=True, folds=0.0085, early=0.55, many=12, gathers=0.0042, bow=0.045, round=0.10, pocket=(0.085, 0.115, 0.065))
+    told = dict(long=long, up=0.030, half=88.0, band=0.026, tucked=True, folds=0.0085, early=0.60, many=9, gathers=0.0030, bow=0.045, round=0.10, pocket=(0.085, 0.115, 0.065))
     if waist:
-        told.update(up=0.120, folds=0.0095)
+        told.update(up=0.075, folds=0.0095)
     told.update(more)
-    close = dict(waist=0.03, swing=None, hang=(0.30, 0.0, 0.20), drape=0.0) if waist else {}
-    return {**garment, "colours": {**garment["colours"], "apron": colour}, "cut": {**garment.get("cut", {}), **close, "apron": told}}
+    close = dict(docked=0.045, waist=0.03, swing=None, hang=(0.30, 0.0, 0.20), drape=0.0) if waist else {}
+    return {**garment, "colours": {**garment["colours"], "apron": colour, "cord": tuple(int(ink + 0.16 * (255 - ink)) for ink in colour)}, "cut": {**garment.get("cut", {}), **close, "apron": told}}
 
 
 def tucked(top, below, band=None):
     """A top put into a skirt: the skirt begins in the waist with its band, of the colour `band`, over the top, which lies close there."""
     below = {**below, "colours": {**below["colours"], **({"band": band} if band else {})}}
-    close = dict(swing=None, hang=(0.30, 0.0, 0.20), waist=0.03, drape=0.0, tail=None, off_legs=None, under_hips=0.0)
+    close = dict(docked=0.045, swing=None, hang=(0.30, 0.0, 0.20), waist=0.03, drape=0.0, tail=None, off_legs=None, under_hips=0.0)
     return {**top, "whole": True, "cut": {**top.get("cut", {}), **close}}, {**below, "whole": True, "cut": {**below.get("cut", {}), "belted": True, "band": (0.036, 0.0060, 0.0)}}
 
 
