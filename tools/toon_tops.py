@@ -2187,8 +2187,10 @@ def softly_folded(sheet, cloth, m):
     for name in ("front", "back", "left", "right"):
         rows = [row for row in m.soft if row[0] == name]
         if rows and name in cloth.pieces:
-            around = SimpleNamespace(points=cloth.at, triangles=cloth.triangles(*(("front", "back") if name in ("front", "back") else (name,))))
-            lines = [(laid_on(around, even_steps(line, 48), 0.0), *rest) for line, *rest in fold_lines(cloth, rows)]
+            triangles = cloth.triangles(*(("front", "back") if name in ("front", "back") else (name,)))
+            around = SimpleNamespace(points=cloth.at, triangles=triangles)
+            # (One that begins past the edge of the cloth, in a deeper armhole than most, has no place there and is left out.)
+            lines = [(laid_on(around, even_steps(line, 48), 0.0), *rest) for line, *rest in fold_lines(cloth, rows) if np.isfinite(line).all()]
             fold += folds(sheet.places, sheet.there & where_lie(sheet, cloth, ("front", "back") if name in ("front", "back") else (name,)), lines)
     fold = larger(fold)
     sheet.bump += fold
