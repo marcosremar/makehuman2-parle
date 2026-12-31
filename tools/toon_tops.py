@@ -649,7 +649,8 @@ def no_sharp_bend(cloth, m, most=(np.radians(7), np.radians(14)), times=12):
     """Where the cloth goes from the chest out over a belly it does so over a hand's breadth. In one row of the mesh, that where the armholes begin, it bent by five and twenty degrees, and in the light from the side that
     edge was a short dark dash on the chest. Only out, for under it is somebody: what lies in between its neighbours comes out itself, beside an edge the rows over and under it do (`most`: how much either may bend).
     Evenly along the row, and never at the hem or near the neck: the bend from a bust up to the root of a low collar is no fold in the cloth. What is sewn on goes along: a button stayed where it was, under the cloth."""
-    was, throat = cloth.at.copy(), cloth.at[m.neck]
+    # (One that is tied at the neck has no neckline: there it is its upper edge.)
+    was, throat = cloth.at.copy(), cloth.at[np.concatenate([grid[-1][grid[-1] >= 0] for grid in (m.front, m.back)]) if m.neck is None else m.neck]
     far = np.sqrt(((cloth.at[:, None] - throat[None]) ** 2).sum(axis=2)).min(axis=1)
     may = eased((far - 0.030) / 0.060)
     for grid in (m.front, m.back):
