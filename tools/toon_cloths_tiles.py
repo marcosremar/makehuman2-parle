@@ -152,7 +152,7 @@ def stitched(square, inks, cut):
                     if what == "#":
                         right = (x - middle[0] - (along - (len(line) - 1) / 2) * stitch + 0.5) % 1 - 0.5
                         up = (y - middle[1] + (down - (len(sign) - 1) / 2) * stitch + 0.5) % 1 - 0.5
-                        share[name] = np.maximum(share[name], cover(np.maximum(np.abs(right), np.abs(up)) - 0.44 * stitch, soft))
+                        share[name] = np.maximum(share[name], cover(np.maximum(np.abs(right), np.abs(up)) - 0.50 * stitch, soft))
     for name, much in share.items():
         square.colour = mixed(square.colour, inks[name], much)
 

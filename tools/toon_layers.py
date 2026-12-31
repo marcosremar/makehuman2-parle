@@ -13,7 +13,6 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import numpy as np
-from scipy.ndimage import map_coordinates
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import toon_legs  # noqa: E402
@@ -430,13 +429,14 @@ def tied_over(cloth, m, how, hung, legs, follow, look):
         # (Before, one looks at it: a broader ribbon.)
         thick = 1.35 * thick if "bow" in told else thick
         toon_legs.tube(cloth, name, behind(x, z, off), np.tile([0.0, 1.0, 0.0], (len(x), 1)), thick)
-        cloth.plain[name] = "apron"
+        cloth.plain[name] = "cord" if "bow" in told else "apron"
     turned_in(cloth, "apron hem", ring, inner, 0.0026, 0.010)
     cloth.plain["apron hem"] = "apron"
     # Its wrong side: from behind one looks at it between and beside the legs.
-    wall = grid[1:, ::-2]
+    # (In gathers every thread of it, or it cut across them and came out in front.)
+    wall = grid[1:, ::-1] if told.get("gathers") else grid[1:, ::-2]
     lining = cloth.piece("apron inside", np.full(wall.shape, -1))
-    cloth.at[lining] = cloth.at[wall] - 0.0022 * cloth.normals("apron")[wall]
+    cloth.at[lining] = cloth.at[wall] - (0.0030 if told.get("gathers") else 0.0022) * cloth.normals("apron")[wall]
     cloth.hidden.add("apron inside")
     cloth.plain["apron inside"] = "apron"
     flattened(cloth, ("apron",), {"apron": UP}, grid[0], {"apron": columns // 2})
@@ -510,6 +510,14 @@ def pocket(cloth, around, top, rows, down, waves, turn, told, clear, told_tucked
     rolled(cloth, "apron pocket")
 
 
+def between(table, rows, columns):
+    """What a table says between its places, straight from one to the next; beyond its ends, what they say. (Blender has no scipy.)"""
+    rows, columns = np.clip(rows, 0, table.shape[0] - 1), np.clip(columns, 0, table.shape[1] - 1)
+    r, c = np.minimum(rows.astype(int), table.shape[0] - 2), np.minimum(columns.astype(int), table.shape[1] - 2)
+    down, along = rows - r, columns - c
+    return (1 - down) * ((1 - along) * table[r, c] + along * table[r, c + 1]) + down * ((1 - along) * table[r + 1, c] + along * table[r + 1, c + 1])
+
+
 def paint_apron(sheet, cloth, how, colours):
     """The apron: plain cloth with a hem sewn all round, a pocket for the pad of who takes the orders."""
     ink, = said(colours, "apron")
@@ -537,7 +545,7 @@ def paint_apron(sheet, cloth, how, colours):
                 to = (to[0], on.v + drop)
             rows = np.interp(to[1], uv[:, uv.shape[1] // 2, 1], np.arange(len(uv)))
             columns = np.interp(to[0], uv[len(uv) // 2, :, 0], np.arange(uv.shape[1])) if uv[0, -1, 0] > uv[0, 0, 0] else np.interp(-to[0], -uv[len(uv) // 2, :, 0], np.arange(uv.shape[1]))
-            sheet.relief[on.box] += (1.1 * map_coordinates(cloth.falls, [rows, columns], order=1, mode="nearest")).astype(np.float32)
+            sheet.relief[on.box] += (0.85 * between(cloth.falls, rows, columns)).astype(np.float32)
     ring = np.concatenate([uv[::-1, 0], uv[0, 1:], uv[1:, -1]])
     seam_on(sheet, part, ring, 0.0, 0.0022, 0.72 * ink + 0.06, 0.012, 0.0)
     if "apron pocket" in cloth.pieces:

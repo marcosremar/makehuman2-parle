@@ -38,14 +38,14 @@ def cafe(p):
     cloth = one_of(p.who, "check", scarf, plaid(scarf, deep(scarf, 0.22), ECRU, ECRU), stripes((scarf, 5), (ECRU, 1), repeat=0.075, level=True))
     below = unlike(wool, jeans("black") if p.manner in ("young", "sporty") else trousers(CHARCOAL), trousers((176, 160, 136)))
     shoes = loafers((58, 40, 34)) if p.her else dress_shoes((74, 48, 34))
-    return wears(coat(wool, under), below, shoes, worn=with_on(p, scarf=dict(cloth=cloth, fringe=scarf, long=0.42)))
+    return wears(coat(wool, under, long=1.10 if p.her else 1.03), below, shoes, worn=with_on(p, scarf=dict(cloth=cloth, fringe=scarf, long=0.42)))
 
 
 def noite(p):
     if p.her:
         ink = one_of(p.who, "noite", (30, 30, 36), (30, 30, 36), BORDEAUX, (28, 40, 72), (26, 66, 58))
         cloth = dots(ink, ECRU, repeat=0.030)
-        how = dict(belted=True, sleeved=True, band=(0.034, 0.0066, 0.0), longer=0.10 if p.years >= 50 else -0.05, wider=0.40 if one_of(p.who, "wide", True, False) else -0.35)
+        how = dict(belted=True, sleeved=True, band=(0.034, 0.0066, 0.0), buckle=(196, 160, 84), longer=0.10 if p.years >= 50 else -0.05, wider=0.40 if one_of(p.who, "wide", True, False) else -0.35)
         gown = dress(cloth)
         gown = dict(gown, colours={**gown["colours"], "band": ECRU if ink != ECRU else MARINE})
         return wears(dict(gown, cut={**(cloth["cut"] if isinstance(cloth, dict) else {}), **how}), None, heels((34, 30, 32) if ink != BORDEAUX else (70, 24, 32)), worn=with_on(p, hoops=None, studs=dict(colour=(246, 242, 234))))

@@ -28,7 +28,7 @@ def tiled(p, dark=False, repeat=0.115):
 def azulejo(p):
     cloth = tiled(p, dark=one_of(p.who, "dark", False, True, False))
     if p.her:
-        return wears(dict(dress(cloth), cut={**cloth["cut"], "belted": True, "sleeved": True, "band": (0.034, 0.0066, 0.0), "longer": 0.20, "wider": 0.60}), None, sandals(CORK))
+        return wears(dict(dress(cloth), cut={**cloth["cut"], "belted": True, "sleeved": True, "band": (0.034, 0.0066, 0.0), "buckle": (196, 160, 84), "longer": 0.20, "wider": 0.60}), None, sandals(CORK))
     return wears(shirt(cloth), unlike(cloth, one_of(p.who, "below", trousers(SAND_), trousers((244, 240, 230)), shorts(SAND_)), trousers(SAND_), trousers((150, 122, 90))), sneakers(MILK, detail=TILE_BLUE))
 
 
@@ -44,7 +44,7 @@ def eletrico(p):
 
 def fado(p):
     if p.her:
-        how = dict(belted=True, sleeved=True, band=(0.034, 0.0066, 0.0), longer=0.65, wider=0.35)
+        how = dict(belted=True, sleeved=True, band=(0.034, 0.0066, 0.0), buckle=(196, 160, 84), longer=0.65, wider=0.35)
         shawl = one_of(p.who, "shawl", WINE_RED, (156, 36, 46), (34, 78, 74))
         return wears(dict(dress((30, 30, 36)), cut=how), None, heels((34, 30, 32)), worn=with_on(p, shawl=dict(cloth=shawl, fringe=deep(shawl, 0.20))))
     # Who plays the guitar for her: a white shirt and a dark red tie, or the shirt itself in that red.
@@ -83,7 +83,7 @@ def inverno(p):
 def tasca(p):
     ink = one_of(p.who, "ink", TILE_BLUE, WINE_RED, OLIVE)
     shoes = loafers((44, 46, 56)) if p.her else dress_shoes((44, 36, 34))
-    return wears(aproned(shirt(checks((238, 238, 234), lighter(ink, 0.55), ink, repeat=0.036)), ink, 0.86, waist=p.her), trousers(NIGHT), shoes)
+    return wears(aproned(shirt(checks((238, 238, 234), lighter(ink, 0.55), ink, repeat=0.036)), deep(ink, 0.30), 0.86, waist=p.her), trousers(NIGHT), shoes)
 
 
 def tram(b, ink, body, glass):

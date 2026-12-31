@@ -1586,7 +1586,7 @@ def paint_trousers(sheet, cloth, m, how, colours, pressed=False):
                 # Its edge catches the light, and beside it the cloth falls away: that is painted too, or dark cloth hides it.
                 fades = eased((line[-1, 1] - part.v) / 0.12)
                 sheet.bump[part.box] += (fades * (0.0014 * ridge(far, 0.0060) + 0.0004 * ridge(far, 0.0160))).astype(np.float32)
-                colour = colour * (1 + fades * (0.13 * ridge(far, 0.0028) - 0.09 * ridge(np.abs(far - 0.0075), 0.0070)))[..., None].astype(np.float32)
+                colour = colour * (1 + fades * (0.05 * ridge(far, 0.0045) - 0.07 * ridge(np.abs(far - 0.0090), 0.0090)))[..., None].astype(np.float32)
         return colour
 
     paint_legs(sheet, cloth, m, {**how, **({"folds": how.get("folds", "pressed"), "pressed": True} if pressed else {})}, {**colours, "horn": tuple(255 * inks.get("button", 0.7 * np.array(colours["cloth"], np.float32) / 255))}, "chino", printed)
