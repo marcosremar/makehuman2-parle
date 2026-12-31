@@ -101,25 +101,40 @@ def loosened(s, v, far):
     return best
 
 
-LOOKS = 37, 40, 50, 60, 69  # pictures of the handshake where the forearms are looked at: as the hands close, at both ends of a shake, and as they open
+LOOKS = 38, 41, 50, 60, 69  # pictures of the handshake where the forearms are looked at: as the hands close, at both ends of a shake, and as they open
+MEET, LEVEL = meet.PALMS.copy(), .35  # where most meet; how unlike two forearms may slope (radians) before the hands are tilted
 DOWN = -.30, -.10, -.20  # how far the fingers point down as two hands meet: the first suits most, but whose wrist it bends to its limit has the hand turned back into the other's arm
 
 
+def slope(clip):
+    """How a right forearm rises towards the hand while the hands are held (radians)."""
+    v = (clip["places"]["RightHand"] - clip["places"]["RightForeArm"])[LOOKS[0]:LOOKS[-1]].mean(0); return float(np.arctan2(v[1], np.hypot(v[0], v[2])))
+
+
 def shake(A, B, good=1.2):
-    """Two who shake hands, their fingers pointing as far down (`DOWN`) as leaves the arm of the other whole: measured on what they really do, no deeper than `good` millimetres, or the least deep there is."""
-    a, b = A.body, B.body; gap = (float(2 * meet.PALMS[0]), meet.APART); best = None
+    """Two who shake hands, their fingers pointing as far down (`DOWN`) as leaves the arm of the other whole: measured on what they really do, no deeper than `good` millimetres, or the least deep there is.
+    They meet higher where somebody's shoulder is high and the arm short; and where one forearm comes from above and the other from below, both hands are tilted the same way, so that neither wrist takes it all."""
+    who = A.body, B.body; meet.PALMS = np.array([MEET[0], max([MEET[1]] + [x.high - .73 * x.reach for x in who]), MEET[2]]); gap = (float(2 * MEET[0]), meet.APART); best = None
     for down in DOWN:
-        f, p = np.array([.30, down, 1]), np.array([1, -.05, -.30]); meet.WAY = (f, p); more = None
-        for _ in range(2):  # the grips once with straight wrists, and again round the forearms as they then lie
-            a.clasped, b.clasped = joined(a, b, f, p, more=more); out = [meet.shake(x) for x in (a, b)]; more = [forearm(x, c, LOOKS) for x, c in zip((a, b), out)]
-        for c, g in zip(out, (a.clasped, b.clasped)):
-            c["told"] = g.told
+        f, p = np.array([.30, down, 1]), np.array([1, -.05, -.30]); tilt = 0.0
+
+        def moved():
+            out = []
+            for x, s in zip(who, (-1, 1)):
+                T = Rotation.from_rotvec([s * tilt, 0, 0]).as_matrix(); meet.WAY = (T @ f, T @ p); out.append(meet.shake(x))
+            return out
+        who[0].clasped, who[1].clasped = joined(*who, f, p); out = moved(); a, b = map(slope, out)
+        if abs(a - b) > LEVEL:
+            tilt = (a - b) / 2; out = moved()
+        who[0].clasped, who[1].clasped = joined(*who, f, p, more=[forearm(x, c, LOOKS) for x, c in zip(who, out)]); out = moved()  # again, round the forearms as they then lie
+        for c, x in zip(out, who):
+            c["told"] = x.clasped.told
         told = sure(A, B, out, gap); worst = max([v[0] for k in "AB" for side in told[k]["hands"].values() for what, v in side.items() if what.startswith("the other's")], default=0)
         if best is None or worst < best[0]:
             best = worst, out
         if worst <= good:
             break
-    return best[1], gap
+    meet.PALMS = MEET.copy(); return best[1], gap
 
 
 # ---- arms and bodies near each other
