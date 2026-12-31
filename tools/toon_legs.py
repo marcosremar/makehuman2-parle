@@ -1346,7 +1346,7 @@ def trousers(look, how, top=None, shoe=None):
             m.open += closed_in(cloth, look, m, how)
     elif of_body and not m.short:
         height = -(cloth.at[m.left[:m.low]] @ m.way[0]).mean(axis=1)
-        lined(cloth, look, m, how, [int(np.searchsorted(height, height[0] + up)) for up in (0.045, 0.110)], 0.0065)
+        lined(cloth, look, m, how, [int(np.searchsorted(height, height[0] + up)) for up in ((0.070, 0.110) if how.get("close") else (0.045, 0.110))], 0.0075)  # (The first where the cloth goes in behind, over its roll: straight across there it came through.)
     if m.trunk:
         m.under_edge = lambda points: m.waist + m.lift(m.trunk.angle(points)) + how["band"][0] - points[:, 2]
         m.open.append(banded(cloth, m, how))
@@ -1510,7 +1510,7 @@ def paint_legs(sheet, cloth, m, how, colours, kind, printed=None, band_of=None):
     told = LEG_FOLDS[how.get("folds") or (("loose" if how.get("apron", 0) > 0.2 else "short") if m.short else "straight" if m.straight else "long")]
     fold = larger(folds(sheet.places, sheet.there, fold_lines(cloth, by_height(told, m, how) if m.of_body and not m.short and how.get("close") else told)))
     # (On long legs less in the bump and more in the shade: a fold that only shone was a dent in metal.)
-    sheet.bump += ((0.86 if sort == "pressed" else 0.62) if m.of_body and not m.short else 1.0) * fold
+    sheet.bump += ((0.90 if sort == "pressed" else 0.62) if m.of_body and not m.short else 1.0) * fold
     if m.of_body and not m.short:
         # (Counted as cloth that stands higher as well: its hollows get a little shade. In the bump alone, lit from in front, the legs were bare tubes.)
         # (`draped`: folds told more loudly.)
