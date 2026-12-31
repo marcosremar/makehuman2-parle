@@ -419,6 +419,9 @@ def laid_over(cloth, m, stood, cut, follow):
 def hangs_long(cloth, m, look, follow, still=(), rises=(0.050, 0.170)):
     """The weights of a long coat, and its cut once more by them. Under the hips it goes with both thighs, from the one to the other evenly round the body. It is cut on legs that are apart, and as they come together
     its hem came in with them, so that it bulged at the hips: as one stands it now falls straight from there, and is carried back from that to the rest. (`still`: pieces that do not hang from it but lie on who wears it, as what is worn under an open one; `rises`: how far over the joints of the hips it begins to go with the thighs, and over how much it comes to go with them alone.)"""
+    if "belt" not in cloth.pieces and not still:
+        # (Without a belt nothing holds it at the waist: begun low, the fold in the lap of who sits was so deep that the trousers came through it.)
+        rises = 0.095, 0.200
     cut = cloth.at.copy()
     bones, hip = list(look.bones), look.joints["LeftUpLeg"]
     trunk = np.unique(cloth.triangles(*[name for name in cloth.pieces if not {"left", "right"} & set(name.split(" ")[:1]) and name not in still]))
@@ -907,7 +910,7 @@ def puckered(sheet, part, lines, seed):
                 run = far / (long[near_] * PUCKERS.long)
                 away = (where - at[near_] - lean[near_] * far) / (wide[near_] * (1 + 0.5 * run))
                 out = np.maximum(out, high[near_] * np.exp(-0.5 * away ** 2) * (1 - eased((run - 0.35) / 0.65)))
-            form[there] = np.maximum(form[there], out * eased(far / 0.0025))
+            form[there] = np.maximum(form[there], out * eased(far / 0.0080))
     sheet.bump[part.box] += PUCKERS.high * form
     hollow = form - blurred(form, max(int(round(0.006 / part.px)), 2))
     sheet.colour[part.box] *= (1 + np.clip(PUCKERS.shade * 1.6 * hollow, -PUCKERS.shade, 0.05))[..., None].astype(np.float32)
@@ -1076,7 +1079,7 @@ MAY = ("trim", "rib_stripe", "sleeves", "zip", "button", "lining", "thread", "bu
 # A long coat of wool for her: two rows of buttons, closed far over, and a belt of its own cloth.
 BELTED = dict(aslant=((0.80, 0.066), (0.0, 0.068)), closes=0.80, gap=((0.80, -0.004), (0.24, -0.005), (0.0, -0.008)), buttons=((0.795, 0.042), (0.795, -0.042), (0.50, 0.046), (0.50, -0.046)), belt=(0.655, 0.034), flaps=None, welt=None, lapel=(0.074, 0.038, 0.048))
 # (How rough each is, and how much light it throws back.)
-LOOKS_LIKE = {"puffer": (0.54, 0.20), "bomber": (0.82, 0.03), "denim_jacket": (0.86, 0.0), "overcoat": (0.96, 0.0), "trench": (0.78, 0.05), "leather": (0.36, 0.45)}
+LOOKS_LIKE = {"puffer": (0.60, 0.13), "bomber": (0.82, 0.03), "denim_jacket": (0.86, 0.0), "overcoat": (0.96, 0.0), "trench": (0.78, 0.05), "leather": (0.36, 0.45)}
 
 
 def kind_of(word):
