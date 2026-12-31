@@ -38,6 +38,8 @@ AHEAD = 0.7
 HIPS, BETWEEN = (0.075, 0.085), 40
 # How far off the skin it hangs free (metres; all of it so much farther out), how often the weights are evened out there, and how much farther off it is in front.
 SPANS, FREE = 1.0, (0.018, 0.045, 140, 0.040)
+# How dark the sheet is that closes a skirt from below (share of the colour of the cloth), see `floored`.
+FLOOR = 0.30
 # How deep the cloth of who sits falls between the thighs (what is left of half of one over their middle), and how much of what hangs beside them stays with the hips.
 BETWEEN_THIGHS, BESIDE = 0.35, 0.16
 
@@ -424,7 +426,7 @@ def lined(cloth, m, fork, off=0.0080, every=2):
     m.inside = {name: (cloth.pieces[f"{name} inside"].grid, cloth.pieces[name].grid[rows][:, ::-every]) for name in ("front", "back")}
 
 
-def floored(cloth, m, look, over=0.045, steps=4, draped=False):
+def floored(cloth, m, look, over=0.020, steps=4, draped=False):
     """A dark sheet across the inside, from the front to the back a little over the hem, that the legs go through. Of who stands nobody sees it; of who sits the front lies on the thighs and the back hangs under
     them, and between the two one looked in from the front as far as the seat: there this sheet hangs then."""
     half = m.front.shape[1] // 2
@@ -443,7 +445,7 @@ def floored(cloth, m, look, over=0.045, steps=4, draped=False):
         grid = cloth.piece("floor inside", grid[::-1])
         follow = follow.reshape(places.shape[:2] + (-1,))[::-1].reshape(follow.shape)
     cloth.hidden.add("floor inside")
-    cloth.plain["floor inside"] = "cloth"
+    cloth.plain["floor inside"] = "floor"
     m.floor = grid.ravel(), follow
 
 
@@ -558,6 +560,10 @@ def paint_skirt(sheet, cloth, m, how, colours, denim=False):
         # The inside, where hardly any light comes: less and less from the hem up. (Dark all over, a black hole opened between the knees of who sits.)
         x, y = sheet.plain["cloth"]
         sheet.colour[y - 5:y + 20, x - 5:x + 20] = (np.interp(np.arange(-5, 20), (0, 5, 12), (0.66, 0.50, 0.40))[:, None, None] * ground).astype(np.float32)
+    if "floor" in sheet.plain:
+        # The sheet between the thighs of who sits: one dark tone, that one takes for shade and looks no farther. (As light as the lining it was the far side of a bell one looked into.)
+        x, y = sheet.plain["floor"]
+        sheet.colour[y - 5:y + 20, x - 5:x + 20] = (FLOOR * ground).astype(np.float32)
     if "band" in cloth.pieces:
         band = sheet.part("band")
         sheet.colour[band.box] = np.array(colours["band"], np.float32) / 255 if "band" in colours else 0.97 * ground
