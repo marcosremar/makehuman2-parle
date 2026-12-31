@@ -11,9 +11,9 @@
       inverno    wind from the ocean: white wool stitched with small signs in red and black
       tasca      who serves in the tavern: tiles on the apron side of blue and white
 """
-from toon_city import aproned, boots, curly, dress, flats, loafers, plaid, shirt, tucked, tweed, unlike, with_on
+from toon_city import aproned, curly, dress, flats, loafers, plaid, shirt, tucked, tweed, unlike, with_on
 from toon_people import WHITE, checks, dress_shoes, heels, jeans, pattern, sandals, shorts, sneakers, suit, tee, trousers, wears
-from toon_wardrobe import MILK, deep, layer, lighter, one_of, skirt, with_a_tie
+from toon_wardrobe import MILK, deep, layer, lighter, one_of, skirt, wellingtons, with_a_tie
 
 TILE_BLUE, PALE_BLUE, OCHRE, WINE_RED, OLIVE, TRAM, BRICK, NIGHT, CORK, SAND_ = (30, 80, 158), (142, 182, 220), (232, 176, 62), (124, 30, 48), (104, 110, 70), (246, 190, 36), (196, 86, 56), (30, 34, 50), (178, 128, 84), (214, 196, 162)
 # The flowers stitched on a shawl or on a Sunday apron.
@@ -72,7 +72,7 @@ def pescador(p):
         top = aproned(shirt((244, 240, 230)), (40, 44, 62), 0.62, waist=p.her, pocket=None, flowers=STITCHED)
         return wears(top, skirt(checked, longer=0.10, wider=0.35), flats((60, 44, 38)), worn=with_on(p, scarf=dict(cloth=pattern("dots", dict(cloth=OCHRE, dot=WHITE), repeat=0.03), small=True)))
     on = dict(sash=dict(cloth=NIGHT, high=0.085, at=0.17, end=0.22))
-    return wears(shirt(checked), trousers((62, 62, 70)), boots((52, 58, 60)), worn=with_on(p, **on, **({} if curly(p) else dict(flatcap=dict(cloth=(52, 56, 68))))))
+    return wears(shirt(checked), trousers((62, 62, 70)), wellingtons((52, 58, 60)), worn=with_on(p, **on, **({} if curly(p) else dict(flatcap=dict(cloth=(52, 56, 68))))))
 
 
 def inverno(p):
