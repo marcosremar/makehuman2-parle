@@ -132,6 +132,10 @@ def inks(garment):
     own = garment["colours"]
     darker = lambda cloth: tuple((0.80 + 0.14 * (sum(cloth) / 765) ** 2) * part for part in cloth)
     colours = {"button": darker(own["cloth"]), "under": WHITE, **own}
+    drawn = sorted((sum(own[word]), word) for word in ("cloth", "dark", "light", "stripe", "line") if word in own)
+    if {"dark", "line"} & set(own) and drawn[-1][0] > 700 and sum(colours["button"]) > 600 and drawn[0][0] < 450:
+        # Pale buttons on a check with white in it were gone wherever one fell on that: there they are of its darkest thread.
+        colours["button"] = tuple(0.80 * part for part in own[drawn[0][1]])
     # (The thread a button is sewn on with, darker than that or, on a dark one, paler; the metal of a zip.)
     horn = colours["button"]
     colours["button thread"] = tuple(0.42 * part for part in horn) if sum(horn) > 210 else tuple(70 + 0.8 * part for part in horn)
@@ -175,6 +179,8 @@ def hung_on(look):
         toon_layers.gathered(*cuts["top"], cuts["bottom"][0] if "bottom" in cuts else None, look, ways["top"], ways.get("bottom"))
     if hangs(look, cuts) and "hem" in cuts["top"][0].pieces and not hasattr(cuts["top"][1], "lapel"):
         toon_tops.folded_again(*cuts["top"][:2], cuts["top"][2]["thick"])
+        if hasattr(cuts["bottom"][1], "left"):
+            ways["top"] = toon_tops.on_the_lap(*cuts["top"], ways["top"], cuts["bottom"][0], ways["bottom"], look)
     if "top" in cuts and "bottom" in cuts and cuts["top"][2].get("apron"):
         ways["top"] = toon_layers.tied_over(*cuts["top"], ways["top"], cuts["bottom"][0], ways["bottom"], look)
     if "top" in cuts and getattr(cuts["top"][1], "skirt", None):
@@ -346,6 +352,8 @@ def goings(look, cuts):
             # (A shirt over a belly hangs well before the thighs, and yet they lift it as they come forward.)
             ways["top"] = strongest(carried(cloth.at, ways["top"], low, *((0.030, 0.060) if getattr(look, "whole", False) else (0.016, 0.030))))
         if getattr(look, "whole", False):
+            if "thick" in cuts["top"][2] and hasattr(cuts["top"][1], "left"):
+                ways["top"] = toon_tops.with_the_arm(cloth, cuts["top"][2], ways["top"])
             hip = look.joints["LeftUpLeg"][0]
             ways["top"] = strongest(on_both_legs(cloth.at, ways["top"], look.bones, hip))
             if "bottom" in ways and not hasattr(below, "goes"):

@@ -151,7 +151,7 @@ FABRICS = {
     "nylon": made(nylon, 0.20, 0.020, 0.012), "quilt": made(quilt, 0.42, 0.100, 0.015),
     # The jersey of a T-shirt: so fine that from two steps away one sees none of its stitches. With those of the common one, darker in their hollows, a white tee was streaked with grey from the chest to the hem, and with
     # clouds it looked unwashed; with nothing at all it was putty. What one sees is the uneven yarn.
-    "fine_jersey": made(jersey, 0.11, 0.008, 0.004, slub, 0.015),
+    "fine_jersey": made(jersey, 0.050, 0.004, 0.004, slub, 0.015),
     # Denim has its colours from its painter (`toon_legs.washed`); here it gets the relief alone. Satin is smooth.
     # Crepe has a fine grain and falls heavily: with the little it shines (`satin`) it is what an evening dress is made of; quite smooth it was latex.
     "crepe": made(crepe, 0.13, 0.034, 0.006, pebbled, 0.026),
