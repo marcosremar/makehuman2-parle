@@ -169,7 +169,7 @@ def tied(cloth, m, how, hung, legs, follow, look):
     # The hem follows the folds: it hangs lower where one comes out, goes up to the sides, where its corners are cut round, and is nowhere quite level.
     chance = np.random.default_rng(seed_of(look, how) + 7).uniform(0, 2 * np.pi, 3)
     slow = 0.0032 * np.sin(2 * np.pi * aside / 0.31 + chance[0]) + 0.0018 * np.sin(2 * np.pi * aside / 0.127 + chance[1])
-    up = told["round"] * long * np.abs(turn / half) ** 5 - 0.55 * (fallen[0] - np.median(fallen[0])) + slow
+    up = told["round"] * long * np.abs(turn / half) ** 5 - 0.25 * (fallen[0] - np.median(fallen[0])) + 0.6 * slow
     high = base - down[:, None] + up[None] * share[:, None] ** 3
     lies = np.where(down[:, None] < 0.001, 0.0010, 0.0) + fallen
     grid = cloth.piece("apron", np.full(lies.shape, -1))
