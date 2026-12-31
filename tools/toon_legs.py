@@ -2006,7 +2006,7 @@ SWIM = {
 TROUSERS = {"plain": SimpleNamespace(paint=paint_trousers, colours=(), may=("side", "button"), rough=0.84, hollow=0.30)}
 # Those of pyjamas and of a cook have a pattern all over them.
 TROUSERS.update({word: SimpleNamespace(paint=paint_trousers, colours=about.colours, may=("side", "button"), rough=0.88, hollow=0.24) for word, about in toon_patterns.PATTERNS.items()})
-SUIT = {"plain": SimpleNamespace(paint=functools.partial(paint_trousers, pressed=True), colours=(), rough=0.78, hollow=0.30)}
+SUIT = {"plain": SimpleNamespace(paint=functools.partial(paint_trousers, pressed=True), colours=(), rough=0.97, hollow=0.30)}
 SHORTS = {"plain": SimpleNamespace(paint=paint_shorts, colours=(), may=PARTS, rough=0.66, hollow=0.26)}
 SHORTS.update({word: SimpleNamespace(paint=functools.partial(paint_shorts, pattern=word), colours=about.colours, may=PARTS, rough=0.66, hollow=0.26)
                for word, about in toon_patterns.PATTERNS.items()})

@@ -73,7 +73,11 @@ SHIRT_COLLAR = dict(stand=(0.013, 0.029), leaf=(0.038, 0.012), leaf_side=(0.013,
 FALLS = dict(long=((8, 0.070), (24, 0.060), (45, 0.034), (75, 0.028), (180, 0.026)), apart=34.0, over=(0.0125, 0.0112, 0.0092))
 # The same leaf where its two points lie out over the lapels (`collar_out`), as in the pictures of the owner of the cast: longer by a little, and its front edges no farther apart than those of a shirt that is buttoned (longer than that they were two white wings). `crosses`: between which degrees its edge runs along
 # the fold of the jacket's collar, neither over it nor under; in front of them it lies on the jacket, behind them it is in it. `off` is how far it stands over what it lies on, `behind` how far off the skin it is round behind.
-OUT_OVER = dict(long=((8, 0.070), (24, 0.056), (45, 0.038), (62, 0.028)), apart=27.0, crosses=(60.0, 72.0), off=0.0018, behind=0.0075)
+OUT_OVER = dict(long=((8, 0.070), (24, 0.056), (45, 0.038), (62, 0.028)), apart=27.0, begins=10.0, crosses=(60.0, 72.0), off=0.0018, behind=0.0075)
+# And without a tie the first button is open (`vee`: how far to each side the opening goes at the neck, in degrees, and how deep, in metres): each leaf begins beside the opening (`collar_from`) and falls open from there, its point out and down on the lapel.
+# (Buttoned up to the neck with no tie the two leaves were level and met at one button: a white bow tie.)
+UNBUTTONED = dict(vee=(34.0, 0.052), collar_from=30.0)
+OPEN_OVER = {**OUT_OVER, "long": ((28, 0.074), (40, 0.060), (52, 0.040), (62, 0.028)), "apart": 4.0, "begins": 30.0}
 # The two or three folds a sleeve of wool shows where the arm bends, on the grid of the sleeve (columns round it from under the arm, rows from the cuff up).
 SLEEVE_FOLDS = [
     ("left", [(0.10, 0.96), (0.16, 0.87), (0.20, 0.78)], 0.0050, 0.0080, "pulled"), ("left", [(0.90, 0.96), (0.84, 0.87), (0.80, 0.78)], 0.0050, 0.0080, "pulled"),
@@ -85,7 +89,7 @@ ELBOW_FOLDS = [
     ("left", [(0.13, 0.505), (0.30, 0.535), (0.47, 0.590)], 0.0032, 0.0070, DOWN), ("left", [(0.14, 0.478), (0.34, 0.480), (0.55, 0.500)], 0.0034, 0.0072, DOWN),
     ("left", [(0.84, 0.535), (0.70, 0.505), (0.57, 0.495)], 0.0020, 0.0062, DOWN),
     ("right", [(0.86, 0.462), (0.68, 0.436), (0.50, 0.384)], 0.0036, 0.0074, DOWN), ("right", [(0.85, 0.385), (0.73, 0.345), (0.60, 0.325)], 0.0022, 0.0064, DOWN),
-    ("right", [(0.90, 0.660), (0.74, 0.690), (0.58, 0.760)], 0.0022, 0.0070, DOWN),
+    ("left", [(0.12, 0.520), (0.24, 0.620), (0.34, 0.750), (0.42, 0.880)], 0.0062, 0.0110, "pulled"), ("right", [(0.87, 0.480), (0.76, 0.590), (0.67, 0.720), (0.62, 0.830)], 0.0058, 0.0110, "pulled"),
 ]
 # Where the places of the edge stand along a lapel, from its lower end to the neck (shares), the last of them: its tip, the notch, the corner of the collar, and on to the neck.
 NOTCH = (0.760, 0.776, 0.845, 0.895, 0.948, 1.0)
@@ -110,10 +114,10 @@ JACKET_FOLDS = [
     ("back", [(0.780, 0.860), (0.762, 0.720), (0.780, 0.590)], 0.0022, 0.0120, OVER), ("back", [(0.200, 0.840), (0.225, 0.730), (0.215, 0.640)], 0.0016, 0.0110, BACK),
     ("back", [(0.985, 0.840), (0.900, 0.770), (0.840, 0.660)], 0.0028, 0.0090, DOWN),
 ]
-# What the button does that closes a jacket: the cloth is drawn to it, and not alike from its two sides. The side that lies on top, where it is sewn through, is pulled in one long fold up from the waist and a short one from the
-# skirt; the other from the chest and level from the belly. Each is (share of the way to the side, metres over the button) from the button on. (Four alike were a bow tie.)
-FROM_THE_BUTTON = [(1, ((0.07, 0.004), (0.34, 0.014), (0.74, 0.050)), 0.0066, 0.0070), (1, ((0.07, -0.008), (0.20, -0.034), (0.32, -0.078)), 0.0038, 0.0066),
-                   (-1, ((0.07, 0.008), (0.22, 0.040), (0.36, 0.098)), 0.0046, 0.0066), (-1, ((0.08, -0.002), (0.38, -0.012), (0.80, 0.004)), 0.0058, 0.0074)]
+# What the button does that closes a jacket: the cloth is drawn to it, and not alike from its two sides. The side that lies on top, where it is sewn through, is pulled in one long fold all the way from the shoulder, one level from the waist and a short one from the
+# skirt; the other from the chest, long too, and level from the belly. (Short ones close about the button alone were a small star on a smooth shell.) Each is (share of the way to the side, metres over the button) from the button on; a short one is tight at the button ("pulled"), a long one deepest on the chest. (Four alike were a bow tie.)
+FROM_THE_BUTTON = [(1, ((0.07, 0.006), (0.36, 0.062), (0.62, 0.140), (0.76, 0.215)), 0.0105, 0.0120), (1, ((0.07, 0.002), (0.38, 0.004), (0.78, 0.022)), 0.0050, 0.0074, "pulled"), (1, ((0.07, -0.008), (0.20, -0.034), (0.32, -0.078)), 0.0038, 0.0066, "pulled"),
+                   (-1, ((0.07, 0.008), (0.30, 0.056), (0.54, 0.130), (0.68, 0.190)), 0.0090, 0.0110), (-1, ((0.08, -0.002), (0.38, -0.012), (0.80, 0.004)), 0.0050, 0.0074, "pulled")]
 
 
 # ---- the shell
@@ -277,9 +281,9 @@ def from_the_button(cloth, m, look, how):
     middle = met_from_the_front(surface, np.zeros(2), np.array([height - 0.03, m.low + 0.98 * way]))
     much = 1.0 + 0.6 * float(np.clip((middle[1, 1] - middle[0, 1]) / 0.050, 0, 1))
     out = []
-    for side, line, high, wide in FROM_THE_BUTTON:
+    for side, line, high, wide, *words in FROM_THE_BUTTON:
         x, z = (np.array(some) for some in zip(*line))
-        out.append((bent(met_from_the_front(surface, side * x * aside, height + z), 6), high * much, wide * much ** 0.5, "pulled"))
+        out.append((bent(met_from_the_front(surface, side * x * aside, height + z), 6), high * much, wide * much ** 0.5, *words))
     return out
 
 
@@ -710,6 +714,7 @@ def out_over_the_lapels(skin):
     of the jacket and lies flat on that. Between the two its edge comes up to the very fold of the jacket's collar and goes in behind it there: a leaf that sank through the jacket little by little showed a torn edge."""
     def lift(cloth, m, how, grid):
         count, up, fine = how["leaf_rows"], m.collar.axes[2], 40
+        cut_ = OPEN_OVER if how.get("unbuttoned") else OUT_OVER
         fold = cloth.at[grid[count]]
         held_by_the_neck(cloth, m, grid[count])
         angle = m.collar.angle(fold)
@@ -718,7 +723,7 @@ def out_over_the_lapels(skin):
         out = unit(out - dot(out, up)[:, None] * up)
         aside = unit(np.cross(up, out)) * np.sign(angle)[:, None]
         aside *= np.sign(dot(aside[:1], fold[:1] - fold[-1:]))
-        way = unit(-up + (np.tan(np.radians(OUT_OVER["apart"])) * (1 - eased((front - 10) / 38)))[:, None] * aside)
+        way = unit(-up + (np.tan(np.radians(cut_["apart"])) * (1 - eased((front - cut_["begins"]) / 38)))[:, None] * aside)
         jacket_ = SimpleNamespace(points=cloth.at.copy(), triangles=cloth.triangles("front", "back", "lapel"))
         jacket_.normals = normals_of(jacket_.points, jacket_.triangles)
 
@@ -739,8 +744,8 @@ def out_over_the_lapels(skin):
                 out_.append((at, normal))
                 at, normal = on_the_skin(at + unit(way - dot(way, normal)[:, None] * normal) * (long / fine)[:, None])
             return tuple(np.stack(some) for some in zip(*out_))
-        told = np.interp(front, *np.array(OUT_OVER["long"]).T)
-        begin, end = OUT_OVER["crosses"]
+        told = np.interp(front, *np.array(cut_["long"]).T)
+        begin, end = cut_["crosses"]
         # How far down the fold of the jacket's collar lies, column by column.
         far = walked(np.full(len(fold), 0.060))
         high = standing(*far)
@@ -773,10 +778,10 @@ def out_over_the_lapels(skin):
         # (Round behind it lies closer, well inside of the jacket's.)
         (top, low, _), close = FALLS["over"], eased((front - 56) / 22)
         own = top + (low - top) * eased(gone / 0.8)
-        own = own + (OUT_OVER["behind"] - own) * close
+        own = own + (cut_["behind"] - own) * close
         # (Where it meets the fold its corner rests on the very crest of that, and the next column is inside.)
         ahead = np.minimum(np.arange(len(front)), np.arange(len(front))[::-1])
-        rests = (how["thick"] + OUT_OVER["off"]) * np.where(ahead == meets, 0.5, 1.0)
+        rests = (how["thick"] + cut_["off"]) * np.where(ahead == meets, 0.5, 1.0)
         under = np.where((high > 0) & (ahead <= meets), high + rests, 0)
         # The columns beside each other as one, and no column lower than what lies between them.
         under[:, 1:-1] = np.maximum(under[:, 1:-1], np.minimum(under[:, :-2], under[:, 2:]))
@@ -787,7 +792,7 @@ def out_over_the_lapels(skin):
         rows = places[row] + hangs[row][..., None] * normals[row]
         # Both points alike, though one lapel lies over the other.
         rows = (rows + rows[:, ::-1] * FLIP) / 2
-        rows = cut_straight(rows, meets, jacket_, how["thick"] + OUT_OVER["off"])
+        rows = cut_straight(rows, meets, jacket_, how["thick"] + cut_["off"])
         rows = (rows + rows[:, ::-1] * FLIP) / 2
         # It goes as the jacket where it lies on it, and towards the fold as that.
         triangle, shares, _ = near(rows.reshape(-1, 3), jacket_)
@@ -810,6 +815,13 @@ def shirt_collar(cloth, m, how, base, skin):
     # In front one sees only as much of the stand under the two points as the button holds.
     grid = m.collar_grid
     front = np.degrees(np.abs(m.collar.angle(cloth.at[grid[how["leaf_rows"]]])))
+    if how.get("unbuttoned"):
+        # (Of one that is open its corners looked out from under the two leaves, as a second small collar.)
+        much = (1 - eased((front - 42) / 24))[:, None]
+        for row, share in ((-1, 0.97), (-2, 0.80)):
+            cloth.at[grid[row]] += share * much * (cloth.at[grid[-3]] - cloth.at[grid[row]])
+        cloth.plain["collar edge"] = "under collar"
+        return
     cloth.at[grid[-1]] += (0.75 * (1 - eased((front - 16) / 30)))[:, None] * (cloth.at[grid[-2]] - cloth.at[grid[-1]])
     cloth.plain["collar edge"] = "under collar"
 
@@ -1104,6 +1116,9 @@ def jacket(look, how):
     if how["blouse"] is None:
         how.update(HUGGED)
     how.update(how.get("fitted") or {})
+    how["unbuttoned"] = how["blouse"] is None and how["collar_out"] and "tie" not in how["colours"]
+    if how["unbuttoned"]:
+        how.update(UNBUTTONED)
     if how.get("polo"):
         # Whoever asks for a high neck gets it, whatever neck the blouse has otherwise.
         how["vee"] = None
@@ -1370,4 +1385,4 @@ def paint_jacket(sheet, cloth, m, how, colours):
 
 KINDS = {word: SimpleNamespace(how=JACKETS[word], cut=jacket, laid=True, sewn=True, colours=("cloth",), patterns={
     name: SimpleNamespace(paint=paint_jacket, colours=names, may=("button", "tie", "tie_stripe", "square"), rough=rough, hollow=0.14, back=0.6) for name, names in ALL_OVER.items()})
-    for word, rough in (("suit", 0.86), ("blazer", 0.86), ("coat", 0.94))}
+    for word, rough in (("suit", 0.97), ("blazer", 0.97), ("coat", 0.94))}
