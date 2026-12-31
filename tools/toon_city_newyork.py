@@ -85,5 +85,5 @@ CITY = dict(name="newyork", called="Nova York", draped=1.5, simulated=1.0, sculp
     "noite": dict(of=noite, called="night", formal=2, out=True, warm=0),
     "parque": dict(of=parque, called="park", formal=0, out=True, warm=1)}, drawings={"forest": (0.48, forest)},
     prints={"newyork-parque": dict(lines=(("CENTRAL PARK", (244, 238, 222)),), font="heavy", wide=0.20, drawing="forest", ink=(108, 154, 104), second=(236, 226, 204), share=0.94, share_of_height=0.112),
-            "newyork-letra": dict(lines=(("N", (244, 238, 222)),), font="serif", wide=0.062, share_of_height=0.040),
-            "newyork-costas": dict(lines=(("NEW YORK", (244, 238, 222)), ("BROOKLYN", (244, 238, 222), 0.55)), font="serif", wide=0.22, share_of_height=0.108)})
+            "newyork-letra": dict(lines=(("N", (244, 238, 222)),), font="letter", wide=0.090, share_of_height=0.060),
+            "newyork-costas": dict(lines=(("NEW YORK", (244, 238, 222)), ("BROOKLYN", (244, 238, 222), 0.55)), font="letter", wide=0.22, share_of_height=0.108)})

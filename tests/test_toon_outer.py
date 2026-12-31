@@ -183,6 +183,18 @@ def test_the_hem_of_a_long_coat_has_no_spike_behind_and_no_lip_all_round():
                 assert slope(0, 1) < slope(1, 3) + 0.20, (kind, sex, name, "it goes out in a lip", slope(0, 1), slope(1, 3))
 
 
+def test_the_pockets_on_the_breast_are_as_large_as_told_and_have_a_button():
+    for sex in SEXES:
+        cloth = worn("denim_jacket", sex)[1]["top"].cloth
+        half = toon_outer.of_a_tee("denim_jacket", sex)["chest"][2]
+        for name in ("chest left", "chest right"):
+            grid = cloth.pieces[name].grid
+            broad = np.linalg.norm(np.diff(cloth.at[grid[2, 1:-1]], axis=0), axis=1).sum()
+            assert 0.75 < broad / (2 * half) < 1.25, (sex, name, broad)
+            button, flap = (cloth.at[np.unique(cloth.triangles(word))] for word in ("button " + name.replace(" ", "-"), name + " flap"))
+            assert np.linalg.norm(button.mean(axis=0) - flap, axis=1).min() < 0.016, (sex, name, "the button is on its flap")
+
+
 def test_the_straps_of_a_trench_coat_lie_on_it():
     """On each shoulder one with a button of its own on it, round each sleeve one with a buckle. (Two buttons named alike went as one, and hung in the air beside the neck.)"""
     for sex in SEXES:
