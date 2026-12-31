@@ -740,7 +740,8 @@ def test_the_laces_of_a_sneaker_cross_on_its_upper():
         cloth, m = shoe.cloth, shoe.cut
         upper = SimpleNamespace(skin=SimpleNamespace(points=cloth.at, triangles=cloth.triangles("upper"), normals=cloth.normals("upper")))
         names = sorted(name for name in cloth.pieces if name.startswith("lace "))
-        assert len(names) == 11, "one straight across in front, and two that cross at each step up"
+        count = toon_shoes.measures("sneakers", sex)["laces"]
+        assert count >= 5 and len(names) == 2 * count - 1, "one straight across in front, and two that cross at each step up"
         crossed = 0
         for name in names:
             grid = cloth.pieces[name].grid
@@ -749,7 +750,8 @@ def test_the_laces_of_a_sneaker_cross_on_its_upper():
             assert off_the_skin(upper, cloth.at[grid[:, [0, -1]]].reshape(-1, 3)).max() < 0.0010, (name, "its ends go into the holes")
             ends = m.flat[grid[1:3, [0, -1]]].mean(axis=0)
             crossed += abs(np.ptp(toon_shoes.share_of(m, ends))) > 0.03
-        assert crossed == 10
+        assert crossed == 2 * count - 2
+        assert {"bow loop one", "bow loop two", "bow knot"} <= set(cloth.pieces), "and they are tied"
         # From one pair of holes to the next there is room for the two that cross and for what lies under them: else all of it is one white field.
         how = toon_shoes.measures("sneakers", sex)
         broad = max(np.linalg.norm(cloth.at[cloth.pieces[name].grid[-1, 2]] - cloth.at[cloth.pieces[name].grid[0, 2]]) for name in names)
