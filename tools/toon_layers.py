@@ -481,7 +481,7 @@ def tied_over(cloth, m, how, hung, legs, follow, look):
     around = Rounds(origin, axes, heights, far)
     half = np.radians(told.get("half", 74.0))
     # One that goes round the hips has as many threads to the hand, and lies a little farther off the tail of the shirt under it.
-    columns, clear = 2 * int(round(26 * max(half / np.radians(74.0), 1.0) / 2)), 0.0062 + (0.0044 if "up" in told else 0.0012 if told.get("tucked") else 0.0)
+    columns, clear = 2 * int(round((36 if told.get("pleats") else 26) * max(half / np.radians(74.0), 1.0) / 2)), 0.0062 + (0.0044 if "up" in told else 0.0012 if told.get("tucked") else 0.0)
     rows = np.concatenate([[low, low + 0.012], np.linspace(low + 0.05, top - 0.004, 12)])
     turn = np.linspace(-half, half, columns + 1)
     # (With no tail to hold it off, more air towards the hem, or the knee that goes ahead comes through.)
@@ -490,6 +490,10 @@ def tied_over(cloth, m, how, hung, legs, follow, look):
     # Its folds are not all alike: they begin under the band, and are deepest at the hem.
     # (`gathers`: small ones that the string draws in, which run out a hand below it.)
     waves = told.get("gathers", 0.0) * np.exp(-(((down - 0.10) / 0.20) ** 2)) * (1 + np.cos(23 * turn + 1.2 * np.sin(3 * turn))) + told.get("folds", 0.0036) * down ** told.get("early", 1.3) * (1 + (0.7 * np.cos(told.get("many", 7) * turn) + 0.3 * np.cos(1.7 * told.get("many", 7) * turn + 0.8 * down)))
+    if told.get("pleats"):
+        # (`pleats`: folds that fall each its own way: where, how deep, how far it leans as it falls. They spread towards the hem, and between them the cloth lies back.)
+        fall = sum(deep * np.exp(-(((turn - at - lean * down) / (0.075 + 0.085 * down)) ** 2)) for at, deep, lean in told["pleats"])
+        waves = told.get("folds", 0.0036) * eased(down / 0.55) * fall + told.get("gathers", 0.0) * eased((down - 0.045) / 0.05) * np.exp(-(((down - 0.08) / 0.12) ** 2)) * (1 + np.cos(23 * turn + 1.2 * np.sin(3 * turn)))
     places = np.stack([around.at(np.full(columns + 1, height), turn, clear + air * share + wave) for height, share, wave in zip(rows, down[:, 0], waves)])
     grid = cloth.piece("apron", np.full(places.shape[:2], -1))
     cloth.at[grid] = places
@@ -497,7 +501,7 @@ def tied_over(cloth, m, how, hung, legs, follow, look):
     if told.get("round"):
         # The corners below are cut round: there its hem goes up to the sides.
         up = told["round"] * (top - low) * np.abs(turn / half) ** 5
-        cloth.at[grid] = np.stack([around.at(height + up * (1 - share), turn, clear + air * share + wave) for height, share, wave in zip(rows, down[:, 0], waves)])
+        cloth.at[grid] = np.stack([around.at(height + up * share ** 3, turn, clear + air * share + wave) for height, share, wave in zip(rows, down[:, 0], waves)])
     cloth.pair(grid, grid[:, ::-1])
     if told.get("pocket"):
         pocket(cloth, around, top, rows, down[:, 0], waves, turn, told["pocket"], clear, bool(told.get("tucked")))
@@ -518,14 +522,17 @@ def tied_over(cloth, m, how, hung, legs, follow, look):
         behind = lambda x, z, off: around.at(np.asarray(z, float), np.arctan2(np.asarray(x, float) + told["bow"], around.far(middle, 0.0)), np.asarray(off) + clear - 0.0040)
     else:
         behind = lambda x, z, off: around.at(np.asarray(z, float), np.pi - np.arctan2(np.asarray(x, float), around.far(middle, np.pi)), off)
-    lines = [(f"string {name}", side * (0.004 + 0.022 * (1 - np.cos(tied))), middle + 0.011 * np.sin(tied) - 0.007 * (1 - np.cos(tied)), 0.0034, 0.0135 + 0.004 * np.sin(tied / 2)) for name, side in (("one", -1), ("two", 1))]
-    lines += [(f"string end {name}", side * (0.004 + 0.018 * share), middle - long * share, 0.0034, 0.0130 - 0.0030 * share) for name, side, long in (("one", -1, 0.090), ("two", 1, 0.075))]
-    lines.append(("string knot", np.linspace(-0.007, 0.007, 5), np.full(5, middle), 0.0056, 0.0140))
-    for name, x, z, thick, off in lines:
-        # (Before, one looks at it: a broader ribbon.)
-        thick = 1.35 * thick if "bow" in told else thick
-        toon_legs.tube(cloth, name, behind(x, z, off), np.tile([0.0, 1.0, 0.0], (len(x), 1)), thick)
-        cloth.plain[name] = "cord" if "bow" in told else "apron"
+    if "bow" in told:
+        ribboned(cloth, behind, middle)
+    else:
+        lines = [(f"string {name}", side * (0.004 + 0.022 * (1 - np.cos(tied))), middle + 0.011 * np.sin(tied) - 0.007 * (1 - np.cos(tied)), 0.0034, 0.0135 + 0.004 * np.sin(tied / 2)) for name, side in (("one", -1), ("two", 1))]
+        lines += [(f"string end {name}", side * (0.004 + 0.018 * share), middle - long * share, 0.0034, 0.0130 - 0.0030 * share) for name, side, long in (("one", -1, 0.090), ("two", 1, 0.075))]
+        lines.append(("string knot", np.linspace(-0.007, 0.007, 5), np.full(5, middle), 0.0056, 0.0140))
+        for name, x, z, thick, off in lines:
+            # (Before, one looks at it: a broader ribbon.)
+            thick = 1.35 * thick if "bow" in told else thick
+            toon_legs.tube(cloth, name, behind(x, z, off), np.tile([0.0, 1.0, 0.0], (len(x), 1)), thick)
+            cloth.plain[name] = "cord" if "bow" in told else "apron"
     turned_in(cloth, "apron hem", ring, inner, 0.0026, 0.010)
     cloth.plain["apron hem"] = "apron"
     # Its wrong side: from behind one looks at it between and beside the legs.
@@ -552,6 +559,43 @@ def tied_over(cloth, m, how, hung, legs, follow, look):
     follow = np.concatenate([hung, strongest((1 - share) * own + share * both)])
     cloth.at[mine] = at_rest(at, follow[mine], look)
     return follow
+
+
+def ribboned(cloth, on, middle):
+    """The bow of an apron tied in front, of the band's own broad ribbon: two loops that stand up like cushions from a knot, and two ends that hang under it. `on` lays (aside, height, off) on the band."""
+    across, along = np.linspace(-1, 1, 9), np.linspace(0, 1, 11)
+    for name, side, long, falls in (("string one", -1, 0.050, 0.34), ("string two", 1, 0.046, 0.22)):
+        # Narrow in the knot, broad at two thirds, round at its end; a crease runs out of the knot.
+        half = 0.0035 + 0.0125 * np.sin(np.pi * along ** 1.25 * 0.93) ** 0.8
+        ahead, up = long * along[None] * np.ones((9, 1)), across[:, None] * half[None]
+        high = 0.0118 + 0.0085 * np.sqrt(np.clip(1 - across[:, None] ** 2, 0, 1)) * np.sin(np.pi * np.clip(0.12 + 0.88 * along, 0, 1)) ** 0.6 * (1 - 0.45 * np.exp(-((across[:, None] / 0.28) ** 2)) * (1 - along) ** 0.7)
+        x, z = side * (ahead * np.cos(falls) + up * np.sin(falls)), middle - ahead * np.sin(falls) + up * np.cos(falls)
+        laid_ribbon(cloth, name, on, x[:, ::side], z[:, ::side], high[:, ::side])
+        # One looks into the loop from its side: the dark of its hollow, a drop that opens from the knot.
+        open_, wide = np.linspace(0.20, 0.80, 9), 0.46 * np.sin(np.pi * np.linspace(0.06, 0.96, 9) ** 1.3)
+        ahead, up, over = (np.array([[np.interp(share, along, table[row]) for share in open_] for row in range(9)]) for table in (ahead, up, high))
+        some = np.linspace(-1, 1, 5)[:, None] * wide[None]
+        up, over = (np.array([[np.interp(some[row, k], across, table[:, k]) for k in range(9)] for row in range(5)]) for table in (up, over))
+        ahead = ahead[:5]
+        x, z = side * (ahead * np.cos(falls) + up * np.sin(falls)), middle - ahead * np.sin(falls) + up * np.cos(falls)
+        laid_ribbon(cloth, name.replace("string", "string hollow"), on, x[:, ::side], z[:, ::side], over[:, ::side] + 0.0009, "shade")
+    share, wide = np.linspace(1, 0, 9), np.linspace(-1, 1, 7)
+    for name, side, long in (("string end one", -1, 0.092), ("string end two", 1, 0.076)):
+        # (Cut aslant below.)
+        ahead = long * share[:, None] + side * 0.0045 * wide[None] * share[:, None] ** 4
+        x = side * (0.003 + 0.019 * share[:, None] ** 0.8) + (0.0042 + 0.0032 * share[:, None]) * wide[None]
+        high = 0.0085 + 0.0045 * (1 - wide[None] ** 4) + 0.0016 * np.sin(7 * share[:, None] + side) * share[:, None]
+        laid_ribbon(cloth, name, on, x, middle - ahead, high)
+    x, z = np.meshgrid(np.linspace(-1, 1, 7), np.linspace(-1, 1, 7))
+    laid_ribbon(cloth, "string knot", on, 0.0068 * x * (1 - 0.12 * z ** 2), middle + 0.0085 * z * (1 - 0.15 * x ** 2), 0.0125 + 0.0095 * np.sqrt(np.clip(1 - 0.5 * x ** 4 - 0.5 * z ** 4, 0, 1)) * (1 - 0.9 * np.maximum(x ** 8, z ** 8)))
+
+
+def laid_ribbon(cloth, name, on, x, z, high, colour="cord"):
+    """One piece of a ribbon on the cloth: its edges lie down on it."""
+    grid = cloth.piece(name, np.full(x.shape, -1))
+    cloth.at[grid] = np.stack([on(*row) for row in zip(x, z, high)])
+    cloth.hidden.add(name)
+    cloth.plain[name] = colour
 
 
 def drawn_under(cloth, trunk, below, hung, look, origin, axes, top, pinch, hip):
@@ -594,7 +638,7 @@ def pocket(cloth, around, top, rows, down, waves, turn, told, clear, told_tucked
     angle = np.arctan(aside * half / abs(radius))
     high = np.array([-0.02, 0.0, 0.04, 0.10, 0.35, 0.65, 0.90, 0.97, 1.0, 1.0, 0.94])
     # How far it stands off the apron: nothing at its sides and below, a little more at its mouth, which goes in again behind its edge.
-    off = np.array([-0.0015, 0.0010, 0.0024, 0.0028, 0.0032, 0.0040, 0.0056, 0.0066, 0.0060, 0.0024, 0.0008])
+    off = np.array([-0.0015, 0.0010, 0.0024, 0.0028, 0.0032, 0.0040, 0.0056, 0.0078, 0.0076, 0.0030, 0.0008])
     sides = np.clip((1 - np.abs(aside)) / 0.07, 0, 1) ** 0.5
     seam = 1 - 0.75 * np.exp(-0.5 * (aside / 0.03) ** 2)
     base = lambda height: clear + np.interp(height, rows, (0.0120 if told_tucked else 0.0030) * down) + np.array([np.interp(height, rows, waves[:, k]) for k in range(waves.shape[1])])
@@ -612,6 +656,24 @@ def between(table, rows, columns):
     r, c = np.minimum(rows.astype(int), table.shape[0] - 2), np.minimum(columns.astype(int), table.shape[1] - 2)
     down, along = rows - r, columns - c
     return (1 - down) * ((1 - along) * table[r, c] + along * table[r, c + 1]) + down * ((1 - along) * table[r + 1, c] + along * table[r + 1, c + 1])
+
+
+def shaded_apron(sheet, cloth, told, ink):
+    """What makes one cloth look like three: the shade under the band and round the pocket, the hem turned up below, and the band sewn along both its edges."""
+    part, uv = sheet.part("apron"), cloth.pieces["apron"].uv
+    middle = uv.shape[1] // 2
+    under = np.interp(part.u, *(uv[-1, ::1 if uv[-1, -1, 0] > uv[-1, 0, 0] else -1].T)) - 0.006 - part.v
+    dark = 0.42 * np.exp(-np.maximum(under, 0) / 0.0055)
+    if told.get("pocket"):
+        half, tall, low = told["pocket"]
+        aside, high = part.u - uv[-1, middle, 0], part.v - (uv[-1, middle, 1] - low - 0.5 * tall)
+        off = np.hypot(np.maximum(np.abs(aside) - half, 0), np.maximum(np.abs(high) - 0.5 * tall, 0))
+        dark = np.maximum(dark, np.where(high < 0, 0.40, 0.26) * np.exp(-off / 0.0045))
+    sheet.colour[part.box] *= (1 - dark)[..., None].astype(np.float32)
+    seam_on(sheet, part, uv[0] + (0.0, 0.017), 0.0014, 0.0030, 0.72 * ink + 0.06, 0.0046, 0.26)
+    band, own = sheet.part("apron band"), cloth.pieces["apron band"].uv
+    for share in (0.16, 0.84):
+        seam_on(sheet, band, (1 - share) * own[1] + share * own[3], 0.0010, 0.0024, 0.72 * ink + 0.06, 0.0046, 0.20)
 
 
 def paint_apron(sheet, cloth, how, colours):
@@ -644,6 +706,8 @@ def paint_apron(sheet, cloth, how, colours):
             sheet.relief[on.box] += (0.85 * between(cloth.falls, rows, columns)).astype(np.float32)
     ring = np.concatenate([uv[::-1, 0], uv[0, 1:], uv[1:, -1]])
     seam_on(sheet, part, ring, 0.0, 0.0022, 0.72 * ink + 0.06, 0.012, 0.0)
+    if how["apron"].get("pleats"):
+        shaded_apron(sheet, cloth, how["apron"], ink)
     if "apron pocket" in cloth.pieces:
         # Sewn on all round and down its middle, with a second row of stitches under its mouth.
         part, own = sheet.part("apron pocket"), cloth.pieces["apron pocket"].uv
@@ -661,7 +725,7 @@ def paint_apron(sheet, cloth, how, colours):
 
 # ---- the words
 
-COLOURS = ("trim", "sleeves", "side", "zip", "button", "lining", "apron", "cord")
+COLOURS = ("trim", "sleeves", "side", "zip", "button", "lining", "apron", "cord", "shade")
 KINDS = {word: SimpleNamespace(how=LAYERS[word], cut=layered, laid=True, sewn=OF[word].get("neck") == "high", colours=("cloth",), patterns={
     name: SimpleNamespace(paint=paint_layer, colours=names, may=COLOURS, rough=rough, hollow=0.16, back=0.4) for name, names in ALL_OVER.items()})
     for word, rough in (("jumper", 0.95), ("hoodie", 0.93), ("long_tee", 0.90), ("track_top", 0.62), ("raincoat", 0.60), ("whites", 0.86), ("scrubs", 0.86))}
