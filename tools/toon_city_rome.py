@@ -14,7 +14,7 @@ def passeio(p):
     """Through the old town in the heat: he in a linen shirt and light trousers, she in a summer dress with a belt."""
     if p.her:
         cloth = one_of(p.who, "dress", dots(POMPEII, LINEN), LEMON, dots((34, 72, 110), LINEN), TERRACOTTA, (92, 128, 104))
-        return wears(dict(dress(cloth), cut=dict(belted=True, longer=0.06, wider=0.15)), None, sandals((150, 96, 58)))
+        return wears(dict(dress(cloth), cut=dict(belted=True, longer=0.06, wider=0.15)), None, sandals((84, 46, 30)))
     ink = one_of(p.who, "shirt", SKY_, MILK, (222, 186, 160), stripes((MILK, 3), (SKY_, 2), repeat=0.018))
     return wears(shirt(ink), trousers(one_of(p.who, "legs", (222, 208, 180), (180, 160, 128), (62, 78, 104))), dress_shoes((128, 78, 46)))
 
@@ -46,7 +46,7 @@ def domingo(p):
     """Sunday lunch with the family: a knitted jumper with broad bands across the chest, trousers of a light colour."""
     ink, second, third = one_of(p.who, "jumper", (TERRACOTTA, LINEN, (110, 52, 40)), (OLIVE_LEAF, LINEN, (66, 76, 50)), ((60, 92, 130), LINEN, (30, 46, 78)), ((150, 52, 56), LINEN, (84, 28, 36)), (LINEN, TERRACOTTA, OLIVE_LEAF))
     top = layer("jumper", ink, trim=ink, bands=[(0.50, 0.60, second), (0.47, 0.485, third), (0.615, 0.63, third)], cut=dict(close=0.0062) if p.her else None)
-    legs = trousers((222, 206, 176) if light(ink) < 0.7 else (72, 86, 116))
+    legs = trousers((222, 206, 176) if light(ink) < 0.7 else (150, 122, 88))
     return wears(top, legs, sneakers(MILK, detail=ink if light(ink) < 0.7 else TERRACOTTA) if p.her else dress_shoes((112, 68, 42)))
 
 

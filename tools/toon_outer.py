@@ -20,7 +20,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import toon_jackets  # noqa: E402
 import toon_layers  # noqa: E402
 import toon_legs  # noqa: E402
-from toon_prints import sewn_on  # noqa: E402
+from toon_prints import on_the_breast, sewn_on  # noqa: E402
 from toon_skirts import at_rest  # noqa: E402
 from toon_tailor import (  # noqa: E402
     ANGLES,
@@ -48,10 +48,10 @@ def of_a_tee(kind, sex):
 # The long ones, on the coat of `toon_jackets`. `belt`: how high it is and how broad; `tabs` on the shoulders; `zip`: aslant over the front.
 COAT = toon_jackets.JACKETS["coat"]
 LONG = {
-    "overcoat": {sex: {**COAT[sex], "under_hips": 0.225, "low": 20, "turn": 0.016, "closes": 0.70, "gap": ((0.70, 0.016), (0.40, 0.020), (0.0, 0.034)), "lapel": (0.064, 0.038, 0.046), "collar_wide": 0.042,
+    "overcoat": {sex: {**COAT[sex], "under_hips": 0.225, "low": 20, "turn": 0.016, "closes": 0.70, "gap": ((0.70, 0.004), (0.40, 0.007), (0.0, 0.024)), "lapel": (0.064, 0.038, 0.046), "collar_wide": 0.042,
                        "buttons": ((0.66, 0.030), (0.50, 0.031), (0.34, 0.034)), "button": 0.0112, "flaps": (0.62, 0.42, 0.056, 0.038)} for sex in COAT},
     "trench": {sex: {**COAT[sex], "under_hips": 0.205, "low": 20, "turn": 0.014, "closes": 0.70, "gap": ((0.70, -0.004), (0.40, -0.004), (0.0, 0.022)), "lapel": (0.066, 0.036, 0.046), "collar_wide": 0.044,
-                     "buttons": ((0.70, 0.052), (0.70, -0.052), (0.36, 0.056), (0.36, -0.056)), "button": 0.0100, "flaps": None, "belt": (0.50, 0.040), "tabs": True} for sex in COAT},
+                     "buttons": ((0.70, 0.052), (0.70, -0.052), (0.31, 0.050), (0.31, -0.050)), "button": 0.0100, "flaps": None, "belt": (0.50, 0.040), "tabs": True} for sex in COAT},
     "leather": {sex: {**COAT[sex], "under_hips": 0.020, "low": 14, "closes": 0.52, "gap": ((0.52, 0.020), (0.30, 0.022), (0.0, 0.026)), "turn": 0.012, "lapel": (0.066, 0.034, 0.044), "collar_wide": 0.040, "over": 0.0065,
                       "buttons": (), "flaps": None, "thick": 0.0042, "zips": True} for sex in COAT},
 }
@@ -233,6 +233,7 @@ def tailored(look, how):
     outside = SimpleNamespace(points=cloth.at.copy(), triangles=cloth.triangles("front", "back"), normals=normals_of(cloth.at, cloth.triangles("front", "back")))
     if how.get("belt"):
         belted(cloth, m, how, outside)
+        m.lit.update({"belt": 0.45, "belt end": 0.45, "buckle": 0.6})
     return cloth, m
 
 
@@ -369,6 +370,8 @@ def beside_the_arms(cloth, m, look, follow, gap=0.0040, air=0.0100, under=0.0170
     edges, faces = cloth.edges("front", "back"), cloth.triangles("front", "back")
     for _ in range(14):
         field = field + 0.6 * (cloth.mean(field, edges) - field)
+    # (The middle of the front stays: pushed from both sides, its edges and what is sewn on them would draw together.)
+    field *= eased((np.abs(stood[:, :1]) - 0.045) / 0.050)
     main = np.unique(faces)
     before = stood.copy()
     stood[main] += field[main]
@@ -385,7 +388,7 @@ def beside_the_arms(cloth, m, look, follow, gap=0.0040, air=0.0100, under=0.0170
         # (Evened out between, or the cloth would show the edge of what lies under it.)
         need = np.minimum(body.far(before[main, 2], body.angle(stood[main])), far(before[main]))
         lifted = np.zeros((len(cloth.at), 1))
-        lifted[main, 0] = np.maximum(need - far(stood[main]), 0) * (np.abs(field[main, 0]) > 1e-5)
+        lifted[main, 0] = np.maximum(need - far(stood[main]), 0)
         for _ in range(3):
             lifted = np.maximum(lifted, cloth.mean(lifted, edges))
         stood[main] += lifted[main] * unit((stood[main] - middle) * (1, 1, 0))
@@ -400,7 +403,7 @@ def belted(cloth, m, how, outside):
     """The belt of a trench coat: once round the waist over the coat, which it draws in, with its buckle before the middle and one end that hangs."""
     share, wide = how["belt"]
     height = m.low + share * (m.hole[0][2] - m.low)
-    trunk = np.unique(cloth.triangles("front", "back"))
+    trunk = np.unique(cloth.triangles(*[name for name in cloth.pieces if name.split(" ")[0] not in ("left", "right", "bib", "band", "under")]))
     origin = m.body.origin
     # Drawn in where it lies, fuller above and below.
     up = cloth.at[trunk, 2] - height
@@ -409,7 +412,7 @@ def belted(cloth, m, how, outside):
     surface = SimpleNamespace(points=cloth.at.copy(), triangles=cloth.triangles("front", "back"))
     heights = np.arange(height - 0.05, height + 0.05, 0.005)
     around = Rounds(origin, axes_of(UP), heights, softened(spanned(filled(rounds(surface, origin, axes_of(UP), heights))), 12.0, 1.0))
-    profile, count = ((0.0, 0.0010), (0.03, 0.0056), (0.5, 0.0064), (0.97, 0.0056), (1.0, 0.0010)), 60
+    profile, count = ((0.0, 0.0010), (0.05, 0.0082), (0.5, 0.0090), (0.95, 0.0082), (1.0, 0.0010)), 60
     turn = np.linspace(-np.pi, np.pi, count + 1)[:-1]
     grid = np.full((len(profile), count + 1), -1)
     grid[:, :-1] = cloth.piece("belt", grid[:, :-1])
@@ -423,18 +426,18 @@ def belted(cloth, m, how, outside):
     half, tall = 0.026, 0.62 * wide
     corners = np.array([(-half, -tall), (half, -tall), (half, tall), (-half, tall), (-half, -tall)])
     line = np.concatenate([np.linspace(one, two, 5)[:-1] for one, two in zip(corners[:-1], corners[1:])] + [corners[:1]])
-    places = around.at(height + line[:, 1], line[:, 0] / float(around.far(height, 0.0)), 0.0088)
-    toon_legs.tube(cloth, "buckle", places, np.tile([0.0, -1.0, 0.0], (len(line), 1)), 0.0030)
+    places = around.at(height + line[:, 1], line[:, 0] / float(around.far(height, 0.0)), 0.0125)
+    toon_legs.tube(cloth, "buckle", places, np.tile([0.0, -1.0, 0.0], (len(line), 1)), 0.0046)
     cloth.plain["buckle"] = "buckle"
     # (Each end of a tube is one place: the numbers left over there would have none.)
     cloth.at[~np.isfinite(cloth.at).all(axis=1)] = places[0]
     goes_with(cloth, np.unique(cloth.pieces["buckle"].grid), surface)
     rows, across = np.linspace(0, 1, 9), np.linspace(-1, 1, 5)
-    x = 0.040 + 0.030 * rows[:, None] ** 0.8 + 0.017 * across[None]
+    x = 0.040 + 0.052 * rows[:, None] ** 0.7 + 0.017 * across[None]
     z = height + 0.010 - 0.165 * rows[:, None] - 0.006 * across[None]
     at = met_from_the_front(surface, x.ravel(), z.ravel()).reshape(9, 5, 3)
     # It hangs, but no farther off the coat than a finger is thick.
-    at[..., 1] = np.minimum(at[..., 1], np.maximum(np.minimum.accumulate(at[..., 1], axis=0), at[..., 1] - 0.010)) - 0.0085 - 0.0015 * (1 - across[None] ** 2)
+    at[..., 1] = np.minimum(at[..., 1], np.maximum(np.minimum.accumulate(at[..., 1], axis=0), at[..., 1] - 0.010)) - 0.0110 - 0.0020 * (1 - across[None] ** 2)
     strip = cloth.piece("belt end", np.full((9, 5), -1))
     cloth.at[strip] = at[::-1]
     ring = np.concatenate([strip[-1:0:-1, 0], strip[0], strip[1:, -1]])
@@ -484,6 +487,18 @@ def paint_short(sheet, cloth, m, how, colours):
             seam_on(sheet, front, np.array([base, base + way]) + (side * 0.011, 0), 0.0012, 0.0026, 0.75 * ground, 0.0030, 0.20)
     if how.get("chest"):
         denim(sheet, cloth, m, how, ground, thread)
+    stripe, = said(colours, "rib_stripe")
+    if how.get("ribbed") and stripe is not None:
+        # Two stripes in the ribs of collar, cuffs and hem, as on the jackets of the teams.
+        for name in ("front", "back", "left", "right", "band"):
+            part = sheet.part(name)
+            flat = cloth.pieces[name].uv
+            low, high = (np.nanmin(flat[..., 1]), np.nanmax(flat[..., 1])) if name == "band" else (0.0, how["ribbed"])
+            for share in (0.34, 0.66):
+                much = cover(np.abs(part.v - low - share * (high - low)) - (0.0022 if name == "band" else 0.0036), part.px)
+                sheet.colour[part.box] = mixed(sheet.colour[part.box], stripe, much)
+    if how.get("patch"):
+        on_the_breast(sheet, cloth, m, how["patch"])
     if "leaf" in cloth.pieces:
         part, flat = sheet.part("leaf"), cloth.pieces["leaf"].uv
         sheet.colour[part.box] = ground * (0.97 + 0.05 * mottled(part.u.shape, 5, (9, 9)))[..., None].astype(np.float32)
@@ -537,12 +552,19 @@ def paint_long(sheet, cloth, m, how, colours):
             sheet.colour[part.box] *= (1 + 0.03 * grain + 0.07 * crumpled)[..., None].astype(np.float32)
         elif how.get("belt"):
             if name.startswith("belt"):
-                sheet.colour[part.box] = 0.80 * ground
+                sheet.colour[part.box] = 0.66 * ground
                 low, high = np.nanmin(cloth.pieces[name].uv[..., 1]), np.nanmax(cloth.pieces[name].uv[..., 1])
                 left, right = np.nanmin(cloth.pieces[name].uv[..., 0]), np.nanmax(cloth.pieces[name].uv[..., 0])
                 for along in np.linspace(0.18, 0.82, 4):
                     line = np.array([(left, low + along * (high - low)), (right, low + along * (high - low))]) if name == "belt" else np.array([(left + along * (right - left), low), (left + along * (right - left), high)])
-                    seam_on(sheet, part, line, 0.0, 0.0020, 0.74 * ground, 0.0, 0.0)
+                    seam_on(sheet, part, line, 0.0, 0.0016, 0.80 * ground, 0.0, 0.0)
+        if not how.get("zips"):
+            # Wool: a nap in which no two threads are quite of one colour, over a twill; or gabardine, finer and even.
+            fine, deep = (0.0075, 0.00022) if not how.get("belt") else (0.0048, 0.00010)
+            nap = mottled(part.u.shape, 31 + number, (max(0.0022 / part.px, 1), max(0.0014 / part.px, 1)))
+            twill = np.cos(2 * np.pi * (part.u + part.v) / fine)
+            sheet.colour[part.box] *= (1 + (0.075 if not how.get("belt") else 0.02) * nap + 0.030 * twill)[..., None].astype(np.float32)
+            sheet.bump[part.box] += (deep * (twill + nap)).astype(np.float32)
     front, back = sheet.part("front"), sheet.part("back")
     uv = cloth.pieces["front"].uv
     middle, low = uv.shape[1] // 2, how["low"]
@@ -588,7 +610,7 @@ def paint_long(sheet, cloth, m, how, colours):
 
 # ---- the words
 
-MAY = ("trim", "sleeves", "zip", "button", "lining", "thread", "buckle", "apron")
+MAY = ("trim", "rib_stripe", "sleeves", "zip", "button", "lining", "thread", "buckle", "apron")
 # (How rough each is, and how much light it throws back.)
 LOOKS_LIKE = {"puffer": (0.40, 0.30), "bomber": (0.62, 0.10), "denim_jacket": (0.86, 0.0), "overcoat": (0.96, 0.0), "trench": (0.78, 0.05), "leather": (0.36, 0.45)}
 

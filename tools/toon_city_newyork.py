@@ -20,7 +20,7 @@ def rua(p):
     """The street in autumn: a bomber whose sleeves are of another colour, dark jeans and white shoes."""
     ink = one_of(p.who, "bomber", NAVY, (122, 30, 42), FOREST, (38, 38, 44), deep(p.own, 0.24))
     sleeves = one_of(p.who, "sleeves", MILK, (222, 206, 176), (196, 198, 204))
-    return wears(layer("bomber", ink, trim=ink, sleeves=sleeves, button=MILK), jeans_for(ink, "blue", "black") if not p.her else jeans("black" if light(ink) > 0.14 else "light"), sneakers(MILK, detail=ink))
+    return wears(layer("bomber", ink, dict(patch="newyork-letra"), trim=ink, rib_stripe=sleeves, sleeves=sleeves, button=MILK, back="newyork-costas"), jeans_for(ink, "blue", "black") if not p.her else jeans("black" if light(ink) > 0.14 else "light"), sneakers(MILK, detail=ink))
 
 
 def inverno(p):
@@ -49,7 +49,7 @@ def brooklyn(p):
 def noite(p):
     """A night out: she in the little black dress or one as deep as wine, he in a dark suit without a tie."""
     if p.her:
-        ink = one_of(p.who, "night", (30, 28, 34), (104, 20, 40), dots((30, 28, 34), (214, 176, 104), repeat=0.022), (34, 36, 84))
+        ink = one_of(p.who, "night", (30, 28, 34), (104, 20, 40), (24, 74, 62), (34, 36, 84))
         return wears(dict(dress(ink), cut=dict(satin=0.32, belted=True, band=(0.034, 0.0066, 0.0), longer=0.04 if p.years < 50 else 0.14, wider=-0.40)), None, heels((214, 172, 96)))
     ink = one_of(p.who, "suit", (34, 36, 44), (32, 40, 66), (74, 26, 36))
     jacket, below = suit(ink, (40, 40, 46) if light(ink) > 0.15 else MILK)
@@ -59,4 +59,6 @@ def noite(p):
 CITY = dict(name="newyork", called="Nova York", looks={
     "rua": dict(of=rua, called="street", formal=1, out=True, warm=1), "inverno": dict(of=inverno, called="winter", formal=1, out=True, warm=2),
     "escritorio": dict(of=escritorio, called="office", formal=2, out=True, warm=2), "brooklyn": dict(of=brooklyn, called="weekend", formal=0, out=True, warm=1),
-    "noite": dict(of=noite, called="night", formal=2, out=True, warm=0)})
+    "noite": dict(of=noite, called="night", formal=2, out=True, warm=0)},
+    prints={"newyork-letra": dict(lines=(("N", (244, 238, 222)),), font="serif", wide=0.062, share_of_height=0.040),
+            "newyork-costas": dict(lines=(("NEW YORK", (244, 238, 222)), ("BROOKLYN", (244, 238, 222), 0.55)), font="serif", wide=0.22, share_of_height=0.108)})
