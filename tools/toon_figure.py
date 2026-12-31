@@ -30,9 +30,9 @@ LEG_FORM = ((0.10, 1.00), (0.45, 1.00), (0.70, 0.995), (0.88, 0.97), (1.00, 0.98
 # A leg is deeper than it is broad, most at the middle of the thigh and down the shin, and the least at the knee (how far down; the share it is deeper, and as much less broad).
 LEG_OVAL = ((0.10, 0.09), (0.50, 0.075), (0.80, 0.045), (1.00, 0.015), (1.20, 0.025), (1.42, 0.085), (1.70, 0.11), (1.86, 0.09), (2.10, 0.00))
 # And round it, on the outside, in front, behind (how far down; degrees from in front, outwards; how far along, how far round; how high, a share of the girth): the cap of the knee and the hollows beside it, the
-# muscles over it, the two heads of the calf, the outer one higher. Soft swellings and no lines.
+# muscles over it, the two heads of the calf, the outer one higher, and behind the knee the soft flesh between thigh and calf (without it a bent leg had a hole there). Soft swellings and no lines.
 LEG_ROUNDS = ((1.00, 0, 0.075, 40, 0.170), (1.02, 70, 0.11, 32, -0.080), (1.03, -70, 0.11, 32, -0.085), (1.14, 0, 0.06, 44, -0.045), (0.80, -55, 0.15, 44, 0.055), (0.70, 60, 0.22, 48, 0.035),
-              (1.31, 100, 0.27, 62, 0.085), (1.38, -112, 0.25, 58, 0.060), (1.34, 180, 0.28, 50, 0.040))
+              (1.31, 100, 0.27, 62, 0.085), (1.38, -112, 0.25, 58, 0.060), (1.34, 180, 0.28, 50, 0.040), (1.03, 180, 0.15, 62, 0.20))
 # By sex: `targets`; `long`, how much longer each part is; `size`, how much larger hands, feet; `leg`, `arm`: (how far down the limb, 1 is the knee or elbow and 2 the ankle or wrist; the radius).
 FIGURES = {
     "female": dict(targets={}, long={}, size={}, leg=(), arm=()),
@@ -547,7 +547,7 @@ def neck_evened(points, name, rounds=24):
         # A broad jaw goes over into a thick neck behind its corner: there it stood over it like a shelf, and where the two met the skin lay in a thorn under the ear.
         near = smooth(-0.32, -0.06, under) * (1 - smooth(0.55, 0.95, under)) * smooth(corner[1] - 0.55, corner[1] - 0.10, back) * (1 - smooth(corner[1] + 0.75, corner[1] + 1.15, back))
         out = toon_heads.eased(out, near * smooth(0.30, 0.55, aside) * (1 - ear), 40, 0.5)
-    return raised(out, under, FIGURES[name].get("neck", NECK_LONG[sex])) if sex in NECK_LONG else out
+    return hollowed(raised(out, under, FIGURES[name].get("neck", NECK_LONG[sex]))) if sex in NECK_LONG else out
 
 
 # How long a neck is, from the foot of the chin to the pit of the throat, in heights of the head (chin to crown): (at the least, at the most). Between the two it is as it came out; `neck` of a figure says it
@@ -601,6 +601,55 @@ def raised(points, under, long):
     out = points.copy()
     out[:, 1] += lift * at.unit * share
     return out
+
+
+# The nape under the skull: (how high over the foot of the chin; so far at the least it lies ahead of where the skull is the farthest back), both in heights of the head. Lean men came out with nearly that, all the women with
+# more. The nape of a heavy man was laid straight from the skull into the back, and seen from the side the one had no end and the other no beginning: a post, and a cone as soon as he looked down.
+HOLLOW = ((0.56, 0.0), (0.46, 0.024), (0.36, 0.066), (0.26, 0.112), (0.16, 0.150), (0.06, 0.170), (-0.04, 0.170), (-0.14, 0.148), (-0.24, 0.098), (-0.34, 0.030), (-0.40, 0.0))
+# Who lacks less than the first of these (the same measure) is left alone, and who lacks the second gets all of it.
+LACKS = (0.035, 0.060)
+
+
+def nape_of(points, at, foot, high):
+    """How far the middle line of the nape lies ahead of the back of the skull (heights of the head), and how high over the foot of the chin: (levels, depths). From the skull down to between the shoulders."""
+    import toon_start as start
+
+    on = np.zeros(SKIN, bool)
+    on[np.unique(start.triangles_of("body")[0])] = True
+    unit = high * at.unit
+    up, back = (points[:SKIN, 1] - at.middle[2] - foot[2] * at.unit) / unit, -points[:SKIN, 2] / unit
+    line = np.flatnonzero(on & (np.abs(points[:SKIN, 0] - at.middle[0]) < 0.04 * unit) & (points[:SKIN, 2] < start.joints_of(points)["Neck"][2]))
+    levels = np.arange(-0.60, 0.92, 0.04)
+    far = np.array([back[line[np.abs(up[line] - level) < 0.035]].max(initial=-np.inf) for level in levels])
+    held = np.isfinite(far)
+    far = np.interp(levels, levels[held], far[held])
+    return levels, far[levels > 0.3].max() - far
+
+
+def hollowed(points):
+    """The skull as a ball on a neck, seen from the side: where the nape is not as far in under it as HOLLOW says, it is drawn in, the more the nearer to the middle. The throat, the sides of the neck and everything from the
+    root of the neck down stay, and so does how long the neck is."""
+    import toon_heads
+    import toon_start as start
+
+    at = toon_heads.marks_of(start.to_blender(points))
+    foot = toon_heads.shape.known(at).foot
+    high = throat_of(points, at, foot)[2]
+    levels, had = nape_of(points, at, foot, high)
+    goal = np.interp(levels, *np.array(HOLLOW[::-1]).T, left=0, right=0)
+    lacks = np.where(goal > 0, np.maximum(goal - had, 0), 0)
+    much = smooth(*LACKS, lacks[np.abs(levels) < 0.18].max())
+    if much == 0:
+        return points
+    lacks = np.convolve(np.pad(lacks, 2, mode="edge"), (0.1, 0.25, 0.3, 0.25, 0.1), mode="valid")
+    unit, axis = high * at.unit, start.joints_of(points)["Neck"][2]
+    up = (points[:SKIN, 1] - at.middle[2] - foot[2] * at.unit) / unit
+    behind, aside = (axis - points[:SKIN, 2]) / unit, np.abs(points[:SKIN, 0] - at.middle[0]) / unit
+    share, drawn = smooth(0.0, 0.26, behind) * (1 - smooth(0.12, 0.40, aside)), np.interp(up, levels, lacks)
+    out = points.copy()
+    out[:SKIN, 2] += unit * much * drawn * share
+    # What is drawn in is evened out a little: the rings of the net lay in small steps.
+    return toon_heads.eased(out, much * share * smooth(0.0, 0.03, drawn), 6, 0.4)
 
 
 def yoked(points, at, much, foot, under, ear):

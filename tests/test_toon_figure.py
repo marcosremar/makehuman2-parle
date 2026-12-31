@@ -89,6 +89,37 @@ def test_a_woman_has_a_neck():
     assert words[0] < words[2] and words[1] < words[2] < words[3] and words[2] < words[4] and 0.21 <= min(words) and max(words) <= 0.27, words
 
 
+def test_a_skull_is_a_ball_on_a_neck():
+    """Seen from the side the nape goes in under the skull on everybody, by a tenth of a head and more against the line from the skull to the back between the shoulders: on the heavy men it was a straight line from the
+    crown to the collar (0.06 to 0.075). It is drawn in there alone: throat, shoulders and back stay to a hundredth of a millimetre, a neck is as long as it was, and who has a nape is left alone."""
+    before, raised = {}, toon_figure.raised
+
+    def seen(points, under, long):
+        before["it"] = raised(points, under, long)
+        return before["it"]
+
+    toon_figure.raised = seen
+    try:
+        for name, sex in {"tiao": "male", "manoel": "male", "valdir": "male", "beto": "male", "pedro": "male", "katia": "female", "larissa": "female"}.items():
+            now = toon_start.shaped.__wrapped__(sex, True, name)  # (Anew: what is kept from before knows nothing of the step between.)
+            at = toon_heads.marks_of(toon_start.to_blender(now))
+            foot = toon_heads.shape.known(at).foot
+            _, pit, high = toon_figure.throat_of(now, at, foot)
+            levels, depth = toon_figure.nape_of(now, at, foot, high)
+            skull, back = (int(np.flatnonzero(some)[depth[some].argmin()]) for some in (levels > 0.3, (levels > -0.62) & (levels < -0.40)))
+            some = np.arange(back, skull)
+            hollow = (depth[some] - np.interp(levels[some], levels[[back, skull]], depth[[back, skull]])).max()
+            print(f"    {name}: a hollow of {hollow:.3f} of a head")
+            assert hollow > 0.10, (name, hollow)
+            was, step = before["it"], np.abs(now - before["it"]).max(axis=1)
+            up = (was[:, 1] - at.middle[2] - foot[2] * at.unit) / (high * at.unit)
+            ahead = was[:, 2] > toon_start.joints_of(was)["Neck"][2]
+            assert step[(up < -0.50) | ahead].max() < 1e-5 and np.allclose(toon_figure.throat_of(was, at, foot), (_, pit, high)), name
+            assert name not in ("katia", "larissa") or step.max() == 0, (name, step.max())
+    finally:
+        toon_figure.raised = raised
+
+
 def test_a_limb_tapers():
     """The girth of a leg never grows from the hip to the knee, and the ankle is its slimmest place."""
     for name, sex in PEOPLE.items():
