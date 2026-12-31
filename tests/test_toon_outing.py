@@ -1,6 +1,7 @@
 """Out of the house: things are held where they should be, look at who reads them, come to mouth, ear, reader and bag, and nothing slips or jumps: `python tests/test_toon_outing.py`."""
 import sys
 from pathlib import Path
+from types import SimpleNamespace
 
 import numpy as np
 from scipy.spatial.transform import Rotation
@@ -13,6 +14,7 @@ from toon_dressed import run_all  # noqa: E402
 
 S.HOW = S.HOW[9:10]  # one way of the elbow is enough to try
 B, DONE = M.BODY, {}
+SIDE, O.ear_side = O.ear_side, lambda b, S: b.at("Head") + [-.09, .05, .02]  # who is made up here has no head but a mouth
 
 
 def made(name):
@@ -66,6 +68,12 @@ def test_the_phone_looks_at_who_reads_it():
 def test_the_phone_goes_to_mouth_and_ear():
     c = made("parleVoiceNote"); p, W = laid(c, "phone"); m, _ = O.mouth_of(B, c, 72); end = p[72] - W[72, :, 2] * -O.PHONE[2] / 2; assert np.linalg.norm(end - m) < .10
     c = made("parlePhoneCall"); p, W = laid(c, "phone"); i = slice(50, 130); R = head(c)[i]; own = np.einsum("tji,tj->ti", R, p[i] - c["places"]["Head"][i]); assert c["met"]["phone at the ear"][1] < 2 and np.linalg.norm(own - own[0], axis=1).max() < .002 and (own[:, 0] < -.05).all()  # it goes with the head that nods
+
+
+def test_a_phone_lies_on_the_head_and_not_in_it():
+    a = np.random.default_rng(3).normal(size=(6000, 3)); head_ = a / np.linalg.norm(a, axis=1)[:, None] * [.075, .12, .095] + [0, 1.6, 0]; b = SimpleNamespace(points=head_, strong=np.array(["Head"] * 6000), part=np.array(["skin"] * 6000), mouth=np.array([0, 1.55, .09]))
+    for lean, turn in ((.45, .0), (.75, .3), (1.05, .6)):
+        S = O.ear_lies(lean, turn); x = (head_ - SIDE(b, S)) @ S; w, t, h = np.array(O.PHONE) / 2; on = (abs(x[:, 0]) < w) & (abs(x[:, 2]) < h); gap = x[on, 1].min() - t; assert .001 < gap < .006 and S[1, 2] < -.3 and S[2, 2] > .3, (lean, turn, gap)  # the lower end goes down and to the front
 
 
 def test_the_pastel_comes_to_the_lips_and_a_bite_of_it_stays_there():
