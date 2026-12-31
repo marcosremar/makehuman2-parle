@@ -73,6 +73,11 @@ def test_a_touch_of_two_pictures_is_solved_and_a_clip_that_does_not_loop_keeps_i
     turn = np.array(new["turns"]["LeftArm"]); assert told["before"] == 20.0 and told["after"] == 0 and abs(turn[31, 2]) > .14 and abs(turn[[0, -1], 2]).max() < 1e-3
 
 
+def test_a_loop_wrong_only_at_its_last_picture_is_cut_open_far_from_it():
+    deep = np.zeros(91); deep[90] = 0.02; assert windows.quiet(deep) == 45
+    deep[30] = 0.02; assert windows.quiet(deep) == 60, "the last picture is the first one again"
+
+
 if __name__ == "__main__":
     for name, test in list(globals().items()):
         if name.startswith("test_"):

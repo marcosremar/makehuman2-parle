@@ -57,8 +57,8 @@ def written(own):
 
 
 def quiet(deep, over=FINE):
-    """The picture of a loop that is farthest from anything wrong: where to cut it open."""
-    bad = np.flatnonzero(deep[:-1] > over); n = len(deep) - 1; i = np.arange(n); far = abs(i[:, None] - bad); return int(np.minimum(far, n - far).min(1).argmax())
+    """The picture of a loop that is farthest from anything wrong: where to cut it open. Its last picture is the first one again."""
+    n = len(deep) - 1; bad = np.flatnonzero(deep > over) % n; i = np.arange(n); far = abs(i[:, None] - bad); return int(np.minimum(far, n - far).min(1).argmax())
 
 
 def solved(worn, clip, over=FINE):
