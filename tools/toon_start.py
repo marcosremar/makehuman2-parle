@@ -364,6 +364,7 @@ def hang_of(points, joints, sex, variant):
     if "neck_tube" in toon_heads.told(sex, variant)[0]:
         out = neck_hung(points, out)
     out[:SKIN] = toon_neck.by_degrees(points[:SKIN], triangles_of("body")[0], out[:SKIN], NAMES, joints)
+    out[:SKIN] = toon_neck.ending(triangles_of("body")[0], out[:SKIN], NAMES)
     return out
 
 

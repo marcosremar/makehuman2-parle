@@ -18,6 +18,8 @@ ON_NECK = 0.40
 # Where the skin has lost the head from one point to the next (this much at one end of an edge, nothing at the other), and up to so far from there (metres: all of it, none of it): there, as
 # long as the head has less than the first of these shares of what head and neck hold together, it holds nothing; from the second on it holds all it has.
 LOST, NEAR = 0.12, (0.03, 0.06)
+# `ending`: on our own people no point has more of the head than this beside one that has none.
+ENDS = 0.10
 OF_HEAD = (0.25, 0.60)
 # `by_degrees`, in lengths of the neck (its joint to that of the head): how far things are evened out; from where to where over the joint of the neck; how far to either side; and from where ahead of that joint
 # (nothing) to where behind it (all of it).
@@ -45,6 +47,21 @@ def by_degrees(points, triangles, weights, bones, joints):
     out[some] = toon_shoulders.Net(points[some], faces.reshape(-1, 3), much[some]).evened(out[some], SOFT * long)
     out[here] += much[here, None] * (toon_shoulders.settled(out[here], bones) - out[here])
     out[here] = toon_shoulders.on_four(out[here])
+    return out
+
+
+def ending(triangles, weights, bones):
+    """The `weights` with the head's share going out softly: a point beside one that has nothing of the head keeps ENDS of it at the most, the rest is the neck's. Beside the thick necks of two heavy men an eighth of it
+    ended from one point to the next, and `torn` took that for the step in the skin of the older files."""
+    head, neck = bones.index("Head"), bones.index("Neck")
+    sides = np.concatenate([triangles[:, [0, 1]], triangles[:, [1, 2]], triangles[:, [2, 0]]])
+    sides = np.concatenate([sides, sides[:, ::-1]])
+    beside = sides[weights[sides[:, 1], head] < 1e-5, 0]
+    beside = np.unique(beside[weights[beside, neck] > 0])
+    out = np.array(weights, float)
+    going = np.maximum(out[beside, head] - ENDS, 0)
+    out[beside, head] -= going
+    out[beside, neck] += going
     return out
 
 
