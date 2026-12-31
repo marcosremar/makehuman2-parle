@@ -43,7 +43,7 @@ def cafe(p):
 def noite(p):
     if p.her:
         ink = one_of(p.who, "noite", (30, 30, 36), (30, 30, 36), BORDEAUX, (28, 40, 72), (26, 66, 58))
-        how = dict(satin=0.22, belted=True, band=(0.034, 0.0066, 0.0), longer=0.10 if p.years >= 50 else -0.05, wider=0.40 if one_of(p.who, "wide", True, False) else -0.35)
+        how = dict(satin=0.12, belted=True, band=(0.034, 0.0066, 0.0), longer=0.10 if p.years >= 50 else -0.05, wider=0.40 if one_of(p.who, "wide", True, False) else -0.35)
         return wears(dict(dress(ink), cut=how), None, heels((34, 30, 32) if ink != BORDEAUX else (70, 24, 32)))
     ink = one_of(p.who, "suit", (34, 36, 46), (30, 40, 70), (58, 60, 68), (70, 32, 42))
     jacket, below = suit(ink, one_of(p.who, "under", MILK, (40, 42, 50), (206, 216, 232)))

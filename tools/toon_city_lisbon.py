@@ -42,7 +42,7 @@ def eletrico(p):
 
 def fado(p):
     if p.her:
-        how = dict(satin=0.16, belted=True, band=(0.034, 0.0066, 0.0), longer=0.65, wider=0.35)
+        how = dict(satin=0.10, belted=True, band=(0.034, 0.0066, 0.0), longer=0.65, wider=0.35)
         shawl = one_of(p.who, "shawl", WINE_RED, (156, 36, 46), (34, 78, 74))
         return wears(dict(dress((30, 30, 36)), cut=how), None, heels((34, 30, 32)), worn=with_on(p, scarf=dict(cloth=shawl, fringe=lighter(shawl, 0.10), long=0.75, thick=0.8)))
     jacket, below = suit((34, 34, 42), one_of(p.who, "under", MILK, (124, 30, 48), (40, 40, 48)))
@@ -55,7 +55,8 @@ def santos(p):
     if p.her:
         small = checks((244, 240, 232), (206, 60, 60), (190, 40, 48), repeat=0.030)
         return wears(top, skirt(small, longer=0.0, wider=0.75), sandals(CORK), worn=with_on(p, scarf=kerchief))
-    return wears(top, jeans("light"), sneakers(TILE_BLUE), worn=with_on(p, scarf=kerchief))
+    # On a broad chest the kerchief would lie over the first sardine.
+    return wears(top, jeans("light"), sneakers(TILE_BLUE), worn=with_on(p) if curly(p) else with_on(p, hat=dict(shape="straw", colour=(230, 200, 142), band=kerchief["cloth"]["colours"]["cloth"])))
 
 
 def pescador(p):
