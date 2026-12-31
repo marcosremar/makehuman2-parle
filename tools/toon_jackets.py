@@ -773,7 +773,7 @@ def worn_under(cloth, m, look, how, base, outside):
     # The upper ends lie on the shoulders, beside the neck.
     place = met_near(base, sides)
     line = np.concatenate([place[::-1] * FLIP, met_from_the_front(base, low[:, 0], low[:, 2]), place])
-    under_shirt(cloth, m, look, how, outside, None, rows=9, low=line, base=base, tucked=None if how["blouse"] is None else TUCKED)
+    under_shirt(cloth, m, look, how, outside, None, rows=9 if how["blouse"] is None else 16, low=line, base=base, tucked=None if how["blouse"] is None else TUCKED)
     grid = cloth.pieces["bib"].grid
     if how["blouse"] is None:
         # At the foot of the opening the shirt lies right behind the two edges, as one drawn in by the button does: down on the skin it was the ground of a deep slot there, a few broken points of white in the dark.
