@@ -3,6 +3,7 @@ import sys
 from pathlib import Path
 
 import numpy as np
+from scipy.ndimage import gaussian_filter1d
 from scipy.spatial.transform import Rotation
 
 sys.path[:0] = [str(Path(__file__).resolve().parent), str(Path(__file__).resolve().parents[1] / "tools"), str(Path(__file__).resolve().parents[1])]
@@ -10,6 +11,7 @@ import test_toon_moves as moves  # noqa: E402
 import toon_clear as C  # noqa: E402
 import toon_limits  # noqa: E402
 import toon_moves as M  # noqa: E402
+import toon_smooth  # noqa: E402
 import toon_steps as S  # noqa: E402
 from toon_dressed import run_all  # noqa: E402
 
@@ -116,6 +118,42 @@ def test_a_foot_of_who_runs_comes_down_without_a_corner():
         for s in S.SIDES:
             jolt = np.linalg.norm(np.diff(P[:, body.of[s + "Foot"]], 2, axis=0), axis=1).max() * RATE ** 2; assert jolt < 50, (speed, s, jolt)
         assert min(q[..., 1].min() for q in soles(WORN, new).values()) > -.001, "and it does not go through the floor for that"
+
+
+def shaken(clip, seed, much=2.0):
+    """The clip with the noise of a recording in its legs (degrees), evened as the first smoothing does it: what the steps get to see."""
+    r = np.random.default_rng(seed); new = {**clip, "turns": dict(clip["turns"])}
+    for bone in (s + b for s in S.SIDES for b in ("UpLeg", "Leg", "Foot")):
+        x = r.normal(size=(len(clip["times"]) - 1, 3)); x -= gaussian_filter1d(x, 2, axis=0, mode="wrap"); x *= much / x.std(); new["turns"][bone] = (Rotation.from_quat(clip["turns"][bone]) * Rotation.from_rotvec(np.radians(np.concatenate([x, x[:1]])))).as_quat().tolist()
+    return toon_smooth.repaired(WORN, new)[0]
+
+
+def scraping(clip, speed):
+    """How quickly (metres a second) a heel or a ball goes over the floor while it seems to stand: under 3 cm high and hardly going up or down for five pictures."""
+    P, W = C.walk(WORN.body, *C.laid_out(WORN.body, clip)[1:]); worst = 0.0
+    for leg in (S.Leg(WORN, s) for s in S.SIDES):
+        for end in ("heel", "ball"):
+            x = leg.end(P, W, end); v = np.diff(x, axis=0) * RATE + speed
+            for a, b in S.runs((x[1:, 1] - np.percentile(x[:, 1], 8) < .03) & (abs(v[:, 1]) < .15), True):
+                worst = max(worst, np.linalg.norm(v[np.arange(a + 1, b - 1) % len(v)][:, [0, 2]].mean(0)) if b - a >= 5 else 0)
+    return worst
+
+
+def test_a_run_whose_soles_are_never_seen_flat_gets_its_feet_out_of_the_floor():
+    """Five pictures a stance and noise: no foot lay flat and went evenly, so nobody was seen to run and the heels stayed in the floor."""
+    for speed, hovers, seconds, stands in ((2.6, .0, .6, .24), (3.2, .02, .6, .30), (2.6, .02, 2 / 3, .24), (3.2, .0, 2 / 3, .30)):
+        clip = shaken(running(WORN, speed, hovers, seconds, stands), 7, 2.5); new, told = S.repaired(WORN, clip); low = min(q[..., 1].min() for q in soles(WORN, clip).values()); now = min(q[..., 1].min() for q in soles(WORN, new).values()); assert low < -.012 and now > -.002 and told["stances"] == 2, (speed, seconds, low, now, told)
+
+
+def test_a_leg_that_lands_almost_straight_does_not_snap():
+    """Close to the end of its length the knee snapped and the thigh nodded, though the foot went evenly; the last smoothing then put the heel into the floor."""
+    for speed, hovers, seconds, stands, seed in ((2.6, .02, .7, .30, 1), (2.2, .02, .8, .35, 1), (2.2, .02, .8, .35, 3), (3.0, -.01, 2 / 3, .40, 3), (1.2, .0, 1.1, .6, 3)):
+        new, told = S.repaired(WORN, shaken(running(WORN, speed, hovers, seconds, stands), seed)); over = max(toon_smooth.faults(np.array(new["turns"][s + b]), True)[0].max() for s in S.SIDES for b in ("UpLeg", "Leg", "Foot")); assert over < 1.3 and min(q[..., 1].min() for q in soles(WORN, new).values()) > -.002, (speed, seed, over, told)
+
+
+def test_no_foot_scrapes_along_the_floor_beside_its_stance():
+    for speed, hovers, seconds, stands, seed in ((2.6, .02, .7, .30, 1), (2.6, .02, .7, .30, 3), (2.2, .02, .8, .35, 2), (1.4, .02, 1.0, .6, 2)):
+        new, told = S.repaired(WORN, shaken(running(WORN, speed, hovers, seconds, stands), seed)); fast = scraping(new, np.array(told["speed"])); assert fast < .10, (speed, seed, fast, told)
 
 
 def test_a_second_time_changes_nothing_that_is_seen():

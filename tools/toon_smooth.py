@@ -165,6 +165,22 @@ def calmed(q, loop=False):
     return best, {"wild": int(bad.sum()), "tremble": (round(was[1], 1), round(now[1], 1)), "flip": (round(was[2], 1), round(now[2], 1))}
 
 
+def between(q, stays, loop=False):
+    """One joint evened only between the pictures in which it `stays` as it is: there somebody has put it. Where no way between them can do it, the best that was found."""
+    q = signed(q); many = min(12, len(q) - 1) if loop else 0; turn = -1.0 if many and q[0] @ q[-1] < 0 else 1.0; free = np.convolve(np.pad(~stays, 1, mode="edge"), np.ones(3), "valid") > 0
+    around = lambda x, sign=1.0: np.concatenate([x[-1 - many:-1] * sign, x, x[1:1 + many] * sign]) if many else x
+    stiff, sure, best = np.zeros(len(q)), np.where(stays, KEPT, 1.0), q; over = faults(q, loop)[0]; least = over.max()
+    for _ in range(TIMES):
+        wrong = (over > GOOD) & free
+        if not wrong.any():
+            break
+        stiff[wrong] = np.maximum(stiff[wrong] * MORE, STIFF); pull = gaussian_filter1d(around(stiff), REACH) * 1.5
+        now = evened(around(q, turn), np.where(pull > 1e-3, pull, 0), around(sure))[many:many + len(q)]; now[stays] = q[stays]; over = faults(now, loop)[0]
+        if over.max() < .98 * least:
+            best, least = now, over.max()
+    return best
+
+
 def closes(first, last):
     """Whether the last picture of a clip is its first one again: all joints within 3 degrees of it."""
     return bool(angle(first, last).max() < 3)

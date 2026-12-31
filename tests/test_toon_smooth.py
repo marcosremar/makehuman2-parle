@@ -105,6 +105,11 @@ def test_the_sole_of_who_runs_stays_on_the_floor_when_the_leg_is_evened():
     print("trembling", was, now, "sole moved", moved, "lowest", low); assert was > 4 and now < was / 2 and now <= smooth.TREMBLE * smooth.BEARS and moved < .002 and low > -.004
 
 
+def test_between_the_pictures_that_stay_a_joint_is_evened():
+    t = np.arange(61) / RATE; stays = (np.arange(61) % 60 < 12) | (np.arange(61) % 60 > 50); shake = np.where(stays, 0, 5 * np.sin(2 * np.pi * 7 * t)); q = about([1, 0, 0], 30 * np.sin(np.pi * t) + shake); new = smooth.between(q, stays, True); was, now = (smooth.faults(x, True)[1] for x in (q, new))
+    assert smooth.angle(q, new)[stays].max() < 1e-4 and now < was / 2, (was, now); calm = about([1, 0, 0], 30 * np.sin(np.pi * t)); assert smooth.angle(calm, smooth.between(calm, stays, True)).max() < 1e-4
+
+
 def test_signs_that_jump_are_no_flip():
     t = np.arange(91) / RATE; q = about([1, 0, 0], 60 * np.sin(2 * np.pi * .5 * t)); q[::3] *= -1; one = clip({"RightArm": q}); assert smooth.repaired(WORN, one)[0] is one
     shaken = clip({"RightArm": q, "Head": about([1, 0, 0], 4 * np.sin(2 * np.pi * 7 * t))}); new = np.array(smooth.repaired(WORN, shaken)[0]["turns"]["RightArm"]); assert ((new[1:] * new[:-1]).sum(1) > 0).all()

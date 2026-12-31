@@ -251,6 +251,15 @@ def test_what_a_smoothing_spoilt_of_who_sits_is_put_right_seat_first():
         M.step = kept
 
 
+def test_of_two_that_are_held_down_alike_the_better_one_is_kept():
+    """One thing that neither can help holds both totals down; the rest must not be forgotten for it."""
+    class Same:
+        marks = staticmethod(lambda clip, _: {"slide": (0.0, 10.0), "jolt": (0.0, 10.0), "body": (40.0, 5.0)})
+    worse, better = {"slide": (24.0, 8.0), "jolt": (0.0, 10.0), "body": (40.0, 5.0)}, {"slide": (0.0, 10.0), "jolt": (0.0, 10.0), "body": (40.0, 5.0)}
+    assert R.total(worse) == R.total(better), "the worst one decides"
+    _, marks = M.mended(WORN, "x", Same, None, (STANDS, worse), (STANDS, better), {}, (), dict(steps={}, seconds={}, broken={})); assert marks["slide"][1] == 10
+
+
 def test_a_sole_that_an_ankle_cannot_lay_flat_stands_on_its_edge():
     """A leg far out to the side with the foot flat on the floor: the limit tilts the foot, and it neither goes through the floor nor hangs over it."""
     out = T.comes_and_goes(58)

@@ -178,7 +178,7 @@ def mended(worn, name, measure, recorded, before, after, spoilt, steps, about):
     if again:
         clip = through(worn, clip, name, "limits after smooth", "toon_limits.kept", limits.kept, about)
     states = {"before the last smoothing": before, "after it": after, "after it, and " + ", ".join(again) + " once more": (clip, measure.marks(clip, recorded))}
-    best = max(states, key=lambda one: ruler.total(states[one][1]))
+    best = max(states, key=lambda one: (ruler.total(states[one][1]), np.mean([mark for _, mark in states[one][1].values()])))  # (what is worst holds all of them down alike: then the rest tells)
     about["mended"] = dict(spoilt=spoilt, run_again=again, kept=best, quality={one: ruler.total(marks) for one, (_, marks) in states.items()})
     return states[best]
 
