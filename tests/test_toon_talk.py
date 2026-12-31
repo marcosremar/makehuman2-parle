@@ -123,8 +123,8 @@ def test_a_hand_calls_the_waiter_from_as_high_as_the_head():
 
 
 def test_one_to_five_are_shown_one_after_the_other():
-    straight = [sum(max(v[:3]) < .5 for v in np.array(T.grip.flat(T.shown(n)))[:12].reshape(4, 3)) for n in range(6)]; assert straight == [0, 1, 2, 3, 4, 4], straight
-    out = [T.grip.flat(T.shown(n))[12:] for n in (4, 5)]; assert not np.allclose(*out)  # the fifth is the thumb
+    straight = [sum(max(v[:3]) < .5 for v in np.array(T.fingers(BODY, n))[:12].reshape(4, 3)) for n in range(6)]; assert straight == [0, 1, 2, 3, 4, 4], straight
+    out = [T.fingers(BODY, n)[12:] for n in (4, 5)]; assert not np.allclose(*out)  # the fifth is the thumb
     c = made("parleCount"); assert (c["places"]["RightHand"][45:120, 1] > c["places"]["RightForeArm"][45:120, 1] + .15).all()  # upright
 
 
@@ -137,6 +137,37 @@ def test_the_shoulders_go_up_in_a_shrug_and_the_hand_in_a_hello():
     for s in SIDES:
         y = c["places"][s + "Arm"][:, 1] - c["places"]["Spine2"][:, 1]; assert .030 < y.max() - y[0] < .09, y.max() - y[0]
     c = made("parleWave"); hand, elbow, arm = (c["places"]["Right" + n] for n in ("Hand", "ForeArm", "Arm")); up = hand[:, 1] > elbow[:, 1] + .15; assert up.sum() > 30 and swings((hand - elbow)[up][:, 0], .06) >= 3 and (abs(hand[up, 0]) > .16).all() and (elbow[up, 1] < arm[up, 1]).all() and abs(elbow[up, 0] - arm[up, 0]).max() < .16
+
+
+def test_a_hand_goes_up_and_down_along_the_body_and_not_out_to_who_stands_there():
+    for name, up in {"parleThanks": (.95, 2.75), "parleThink": (1.30, 3.15), "parleHoldHead": (1.05, 3.50), "parlePointSelf": (.85, 1.95), "parleCallWaiter": (.80, 3.54)}.items():
+        c = made(name); p = c["places"]["RightHand"]; ahead = p[:, 2] - c["places"]["Spine2"][:, 2]; way = np.r_[0:int(up[0] * 30), int(up[1] * 30):len(p)]; low = way[p[way, 1] < BODY.high - .06]; assert ahead[low].max() < .75 * BODY.reach, (name, ahead[low].max() / BODY.reach)
+
+
+def test_folded_fingers_end_on_the_palm_and_the_thumb_lies_over_them():
+    s = T.grip.skin(BODY, "Right")
+    for many in range(4):
+        v = T.fingers(BODY, many); p = s.posed(v)
+        for f in T.grip.FINGERS[many:]:
+            assert v[3 * T.grip.FINGERS.index(f):][:3].sum() < 4.1 and p[s.of(f + "3")][:, 1].min() > 0, (many, f, p[s.of(f + "3")][:, 1].min())
+        on = np.any([s.of(f) for f in T.grip.FINGERS[many:]], 0); assert np.linalg.norm(p[s.of("Thumb3")][:, None] - p[on][None], axis=2).min() < .012, many
+
+
+def test_two_clapping_hands_are_a_pair_and_both_travel():
+    c = made("parleClap"); (p, F), (q, G) = (T.hand_at(BODY, c, s) for s in SIDES); up = slice(int(.95 * 30), int(3.0 * 30)); rise = [np.degrees(np.arcsin(x[up, 1, 0])) for x in (F, G)]; assert abs(rise[0] - rise[1]).mean() < 25, abs(rise[0] - rise[1]).mean()
+    trunk = c["places"]["Spine2"]; went = [np.ptp((x - trunk)[up], axis=0).max() for x in (p, q)]; assert min(went) > .6 * max(went) and min(went) > .05, went
+
+
+def test_nobody_freezes_while_a_hand_is_held():
+    for name, (a, z) in {"parleWave": (.9, 2.5), "parleThanks": (1.0, 2.7), "parleThink": (1.35, 3.1), "parleCount": (1.0, 4.8), "parleHoldHead": (1.1, 3.4), "parleCallWaiter": (1.2, 3.2), "parleComeHere": (.9, 2.9)}.items():
+        c = made(name); at = slice(int(a * 30), int(z * 30)); turned = lambda n: np.degrees((Rotation.from_matrix(c["world"][n][at][0]).inv() * Rotation.from_matrix(c["world"][n][at])).magnitude()); other = c["places"]["LeftHand"][at] - c["places"]["LeftArm"][at]
+        assert np.ptp(turned("Head")) > 5 and np.ptp(turned("Spine2")) > 1.5 and np.ptp(other, axis=0).max() > .02, (name, np.ptp(turned("Head")), np.ptp(turned("Spine2")), np.ptp(other, axis=0).max())
+
+
+def test_the_face_goes_along_and_comes_back():
+    for name in T.TALK:
+        c = made(name); face = c["face"]; assert max(max(v) for v in face.values()) > .3 and all(len(v) == len(c["times"]) and v[0] == v[-1] == 0 and 0 <= min(v) and max(v) <= 1 for v in face.values()), name
+    assert max(made("parleWave")["face"]["mouthSmileLeft"]) > .5 and max(made("parleHoldBelly")["face"]["browDownRight"]) > .4
 
 
 if __name__ == "__main__":
