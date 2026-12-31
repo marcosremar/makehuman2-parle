@@ -14,6 +14,7 @@ from scipy.ndimage import gaussian_filter1d
 from scipy.spatial.transform import Rotation
 
 sys.path[:0] = [str(Path(__file__).resolve().parents[1]), str(Path(__file__).resolve().parent)]
+import toon_clear as clear  # noqa: E402
 import toon_grip as grip  # noqa: E402
 import toon_shop as shop  # noqa: E402
 import toon_sure as sure  # noqa: E402
@@ -273,7 +274,7 @@ def open_fridge(b):
     go = track([(0, 0), (T["pull"], 0), (T["pull"] + .22, .07), (T["open"], most), (T["close"] - .5, most + .02), (T["close"], most), (T["shut"] - .22, .10), (T["shut"], 0), (end, 0)], t, .05)[:, 0]; go = np.where((t < T["pull"] - .1) | (t > T["shut"] + .05), 0, np.maximum(go, 0)); R = about(UP, go); at = hinge + R @ np.array([w, high, -OFF])
 
     def one(yaw, with_, slant, how, quick=False):
-        elbow, arc = carried(b, *how); g = bar_grip(b, HANDLE, slant); F = about(UP, yaw + with_ * go) @ g.turn.T; goals = [("hand round the handle", "Right", T["touch"], T["touch"] + .1, g.at, at, F), ("hand on the handle", "Right", T["touch"] + .15, T["off"] - .15, g.at, at, F, UP), ("hand off the handle", "Right", T["off"] - .1, T["off"], g.at, at, F)]; ready, come = loosed(b, g)
+        elbow, arc = carried(b, *how); elbow = np.add(elbow, [2 * b.belly(), 1.5 * b.belly(), 0]); g = bar_grip(b, HANDLE, slant); F = about(UP, yaw + with_ * go) @ g.turn.T; goals = [("hand round the handle", "Right", T["touch"], T["touch"] + .1, g.at, at, F), ("hand on the handle", "Right", T["touch"] + .15, T["off"] - .15, g.at, at, F, UP), ("hand off the handle", "Right", T["off"] - .1, T["off"], g.at, at, F)]; ready, come = loosed(b, g)
 
         def make(low, fix):
             a, z = at[int(T["touch"] * FPS)] - F[int(T["touch"] * FPS)] @ g.at, at[-1] - F[-1] @ g.at;
@@ -340,10 +341,10 @@ def wipe_table(b):
     x = -A * np.cos(u) - .045 * k * np.sin(u / 3); z = B * np.sin(u) + .03 * k * np.sin(u / 3) - .12 * x; at = mid + np.stack([x, 0 * x, z], 1); sway = np.interp(t, t, -x / A)
 
     def one(yaw, follow, lean, how, quick=False):
-        elbow, arc = how; F = about(UP, yaw + follow * x / b.reach) @ frame([0, 0, 1], [0, -1, 0]); goals = [("hand on the cloth", "Right", T["touch"], T["off"], g.at, at, F, UP)]; i, j = int(T["touch"] * FPS), -1
+        elbow, arc = carried(b, *how); F = about(UP, yaw + follow * x / b.reach) @ frame([0, 0, 1], [0, -1, 0]); goals = [("hand on the cloth", "Right", T["touch"], T["off"], g.at, at, F, UP)]; i, j = int(T["touch"] * FPS), -1
 
         def make(low, fix):
-            a, z_ = at[i] - F[i] @ g.at, at[j] - F[j] @ g.at; pieces = way([Piece(T["go"], T["touch"], hang, a, H, F[i], [-arc[0] - .3 * b.belly(), arc[1] + .9 * b.belly(), .5 * arc[2]], [0, -.07 - .2 * b.belly(), .05], when=(.05, .75)), Ride(T["touch"], T["off"], at, F, g.at), Piece(T["off"], T["back"], z_, hang, F[j], H, [0, .15 + .2 * b.belly(), -.08], [arc[0] + .3 * b.belly(), -arc[1] - .5 * b.belly(), -.5 * arc[2]], curve=BACK, when=(.40, 1))], end, 1.0); s = lean + .55 * low; w = [(0, 0), (.5, 0), (T["touch"], .45 * sway[i])] + [(float(t[q]), .5 * sway[q]) for q in range(int(T["loop"] * FPS) - 12, int(T["off"] * FPS), 6)] + [(T["back"], 0), (end, 0)]
+            a, z_ = at[i] - F[i] @ g.at, at[j] - F[j] @ g.at; pieces = way([Piece(T["go"], T["touch"], hang, a, H, F[i], [-arc[0], arc[1] + .9 * b.belly(), .5 * arc[2]], [0, -.07 - .2 * b.belly(), .05], when=(.05, .75)), Ride(T["touch"], T["off"], at, F, g.at), Piece(T["off"], T["back"], z_, hang, F[j], H, [0, .15 + .2 * b.belly(), -.08], [arc[0], -arc[1] - .5 * b.belly(), -.5 * arc[2]], curve=BACK, when=(.40, 1))], end, 1.0); s = lean + .55 * low; w = [(0, 0), (.5, 0), (T["touch"], .45 * sway[i])] + [(float(t[q]), .5 * sway[q]) for q in range(int(T["loop"] * FPS) - 12, int(T["off"] * FPS), 6)] + [(T["back"], 0), (end, 0)]
             return tidy(steady(w, lambda: done(b, end, {"Right": (pieces, [(0, "loose"), (T["go"] + .2, "loose"), (T["touch"] - .25, SHAPES["open"]), (T["touch"] + .06, g.shape), (T["off"], g.shape), (T["off"] + .25, SHAPES["open"]), (T["off"] + .65, "loose"), (end, "loose")])},
                              [(0, (0, 0, 0)), (.12, (0, 0, 0)), (.45, glance(b, at[i], .25))] + [(float(t[q]), glance(b, .55 * at[q] + .45 * mid, .25)) for q in range(int(T["loop"] * FPS) - 18, int(T["off"] * FPS), 6)] + [(T["off"] + .55, (.05, .12, 0)), (end, (0, 0, 0))], .55 * low, fix, elbow=elbow, twist=.55, hips=.0, tip=.10), aside=.030, tilt=.05, stoop=[(0, 0), (.4, 0), (T["touch"], s), (T["off"], s), (T["back"], 0), (end, 0)]), b)
         c = met(b, make, goals, end, most=.7, quick=quick); f = c["at"]["Right"][1][:, :, 0]; faces = np.unwrap(np.arctan2(f[:, 0], f[:, 2])); i_, j_ = int(T["touch"] * FPS) + 1, int(T["off"] * FPS); faces[:i_], faces[j_:] = faces[i_], faces[j_]; c["props"] = {"cloth": {"pieces": rag(), "track": things.rows(at - [0, CLOTH, 0], about(UP, faces))}, "table": counter(b)[0]}; c["marks"] = T; c["met"] = {} if quick else at_met(c, goals); return c if quick else looped(c, T["loop"], T["round"])
@@ -364,7 +365,14 @@ def looped(c, a, z):
     t = np.array(c["times"]); i, j = int(round(a * FPS)), int(round(z * FPS)); c["seam"] = 0.0; w = np.where(t <= z, soft((t - a) / (z - a)), soft(1 - (t - z) / .6))[:, None]
     for n, q in c["turns"].items():
         q = np.array(q, float); R = Rotation.from_quat(q); d = (R[i] * R[j].inv()).as_rotvec(); c["seam"] = max(c["seam"], round(float(np.degrees(np.linalg.norm(d))), 2)); new = (Rotation.from_rotvec(w * d) * R).as_quat(); new *= np.sign((new * q).sum(1, keepdims=True)); new[j] = new[i] * np.sign(new[i] @ new[j]); c["turns"][n] = np.round(new, 5).tolist()
-    h = np.array(c["hips"], float); h = h + w * (h[i] - h[j]); h[j] = h[i]; c["hips"] = np.round(h, 5).tolist(); return c
+    h = np.array(c["hips"], float); h = h + w * (h[i] - h[j]); h[j] = h[i]; c["hips"] = np.round(h, 5).tolist(); b = c["body"]; P, W = clear.walk(b, *clear.laid_out(b, c)[1:])
+    for n in c["world"]:  # the hand has gone a little with it: what it holds is told from here
+        c["world"][n] = W[:, b.of[n]]
+    for n in c["places"]:
+        c["places"][n] = P[:, b.of[n]]
+    for s in c["at"]:
+        c["at"][s] = P[:, b.of[s + "Hand"]], W[:, b.of[s + "Hand"]] @ (b.world[b.of[s + "Hand"]].T @ b.hand[s])
+    return c
 
 
 # ---- the pot
@@ -395,15 +403,13 @@ def stir_pot(b):
     ring = lambda r, u: r * np.stack([np.cos(u), 0 * u, -np.sin(u)], 1); up = .235; low_, rim = np.array([.022, .014, .020]), np.array([-.030, POT[1] + .007, -.083]); foot = c0 + (1 - w) * low_ + w * ([.010, .014, .030] + ring(.036, u)); rest = c0 + low_ + unit(rim - low_) * up; shape = np.concatenate([np.array(x["points"]) for x in spoon()]); lie = np.cross(unit(rim - low_), [1.0, 0, 0]); lie = np.stack([np.array([1.0, 0, 0]) - unit(rim - low_)[0] * unit(rim - low_), unit(rim - low_), lie], 1); down = float((shape @ lie.T)[:, 1].min()) + low_[1] - .0058; foot = foot - (1 - w) * [0, down, 0]; rest = rest - [0, down, 0]; hold = (1 - w) * rest + w * (c0 + [-.045, .014 + up * .80, -.115] + ring(.040, u - .3)); y = unit(hold - foot); Z = unit(np.cross(np.array([1.0, 0, 0]), y)); R = np.stack([np.cross(y, Z), y, Z], 2); at = foot + y * up
 
     def one(roll, slant, how, quick=False):
-        elbow, arc = carried(b, *how); g = bar_grip(b, STICK, slant, up, roll); F = R @ g.turn.T; spot = g.at + g.turn[:, 1] * up; goals = [("hand on the spoon", "Right", T["touch"], T["off"], spot, at, F, y)]; ready, come = loosed(b, g); i = int(T["touch"] * FPS)
+        elbow, arc = carried(b, *how); elbow = np.add(elbow, [2 * b.belly(), 1.5 * b.belly(), 0]); g = bar_grip(b, STICK, slant, up, roll); F = R @ g.turn.T; spot = g.at + g.turn[:, 1] * up; goals = [("hand on the spoon", "Right", T["touch"], T["off"], spot, at, F, y)]; ready, come = loosed(b, g); i = int(T["touch"] * FPS)
 
         def make(low, fix):
             a, z = at[i] - F[i] @ spot, at[-1] - F[-1] @ spot; pieces = way([Straight(T["go"], T["touch"], hang, a, H, F[i], [-arc[0], arc[1] + .6 * b.belly(), .7 * arc[2]], F[i] @ come * .07, come=F[i] @ come * .07, when=(.05, .62)), Ride(T["touch"], T["off"], at, F, spot), Straight(T["off"], T["back"], z, hang, F[-1], H, -F[-1] @ come * .07, [arc[0], -arc[1] - .4 * b.belly(), -.7 * arc[2]], leave=-F[-1] @ come * .07, curve=BACK, when=(.38, 1))], end, 1.0); s = .06 + .5 * low
             return tidy(steady([(0, 0), (.5, 0), (1.25, -.40), (T["loop"], -.40), (T["loop"] + 1.2, -.25), (T["loop"] + 2.3, .55), (T["round"] - .55, -.40), (T["round"], -.40), (T["still"], -.25), (7.0, 0), (end, 0)], lambda: done(b, end, {"Right": (pieces, [(0, "loose"), (T["go"] + .15, "loose"), (T["touch"] - .25, ready), (T["touch"] - .01, ready), (T["touch"] + .13, g.shape), (T["off"] - .18, g.shape), (T["off"], ready), (T["off"] + .26, ready), (T["back"] - .2, "loose"), (end, "loose")])},
                              [(0, (0, 0, 0)), (.12, (0, 0, 0)), (.45, glance(b, c0, .3)), (T["loop"], glance(b, c0, .3)), (T["loop"] + 1.2, glance(b, c0, .3)), (T["loop"] + 1.9, glance(b, c0, .1)), (T["loop"] + 2.5, glance(b, c0 + [.03, 0, 0], .1)), (T["round"] - .55, glance(b, c0, .3)), (T["round"], glance(b, c0, .3)), (T["still"], glance(b, c0, .3)), (T["off"] + .1, (-.03, .12, -.04)), (6.95, (0, .02, 0)), (end, (0, 0, 0))], .5 * low, fix, elbow=elbow, twist=.25, hips=.0), aside=.025, tilt=.035, stoop=[(0, 0), (.4, 0), (T["touch"], s), (T["loop"] + 1.2, s), (T["loop"] + 1.9, s + .13), (T["loop"] + 2.5, s + .13), (T["round"] - .55, s), (T["off"], s), (T["back"], 0), (end, 0)]), b)
-        c = met(b, make, goals, end, most=.6, quick=quick); a, z = T["touch"] + .1, T["off"] - .16; p, W = with_hand(b, c, "Right", g); i_, j_ = int(round(a * FPS)), int(round(z * FPS)); much = np.minimum(soft((t - T["touch"]) / .08), soft((z + .08 - t) / .08)); q = foot + (p - foot) * much[:, None]; q[:i_], q[j_:] = foot[:i_], foot[j_:]; go = (Rotation.from_matrix(W) * Rotation.from_matrix(R).inv()).as_rotvec(); go[:i_] = go[j_:] = 0; Q = (Rotation.from_rotvec(go * much[:, None]) * Rotation.from_matrix(R)).as_matrix()
-        if not quick:
-            c = looped(c, T["loop"], T["round"])
+        c = met(b, make, goals, end, most=.6, quick=quick); c = c if quick else looped(c, T["loop"], T["round"]); a, z = T["touch"] + .1, T["off"] - .16; p, W = with_hand(b, c, "Right", g); i_, j_ = int(round(a * FPS)), int(round(z * FPS)); much = np.minimum(soft((t - T["touch"]) / .08), soft((z + .08 - t) / .08)); q = foot + (p - foot) * much[:, None]; q[:i_], q[j_:] = foot[:i_], foot[j_:]; go = (Rotation.from_matrix(W) * Rotation.from_matrix(R).inv()).as_rotvec(); go[:i_] = go[j_:] = 0; Q = (Rotation.from_rotvec(go * much[:, None]) * Rotation.from_matrix(R)).as_matrix()
         stands_ = {**stands, "pieces": stands["pieces"] + moving([things.box((.30, .006, .30), (0, .003, 0), "#22262b")] + moving(pot(), [0, .006, 0]), c0 - [0, .006, 0] - [0, KITCHEN, near])}
         c["props"] = {"spoon": {"pieces": spoon(), "track": things.rows(q, Q), "held": [[a, z, "right"]]}, "soup": {"pieces": soup(), "track": things.rows([c0], np.eye(3))}, "table": stands_}; c["far"] = far_of("spoon"); c["grips"] = [("Right", "spoon", g, a, z)]; c["marks"] = T; c["met"] = at_met(c, goals); return c
     return chosen([(r, s) for r in (-.25, .1) for s in (-.9, -.7, -.55)], one, ("Right",), T["go"], T["back"], 2)
@@ -456,7 +462,7 @@ def chop(b):
     hold = first + along_ * reach_; L = np.stack([ahead, -along_, -UP], 1)
 
     def one(slant, roll, skew, slope, how, quick=False):
-        elbow, arc = how; g, h = bar_grip(b, KNIFE[0], slant, 0.0, roll), claw(b, skew, slope); F = R @ g.turn.T; G = L @ h.turn.T; still = np.broadcast_to(hold, (len(t), 3)); elbow = carried(b, elbow); cuts_ = np.array([0, blade, edge - .004]); goals = [("edge on the board", "Right", 0, end, g.at + g.turn @ cuts_, at + np.einsum("tij,j->ti", R, cuts_), F), ("fingers on what is cut", "Left", 0, end, h.at, still, G)]
+        elbow, arc = carried(b, *how); g, h = bar_grip(b, KNIFE[0], slant, 0.0, roll), claw(b, skew, slope); F = R @ g.turn.T; G = L @ h.turn.T; still = np.broadcast_to(hold, (len(t), 3)); cuts_ = np.array([0, blade, edge - .004]); goals = [("edge on the board", "Right", 0, end, g.at + g.turn @ cuts_, at + np.einsum("tij,j->ti", R, cuts_), F), ("fingers on what is cut", "Left", 0, end, h.at, still, G)]
 
         def make(low, fix):
             s = .06 + .5 * low
@@ -551,7 +557,7 @@ def sweep(b):
             s = .03 + .5 * low; q = range(0, len(t), 6)
             return tidy(steady([(float(t[i]), .75 * sway[i]) for i in q], lambda: done(b, end, {s_: ([Ride(0, end, at[s_], F[s_], g[s_].at)], [(0, g[s_].shape), (end, g[s_].shape)]) for s_ in SIDES}, [(float(t[i]), glance(b, foot[i] * [.7, 0, 1], .35)) for i in q], .5 * low, fix, elbow=elbow, twist=.0, hips=.0, after=.05), aside=.035, tilt=.04, stoop=[(0, s), (end, s)]), b, tuple(SIDES))
         c = met(b, make, goals, end, most=.24, quick=quick); m = Rotation.from_matrix(R).mean().as_matrix(); e = unit(m[:, 0] * [1, 0, 1]); stands = m.T @ np.stack([e, UP, np.cross(e, UP)], 1); c["props"] = {"broom": {"pieces": broom(hand["Left"] + .06, stands), "track": things.rows(foot, R)}}; c["leans"] = [max(0, c.get("leans", [0])[0] - 5)]; c["marks"] = T; c["met"] = {**at_met(c, goals), **({} if quick else {f"{s.lower()} hand in the broom": poked(b, c, lambda p: grip.bar(STAFF)(p), "broom", s) for s in SIDES})}; return c if quick else looped(c, T["loop"], T["round"])
-    return chosen([(r, s, u, o) for r in (1.1, 1.35) for s in (-.75, -.6) for u in (-.95,) for o in (-.65, -.5)], one, tuple(SIDES), 0, end, 2)
+    return chosen([(r, s, u, o) for r in (1.2, 1.4) for s in (-.75, -.6) for u in (-.95,) for o in (-.65, -.5)], one, tuple(SIDES), 0, end, 2)
 
 
 def far_of(name):
