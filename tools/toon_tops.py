@@ -635,8 +635,32 @@ def to_the_figure(cloth, m, how, legs, look, own, theirs):
         back = np.clip(need - far(after), 0, np.maximum(far(before) - far(after), 0))
         after = after + back[:, None] * unit((after - body.origin) * (1, 1, 0))
     cloth.at[some] = after
+    no_sharp_bend(cloth, m)
     if not how.get("ribbed"):
         cloth.at[some] += waved(cloth, m, some)
+
+
+def no_sharp_bend(cloth, m, most=(np.radians(7), np.radians(14)), times=12):
+    """Where the cloth goes from the chest out over a belly it does so over a hand's breadth. In one row of the mesh, that where the armholes begin, it bent by five and twenty degrees, and in the light from the side that
+    edge was a short dark dash on the chest. Only out, for under it is somebody: what lies in between its neighbours comes out itself, beside an edge the rows over and under it do (`most`: how much either may bend).
+    Evenly along the row, and never at the hem or near the neck."""
+    for grid in (m.front, m.back):
+        inner = grid[2:-5, 1:-1]
+        # (Over the armpit the rows are narrower than below it.)
+        there = (grid[1:-6, 1:-1] >= 0) & (grid[3:-4, 1:-1] >= 0) & (inner >= 0) & (grid[2:-5, :-2] >= 0) & (grid[2:-5, 2:] >= 0)
+        for _ in range(times):
+            normal = cloth.normals("front", "back")
+            low, high = cloth.at[grid[1:-6, 1:-1]], cloth.at[grid[3:-4, 1:-1]]
+            up, down = np.linalg.norm(high - cloth.at[inner], axis=2), np.linalg.norm(low - cloth.at[inner], axis=2)
+            share = (down / np.maximum(up + down, 1e-9))[..., None]
+            lies = dot((1 - share) * low + share * high - cloth.at[inner], normal[inner])
+            long = 1 / np.maximum(up, 1e-4) + 1 / np.maximum(down, 1e-4)
+            out, edge = (there * np.maximum(way * lies * long - limit, 0) / long for way, limit in zip((1, -1), most))
+            out[1:] = np.maximum(out[1:], 0.5 * edge[:-1])
+            out[:-1] = np.maximum(out[:-1], 0.5 * edge[1:])
+            out = np.pad(out, ((0, 0), (1, 1)), mode="edge")
+            out = 0.25 * out[:, :-2] + 0.5 * out[:, 1:-1] + 0.25 * out[:, 2:]
+            cloth.at[inner[there]] += 0.6 * out[there][:, None] * normal[inner[there]]
 
 
 def waved(cloth, m, some, high=0.075):
@@ -671,6 +695,17 @@ def room_for_the_hips(cloth, m, how, look, trousers=0.0085):
     hips = SimpleNamespace(at=body.points + trousers * body.normals, triangles=lambda: body.triangles)
     over_the_legs(cloth, m, how, hips)
     m.inside = measured(cloth, m)
+
+
+def narrow_inside(cloth, name, most=0.010, share=0.40):
+    """What is folded in at the end of a short sleeve no deeper than `most` metres, nor than a `share` of the way up to the armhole there. Under the arm the sleeve is hardly longer than its hem is deep: the edge inside lay
+    over the seam, went with the trunk, and as an arm went up it came out through the sleeve in white teeth."""
+    grid, sleeve = cloth.pieces[f"{name} hem"].grid, cloth.pieces[name].grid
+    long = dict(zip(sleeve[0], np.linalg.norm(np.diff(cloth.at[sleeve], axis=0), axis=2).sum(axis=0)))
+    for number in range(grid.shape[1]):
+        edge, lip = cloth.at[grid[0, number]], cloth.at[grid[1, number]]
+        deep = np.linalg.norm(edge - lip)
+        cloth.at[grid[0, number]] = lip + min(1.0, max(min(most, share * long[grid[3, number]]), 0.004) / max(deep, 1e-6)) * (edge - lip)
 
 
 def folded_again(cloth, m, thick):
@@ -2175,6 +2210,11 @@ def lay_top(cloth, m, level=LEVEL):
         # Up a sleeve is along the arm: one way, or in a long one from ring to ring.
         up = -m.arm_axes[2] * (side, 1, 1) if m.arm else np.repeat(unit(np.gradient(cloth.at[grid[:, :-1]].mean(axis=1), axis=0)), grid.shape[1], axis=0)
         flattened(cloth, (name,), {name: up}, grid[0], {name: grid.shape[1] // 2}, level)
+        if m.arm:
+            # Under the arm the last rows of a short sleeve come down again to the pit. On the map they came back over the first, and the seam there was of the colour of the trim: a white tongue as soon as an arm went up.
+            flat = cloth.pieces[name].uv
+            for row in range(1, len(flat)):
+                flat[row, :, 1] = np.maximum(flat[row, :, 1], flat[row - 1, :, 1] + 0.0012)
 
 
 # How much of the shade in the hollow round a neck the band of a T-shirt keeps.
@@ -2216,6 +2256,8 @@ def tee(look, how):
     for name in ("left", "right"):
         grid = cloth.pieces[name].grid
         turned_in(cloth, f"{name} hem", grid[0], grid[1], how["thick"], how["folded"])
+        if getattr(look, "whole", False) and not how.get("long"):
+            narrow_inside(cloth, name)
         ends = [word for word in ("trim", "sleeves") if word in how.get("colours", ())]
         if ends:
             cloth.plain[f"{name} hem"] = ends[0]
@@ -2283,6 +2325,8 @@ def shirt(look, how):
     for name in ("left", "right"):
         grid = cloth.pieces[name].grid
         turned_in(cloth, f"{name} hem", grid[0], grid[1], how["thick"], how["folded"])
+        if getattr(look, "whole", False) and not how.get("long"):
+            narrow_inside(cloth, name)
     outside = SimpleNamespace(points=cloth.at.copy(), triangles=cloth.triangles("front", "back", "left", "right"))
     outside.normals = normals_of(outside.points, outside.triangles)
     # The open edges, folded in: their free side is up, so the ring goes the other way round.
