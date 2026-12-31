@@ -1038,8 +1038,8 @@ def fold_lines(cloth, table, both=True):
     way (x, y, z) to which a crease sinks: it is there on the one side only. One that is drawn from a seam at the side goes on a little past it, and one that falls to the hem
     past that: it ends in neither."""
     out, (deep, broad) = [], FOLDED
-    if hasattr(cloth, "fallen"):
-        # (It has folds of its own: `toon_drape`.)
+    if hasattr(cloth, "fallen") or hasattr(cloth, "sculpted"):
+        # (It has folds of its own: `toon_drape`, `toon_sculpt`.)
         return out
     for name, shares, high, wide, *words in table:
         # The small ones gain the most; one that is a centimetre deep already stays as it is, or a shirt crumples.
