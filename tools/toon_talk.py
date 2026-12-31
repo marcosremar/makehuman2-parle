@@ -70,6 +70,8 @@ def act(b, end, arms, look, hips=((0, (0, 0, 0)),), weight=((0, 0),), lifted=Non
             if worst < .0008 or turn == rounds + 7:
                 c = best[1]; break
             give = {s: give[s] + (2.0 / (.75 * b.arm[s][0]) if s in arms else 2.4) * np.interp(t, d[0], d[1] + .001 * np.minimum(1, d[1] / .0008)) for s, d in deep.items()}
+            if not loop:  # as one stood at first one stands again
+                edge = 1 - soft(t / .45) * soft((end - t) / .45); give = {s: g + (min(g[0], g[-1]) - g) * edge for s, g in give.items()}
         chest = np.eye(3)[None].repeat(n, 0) if c is None else c["world"][CHEST] @ b.world[b.of[CHEST]].T; told = {}
         for s, a in arms.items():
             k = SIDES[s]; m = np.array([k, 1, 1]); S = b.at(s + "Arm")[None].repeat(n, 0) if c is None else c["places"][s + "Arm"]; long = b.arm[s]; lies = a.lies and a.lies.now(b, c, s, turn <= rounds)
@@ -194,13 +196,18 @@ def forearm(b, side):
     return getattr(b, key)
 
 
+def as_posed(b, c, i, r):
+    """Points of the body (rows `r`) at a picture: places, and the ways out."""
+    P, W = c["bones"]; at = np.array([b.of.get(n, 0) for n in b.sharers])[b.shared[r]]; T = np.einsum("bij,bkj->bik", W[i], b.world); go = P[i] - np.einsum("bij,bj->bi", T, b.place); w = b.shares[r] / b.shares[r].sum(1, keepdims=True)
+    return np.einsum("vk,vki->vi", w, np.einsum("vkij,vj->vki", T[at], b.points[r]) + go[at]), unit(np.einsum("vk,vkij,vj->vi", w, T[at], b.normals[r]))
+
+
 def dressed(b, c, i):
     """Clothes and skin of trunk, thighs and head at a picture, without the arms: places, and the ways out."""
     if not hasattr(b, "covers"):
         own = np.array([not any(w in n for w in ("ForeArm", "Hand", "Elbow", "Wrist")) and not n.endswith("Arm") and not n.endswith(("Foot", "ToeBase", "Toe_End")) for n in b.sharers]); arm = np.array([any(w in n for w in ("Arm", "Hand", "Elbow", "Wrist")) for n in b.sharers])
         ok = np.isin(b.part, ("skin", "top", "bottom", "worn")) & own[b.shared[np.arange(len(b.points)), b.shares.argmax(1)]] & ((b.shares * arm[b.shared]).sum(1) < .3) & (np.linalg.norm(b.normals, axis=1) > .5); b.covers = np.flatnonzero(ok)
-    r = b.covers; P, W = c["bones"]; at = np.array([b.of.get(n, 0) for n in b.sharers])[b.shared[r]]; T = np.einsum("bij,bkj->bik", W[i], b.world); go = P[i] - np.einsum("bij,bj->bi", T, b.place); w = b.shares[r] / b.shares[r].sum(1, keepdims=True)
-    return np.einsum("vk,vki->vi", w, np.einsum("vkij,vj->vki", T[at], b.points[r]) + go[at]), unit(np.einsum("vk,vkij,vj->vi", w, T[at], b.normals[r]))
+    return as_posed(b, c, i, b.covers)
 
 
 def skin_far(points, ways):
@@ -235,9 +242,27 @@ def thumbed(sk, v, far):
 
 
 def sunk(b, c, side):
-    """How deep (metres) an arm is in what is worn, over time: (seconds, depth evened out, the deepest)."""
+    """How deep (metres) an arm is in what is worn, over time: (seconds, depth evened out, the deepest). The upper arm may press on the clothes as far as it does when it hangs."""
     import toon_clear as clear
-    P, W = bones(b, c); at = list(range(0, len(P), 2)); hit = clear.looked(b.worn, P, W, side, at); d = np.array([max([float(r[2].max()) for r in hit.get(i, [])] or [0.0]) for i in at]); return np.array(at) / FPS, gaussian_filter1d(maximum_filter1d(d, 9, mode="nearest"), 3, mode="nearest"), float(d.max())
+    P, W = c["bones"] = bones(b, c); at = list(range(0, len(P), 2)); hit = clear.looked(b.worn, P, W, side, at); d = np.array([max([float(r[2].max()) for r in hit.get(i, [])] or [0.0]) for i in at]); d = np.maximum(d, np.interp(at, at[::3], [pressed(b, c, i, side) for i in at[::3]]))
+    return np.array(at) / FPS, gaussian_filter1d(maximum_filter1d(d, 9, mode="nearest"), 3, mode="nearest"), float(d.max())
+
+
+def pressed(b, c, i, side, free=None):
+    """How far the lower half of the upper arm is in the side of the trunk at a picture, over what it is as one stands."""
+    if free is None:
+        if "stands" not in b.__dict__:
+            still = solve(b, .2, {}); still["bones"] = bones(b, still); b.stands = {s: max(.003, pressed(b, still, 0, s, 0.0) + .001) for s in SIDES}
+        free = b.stands[side]
+    a, z = b.at(side + "Arm"), b.at(side + "ForeArm"); key = "inner" + side
+    if key not in b.__dict__:
+        setattr(b, key, np.flatnonzero(((b.shares * np.array([n == side + "Arm" for n in b.sharers])[b.shared]).sum(1) > .9 * b.shares.sum(1)) & (b.part == "skin") & ((b.points - a) @ (z - a) / ((z - a) @ (z - a)) > .5)))
+    if "sides" not in b.__dict__:
+        dressed(b, c, i); trunk = np.array([n in ("Hips", "Spine", "Spine1", "Spine2") for n in b.sharers]); r = b.covers[(b.shares[b.covers] * trunk[b.shared[b.covers]]).sum(1) > .6 * b.shares[b.covers].sum(1)]; top = r[b.part[r] == "top"]; b.sides = top if len(top) else r  # what is outermost there
+    r = getattr(b, key)
+    if not len(r):
+        return 0.0
+    q = as_posed(b, c, i, r)[0]; p, n = as_posed(b, c, i, b.sides); d, j = cKDTree(p).query(q); deep = ((p[j] - q) * n[j]).sum(1); deep = np.where((deep > .6 * d) & (d < .1), deep, 0); return max(0.0, float(np.sort(deep)[-max(3, len(r) // 25):].mean()) - free)
 
 
 def turns(axes, angles):
