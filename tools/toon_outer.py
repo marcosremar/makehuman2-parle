@@ -24,6 +24,7 @@ import toon_tops  # noqa: E402
 from toon_prints import sewn_on  # noqa: E402
 from toon_skirts import at_rest  # noqa: E402
 from toon_tailor import (  # noqa: E402
+    ANGLES,
     UP, Rounds, alike, axes_of, cover, eased, far_from, filled, met_from_the_front, mixed, mottled, near, normals_of, rolled, rounds, seam_on, softened, spanned, standing, strongest, turned_in, unit)
 from toon_tops import ALL_OVER, BAND_LIT, ELBOW_FOLDS, SOFT_FOLDS, TEE_FOLDS, TOPS, banded, button_at, cut_top, ends_of, into_the_armholes, lay_top, level_for, long_sleeves, measured, off_arm, over_all_skin, pressed, said, settled, taken_in  # noqa: E402
 
@@ -373,13 +374,137 @@ def hangs_long(cloth, m, look, follow):
     far = softened(filled(rounds(SimpleNamespace(points=stood, triangles=faces), middle, axes_of(UP), heights)), 9.0, 2.0)
     want, first = far.copy(), int(np.searchsorted(heights, top))
     for row in range(first - 1, -1, -1):
-        want[row] = np.maximum(far[row], want[row + 1] + 0.05 * (heights[row + 1] - heights[row]))
+        want[row] = np.maximum(far[row], want[row + 1] + 0.030 * (heights[row + 1] - heights[row]))
+    # Nor does it go out in a bell under the seat and the belly.
+    widest = want[max(first - 14, 0):first + 1].max(axis=0)
+    down = np.maximum(heights[max(first - 14, 0)] - heights, 0)[:, None]
+    want = np.where(down > 0, np.minimum(want, widest + 0.045 * down), want)
     more = Rounds(middle, axes_of(UP), heights, softened(want - far, 12.0, 2.0) * eased((top + 0.02 - heights) / 0.04)[:, None])
     some = trunk[stood[trunk, 2] < top + 0.02]
     out = (stood[some] - middle) * (1, 1, 0)
     stood[some] += more.far(stood[some, 2], more.angle(stood[some]))[:, None] * unit(out)
-    cloth.at[some] = at_rest(stood[some], follow[some], look)
+    # The edges in front do not fall in between the thighs: the cloth is spanned from the one to the other.
+    flat = Rounds(middle, axes_of(UP), heights, softened(spanned(filled(rounds(SimpleNamespace(points=stood, triangles=faces), middle, axes_of(UP), heights))), 6.0, 2.0))
+    lack = np.zeros(len(cloth.at))
+    out = (stood[places] - middle) * (1, 1, 0)
+    angle = flat.angle(stood[places])
+    lack[places] = np.maximum(flat.far(stood[places, 2], angle) - np.linalg.norm(out, axis=1), 0) * eased((0.75 - np.abs(angle)) / 0.35) * eased((top - stood[places, 2]) / 0.05)
+    # Its hem is level there as well: with the thighs it had come up in the middle.
+    ring = np.unique(np.concatenate([m.front[0], m.back[0]]))
+    level = np.median(stood[ring, 2])
+    deep = eased((top - stood[:, 2]) / max(top - level, 0.05))
+    turn = np.arctan2(stood[ring, 0], middle[1] - stood[ring, 1])
+    order = np.argsort(turn)
+    lower = np.interp(np.arctan2(stood[trunk, 0], middle[1] - stood[trunk, 1]), turn[order], (level - stood[ring, 2])[order], period=2 * np.pi) * deep[trunk]
+    triangle, shares, _ = near(stood[trunk], SimpleNamespace(points=stood, triangles=faces))
+    much = (shares * lack[faces[triangle]]).sum(axis=1)
+    stood[trunk] += much[:, None] * unit((stood[trunk] - middle) * (1, 1, 0))
+    stood[trunk, 2] += lower
+    if "belt" not in cloth.pieces:
+        # The back hangs from the blades to the seat without following the waist in: half of that hollow is filled.
+        behind = eased((-np.cos(ANGLES) - 0.1) / 0.6)
+        blades = float(stood[m.left][:, 2].min()) - 0.02
+        upper = np.arange(top - 0.10, blades, 0.01)
+        own = softened(filled(rounds(SimpleNamespace(points=stood, triangles=faces), middle, axes_of(UP), upper)), 9.0, 2.0)
+        share = np.linspace(0, 1, len(upper))[:, None]
+        hollow = np.maximum((1 - share) * own[:1] + share * own[-1:] - own, 0)
+        fuller = Rounds(middle, axes_of(UP), upper, 0.65 * hollow * behind[None] * (eased(share / 0.2) * eased((1 - share) / 0.2)))
+        high = trunk[(stood[trunk, 2] > upper[0]) & (stood[trunk, 2] < upper[-1])]
+        stood[high] += fuller.far(stood[high, 2], fuller.angle(stood[high]))[:, None] * unit((stood[high] - middle) * (1, 1, 0))
+    cloth.at[trunk] = at_rest(stood[trunk], follow[trunk], look)
+    beside_the_arms(cloth, m, look, follow)
     return follow
+
+
+def spread(field, how, far, times=1):
+    """Every cell of a table with those up to `far` beside it, put together by `how`: their greatest, their least or their sum."""
+    for _ in range(times):
+        for axis in (0, 1):
+            wide = np.concatenate([np.take(field, [0] * far, axis), field, np.take(field, [-1] * far, axis)], axis)
+            count = field.shape[axis]
+            out = np.take(wide, range(count), axis)
+            for number in range(1, 2 * far + 1):
+                out = how(out, np.take(wide, range(number, number + count), axis))
+            field = out
+    return field
+
+
+def between(field, row, column):
+    """What a table has at places between its cells."""
+    row, column = np.clip(row, 0, field.shape[0] - 1.001), np.clip(column, 0, field.shape[1] - 1.001)
+    r, c = row.astype(int), column.astype(int)
+    s, t = row - r, column - c
+    return (1 - s) * ((1 - t) * field[r, c] + t * field[r, c + 1]) + s * ((1 - t) * field[r + 1, c] + t * field[r + 1, c + 1])
+
+
+def beside_the_arms(cloth, m, look, follow, gap=0.0040, air=0.0100, under=0.0170):
+    """The sides of a coat give way to the arms that hang on them, as far as the body leaves room: each sleeve lay half in the coat, and one saw neither where it ends nor the hand."""
+    stood = standing(cloth.at, follow, look)
+    trunk = np.unique(cloth.triangles(*[name for name in cloth.pieces if name.split(" ")[0] not in ("left", "right")]))
+    skin = standing(look.skin.points, look.skin.weights, look)
+    arms = look.skin.weights[:, [number for number, bone in enumerate(look.bones) if any(word in bone for word in ("Arm", "Hand"))]].sum(axis=1)
+    step, count = 0.008, 44
+    low = stood[trunk, 2].min() - 0.02
+    levels = int((stood[trunk, 2].max() - low) / step) + 2
+    pushed = np.zeros(len(trunk))
+    for name, side, hole in (("left", 1.0, m.left), ("right", -1.0, m.right)):
+        if name not in cloth.pieces:
+            continue
+        sleeve = stood[np.unique(cloth.pieces[name].grid[cloth.pieces[name].grid >= 0])] * (side, 1, 1)
+        begins = float(np.median(sleeve[:, 1])) - step * count / 2
+        cell = lambda points: (np.clip(((points[:, 2] - low) / step).astype(int), 0, levels - 1), np.clip(((points[:, 1] - begins) / step).astype(int), 0, count - 1))
+
+        def seen(points, how, empty, wide):
+            """The nearest or the farthest of some places in every cell, and in those beside it."""
+            out = np.full((levels, count), empty)
+            how.at(out, cell(points), points[:, 0])
+            return spread(out, how, wide // 2)
+        limb = np.concatenate([sleeve, skin[arms > 0.6] * (side, 1, 1)])
+        arm = seen(limb, np.minimum, 9.0, 3)
+        flesh = skin[(arms < 0.6) & (side * skin[:, 0] > 0)] * (side, 1, 1)
+        mine = np.flatnonzero(side * stood[trunk, 0] > 0)
+        places = stood[trunk[mine]] * (side, 1, 1)
+        room = np.maximum(arm - gap, seen(flesh, np.maximum, 0.0, 5) + air)
+        # (Not the front, which has the same height and depth nowhere: only what lies as far out as the arm.)
+        over = np.where(arm < 8, np.maximum(seen(places, np.maximum, 0.0, 3) - room, 0), 0)
+        over = spread(spread(over, np.maximum, 2), lambda a, b: a + b, 3, times=4) / 49.0 ** 4
+        # What is pressed in there falls on from it, and only little by little comes out again.
+        for row in range(levels - 2, -1, -1):
+            over[row] = np.maximum(over[row], over[row + 1] - 0.0006)
+        off = np.linalg.norm(places[:, None] - (stood[hole] * (side, 1, 1))[None], axis=2).min(axis=1)
+        aside = eased((places[:, 0] - 0.35 * look.joints["LeftArm"][0]) / (0.45 * look.joints["LeftArm"][0]))
+        pushed[mine] = -side * between(over, (places[:, 2] - low) / step - 0.5, (places[:, 1] - begins) / step - 0.5) * eased((off - 0.015) / 0.09) * aside
+    field = np.zeros((len(cloth.at), 3))
+    field[trunk, 0] = pushed
+    # Even over the cloth: the cells have corners.
+    edges, faces = cloth.edges("front", "back"), cloth.triangles("front", "back")
+    for _ in range(14):
+        field = field + 0.6 * (cloth.mean(field, edges) - field)
+    main = np.unique(faces)
+    before = stood.copy()
+    stood[main] += field[main]
+    # Nowhere nearer to who wears it than what is worn under it, unless it was before.
+    middle, heights = np.array([0.0, float(np.median(before[main, 1])), 0.0]), np.arange(low, stood[main, 2].max(), 0.01)
+    over_it = lambda points, triangles, off: np.nan_to_num(rounds(SimpleNamespace(points=points, triangles=triangles), middle, axes_of(UP), heights) + off, nan=0.0)
+    body = over_it(skin, look.skin.triangles[(arms < 0.6)[look.skin.triangles].all(axis=1)], under)
+    below = getattr(look, "worn_below", None)
+    if below:
+        body = np.maximum(body, over_it(standing(below.points, below.weights, look), below.triangles, 0.0070))
+    body = Rounds(middle, axes_of(UP), heights, spread(body, np.maximum, 1))
+    far = lambda places: np.linalg.norm((places - middle)[:, :2], axis=1)
+    for _ in range(3):
+        # (Evened out between, or the cloth would show the edge of what lies under it.)
+        need = np.minimum(body.far(before[main, 2], body.angle(stood[main])), far(before[main]))
+        lifted = np.zeros((len(cloth.at), 1))
+        lifted[main, 0] = np.maximum(need - far(stood[main]), 0) * (np.abs(field[main, 0]) > 1e-5)
+        for _ in range(3):
+            lifted = np.maximum(lifted, cloth.mean(lifted, edges))
+        stood[main] += lifted[main] * unit((stood[main] - middle) * (1, 1, 0))
+    # What is sewn or tied on goes along.
+    went, rest = stood - before, np.setdiff1d(trunk, main)
+    triangle, shares, _ = near(before[rest], SimpleNamespace(points=before, triangles=faces))
+    stood[rest] += (shares[:, :, None] * went[faces[triangle]]).sum(axis=1)
+    cloth.at[trunk] = at_rest(stood[trunk], follow[trunk], look)
 
 
 def belted(cloth, m, how, outside):
