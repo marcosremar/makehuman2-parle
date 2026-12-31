@@ -55,9 +55,9 @@ def falling(body, places, hem, waist, much=1.0):
     for line, high, wide in FALLS:
         turns, up = np.radians([turn_ for turn_, _ in line])[::-1], [share for _, share in line][::-1]
         beside = far * ((turn - np.interp(height, up, turns) + np.pi) % (2 * np.pi) - np.pi)
-        full = 0.10 + 0.90 * eased((1.02 - height) / 0.95)
+        full = 0.07 + 0.93 * eased((1.02 - height) / 0.95)
         spreads = wide * (1.0 - 0.62 * eased((height - 0.35) / 0.65))
-        out += much * high * full * (np.exp(-0.5 * (beside / spreads) ** 2) - 0.45 * np.exp(-0.5 * ((np.abs(beside) - 2.1 * spreads) / (0.9 * spreads)) ** 2))
+        out += 0.92 * much * high * full * (np.exp(-0.5 * (beside / spreads) ** 2) - 0.27 * np.exp(-0.5 * ((np.abs(beside) - 2.1 * spreads) / (0.9 * spreads)) ** 2))
     return out * eased((waist - places[:, 2] - 0.002) / 0.05), away / far[:, None]
 
 

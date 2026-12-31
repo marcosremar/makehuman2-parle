@@ -70,9 +70,9 @@ SHOES = {
                   apron=False,
                   spring=(0.0110, 0.0050), ball=0.55, back=0.36, last=0.75, rim=(0.0, 0.0), edge=(0.0030, 0.0040), tread=(0.82, 0.74), sock=0.40, knit=(10, 3), shaft=0.0060, tone=(0.80, 0.94)),
     # A pump: it ends in a point, `point` lengths before the toes, and stands on a heel of `heel` lengths, fixed under the last `seat` of the sole; `bend`: where the toes bend and along how much.
-    "heels": dict(margin=-0.0018, belt=0.0, inset=0.0006, clear=0.0012, sole=0.036, toe=0.122, nose=0.46, columns=36, rows=9, point=0.115, tip=0.0120, curve=0.18, soft_edge=6, open=(0.690, 0.022), low=0.46, sides=0.130, behind=0.262, gap=0.0020,
+    "heels": dict(margin=-0.0018, belt=0.0, inset=0.0006, clear=0.0012, sole=0.036, toe=0.122, nose=0.46, columns=36, rows=9, point=0.100, tip=0.0100, curve=0.14, soft_edge=4, open=(0.680, 0.022), low=0.46, sides=0.130, behind=0.262, gap=0.0020,
                   apron=False, bare=True,
-                  spring=(0.0050, 0.0), ball=0.62, back=0.30, last=0.75, rim=(0.0, 0.0), edge=(0.0014, 0.0014), tread=(0.92, 0.88), heel=0.48, seat=0.20, bend=(0.70, 0.16), slant=0.140,
+                  spring=(0.0050, 0.0), ball=0.62, back=0.30, last=0.75, rim=(0.0, 0.0), edge=(0.0024, 0.0024), tread=(0.86, 0.80), slope=0.3, heel=0.48, seat=0.20, bend=(0.70, 0.16), slant=0.140,
                   # How high the end of the heel stands (lengths of the shoe), how far from there the foot rests on it, where the sole bends and over how much, and how much flatter it is under the heel.
                   steep=0.45, tone=(0.95, 0.72)),
 }
@@ -196,8 +196,12 @@ def pointed(line, along, ahead, tip=0.008, room=0.0024):
         one, two, nose = two, one, nose[::-1]
     local = np.stack([flat, off], axis=1)
     whole = even_steps(np.concatenate([local[:one + 1], nose, local[two:], local[:1]]), len(line))
-    for _ in range(6):
-        whole[:-1] = (np.roll(whole[:-1], 1, axis=0) + 2 * whole[:-1] + np.roll(whole[:-1], -1, axis=0)) / 4
+    # (Where the string leaves the ball of the foot it has a corner, that stood out at the inner side of the shoe: it is evened out over more of its length than the point is.)
+    gone = (whole[:-1, 0] - whole[:, 0].min()) / np.ptp(whole[:, 0])
+    ball = eased((gone - 0.42) / 0.10) * eased((0.90 - gone) / 0.08)
+    for number in range(24):
+        even = (np.roll(whole[:-1], 1, axis=0) + 2 * whole[:-1] + np.roll(whole[:-1], -1, axis=0)) / 4
+        whole[:-1] += (1.0 if number < 6 else ball[:, None]) * (even - whole[:-1])
     whole[-1] = whole[0]
     return np.concatenate([whole[:, :1] * along + whole[:, 1:] * aside, np.zeros((len(whole), 1))], axis=1)
 
@@ -524,15 +528,16 @@ def ankle(look, floor, along, aside):
     return np.append(middle[0] * along + middle[1] * aside, 0), np.ptp(ends, axis=0) / 2
 
 
-def risen(foot, collar, ahead, toe, count, nose=0.20, ramp=0.0):
+def risen(foot, collar, ahead, toe, count, nose=0.20, ramp=0.0, slope=0.0):
     """The rows (count + 1) of an upper from the edge of the sole (`foot`) up to its opening (`collar`), as one sheet: at the sides and behind a wall that bulges, in front
-    (`ahead`, 0..1 by the column) a round box for the toes first, `toe` metres high after the share `nose` of the way, and from there a ramp up the instep, all straight with a `ramp` of 1."""
+    (`ahead`, 0..1 by the column) a round box for the toes first, `toe` metres high after the share `nose` of the way, and from there a ramp up the instep, all straight with a `ramp` of 1.
+    `slope`: how much of a slope instead of a wall the sides are."""
     rows, rise = [], collar[:, 2] - foot[:, 2]
     for t in np.linspace(0, 1, count + 1):
         h = t ** 1.45
         dome = (1 - (1 - h) ** 2.3) ** 0.60
         place = foot + h * (collar - foot)
-        wall = rise * (0.72 * dome + 0.28 * h ** 1.6)
+        wall = rise * ((1 - slope) * (0.72 * dome + 0.28 * h ** 1.6) + slope * h ** 0.8)
         box = toe * np.sqrt(1 - (1 - min(h / nose, 1)) ** 2.2)
         front = box + (rise - toe) * ((1 - ramp) * eased((h - 0.12) / 0.88) ** 1.15 + ramp * np.clip((h - 0.5 * nose) / (1 - 0.5 * nose), 0, 1))
         share = eased(ahead * 1.25) ** 1.2
@@ -699,7 +704,7 @@ def slipped_on(look, how):
     collar = edge(0.0, 0.0)
     collar[-1] = collar[0]
     collar = cleared(bare, collar[None], how["gap"])[0]
-    rows = risen(line - how.get("inset", 0.0020) * out + (0, 0, floor + high - 0.0030), collar, np.maximum(np.cos(turn), 0), how["toe"] * long, how["rows"], how["nose"], how.get("ramp", 0.0))
+    rows = risen(line - how.get("inset", 0.0020) * out + (0, 0, floor + high - 0.0030), collar, np.maximum(np.cos(turn), 0), how["toe"] * long, how["rows"], how["nose"], how.get("ramp", 0.0), how.get("slope", 0.0))
     rows, clear = np.stack(rows), 0.0030
     if how.get("clear"):
         # A shoe that is thin and low in front lies on the toes, a little in them: they go in under it, and nobody sees that (`covered_foot`).
@@ -1319,6 +1324,12 @@ def paint_pump(sheet, cloth, m, places, there, tint, px=0.0010):
     # The edge is turned in and sewn: a line a little darker than the shoe. (Bound with a paler strip it had an outline drawn round the whole foot.)
     sheet.colour[part.box] = mixed(sheet.colour[part.box], 0.72 * tint("shoe"), 0.7 * ridge(np.abs(around - 0.0038), 0.0014))
     at = places[part.box]
+    # From in front one looks along the shoe and sees no point, only the ball of the foot, as wide as that is: in the shade of its sides the toe reads as the almond it is from above.
+    tip = m.line[int(np.argmax(m.line[:, :2] @ m.along)), :2] @ m.aside - m.middle
+    ahead = np.clip((share_of(m, at) - m.first) / (1 - m.first), 0, 1)
+    beside = np.abs(at[..., :2] @ m.aside - m.middle - tip * ahead) - 0.020 * (1 - ahead) ** 0.6
+    dim = np.where(there[part.box], eased(beside / 0.020) * eased((share_of(m, at) - m.first + 0.12) / 0.12), 0)
+    sheet.colour[part.box] = mixed(sheet.colour[part.box], 0.45 * tint("shoe"), (0.65 * dim).astype(np.float32))
     glossed(sheet, m, part, share_of(m, at) - 0.035, at[..., :2] @ m.aside - m.middle, at[..., 2] - m.floor, there[part.box], 0.9, side=False)
     sheet.colour[sheet.part("lip").box] = tint("inside")
     part = sheet.part("heel")
