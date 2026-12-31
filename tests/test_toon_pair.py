@@ -5,6 +5,7 @@ for every state of the tools): there is always somebody to try it on."""
 import functools
 import hashlib
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -29,6 +30,7 @@ def plain():
         new = Path(tempfile.mkdtemp(prefix="toon-pair-new-")); subprocess.run([sys.executable, str(root / "tools/toon_start.py"), str(new)], check=True, stdout=subprocess.DEVNULL); there.mkdir(exist_ok=True)
         for n in names:
             os.replace(new / n, there / n)
+        shutil.rmtree(new, ignore_errors=True)
     return [there / n for n in names]
 
 
@@ -57,10 +59,12 @@ def meeting(A, B, clips, at, name):
     if name not in ("parleShake", "parleTwoKisses"):
         return {k: (v, pair.NEAR[k]) for k, v in pair.meeting(A, B, clips, at, name).items()}
     kiss = name == "parleTwoKisses"; rows = [np.flatnonzero(np.isin(w.strong, ("Head",)) if kiss else np.char.startswith(w.strong.astype(str), "RightHand")) for w in (A, B)]
-    times = (1.29, 2.19) if kiss else (np.mean(clips[0]["clasp"]),); apart = []
+    times = (1.29, 2.19) if kiss else (np.mean(clips[0]["clasp"]),); apart, roots = [], []
     for i in (int(round(t * pair.FPS)) for t in times):
         p, q = pair.posed(A, clips[0], i, rows[0]), pair.over(pair.posed(B, clips[1], i, rows[1]), at); apart.append(1000 * float(cKDTree(q).query(p)[0].min()))
-    return {"heads" if kiss else "hands": (round(max(apart), 1), 10 if kiss else 6)}
+        if not kiss:  # hands that slide along each other still touch: in a hand that is held the roots of the thumbs lie side by side (18-32 mm; 5 cm farther apart 65-70)
+            p, q = (np.flatnonzero(w.strong == "RightHandThumb1") for w in (A, B)); p, q = pair.posed(A, clips[0], i, p), pair.over(pair.posed(B, clips[1], i, q), at); roots.append(1000 * float(cKDTree(q).query(p)[0].min()))
+    return {"heads": (round(max(apart), 1), 10)} if kiss else {"hands": (round(max(apart), 1), 6), "roots of the thumbs": (round(max(roots), 1), 45)}
 
 
 def meets(name):
