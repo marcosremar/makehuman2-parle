@@ -83,7 +83,9 @@ def inverno(p):
 def tasca(p):
     ink = one_of(p.who, "ink", TILE_BLUE, WINE_RED, OLIVE)
     shoes = loafers((44, 46, 56)) if p.her else dress_shoes((44, 36, 34))
-    return wears(aproned(shirt(checks((238, 238, 234), lighter(ink, 0.55), ink, repeat=0.036)), deep(ink, 0.30), 0.86, waist=p.her), trousers(NIGHT), shoes)
+    # (The blue of the tiles was loud on so much cloth: a washed indigo.)
+    apron = (62, 82, 124) if ink == TILE_BLUE else deep(ink, 0.30)
+    return wears(aproned(shirt(checks((238, 238, 234), lighter(ink, 0.55), ink, repeat=0.036)), apron, 0.86, waist=p.her), trousers(NIGHT), shoes)
 
 
 def tram(b, ink, body, glass):

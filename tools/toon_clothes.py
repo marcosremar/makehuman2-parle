@@ -185,8 +185,10 @@ def hung_on(look):
         toon_tops.folded_again(*cuts["top"][:2], cuts["top"][2]["thick"])
         if hasattr(cuts["bottom"][1], "left"):
             ways["top"] = toon_tops.on_the_lap(*cuts["top"], ways["top"], cuts["bottom"][0], ways["bottom"], look)
-    if "top" in cuts and "bottom" in cuts and cuts["top"][2].get("apron"):
-        ways["top"] = toon_layers.tied_over(*cuts["top"], ways["top"], cuts["bottom"][0], ways["bottom"], look)
+    apron = cuts["top"][2].get("apron") if "top" in cuts and "bottom" in cuts else None
+    tie = lambda: toon_layers.tied_over(*cuts["top"], ways["top"], cuts["bottom"][0], ways["bottom"], look)
+    if apron and not apron.get("pleats"):
+        ways["top"] = tie()
     if "top" in cuts and getattr(cuts["top"][1], "skirt", None):
         # A dress is level at its hem as well.
         toon_tops.level_hem(*cuts["top"][:2], standing(cuts["top"][0].at, ways["top"], look), high=cuts["top"][1].skirt, mean=True)
@@ -205,6 +207,9 @@ def hung_on(look):
         elif word in cuts and cuts[word][2].get("sculpted"):
             hem = cuts["top"][0].pieces["front"].grid[0] if "top" in cuts and "front" in cuts["top"][0].pieces else []
             toon_sculpt.sculpted(*cuts[word], ways[word], look, standing(cuts["top"][0].at[hem], ways["top"][hem], look)[:, 2].min() if len(hem) else np.inf)
+    if apron and apron.get("pleats"):
+        # (One that lies close is tied on last: what is under it has its folds by now, and came through it in specks.)
+        ways["top"] = tie()
     around = np.concatenate([samples(look.skin, 1)] + [samples(SimpleNamespace(points=cloth.at, triangles=cloth.triangles())) for cloth, _, _ in cuts.values()])
     for word, (cloth, cut, how) in cuts.items():
         light = open_sky(cloth.at, cloth.normals(), around)[:, None]
