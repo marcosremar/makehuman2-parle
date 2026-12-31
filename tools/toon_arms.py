@@ -55,7 +55,8 @@ AT_HEAD_AHEAD = 12.0
 # An arm that hangs may lie in the side of the trunk (`toon_free.GIVES`) till the ruler finds it deeper there than this (millimetres: its mark 9 is at 8): where it does, less is allowed there and
 # so many seconds about it, at the most so many times. `HANDS`: so deep (millimetres, by `toon_free`) a hand may be left in anything. And from `EXACT` (metres) on the exact way is worth its many minutes:
 # what is less and still seen by the ruler comes to `toon_windows` as a step of its own.
-CLEAN, AGAIN, ABOUT, HANDS, EXACT = 6.0, 4, 0.6, 9.0, 0.014
+# (The second for arms that hang most of the time: `toon_rest` has laid them there. `NEARLY`: so little more (mm) is left in the end, if nothing helped. `GENTLY`: a little at a time, for what is taken away at once sends the arm out like somebody's with two buckets.)
+CLEAN, NEARLY, AGAIN, GENTLY, ABOUT, HANDS, EXACT = (5.0, 5.7), 1.3, 4, 0.6, 0.6, 9.0, 0.014
 TRUNK, ARM = ("Hips", "Spine", "UpLeg", "Leg"), ("ForeArm", "Hand")
 # In the axes of Blender (the face to -y): what turns the left arm out, and what brings either to the front.
 SIDE, FRONT = np.array((0.0, -1.0, 0.0)), np.array((-1.0, 0.0, 0.0))
@@ -398,7 +399,10 @@ def repaired(worn, clip, name=""):
     clip, rests = toon_rest.repaired(worn, clip, name, measure)
     clip, laps = toon_held.on_thighs(worn, clip)
     gives, best, begin = None, None, None
+    clean = CLEAN[min((row[-1] for row in rests.get("hangs", {"": (0,)}).values())) > 0.5]
     for last in np.arange(1 + AGAIN) == AGAIN:
+        if last and best[0] < NEARLY:  # (a hair is no reason to send both arms away from the body)
+            break
         if last:  # (nothing helped: then the body gives way nowhere, and the arm is looked for anew)
             gives, begin = {side: np.zeros(len(clip["times"])) for side in ("Left", "Right")}, None
         new, told = toon_free.freed(worn, clip, told_all=True, gives=gives, begin=begin)
@@ -409,15 +413,18 @@ def repaired(worn, clip, name=""):
         deep = max(float(one.max()) for one in lies.values())
         begin = told.get("knots")
         # (And hands that are deeper in something than `toon_windows` lets pass would cost minutes there: another turn here costs seconds.)
-        wrong = max(deep - CLEAN, 0) + max(max(told.get("deep", ((), ()))[1], default=0) - HANDS, 0)
+        wrong = max(deep - clean, 0) + max(max(told.get("deep", ((), ()))[1], default=0) - HANDS, 0)
         if best is None or wrong < best[0]:
             best = wrong, new, {key: value for key, value in told.items() if key not in ("each", "worst", "q", "knots")} | {"lies": round(deep, 1)}
         if not wrong:
             break
         times = np.asarray(clip["times"], float)
-        less = {side: toon_free.even(np.clip(1 - 0.9 * CLEAN / np.maximum(one, 1e-6), 0, 0.7), times, ABOUT, told.get("loop", False), True) for side, one in lies.items()}
+        less = {side: toon_free.even(np.clip(GENTLY * (1 - clean / np.maximum(one, 1e-6)), 0, 0.7), times, ABOUT, told.get("loop", False), True) for side, one in lies.items()}
         gives = {side: (1.0 if gives is None else gives[side]) * (1 - less[side]) for side in lies}
     _, new, told = best
+    if measure and new is not clip:
+        new, drops = toon_rest.lowered(worn, new, lambda clip: lying(measure, clip), clean)
+        told = told | ({"lowered": drops} if drops else {})
     exact, rest = toon_windows.repaired(worn, new, name, EXACT)
     return exact, told | {"windows": rest} | ({"rest": rests} if rests else {}) | ({"on_thighs": laps} if laps else {})
 

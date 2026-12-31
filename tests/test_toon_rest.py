@@ -10,7 +10,7 @@ sys.path[:0] = [str(Path(__file__).resolve().parent), str(Path(__file__).resolve
 import toon_grip as grip  # noqa: E402
 import toon_held as held  # noqa: E402
 import toon_rest as R  # noqa: E402
-from test_toon_free import OF, WORN, clip_of, hanging, opening, pear, places, waits  # noqa: E402
+from test_toon_free import OF, WORN, clip_of, hanging, pear, places, waits  # noqa: E402
 from toon_dressed import run_all  # noqa: E402
 
 BODY = WORN.body
@@ -45,13 +45,13 @@ def test_an_arm_hangs_as_a_whole_and_not_in_a_bow():
     shoulder, elbow, wrist, _ = bones(new)
     aside = lambda way: np.degrees(np.arctan2(way[:, 0], -way[:, 1]))
     bow = aside(elbow - shoulder) - aside(wrist - elbow)
-    assert 0 < bow.min() and bow.max() < 9, bow.round(1)
+    assert 0 < bow.min() and bow.max() < 14, bow.round(1)
     ahead = np.degrees(np.arctan2((wrist - elbow)[:, 2], -(wrist - elbow)[:, 1]) - np.arctan2((elbow - shoulder)[:, 2], -(elbow - shoulder)[:, 1]))
     assert 10 < np.median(ahead) < 20, np.median(ahead)
     P, _ = places(new)
     thumb = R.unit(P[:, OF["LeftHandIndex1"]] - P[:, OF["LeftHandPinky1"]])
     assert np.median(thumb[:, 2]) > .8 and -.6 < np.median(thumb[:, 0]) < -.2, np.median(thumb, axis=0)
-    assert told["hangs"]["Left"][2] == 1.0
+    assert told["hangs"]["Left"][-1] == 1.0
 
 
 def test_a_hand_that_went_once_round_hangs_as_before():
@@ -65,20 +65,28 @@ def test_a_hand_that_went_once_round_hangs_as_before():
     assert np.linalg.norm(P[0] - P[-1], axis=1).max() < .001, np.linalg.norm(P[0] - P[-1], axis=1).max()
 
 
-def test_a_broad_body_has_the_whole_arm_farther_out():
-    """It is looked for on the body how near it may hang: about broad hips farther out than about narrow ones, and no farther than that asks."""
-    clip, out = hanging(.95, 0), []
+def test_about_broad_hips_the_arm_goes_ahead_and_not_out():
+    """It is looked for on the body how the arm may hang: where broad hips are in the way of the hand it goes ahead round them, and the forearm still falls straight down beside them."""
+    clip, ahead = hanging(.95, 0), []
     for low in (.10, .24, .30):
         worn = pear(low)
         worn.normals = np.where(worn.part[:, None] == "top", R.unit(worn.points * (1, 0, 1)), R.unit(worn.points - BODY.at("LeftForeArm")))
-        rested = R.hang(arms := R.Carried(worn, clip), measure(worn), told := {})
+        rested = R.hang(arms := R.Carried(worn, clip), looks := measure(worn), told := {})
         assert rested is None and "Left" in told["hangs"]
-        out.append(float(np.median(opening(arms.written())[0])))
-    assert out[0] < 12 and out[0] + 3 < out[1] < out[2] < 34, out
+        shoulder, elbow, wrist, _ = bones(arms.written())
+        aside = lambda way: np.degrees(np.arctan2(way[:, 0], -way[:, 1]))
+        deep, off = R.Look(arms, "Left", np.ones(len(arms.times), bool), looks)()
+        ahead.append(float(np.median(np.degrees(np.arctan2((elbow - shoulder)[:, 2], -(elbow - shoulder)[:, 1])))))
+        assert np.median(aside(wrist - elbow)) < 8.5 and np.median(aside(elbow - shoulder)) < 24, (low, told)
+        assert deep.max() < 8, (low, deep)
+    assert ahead[0] + 3 < ahead[-1] < 18, ahead
 
 
 def test_the_fingers_of_a_hand_at_rest_are_curled_more_and_more():
-    new, _ = R.repaired(WORN, waits())
+    clip = waits()
+    assert not any("Index" in name for name in R.repaired(WORN, clip)[0]["turns"]), "of fingers the movement says nothing about nothing is said"
+    clip["turns"] |= {name: [[0.0, 0, 0, 1]] * len(clip["times"]) for name in BODY.names if name.startswith("LeftHand") and name != "LeftHand"}
+    new, _ = R.repaired(WORN, clip)
     _, W = places(new)
     since = lambda bone: W[:, OF[bone]] @ BODY.world[OF[bone]].T
     bent = [np.degrees(Rotation.from_matrix(np.swapaxes(since("LeftHand"), 1, 2) @ since(f"LeftHand{finger}3")).magnitude()).mean() for finger in grip.FINGERS]
@@ -95,6 +103,32 @@ def test_an_elbow_over_a_hanging_hand_comes_down_and_the_hand_stays():
     assert (elbow[:, 1] - elbow_[:, 1]).min() > .05 and (elbow_[:, 1] < shoulder[:, 1] - .05).all(), (elbow - elbow_)[::12].round(3)
     assert told["elbows"]["Left"] > 20
     assert np.abs(np.diff(elbow_, 2, axis=0)).max() < 3 * np.abs(np.diff(elbow, 2, axis=0)).max() + 2e-4, "without a jerk"
+
+
+def test_after_the_arms_were_led_out_elbows_come_down_where_there_is_room():
+    clip = posed((.8, -.55, .1), (-.25, -.9, .35), (-.25, -.9, .35), AHEAD, seconds=4.0)
+    many = len(clip["times"])
+
+    def lying(now):
+        """The body is in the way of a lower elbow in the second half of the time."""
+        low = (bones(clip)[1] - bones(now)[1])[:, 1]
+        return {"Left": np.where(np.arange(many) > many / 2, 400 * np.maximum(low, 0), 1.0), "Right": np.zeros(many)}
+    new, told = R.lowered(WORN, clip, lying, 5.0)
+    low = (bones(clip)[1] - bones(new)[1])[:, 1]
+    assert told["Left"] > 10 and low[many // 6:many // 3].min() > .02 > .012 > low[-many // 4:].max() and lying(new)["Left"].max() < 5.1, (told, low.round(3))
+    assert np.linalg.norm(bones(clip)[2] - bones(new)[2], axis=1).max() < .004, "the hand stays"
+
+
+def test_a_hand_that_comes_before_the_belly_is_no_hand_at_rest():
+    """An arm that hangs and then brings the hand ahead, low as it still is, is left there."""
+    comes = lambda t: np.exp(-((t - 4) / .35) ** 4)
+    clip = clip_of(8, LeftArm=lambda t: (-.75 * comes(t), 0, -.75), LeftForeArm=lambda t: (0, 0, 0), RightArm=lambda t: (0, 0, .75))
+    arms = R.Carried(WORN, clip)
+    much, swings = R.hanging(arms, "Left")
+    ahead = (bones(clip)[2] - bones(clip)[0])[:, 2]
+    assert np.ptp(ahead) > .15 and R.free.hanging(arms.P, arms.T, OF, "Left", arms.times, arms.loop, R.DOWN).min() > .9, "the movement is made up wrong"
+    middle = len(much) // 2
+    assert swings == 0 and much[:20].min() > .9 and much[-20:].min() > .9 and much[middle] < .1, (swings, much.round(1))
 
 
 def raised(shows=True, across=0.0):

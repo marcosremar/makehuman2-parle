@@ -215,27 +215,32 @@ def waits(sway=.05, up=0.0):
     return clip_of(4, LeftArm=lambda t: (sway * np.sin(np.pi * t), 0, -.30 + lift(t)), LeftForeArm=lambda t: (0, -.7, 0), RightArm=lambda t: (0, 0, .75))
 
 
+# How an arm that waits may hang at most: the hand ahead and aside of the shoulder, and the elbow bent (degrees; and 4 more).
+HANGS = np.array((3.0, 7.0, 12.0))
+
+
 def test_an_arm_that_only_waits_hangs_at_the_side_and_what_it_does_it_still_does():
     clip = waits()
     new, told = toon_rest.repaired(WORN, clip)
     was, now = angles(clip), angles(new)
-    ahead, out, bent = np.median(now, axis=1)
-    assert np.median(was[0]) > 12 and np.median(was[2]) > 25, np.median(was, axis=1)
-    assert -2 < ahead < 9 and 10 < out < 22 and 9 < bent < 21, (np.median(was, axis=1), np.median(now, axis=1))
-    # It sways about as far as before.
+    assert (np.median(was, axis=1) > HANGS + 5).all(), np.median(was, axis=1)
+    assert (np.median(now, axis=1) < HANGS + 4).all(), (np.median(was, axis=1), np.median(now, axis=1))
+    # It sways as far as before.
     assert np.ptp(was[0]) > 2 and abs(np.ptp(now[0]) - np.ptp(was[0])) < .35 * np.ptp(was[0]), (np.ptp(was[0]), np.ptp(now[0]))
-    assert set(told["hangs"]) == {"Left", "Right"}
+    assert set(told["hangs"]) == {"Left"} and new["turns"]["RightArm"] is clip["turns"]["RightArm"]
     # Lifted in between, it is lifted as high, and goes there and back without a jump.
     clip = waits(up=1.6)
     new, _ = toon_rest.repaired(WORN, clip)
     (_, was, _), (_, now, _) = angles(clip), angles(new)
-    assert abs(now[48] - was[48]) < 3 and now[4] < was[4] and abs(np.diff(now)).max() < 1.5 * abs(np.diff(was)).max(), (was.round(), now.round())
+    assert abs(now[48] - was[48]) < 1 and now[4] < was[4] - 5 and abs(np.diff(now)).max() < 1.5 * abs(np.diff(was)).max(), (was.round(), now.round())
 
 
-def test_the_arm_of_who_sits_is_left_as_it_is():
+def test_an_arm_that_swings_or_that_belongs_to_who_sits_is_left_as_it_is():
+    clip = waits(sway=.45)
+    assert toon_rest.repaired(WORN, clip) == (clip, {})
     clip = waits()
     clip["turns"] |= clip_of(4, LeftUpLeg=lambda t: (-1.5, 0, 0), RightUpLeg=lambda t: (-1.5, 0, 0))["turns"]
-    assert "hangs" not in toon_rest.repaired(WORN, clip)[1]
+    assert toon_rest.repaired(WORN, clip) == (clip, {})
 
 
 def test_only_the_arm_lies_on_the_body_and_no_hand():
