@@ -38,13 +38,24 @@ def tools():
     folder = str(Path(os.environ.get("TOON_TOOLS") or told().get("tools") or ROOT / "tools"))
     if folder not in sys.path:
         sys.path.insert(0, folder)
+    # Where the generators look up whoever was made out of a phrase (`tools/toon_new.py`).
+    named = [name for name in os.environ.get("TOON_NEW", "").split(os.pathsep) if name]
+    if str(HOME / "criadas") not in named:
+        os.environ["TOON_NEW"] = os.pathsep.join([*named, str(HOME / "criadas")])
     return Path(folder)
 
 
 def people():
     """The folders with people to start from, those that are there."""
-    named = [*os.environ.get("TOON_PEOPLE", "").split(os.pathsep), *told().get("people", ()), HOME / "modelos"]
+    named = [*os.environ.get("TOON_PEOPLE", "").split(os.pathsep), *told().get("people", ()), HOME / "modelos", HOME / "criadas"]
     return [folder for folder in dict.fromkeys(Path(name) for name in named if str(name)) if folder.is_dir()]
+
+
+def made():
+    """The folder of whoever was made out of a phrase in the editor (`newcomer.py`), made when it is asked for."""
+    folder = HOME / "criadas"
+    folder.mkdir(parents=True, exist_ok=True)
+    return folder
 
 
 def own():

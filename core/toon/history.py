@@ -15,6 +15,7 @@
 from types import SimpleNamespace
 
 MOST = 1000
+GONE = object()  # what was saved can no longer be stepped back to
 
 
 class History:
@@ -40,7 +41,10 @@ class History:
                 self.done[-1].after = after
             else:
                 self.done.append(SimpleNamespace(title=title, paths=list(values), before=before, after=after))
-                del self.done[:-self.most]
+                if len(self.done) > self.most:
+                    del self.done[:-self.most]
+                    if self.saved is None:
+                        self.saved = GONE
         self.open = going_on and (same or bool(changed))
         if same and not going_on and self.done[-1].before == self.done[-1].after:
             # Dragged there and back again: nothing happened.
@@ -78,7 +82,8 @@ class History:
         return self.undone[-1].title if self.undone else None
 
     def keep(self):
-        """The document was written as it is now."""
+        """The document was written as it is now. What comes next is a step of its own, also where it goes on with the last one: else nobody would be asked about it."""
+        self.open = False
         self.saved = self.done[-1] if self.done else None
 
     @property

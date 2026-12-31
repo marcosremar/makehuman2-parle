@@ -1,17 +1,114 @@
 """
     License information: data/licenses/makehuman_license.txt
 
-    The first tab: everybody there is, as pictures to press on. One's own people, who can be copied and taken away, then those of Rio and the others to start from.
+    The first tab: everybody there is, as pictures to press on. Over them somebody new can be told in a phrase (`Maker`). One's own people, who can be copied and taken away, then those
+    who were made from a phrase, those of Rio and the others to start from.
 """
-from PySide6.QtWidgets import QLineEdit, QMessageBox
+from PySide6.QtCore import QCoreApplication, Qt, QTimer
+from PySide6.QtWidgets import QHBoxLayout, QLabel, QLineEdit, QMessageBox, QVBoxLayout, QWidget
 
-from core.toon import library, places
+from core.toon import library, newcomer, places
 from gui.toon import widgets
 from gui.toon.words import say
 
-GROUPS = (("own", "own_people"), ("rio", "rio_people"), ("cast", "cast_people"))
+GROUPS = (("own", "own_people"), ("made", "made_people"), ("rio", "rio_people"), ("cast", "cast_people"))
 # From so many people on one can look for a name.
 MANY = 12
+
+
+class Maker(QWidget):
+    """A phrase and a name: somebody new is made of them (`core/toon/newcomer.py`) while one goes on working. `came` is called when they are there."""
+
+    def __init__(self, came):
+        super().__init__()
+        self.came, self.job = came, None
+        box = QVBoxLayout(self)
+        box.setContentsMargins(0, 0, 0, 0)
+        box.setSpacing(6)
+        heading = QLabel(say("new_person"))
+        heading.setObjectName("heading")
+        heading.setContentsMargins(0, 12, 0, 2)
+        self.phrase, self.name = QLineEdit(), QLineEdit()
+        for line, hint, called, longest in ((self.phrase, "new_phrase", "new_phrase_name", 400), (self.name, "new_name", "new_name", 40)):
+            line.setPlaceholderText(say(hint))
+            line.setAccessibleName(say(called))
+            line.setToolTip(say(called))
+            line.setMaxLength(longest)
+            line.returnPressed.connect(self.go)
+        self.phrase.textChanged.connect(lambda: self.show_job())
+        self.button, self.halt = widgets.button("new_go", "first", self.go), widgets.button("new_halt", action=self.stop)
+        beside = QHBoxLayout()
+        beside.setSpacing(6)
+        for one in (self.name, self.button, self.halt):
+            beside.addWidget(one)
+        self.line = QLabel()
+        self.line.setObjectName("soft")
+        self.line.setWordWrap(True)
+        # What stands here is partly what somebody typed.
+        self.line.setTextFormat(Qt.TextFormat.PlainText)
+        box.addWidget(heading)
+        box.addWidget(self.phrase)
+        box.addLayout(beside)
+        box.addWidget(self.line)
+        self.clock = QTimer(self, interval=250)
+        self.clock.timeout.connect(self.look)
+        QCoreApplication.instance().aboutToQuit.connect(self.close_down)
+        self.show_job()
+
+    @property
+    def busy(self):
+        return bool(self.job and self.job.state == "running")
+
+    def go(self):
+        if self.phrase.text().strip() and not self.busy:
+            self.job = newcomer.Newcomer(self.phrase.text(), self.name.text())
+            self.job.start()
+            self.clock.start()
+            self.show_job()
+
+    def stop(self):
+        if self.busy:
+            self.job.stop()
+            self.look()
+
+    def close_down(self):
+        self.clock.stop()
+        if self.busy:
+            self.job.stop()
+
+    def look(self):
+        """How far it is; when it has ended, once more and no longer."""
+        ended = not self.busy
+        if ended:
+            self.clock.stop()
+        self.show_job()
+        if ended and self.job.state == "done":
+            self.phrase.clear()
+            self.name.clear()
+            self.came()
+
+    def show_job(self):
+        job, lines = self.job, []
+        if job:
+            name = job.title or say("new_somebody")
+            if job.state == "running":
+                lines.append(say("new_at", name=name, step=say(tuple(job.step)).lower()))
+            elif job.state == "done":
+                lines.append(say("new_done", name=name[:1].upper() + name[1:]))
+            elif job.state == "stopped":
+                lines.append(say("new_stopped"))
+            else:
+                sentence, filled = job.why
+                lines.append(say(tuple(sentence), **{word: say(tuple(value)) if isinstance(value, tuple) else value for word, value in filled.items()}))
+            if job.missed:
+                lines.append(say("new_missed", what=", ".join(job.missed)))
+            if job.state in ("running", "done") and job.read and job.sex is None:
+                lines.append(say("new_woman"))
+        self.line.setText("\n".join(lines))
+        self.line.setVisible(bool(lines))
+        self.button.setVisible(not self.busy)
+        self.button.setEnabled(bool(self.phrase.text().strip()))
+        self.halt.setVisible(self.busy)
 
 
 class People(widgets.Page):
@@ -22,6 +119,11 @@ class People(widgets.Page):
     def __init__(self, desk):
         super().__init__(desk.editor)
         self.desk, self.seen, self.tiles, self.groups, self.searched = desk, None, {}, [], ""
+        self.maker = Maker(self.came)
+
+    def came(self):
+        """Somebody new is there: their picture comes among the others."""
+        self.show_person(self.editor.person)
 
     def show_person(self, person):
         super().show_person(person)
@@ -37,7 +139,10 @@ class People(widgets.Page):
 
     def fill(self):
         self.seen, at = self.folders(), self.verticalScrollBar().value()
+        # What somebody types there, and who is being made, stays.
+        self.inside.removeWidget(self.maker)
         self.empty()
+        self.add(self.maker)
         found = library.entries()
         self.everybody, self.tiles, self.groups = {entry.name: entry for entry in found}, {}, []
         if len(found) >= MANY:
