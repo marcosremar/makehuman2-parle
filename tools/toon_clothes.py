@@ -26,6 +26,7 @@ import toon_finer  # noqa: E402
 import toon_hang  # noqa: E402
 import toon_sculpt  # noqa: E402
 import toon_slack  # noqa: E402
+import toon_wrap  # noqa: E402
 import toon_dresses  # noqa: E402
 import toon_jackets  # noqa: E402
 import toon_layers  # noqa: E402
@@ -301,6 +302,10 @@ def painted(hung, word, garment, sheet, colours, how=None):
     in_the_light(hung, word, garment, sheet, pattern)
     if hasattr(part.cloth, "fallen"):
         toon_drape.told_on(sheet, part.cloth)
+    if part.how.get("gathered") and word == "top" and hasattr(part.cut, "knot"):
+        toon_wrap.from_the_knot(sheet, part)
+    if part.how.get("wrapped") and word == "top":
+        toon_wrap.told_on(sheet, part, hung.get("bottom"))
     if hasattr(getattr(part.cloth, "hangs", None), "stood"):
         toon_hang.told_on(sheet, part.cloth)
     if hasattr(part.cloth, "slack"):

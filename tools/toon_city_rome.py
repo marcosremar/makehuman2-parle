@@ -14,8 +14,11 @@ LINEN, SKY_, TERRACOTTA, OLIVE_LEAF, LEMON, POMPEII = (238, 230, 212), (168, 196
 def passeio(p):
     """Through the old town in the heat: he in a linen shirt and light trousers, she in a summer dress with a belt."""
     if p.her:
-        cloth = one_of(p.who, "dress", dots(POMPEII, LINEN), LEMON, dots((34, 72, 110), LINEN), TERRACOTTA, (92, 128, 104))
-        return wears(dict(dress(cloth), cut=dict(belted=True, sleeved=True, band=(0.030, 0.0060, 0.0), buckle=(214, 178, 116), longer=0.12, wider=0.15)), None, sandals((84, 46, 30)))
+        cloth = one_of(p.who, "dress", dots(POMPEII, LINEN, repeat=0.023), LEMON, dots((34, 72, 110), LINEN, repeat=0.023), TERRACOTTA, (92, 128, 104))
+        # A round neckline that shows the collarbones, a slim belt of the leather of the sandals, a hem without a seam one sees.
+        gown = dress(cloth)
+        cut = dict(round=(0.0200, 0.0560, 2.1, 0.0090), belted=True, sleeved=True, band=(0.024, 0.0056, 0.0), longer=0.12, wider=0.30, blind=True, cuff=0.009)
+        return wears(dict(gown, colours={**gown["colours"], "band": (120, 70, 42), "button": (226, 192, 124)}, cut=cut), None, sandals((104, 60, 38)))
     ink = one_of(p.who, "shirt", SKY_, MILK, (222, 186, 160), stripes((MILK, 3), (SKY_, 2), repeat=0.018))
     return wears(shirt(ink), trousers(one_of(p.who, "legs", (202, 182, 146), (180, 160, 128), (62, 78, 104))), dress_shoes((128, 78, 46)))
 
@@ -25,9 +28,9 @@ def noite(p):
     if p.her:
         ink = one_of(p.who, "night", (120, 36, 78), POMPEII, (40, 34, 40), (28, 82, 66))
         # A deep neckline cut to a point and sleeves nearly to the elbow, a slim belt with a gold buckle, and a full skirt that swings.
-        cut = dict(round=(0.0220, 0.0780, 1.45, 0.0085), sleeve_long=0.56, belted=True, sleeved=True, band=(0.024, 0.0054, 0.0), buckle=(236, 204, 130), longer=0.28, wider=0.55, fabric="crepe", satin=0.16)
+        cut = dict(round=(0.0220, 0.0780, 1.45, 0.0085), sleeve_long=0.56, belted=True, sleeved=True, band=(0.024, 0.0054, 0.0), longer=0.28, wider=0.55, wrapped=1.0, blind=True, cuff=0.009, fabric="crepe")
         gown = dress(ink)
-        return wears(dict(gown, colours={**gown["colours"], "band": (206, 168, 98)}, cut=cut), None, heels((206, 160, 88)), worn=with_on(p, hoops=None, studs=dict(colour=(214, 178, 116))))
+        return wears(dict(gown, colours={**gown["colours"], "band": (190, 150, 84), "button": (242, 212, 142)}, cut=cut), None, heels((206, 160, 88)), worn=with_on(p, hoops=None, studs=dict(colour=(214, 178, 116))))
     ink = one_of(p.who, "suit", (178, 160, 130), (70, 96, 138), (112, 118, 104), (52, 60, 86))
     jacket, below = suit(ink, MILK)
     return wears(jacket, below, dress_shoes((118, 70, 42)))
