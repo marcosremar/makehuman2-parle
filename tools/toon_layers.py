@@ -122,10 +122,18 @@ def gathered(cloth, m, how, legs, look, own=None, theirs=None):
             low = stood[np.concatenate([m.front[0], m.back[0]])][:, 2].min()
             heights = np.arange(low - 0.010, low + deep + 0.040, 0.006)
             under = rounds(SimpleNamespace(points=below, triangles=legs.triangles()), m.body.origin, m.body.axes, heights)
+            # What is small on the trousers, a button of a pocket, falls between those lines: each of their places counts by itself as well, for a finger round it.
+            at = below[np.isfinite(below).all(axis=1) & (np.abs(below[:, 2] - heights.mean()) < np.ptp(heights) / 2)]
+            row, column = np.rint((m.body.height(at) - heights[0]) / 0.006).astype(int), np.abs((m.body.angle(at)[:, None] - ANGLES + np.pi) % (2 * np.pi) - np.pi).argmin(axis=1)
+            points, plain = np.linalg.norm((at - m.body.origin) * (1, 1, 0), axis=1), spanned(filled(under))
+            fits, own_ = (row >= 0) & (row < len(heights)), np.zeros(under.shape)
+            fits &= points > Rounds(m.body.origin, m.body.axes, heights, plain).far(m.body.height(at), m.body.angle(at)) + 0.0012
+            np.maximum.at(own_, (row[fits], column[fits]), points[fits])
+            own_ = np.max([np.roll(np.roll(np.pad(own_, ((2, 2), (0, 0))), up_, axis=0)[2:-2], aside, axis=1) for up_ in (-2, -1, 0, 1, 2) for aside in (-1, 0, 1)], axis=0)
             some = np.unique(np.concatenate([piece[:6].ravel() for piece in (m.front, m.back)]))
             some = some[some >= 0]
             way = (stood[some] - m.body.origin) * (1, 1, 0)
-            need = Rounds(m.body.origin, m.body.axes, heights, softened(spanned(filled(under)), 9.0, 1.0)).far(m.body.height(stood[some]), m.body.angle(stood[some]))
+            need = Rounds(m.body.origin, m.body.axes, heights, np.maximum(softened(plain, 9.0, 1.0), softened(np.maximum(own_, plain), 5.0, 1.0))).far(m.body.height(stood[some]), m.body.angle(stood[some]))
             more = np.clip(need + how["thick"] - np.linalg.norm(way, axis=1), 0, 0.016)
             cloth.at[some] = at_rest(stood[some] + more[:, None] * unit(way), own[some], look)
 
