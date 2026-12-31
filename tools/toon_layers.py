@@ -35,10 +35,10 @@ OF = {
     "jumper": dict(fabric="ribs", over=0.0030, thick=0.0046, folded=0.018, ribbed=0.044, drawn_in=(0.0060, 0.0075), rib=0.0088, soft=0.8),
     "hoodie": dict(over=0.0040, thick=0.0048, folded=0.018, ribbed=0.048, drawn_in=(0.0060, 0.0100), rib=0.0082, hood=0.125, pouch=(0.112, 0.076, 0.130), soft=0.8),
     "long_tee": dict(over=0.0012, thick=0.0034, folded=0.018, cuff=0.026, fuller=0.002, soft=1.0),
-    "track_top": dict(over=0.0035, thick=0.0040, folded=0.016, ribbed=0.034, drawn_in=(0.0050, 0.0045), rib=0.0070, closes="zip", neck="high", band=0.036, band_up=-0.004, band_profile=COLLAR, inside=0.25, soft=0.7),
-    "raincoat": dict(over=0.0060, thick=0.0040, folded=0.024, cuff=0.034, fuller=0.0, long=1.0, flaps=(0.058, 0.036, 0.105), hood_full=0.72, crisp=1.0, gleam=0.34, closes="snaps", neck="high", band=0.024, band_up=-0.004, band_profile=COLLAR, inside=0.25, hood=0.150, soft=0.8, further=0.095,
+    "track_top": dict(over=0.0035, thick=0.0040, folded=0.016, ribbed=0.034, drawn_in=(0.0050, 0.0045), rib=0.0070, closes="zip", neck="high", seen=0.036, band=0.036, band_up=-0.004, band_profile=COLLAR, inside=0.25, soft=0.7),
+    "raincoat": dict(over=0.0060, thick=0.0040, folded=0.024, cuff=0.034, fuller=0.0, long=1.0, flaps=(0.058, 0.036, 0.105), hood_full=0.72, crisp=1.0, gleam=0.34, closes="snaps", neck="high", seen=0.036, band=0.024, band_up=-0.004, band_profile=COLLAR, inside=0.25, hood=0.150, soft=0.8, further=0.095,
                      slim=0.0135, close=0.0085),
-    "whites": dict(over=0.0035, thick=0.0040, folded=0.022, cuff=0.050, fuller=0.0, closes="double", neck="high", band=0.030, band_up=-0.004, band_profile=COLLAR, inside=0.25, soft=0.6, further=0.012),
+    "whites": dict(over=0.0035, thick=0.0040, folded=0.022, cuff=0.050, fuller=0.0, closes="double", neck="high", seen=0.036, band=0.030, band_up=-0.004, band_profile=COLLAR, inside=0.25, soft=0.6, further=0.012),
     "scrubs": dict(over=0.0015, thick=0.0036, folded=0.022, long=None, breast=(0.040, 0.085), soft=0.8, round=(0.0130, 0.0800, 1.0, 0.0150), vee=True, further=0.010),
 }
 LAYERS = {kind: {sex: {**{word: value for word, value in TOPS["tee"][sex].items() if kind == "scrubs" or word != "sleeve_long"}, **({} if kind == "scrubs" else SLEEVE), **own} for sex in ("female", "male")}
