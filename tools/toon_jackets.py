@@ -58,8 +58,8 @@ JACKETS["coat"] = {sex: {**JACKETS["blazer"]["female"], "under_hips": 0.120, "lo
 # What makes it tailored, the same for every jacket and the word of `how` it is told otherwise by. `square`: how much the shoulders are built up at their ends (metres), so that their line does not fall away with
 # the body; `head`: how far the top of the sleeve stands out beyond the seam it is set in by; `shaped`: how far it is taken in at the waist and how far it goes out again to the hem, at the sides and half of that
 # before and behind; `sleeve_even`: how much of the forms of the arm its sleeves leave out (0..1); `welt`: the breast pocket, how far beside the lapel, how high (share of the way from the hem to under the arm),
-# half as wide as it is and how deep; `vent`: how high the slit in the back goes, a share of the same way; `sleeve_buttons`: how many, how far apart, how large.
-TAILORED = dict(square=0.0235, head=0.0036, sleeve_slim=0.10, shaped=(0.0080, 0.0005), sleeve_even=0.75, welt=(0.012, 1.010, 0.036, 0.016), vent=0.40, sleeve_buttons=(3, 0.0150, 0.0056))
+# half as wide as it is and how deep; `collar_out`: whether the two points of a shirt's collar lie out over the lapels of a closed jacket, or in the opening and under them; `vent`: how high the slit in the back goes, a share of the same way; `sleeve_buttons`: how many, how far apart, how large.
+TAILORED = dict(collar_out=True, square=0.0235, head=0.0036, sleeve_slim=0.10, shaped=(0.0080, 0.0005), sleeve_even=0.75, welt=(0.012, 1.010, 0.036, 0.016), vent=0.40, sleeve_buttons=(3, 0.0150, 0.0056))
 # How the collar of a closed jacket and that of the shirt in it lie about the neck, whatever the cuts of `toon_words` say of the two: they were found when the leaf of the shirt lay out over the whole collar of the jacket,
 # and that stood as a shelf round a wide white funnel. Now each hugs what is in it: the shirt the neck, its two points down on its own front, and round behind a leaf no longer than down to where the jacket covers it; and the
 # collar of the jacket stands up close round that, a finger lower, and falls again as far as to hide the seam it is sewn on by.
@@ -67,6 +67,9 @@ HUGGED = dict(rise=0.029, leans=0.10, stands_from=(30.0, 38.0), collar_wide=0.02
 SHIRT_COLLAR = dict(stand=(0.021, 0.036), leaf=(0.038, 0.012), leaf_side=(0.013, 60.0, 112.0), off=(0.0040, 0.0025), point_to=14.0, thick=0.0026, leaf_folded=0.004, slant=0.0, even=True, clear=0.0022)
 # The leaf of that collar as it falls: how long it is from its fold to its edge at so many degrees from the middle in front, how many degrees its front edges go apart, and how far its fold and its edge lie over the skin.
 FALLS = dict(long=((8, 0.070), (24, 0.060), (45, 0.034), (75, 0.028), (180, 0.026)), apart=34.0, over=(0.0125, 0.0112, 0.0092))
+# The same leaf where its two points lie out over the lapels (`collar_out`), as in the pictures of the owner of the cast: longer, and its front edges farther apart. `crosses`: between which degrees its edge runs along
+# the fold of the jacket's collar, neither over it nor under; in front of them it lies on the jacket, behind them it is in it. `off` is how far it stands over what it lies on, `behind` how far off the skin it is round behind.
+OUT_OVER = dict(long=((8, 0.090), (24, 0.074), (45, 0.052), (62, 0.034)), apart=42.0, crosses=(60.0, 72.0), off=0.0018, behind=0.0075)
 # The two or three folds a sleeve of wool shows where the arm bends, on the grid of the sleeve (columns round it from under the arm, rows from the cuff up).
 SLEEVE_FOLDS = [
     ("left", [(0.10, 0.96), (0.16, 0.87), (0.20, 0.78)], 0.0050, 0.0080, "pulled"), ("left", [(0.90, 0.96), (0.84, 0.87), (0.80, 0.78)], 0.0050, 0.0080, "pulled"),
@@ -525,11 +528,112 @@ def down_the_neck(skin):
     return lift
 
 
+def taut(high, along):
+    """The lowest line over all of `high` (rows x k, at the lengths `along`) that sinks nowhere between two of its places: how cloth hangs that is held at its upper end and lies on what stands highest under it."""
+    out = np.empty_like(high)
+    for column in range(high.shape[1]):
+        hull = []
+        for place in zip(along[:, column], high[:, column]):
+            while len(hull) > 1 and (hull[-1][1] - hull[-2][1]) * (place[0] - hull[-2][0]) <= (place[1] - hull[-2][1]) * (hull[-1][0] - hull[-2][0]):
+                hull.pop()
+            hull.append(place)
+        out[:, column] = np.interp(along[:, column], *zip(*hull))
+    return out
+
+
+def out_over_the_lapels(skin):
+    """Lays the leaf of the shirt's collar with its two points out on the lapels. Round behind and at the sides it is as close to the neck as the other (`down_the_neck`); in front it hangs taut from its fold over the edge
+    of the jacket and lies flat on that. Between the two its edge comes up to the very fold of the jacket's collar and goes in behind it there: a leaf that sank through the jacket little by little showed a torn edge."""
+    def lift(cloth, m, how, grid):
+        count, up, fine = how["leaf_rows"], m.collar.axes[2], 40
+        fold = cloth.at[grid[count]]
+        angle = m.collar.angle(fold)
+        front = np.degrees(np.abs(angle))
+        out = fold - m.collar.origin
+        out = unit(out - dot(out, up)[:, None] * up)
+        aside = unit(np.cross(up, out)) * np.sign(angle)[:, None]
+        aside *= np.sign(dot(aside[:1], fold[:1] - fold[-1:]))
+        way = unit(-up + (np.tan(np.radians(OUT_OVER["apart"])) * (1 - eased((front - 10) / 38)))[:, None] * aside)
+        jacket_ = SimpleNamespace(points=cloth.at.copy(), triangles=cloth.triangles("front", "back", "lapel"))
+        jacket_.normals = normals_of(jacket_.points, jacket_.triangles)
+
+        def on_the_skin(places):
+            triangle, shares, at = near(places.reshape(-1, 3), skin)
+            return at.reshape(places.shape), unit((shares[:, :, None] * skin.normals[skin.triangles[triangle]]).sum(axis=1)).reshape(places.shape)
+
+        def standing(places, normals):
+            """How high the jacket stands over these places of the skin, alike on both sides, 0 where there is none."""
+            high = np.nan_to_num(first_met(jacket_, places.reshape(-1, 3), normals.reshape(-1, 3), 0.05), nan=0.0).reshape(places.shape[:2])
+            high = np.maximum(high, high[:, ::-1])
+            return high * (high > 0.004)
+
+        def walked(long):
+            """Down the skin from under the fold, each column as far as its leaf is long."""
+            (at, normal), out_ = on_the_skin(fold), []
+            for _ in range(fine + 1):
+                out_.append((at, normal))
+                at, normal = on_the_skin(at + unit(way - dot(way, normal)[:, None] * normal) * (long / fine)[:, None])
+            return tuple(np.stack(some) for some in zip(*out_))
+        told = np.interp(front, *np.array(OUT_OVER["long"]).T)
+        begin, end = OUT_OVER["crosses"]
+        # How far down the fold of the jacket's collar lies, column by column.
+        far = walked(np.full(len(fold), 0.060))
+        high = standing(*far)
+        first = np.where((high > 0).any(axis=0), (high > 0).argmax(axis=0), fine) * 0.060 / fine
+        first = np.minimum(first, first[::-1])
+        for _ in range(2):
+            first[1:-1] = np.minimum(first[1:-1], (first[:-2] + 2 * first[1:-1] + first[2:]) / 4)
+        inside = np.minimum(np.interp(front, *np.array(FALLS["long"]).T), first + 0.012)
+        long = told + (np.minimum(told, first - 0.0040) - told) * eased((front - begin + 12) / 12)
+        long = np.where(front < end, long, long + (inside - long) * eased((front - end) / 12))
+        long[1:-1] = (long[:-2] + 2 * long[1:-1] + long[2:]) / 4
+        long = np.maximum((long + long[::-1]) / 2, 0.010)
+        ends = walked(long)[0][-1]
+        # Cut in one line, bowed by a hair, from the point to where it meets the fold of the jacket.
+        meets = int(np.argmin(np.abs(front[:len(front) // 2] - (begin + end) / 2)))
+        for column in (meets, len(front) - 1 - meets):
+            ends[column] = far[0][(high[:, column] > 0).argmax(), column]
+        gone = np.append(0.0, np.cumsum(np.linalg.norm(np.diff(fold[:meets + 1], axis=0), axis=1)))
+        gone = (gone / gone[-1])[:, None]
+        for part in (slice(0, meets + 1), slice(-1, -meets - 2, -1)):
+            line = ends[part][0] + gone * (ends[part][-1] - ends[part][0])
+            ends[part] = line + 0.0050 * 4 * gone * (1 - gone) * unit(line - fold[part])
+        gone = np.linspace(0, 1, fine + 1)[:, None]
+        start = on_the_skin(fold)[0]
+        places, normals = on_the_skin(start + gone[..., None] * (ends - start))
+        for _ in range(8):
+            normals[:, 1:-1] = (normals[:, :-2] + 2 * normals[:, 1:-1] + normals[:, 2:]) / 4
+        normals, long = unit(normals), np.linalg.norm(ends - start, axis=1)
+        high = standing(places, normals)
+        # (Round behind it lies closer, well inside of the jacket's.)
+        (top, low, _), close = FALLS["over"], eased((front - 56) / 22)
+        own = top + (low - top) * eased(gone / 0.8)
+        own = own + (OUT_OVER["behind"] - own) * close
+        # (Where it meets the fold its corner rests on the very crest of that, and the next column is inside.)
+        ahead = np.minimum(np.arange(len(front)), np.arange(len(front))[::-1])
+        rests = (how["thick"] + OUT_OVER["off"]) * np.where(ahead == meets, 0.5, 1.0)
+        under = np.where((high > 0) & (ahead <= meets), high + rests, 0)
+        # The columns beside each other as one, and no column lower than what lies between them.
+        under[:, 1:-1] = np.maximum(under[:, 1:-1], np.minimum(under[:, :-2], under[:, 2:]))
+        hangs = taut(np.maximum(own, under), gone * long)
+        for _ in range(3):
+            hangs[:, 1:-1] = np.maximum((hangs[:, :-2] + 2 * hangs[:, 1:-1] + hangs[:, 2:]) / 4, np.maximum(own, under)[:, 1:-1])
+        row = np.linspace(fine, 0, count + 1).round().astype(int)[:count]
+        rows = places[row] + hangs[row][..., None] * normals[row]
+        # It goes as the jacket where it lies on it, and towards the fold as that.
+        triangle, shares, _ = near(rows.reshape(-1, 3), jacket_)
+        much = ((under[row] > 0) * (hangs[row] - under[row] < 0.004) * np.linspace(1, 0, count + 1)[:count, None] ** 0.5).reshape(-1, 1)
+        cloth.like.append((grid[:count].ravel(), np.concatenate([jacket_.triangles[triangle], np.broadcast_to(grid[count], (count, len(fold))).reshape(-1, 1)], axis=1), np.concatenate([much * shares, 1 - much], axis=1)))
+        m.leaf_short = np.ones(len(fold))
+        return rows - cloth.at[grid[:count]]
+    return lift
+
+
 def shirt_collar(cloth, m, how, base, skin):
     """The collar of the shirt, cut when the lapels are there that it lies on."""
     rims = m.rims
     how.update({word: SHIRT_COLLAR[word] for word in ("leaf_side", "leaf")})
-    collar_on(cloth, m, {**how, **SHIRT_COLLAR, "open_from": how["collar_from"]}, base, down_the_neck(skin))
+    collar_on(cloth, m, {**how, **SHIRT_COLLAR, "open_from": how["collar_from"]}, base, (out_over_the_lapels if how["collar_out"] else down_the_neck)(skin))
     m.rims = m.rims + rims
     rolled(cloth, "collar")
     # In front one sees only as much of the stand under the two points as the button holds.
