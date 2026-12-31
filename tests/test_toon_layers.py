@@ -77,7 +77,8 @@ def test_ribs_close_the_hem_on_the_hips():
             off[kind] = at(0.014) - round_at(look, legs.cloth.at, legs.cloth.triangles("left", "right"), top.cut.hem + 0.014)
             if kind == "jumper":
                 over = at(top.how["ribbed"] + 0.030) - at(0.014)
-        assert off["jumper"].max() < 0.020 and off["jumper"].mean() < off["tee"].mean(), (sex, off["jumper"].max(), off["jumper"].mean(), off["tee"].mean())
+        # (A tee rests on the hips as well now, `toon_tops.to_the_figure`: ribs, of thicker cloth and with more air over the seat, stand off no more than that farther.)
+        assert off["jumper"].max() < 0.020 and off["jumper"].mean() < off["tee"].mean() + 0.0035, (sex, off["jumper"].max(), off["jumper"].mean(), off["tee"].mean())
         assert np.median(over) > 0.002, (sex, "the cloth falls over its ribs", np.median(over))
 
 
@@ -90,6 +91,18 @@ def test_a_top_falls_on_the_seat_and_not_past_it():
         height = top.cut.hem + 0.012
         off = round_at(look, top.cloth.at, top.cloth.triangles("front", "back"), height) - round_at(look, legs.cloth.at, legs.cloth.triangles("left", "right"), height)
         assert 0.002 < off[behind].min() and off[behind].max() < 0.036, (sex, off[behind].min(), off[behind].max())
+
+
+def test_the_hem_of_a_tee_rests_on_the_hips_of_who_stands():
+    """Beside the hips it lies on the trousers, and it follows the waist over them: it was the end of a cone, with a corner that floated off each hip."""
+    for sex in ("female", "male"):
+        look, hung = worn("tee", sex)
+        top, legs = hung["top"], hung["bottom"]
+        at, below = stands(look, top), stands(look, legs)
+        hem = np.median(at[top.cloth.pieces["front"].grid[0]][:, 2])
+        side = np.abs(np.abs(toon_tailor.ANGLES) - np.pi / 2) < np.radians(20)
+        off = round_at(look, at, top.cloth.triangles("front", "back"), hem + 0.012) - round_at(look, below, legs.cloth.triangles("left", "right"), hem + 0.012)
+        assert 0.001 < off[side].min() and off[side].max() < 0.016, (sex, off[side].min(), off[side].max())
 
 
 def test_the_hem_stays_folded_in():
