@@ -371,6 +371,8 @@ def tied_over(cloth, m, how, hung, legs, follow, look):
     low, wide = top - told.get("long", 0.80) * (top - knee[2]), told.get("band", 0.030)
     heights = np.arange(low - 0.016, top + 0.060, 0.008)
     origin, axes = m.body.origin, m.body.axes
+    if told.get("tucked"):
+        hung = drawn_under(cloth, trunk, below, hung, look, origin, axes, top, told.get("pinch", 0.006), hip)
     far = np.fmax.reduce([rounds(trunk, origin, axes, heights), rounds(below, origin, axes, heights)])
     far[~np.isfinite(far).any(axis=1)] = np.nanmean(far)
     far = spanned(filled(far))
@@ -382,22 +384,24 @@ def tied_over(cloth, m, how, hung, legs, follow, look):
     around = Rounds(origin, axes, heights, far)
     half = np.radians(told.get("half", 74.0))
     # One that goes round the hips has as many threads to the hand, and lies a little farther off the tail of the shirt under it.
-    columns, clear = 2 * int(round(26 * max(half / np.radians(74.0), 1.0) / 2)), 0.0062 + (0.0026 if "up" in told else 0.0012 if told.get("tucked") else 0.0)
+    columns, clear = 2 * int(round(26 * max(half / np.radians(74.0), 1.0) / 2)), 0.0062 + (0.0044 if "up" in told else 0.0012 if told.get("tucked") else 0.0)
     rows = np.concatenate([[low, low + 0.012], np.linspace(low + 0.05, top - 0.004, 12)])
     turn = np.linspace(-half, half, columns + 1)
+    # (With no tail to hold it off, more air towards the hem, or the knee that goes ahead comes through.)
+    air = 0.0120 if told.get("tucked") else 0.0030
     down = np.clip((top - rows) / (top - low), 0, 1)[:, None]
     # Its folds are not all alike: they begin under the band, and are deepest at the hem.
     waves = told.get("folds", 0.0036) * down ** 1.3 * (1 + (0.7 * np.cos(told.get("many", 7) * turn) + 0.3 * np.cos(1.7 * told.get("many", 7) * turn + 0.8 * down)))
-    places = np.stack([around.at(np.full(columns + 1, height), turn, clear + 0.0030 * share + wave) for height, share, wave in zip(rows, down[:, 0], waves)])
+    places = np.stack([around.at(np.full(columns + 1, height), turn, clear + air * share + wave) for height, share, wave in zip(rows, down[:, 0], waves)])
     grid = cloth.piece("apron", np.full(places.shape[:2], -1))
     cloth.at[grid] = places
     if told.get("round"):
         # The corners below are cut round: there its hem goes up to the sides.
         up = told["round"] * (top - low) * np.abs(turn / half) ** 5
-        cloth.at[grid] = np.stack([around.at(height + up * (1 - share), turn, clear + 0.0030 * share + wave) for height, share, wave in zip(rows, down[:, 0], waves)])
+        cloth.at[grid] = np.stack([around.at(height + up * (1 - share), turn, clear + air * share + wave) for height, share, wave in zip(rows, down[:, 0], waves)])
     cloth.pair(grid, grid[:, ::-1])
     if told.get("pocket"):
-        pocket(cloth, around, top, rows, down[:, 0], waves, turn, told["pocket"], clear)
+        pocket(cloth, around, top, rows, down[:, 0], waves, turn, told["pocket"], clear, bool(told.get("tucked")))
     ring = np.concatenate([grid[-1:0:-1, 0], grid[0], grid[1:, -1]])
     inner = np.concatenate([grid[-1:0:-1, 1], [grid[1, 1]], grid[1, 1:-1], [grid[1, -2]], grid[1:, -2]])
     # The band, once round, over the edge of that.
@@ -435,7 +439,7 @@ def tied_over(cloth, m, how, hung, legs, follow, look):
     triangle, shares, _ = near(at, trunk)
     own = (shares[:, :, None] * hung[trunk.triangles[triangle]]).sum(axis=1)
     # Below its band each side goes with the thigh under it, and what hangs between them evenly with both.
-    left = eased(0.5 + 0.5 * at[:, 0] / hip[0])
+    left = eased(0.5 + 1.1 * at[:, 0] / hip[0])
     both = np.zeros(own.shape)
     both[:, bones.index("LeftUpLeg")], both[:, bones.index("RightUpLeg")] = left, 1 - left
     front = np.isin(mine, np.concatenate([grid.ravel(), lining.ravel(), cloth.pieces["apron hem"].grid.ravel(), *(cloth.pieces[name].grid.ravel() for name in cloth.pieces if name.startswith("apron pocket"))]))
@@ -445,7 +449,39 @@ def tied_over(cloth, m, how, hung, legs, follow, look):
     return follow
 
 
-def pocket(cloth, around, top, rows, down, waves, turn, told, clear):
+def drawn_under(cloth, trunk, below, hung, look, origin, axes, top, pinch, hip):
+    """What the band of an apron does to the shirt under it (`trunk`, on who stands): at the band it is drawn in by `pinch` metres, and under it the tail lies close on what is worn below. Hanging free there
+    it held the apron off like a barrel, and came out beside it in scraps. Gives its weights: in front the tail goes with the thighs as the apron over it does, or its hem came through that at every step."""
+    heights = np.arange(trunk.points[np.isfinite(trunk.points[:, 2]), 2].min() - 0.016, top + 0.090, 0.006)
+    own = rounds(trunk, origin, axes, heights)
+    under = rounds(below, origin, axes, heights) + 0.0022
+    much = eased((top + 0.004 - heights) / 0.030)[:, None]
+    # (Over the edge of the trousers nothing lies under the tail: there it goes on straight up from that edge.)
+    for row in range(1, len(heights)):
+        under[row] = np.where(np.isfinite(under[row]), under[row], under[row - 1])
+    inward = np.where(np.isfinite(own) & np.isfinite(under), np.maximum(own - under, 0), 0) * much
+    tied = pinch * np.exp(-0.5 * ((heights - top - 0.004) / 0.022) ** 2)[:, None]
+    move = Rounds(origin, axes, heights, softened(np.maximum(inward, tied * np.ones_like(inward)), 6.0, 1.5))
+    some = np.flatnonzero(np.isfinite(trunk.points).all(axis=1) & (trunk.points[:, 2] < heights[-1] - 0.006))
+    # (Of the sleeves nothing: a cuff may hang as low as the band.)
+    sleeves = [piece.grid.ravel() for name, piece in cloth.pieces.items() if name.split(" ")[0] in ("left", "right", "cuff")]
+    some = np.setdiff1d(some, np.concatenate(sleeves)) if sleeves else some
+    places = trunk.points[some]
+    aside = (places - origin) - ((places - origin) @ axes[2])[:, None] * axes[2]
+    new = places - move.far(move.height(places), move.angle(places))[:, None] * unit(aside)
+    trunk.points[some] = new
+    left = eased(0.5 + 1.1 * new[:, 0] / hip[0])
+    both = np.zeros((len(some), hung.shape[1]))
+    both[:, list(look.bones).index("LeftUpLeg")], both[:, list(look.bones).index("RightUpLeg")] = left, 1 - left
+    ahead = np.cos(move.angle(places))
+    share = (0.96 * eased((top - 0.012 - new[:, 2]) / 0.100) * eased((ahead + 0.35) / 0.45))[:, None]
+    hung = hung.copy()
+    hung[some] = strongest((1 - share) * hung[some] + share * both)
+    cloth.at[some] = at_rest(new, hung[some], look)
+    return hung
+
+
+def pocket(cloth, around, top, rows, down, waves, turn, told, clear, told_tucked=False):
     """The pocket sewn on an apron (`told`: half as wide, how tall, how far under the band, metres): a second cloth on the first, open above, with a seam down its middle; its edge goes into the cloth under it."""
     half, tall, under = told
     radius = float(np.nanmean(around.at(np.full(3, top - under - tall / 2), np.linspace(-0.2, 0.2, 3), 0.0)[:, 1] - around.origin[1])) or 0.1
@@ -456,7 +492,7 @@ def pocket(cloth, around, top, rows, down, waves, turn, told, clear):
     off = np.array([-0.0015, 0.0010, 0.0024, 0.0028, 0.0032, 0.0040, 0.0056, 0.0066, 0.0060, 0.0024, 0.0008])
     sides = np.clip((1 - np.abs(aside)) / 0.07, 0, 1) ** 0.5
     seam = 1 - 0.75 * np.exp(-0.5 * (aside / 0.03) ** 2)
-    base = lambda height: clear + np.interp(height, rows, 0.0030 * down) + np.array([np.interp(height, rows, waves[:, k]) for k in range(waves.shape[1])])
+    base = lambda height: clear + np.interp(height, rows, (0.0120 if told_tucked else 0.0030) * down) + np.array([np.interp(height, rows, waves[:, k]) for k in range(waves.shape[1])])
     grid = cloth.piece("apron pocket", np.full((len(high), len(aside)), -1))
     for row, (share, out) in enumerate(zip(high, off)):
         height = top - under - tall * (1 - share)
