@@ -664,6 +664,10 @@ class Scene:
         if any(obj.name in moved for obj in self.garments):
             parle_polish.garment_normals(self.garments)
             self.meshes, self.garments = list(self.alive(self.meshes)), list(self.alive(self.garments))
+        for obj in self.garments:
+            if obj.name.startswith("Footwear") and obj.name not in self._was:
+                # (New shoes are cut into pieces for their map alone, and leather and rubber shine: with a normal for each side of a cut a heel was light on one side of a line and dark on the other.)
+                self.sided_normals(obj)
         for obj in self.meshes:
             if obj.name in moved and obj is not self.body and obj not in self.garments:
                 parle_polish.drop_custom_normals(obj)

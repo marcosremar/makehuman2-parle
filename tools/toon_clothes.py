@@ -38,7 +38,7 @@ import toon_weave  # noqa: E402
 from toon_bare import keep_bare  # noqa: E402, F401 - the pilot calls it with this step
 from toon_outfits import OUTFITS  # noqa: E402
 from toon_tailor import (  # noqa: E402
-    SIZE, eased, UP, Rounds, Sheet, axes_of, but_the_chin, calmer, carried, dot, filled, follows, laid_on, larger, mesh_of, near, normals_of, notches_filled, open_rings, open_sky, pieces_of, places_of, rounds, samples, shaded,
+    SIZE, eased, UP, Rounds, Sheet, axes_of, but_the_chin, calmer, carried, dot, filled, flattened, follows, laid_on, larger, mesh_of, near, normals_of, notches_filled, open_rings, open_sky, pieces_of, places_of, rounds, samples, shaded,
     spots_beside, spread, standing, strongest, tucked, under_edge, unfolded, unit)
 
 try:
@@ -76,6 +76,14 @@ def shine_of(word, garment):
 
 # ---- the clothes of a person
 
+def evenly_woven(cloth, m):
+    """The legs of trousers that lie close to the leg laid flat anew, each thread by its own way up. By that of the side seam alone, which the front of a thigh does not run along, the cloth on the map was drawn
+    out over the thigh to three times its length, and its weave to a wavy ring."""
+    for name in ("left", "right"):
+        grid = cloth.pieces[name].grid
+        flattened(cloth, (name,), {name: unit(np.gradient(cloth.at[grid], axis=0))}, grid[0], {name: grid.shape[1] // 2}, 5.0)
+
+
 def into_a_boot(look, garment, how):
     """The measures of long trousers whose ends are in rubber boots, or those they had: from the knee down close to the leg, and ending in the middle of the shaft. (Hung over it they left of a boot nothing but
     its foot, and that was a lump.)"""
@@ -86,7 +94,9 @@ def into_a_boot(look, garment, how):
     close = lambda level, wide: wide + (min(wide, 5.0) - wide) * float(eased((level - 1.05) / 0.35))
     floor = look.skin.points[:, 2].min()
     return {**how, "loose": tuple((level, close(level, wide), nearer * (1 - float(eased((level - 1.05) / 0.35)))) for level, wide, nearer in table), "longer": 0.0, "cuff": None,
-            "over": foot[2] - floor + 0.30 * (knee[2] - foot[2]), "falls": 0.0, "hangs": 0.0, "room": 0.003}
+            "over": foot[2] - floor + 0.30 * (knee[2] - foot[2]), "hangs": 0.0, "room": 0.003,
+            # (Shorter, so with fewer threads: as many as down to the shoe lay so close at the top of the thigh that they ran into each other, and the weave was drawn out there to a wavy ring.)
+            "low": int(round(0.68 * how["low"]))}
 
 
 def cut_all(look):
@@ -121,6 +131,7 @@ def cut_all(look):
         booted = into_a_boot(look, outfit.get("shoes"), how)
         made["bottom"] = (*kind.cut(look, booted, over, None if booted is not how else toon_shoes.in_a_leg(look, outfit.get("shoes"))), booted)
         if booted is not how:
+            evenly_woven(*made["bottom"][:2])
             # What the shaft of the boot has to go round.
             leg = made["bottom"][0]
             faces = leg.triangles()
