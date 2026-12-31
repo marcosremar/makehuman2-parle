@@ -98,7 +98,7 @@ def into_a_boot(look, garment, how):
     # (`over` is a share of the height of who wears them.)
     floor, tall = look.skin.points[:, 2].min(), np.ptp(look.skin.points[:, 2])
     return {**how, "loose": tuple((level, close(level, wide), nearer * (1 - float(eased((level - 0.92) / 0.30)))) for level, wide, nearer in table), "longer": 0.0, "cuff": None,
-            "over": (foot[2] - floor + 0.30 * (knee[2] - foot[2])) / tall, "hangs": 0.0, "room": 0.003,
+            "over": (foot[2] - floor + 0.30 * (knee[2] - foot[2])) / tall, "falls": 0.0, "hangs": 0.0, "room": 0.003,
             # (Shorter, so with fewer threads: as many as down to the shoe lay so close at the top of the thigh that they ran into each other, and the weave was drawn out there to a wavy ring.)
             "low": int(round(0.68 * how["low"]))}
 
@@ -124,7 +124,9 @@ def cut_all(look):
         made["top"] = cloth, over, how
     if "bottom" in outfit:
         kind = GARMENTS["bottom"][outfit["bottom"]["kind"]]
-        how = toon_sculpt.asked(outfit["bottom"]["kind"], measures(kind, outfit["bottom"]))
+        how = measures(kind, outfit["bottom"])
+        # (No modelled folds in a rubber boot: the shaft goes round what is in it, and stood open like a funnel round them.)
+        how = how if (outfit.get("shoes") or {}).get("kind") == "wellingtons" else toon_sculpt.asked(outfit["bottom"]["kind"], how)
         if over and getattr(look, "whole", False) and "waist_in" in how and not how.get("belted"):
             # A long shirt ends near the fork, and there is no hip to cut trousers on so low: under it they go up farther.
             # (What lies on the skin, as swimwear, says itself where it ends.)
