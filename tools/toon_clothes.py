@@ -40,7 +40,7 @@ import toon_weave  # noqa: E402
 from toon_bare import keep_bare  # noqa: E402, F401 - the pilot calls it with this step
 from toon_outfits import OUTFITS  # noqa: E402
 from toon_tailor import (  # noqa: E402
-    SIZE, eased, UP, Rounds, Sheet, axes_of, but_the_chin, calmer, carried, dot, filled, follows, laid_on, larger, mesh_of, near, normals_of, notches_filled, open_rings, open_sky, pieces_of, places_of, rounds, samples, shaded,
+    SIZE, eased, UP, Rounds, Sheet, axes_of, but_the_chin, calmer, carried, dot, filled, flattened, follows, laid_on, larger, mesh_of, near, normals_of, notches_filled, open_rings, open_sky, pieces_of, places_of, rounds, samples, shaded,
     spots_beside, spread, standing, strongest, tucked, under_edge, unfolded, unit)
 
 try:
@@ -78,17 +78,29 @@ def shine_of(word, garment):
 
 # ---- the clothes of a person
 
+def evenly_woven(cloth, m):
+    """The legs of trousers that lie close to the leg laid flat anew, each thread by its own way up. By that of the side seam alone, which the front of a thigh does not run along, the cloth on the map was drawn
+    out over the thigh to three times its length, and its weave to a wavy ring."""
+    for name in ("left", "right"):
+        grid = cloth.pieces[name].grid
+        flattened(cloth, (name,), {name: unit(np.gradient(cloth.at[grid], axis=0))}, grid[0], {name: grid.shape[1] // 2}, 5.0)
+
+
 def into_a_boot(look, garment, how):
     """The measures of long trousers whose ends are in rubber boots, or those they had: from the knee down close to the leg, and ending in the middle of the shaft. (Hung over it they left of a boot nothing but
     its foot, and that was a lump.)"""
-    if not garment or garment["kind"] != "boots" or not how.get("loose") or how.get("creased"):
+    if not garment or garment["kind"] != "wellingtons" or not how.get("loose") or how.get("creased"):
         return how
     foot, knee = look.joints["LeftFoot"], look.joints["LeftLeg"]
     table = toon_legs.WIDE if how["loose"] == "wide" else how["loose"]
-    close = lambda level, wide: wide + (min(wide, 5.0) - wide) * float(eased((level - 1.05) / 0.35))
-    floor = look.skin.points[:, 2].min()
-    return {**how, "loose": tuple((level, close(level, wide), nearer * (1 - float(eased((level - 1.05) / 0.35)))) for level, wide, nearer in table), "longer": 0.0, "cuff": None,
-            "over": foot[2] - floor + 0.30 * (knee[2] - foot[2]), "falls": 0.0, "hangs": 0.0, "room": 0.003}
+    # (Close to it from over the rim on: that is a third of the way down the shin, and the shaft goes round what is in it.)
+    close = lambda level, wide: wide + (min(wide, 5.0) - wide) * float(eased((level - 0.92) / 0.30))
+    # (`over` is a share of the height of who wears them.)
+    floor, tall = look.skin.points[:, 2].min(), np.ptp(look.skin.points[:, 2])
+    return {**how, "loose": tuple((level, close(level, wide), nearer * (1 - float(eased((level - 0.92) / 0.30)))) for level, wide, nearer in table), "longer": 0.0, "cuff": None,
+            "over": (foot[2] - floor + 0.30 * (knee[2] - foot[2])) / tall, "hangs": 0.0, "room": 0.003,
+            # (Shorter, so with fewer threads: as many as down to the shoe lay so close at the top of the thigh that they ran into each other, and the weave was drawn out there to a wavy ring.)
+            "low": int(round(0.68 * how["low"]))}
 
 
 def cut_all(look):
@@ -123,6 +135,7 @@ def cut_all(look):
         booted = into_a_boot(look, outfit.get("shoes"), how)
         made["bottom"] = (*kind.cut(look, booted, over, None if booted is not how else toon_shoes.in_a_leg(look, outfit.get("shoes"))), booted)
         if booted is not how:
+            evenly_woven(*made["bottom"][:2])
             # What the shaft of the boot has to go round.
             leg = made["bottom"][0]
             faces = leg.triangles()
@@ -479,7 +492,12 @@ def giving(look, made):
     if getattr(look, "whole", False) and "left" in made["top"].cloth.pieces:
         # The cloth spans the hollows beside the arms and lies smooth over what bulges there.
         holes = made["top"].cloth.at[np.concatenate([made["top"].cloth.pieces[name].grid[-1] for name in ("left", "right")])]
-        gives = gives | (np.sqrt(((look.skin.points[:, None] - holes[None]) ** 2).sum(axis=-1)).min(axis=1) < 0.10)
+        beside = np.sqrt(((look.skin.points[:, None] - holes[None]) ** 2).sum(axis=-1)).min(axis=1) < 0.10
+        cut, how = made["top"].cut, made["top"].how
+        if hasattr(cut, "lapel"):
+            # (But not the neck that comes out of an open collar: on who has narrow shoulders it is as near to the armholes, and was drawn down into the jacket in a crease at either side.)
+            beside &= cut.collar.height(look.skin.points) < how["band_up"] + how["band"]
+        gives = gives | beside
     # A cut that is firm over more of the skin says so itself.
     return gives | (made["top"].cut.gives if hasattr(made["top"].cut, "gives") else toon_tops.under_the_neckline(look, made["top"].cut, made["top"].how))
 
@@ -1076,8 +1094,8 @@ def off_the_arms(look, made):
     at, below = part.cloth.at, made.get("bottom")
     belted = below is not None and below.how.get("belted") and "band" in below.cloth.pieces
     belt = below.cloth.at[np.unique(below.cloth.pieces["band"].grid), 2].max() + 0.015 if belted else -np.inf
-    # (`evened` is True: every cloth has a method of that name, and asked for that alone no top at all was evened out. A coat or a quilted jacket did that before it got its form at the sides, which was ironed out here; so does a tee.)
-    if "strap" not in part.cloth.pieces and getattr(part.cloth, "evened", False) is not True and not (hangs(look, {word: (one.cloth, one.cut, one.how) for word, one in made.items() if word in ("top", "bottom")}) and hasattr(below.cut, "left") and toon_tops.falls_soft(part.cut, part.how)):
+    # (`evened` is True: every cloth has a method of that name, and asked for that alone no top at all was evened out. A coat or a quilted jacket did that before it got its form at the sides, which was ironed out here.)
+    if "strap" not in part.cloth.pieces and getattr(part.cloth, "evened", False) is not True:
         evened_up(at, grids, belt, look.pit)
     # From the armpit down over a hand's breadth.
     much = np.zeros(len(follow))

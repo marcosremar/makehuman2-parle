@@ -583,11 +583,10 @@ def taut(heights, far):
 
 
 # How much of the hollow between chest and hips a top goes straight over, at the sides, in front and behind: the rest it follows.
-OVER_THE_WAIST = (0.34, 0.50, 0.30)
+OVER_THE_WAIST = (0.12, 0.50, 0.30)
 # And how far off the hips its hem lies there, beside its own thickness.
 ON_THE_HIPS = (0.0005, 0.0060, 0.0010)
-# How far the edge goes in again at the sides, under the soft roll in which the cloth sinks together on them (metres).
-TUCKED = 0.0065
+
 
 
 def falls_soft(m, how):
@@ -618,15 +617,15 @@ def to_the_figure(cloth, m, how, legs, look, own, theirs):
     worn = ring(SimpleNamespace(points=standing(legs.at, theirs, look), triangles=legs.triangles()))
     under = softened(spanned(np.fmax(under, np.where(np.isfinite(worn).mean(axis=1)[:, None] > 0.6, worn, np.nan))), 12.0, 1.0)
     side, front, back = np.abs(np.sin(ANGLES)) ** 2, np.maximum(np.cos(ANGLES), 0) ** 2, np.maximum(-np.cos(ANGLES), 0) ** 2
-    over, off = (OVER_THE_WAIST[0] if soft_ else 0.12) * side + OVER_THE_WAIST[1] * front + OVER_THE_WAIST[2] * back, how["thick"] + more + ON_THE_HIPS[0] * side + ON_THE_HIPS[1] * front + ON_THE_HIPS[2] * back
+    over, off = OVER_THE_WAIST[0] * side + OVER_THE_WAIST[1] * front + OVER_THE_WAIST[2] * back, how["thick"] + more + ON_THE_HIPS[0] * side + ON_THE_HIPS[1] * front + ON_THE_HIPS[2] * back
     # Beside the hips it lies nearer than in front and behind: there the outline is, and what stands off in it is seen as a box.
     ease = ease * (1 - np.maximum(0.78 * side, 0.6 * back))
     up = (heights - hem)[:, None]
     # Just over the hem it falls out a little and in again: so one sees that it rests on the hips, and its edge does not go on as the side of a cone.
     near_ = under + over * (taut(heights, under) - under) + off + (ease + more) * eased((up - 0.012) / 0.050) + 0.4 * ease * np.exp(-0.5 * ((up - 0.052) / 0.022) ** 2)
     if soft_:
-        # The edge itself is held by the hips: a finger over it the cloth sinks together and stands out a little, and under that it goes in to them. Still farther off at its end than above it was the mouth of a bell.
-        near_ = np.maximum(near_ - TUCKED * side * (1 - eased((up - 0.010) / 0.036)), under + 0.6 * how["thick"] + 0.0010)
+        # At the sides the edge lies on the hips by no more than its thickness, and what is over it falls to that in one line: with a soft roll above, it was sucked in at the waist and swelled over the hips like a skin.
+        near_ = np.maximum(near_ - 0.0065 * side * (1 - eased((up - 0.010) / 0.036)), under + 0.6 * how["thick"] + 0.0010)
     # (Near its end it is taken as it is: evened out over the rows, with nothing below the last, the edge was told a finger narrower than it stood, and drawn in by so much too little.)
     met = filled(ring(stood))
     now, ends_ = softened(met, 9.0, 2.0, even=False), softened(met, 14.0, 0.0, even=False)
@@ -658,8 +657,59 @@ def to_the_figure(cloth, m, how, legs, look, own, theirs):
         after = after + back[:, None] * unit((after - body.origin) * (1, 1, 0))
     cloth.at[some] = after
     no_sharp_bend(cloth, m)
-    if not how.get("ribbed"):
+    if soft_:
+        calmed(cloth, m, how, legs, look, own, theirs)
+    elif how.get("ribbed"):
+        # Heavy knit lies over a belly in one bow: each row bent as much as it may there, and the outline had corners.
+        rows = int((m.front >= 0).all(axis=1).argmin()) - 1
+        places = m.front[:rows + 1]
+        for _ in range(5):
+            at = cloth.at[places]
+            step = 0.35 * ((at[:-2] + at[2:]) / 2 - at[1:-1]) * (1, 1, 0)
+            step[:, [0, -1]] = 0
+            cloth.at[places[1:-1]] += step
+        cloth.at[places[1:-1].ravel()] = off_skin(look.skin, cloth.at[places[1:-1].ravel()], 0.0060)
+    if not (soft_ or how.get("ribbed")):
         cloth.at[some] += waved(cloth, m, some)
+
+
+def calmed(cloth, m, how, legs, look, own, theirs, high=0.11, times=14):
+    """The lower part of a thin top without the small ups and downs it has from all it was laid over: it falls over the seat and the belly in one round, and its edge is one line. (Its second row stood out over the seat,
+    the first went in again: from half behind one saw a flap with corners.) Never into what is worn under it, as it is made and on who stands; what is sewn on goes along."""
+    was, faces = cloth.at.copy(), legs.triangles()
+    rest, stood = (SimpleNamespace(points=points, triangles=faces, normals=normals_of(points, faces)) for points in (legs.at, standing(legs.at, theirs, look)))
+    panels = np.unique(np.concatenate([grid[grid >= 0] for grid in (m.front, m.back)]))
+    much = 1 - eased((cloth.at[:, 2] - m.hem - high) / 0.09)
+    for number in range(times):
+        for grid in (m.front, m.back):
+            rows = int((grid >= 0).all(axis=1).argmin()) or len(grid)
+            at = cloth.at[grid[:rows]][..., :2]
+            beside = np.zeros_like(at)
+            beside[:, 1:-1] = (at[:, :-2] + at[:, 2:]) / 2 - at[:, 1:-1]
+            over = np.zeros_like(at)
+            over[1:-1] = (at[:-2] + at[2:]) / 2 - at[1:-1]
+            # (The edge goes on as the rows over it come down.)
+            over[0] = 0.5 * ((at[1] + 0.5 * (at[1] - at[2])) - at[0])
+            step = 0.35 * much[grid[:rows]][..., None] * (over + 0.5 * beside)
+            step[:, [0, -1]] = 0
+            cloth.at[grid[:rows], :2] += step
+        if number % 4 == 3 or number == times - 1:
+            low = panels[was[panels, 2] < m.hem + high + 0.09]
+            cloth.at[low] = off_skin(rest, cloth.at[low], how["thick"] + 0.0015)
+            places = standing(cloth.at[low], own[low], look)
+            cloth.at[low] += off_skin(stood, places, how["thick"] + 0.0020) - places
+    taken_along(cloth, m, was, panels)
+
+
+def taken_along(cloth, m, was, panels):
+    """What is sewn on the trunk goes as far as the cloth under it went since it lay as in `was`."""
+    sewn = np.setdiff1d(of_the_trunk(cloth), panels)
+    if not len(sewn):
+        return
+    off = np.sqrt(((was[sewn][:, None] - was[panels][None]) ** 2).sum(axis=2))
+    some = np.argpartition(off, 3, axis=1)[:, :4]
+    share = 1 / (np.take_along_axis(off, some, axis=1) + 1e-5) ** 2
+    cloth.at[sewn] += ((share / share.sum(axis=1, keepdims=True))[..., None] * (cloth.at - was)[panels[some]]).sum(axis=1)
 
 
 def no_sharp_bend(cloth, m, most=(np.radians(7), np.radians(14)), times=12):
@@ -688,12 +738,7 @@ def no_sharp_bend(cloth, m, most=(np.radians(7), np.radians(14)), times=12):
             out = 0.25 * out[:, :-2] + 0.5 * out[:, 1:-1] + 0.25 * out[:, 2:]
             cloth.at[inner[there]] += 0.6 * (may[inner] * out)[there][:, None] * normal[inner[there]]
     panels = np.unique(np.concatenate([grid[grid >= 0] for grid in (m.front, m.back)]))
-    sewn = np.setdiff1d(of_the_trunk(cloth), panels)
-    if len(sewn):
-        off = np.sqrt(((was[sewn][:, None] - was[panels][None]) ** 2).sum(axis=2))
-        some = np.argpartition(off, 3, axis=1)[:, :4]
-        share = 1 / (np.take_along_axis(off, some, axis=1) + 1e-5) ** 2
-        cloth.at[sewn] += ((share / share.sum(axis=1, keepdims=True))[..., None] * (cloth.at - was)[panels[some]]).sum(axis=1)
+    taken_along(cloth, m, was, panels)
 
 
 def waved(cloth, m, some, high=0.075):
@@ -789,7 +834,8 @@ def on_the_lap(cloth, m, how, follow, legs, theirs, look):
     across = np.linspace(0, 1.3 * abs(hip[0]), 14)
     lap = np.array([seated[np.abs(np.abs(seated[:, 0]) - x) < 0.02, 2].max(initial=-np.inf) for x in across])
     lap = np.maximum.accumulate(lap[::-1])[::-1]
-    lap = np.interp(np.abs(at[:, 0]), across, lap) - hip[2] - UNDER_A_THIGH
+    # (Between the thighs deeper: there one looks in between them, and over a hem that spans from one to the other a strip of the belly was seen above the trousers.)
+    lap = np.interp(np.abs(at[:, 0]), across, lap) - hip[2] - UNDER_A_THIGH - 0.022 * (1 - eased(np.abs(at[:, 0]) / abs(hip[0])))
     far, up = hip[1] - at[:, 1], at[:, 2] - hip[2]
     # What hangs over the hem comes down on it in soft folds: a quarter of its height is left.
     aim = lap + 0.25 * np.maximum(up - (m.hem - hip[2]), 0)
@@ -2562,8 +2608,8 @@ LONG_CREASES = [
 
 def pulls(cloth, m, look, coat=0.0):
     """Where the cloth of a top is held on this body, and the folds that come of it: (those in the mesh, their creases on the map), rows as in the tables above. Each begins where something holds the cloth, at an
-    armpit, on the point of the bust, where a belly or the hips push it out, and dies out on its way; how deep it is, and whether it is there at all, comes from how far that stands out. So no two bodies have the
-    same ones, and no side is like the other: which one is drawn more is told by the measures of the body as well. (With one table for all of them, five women had the same two dents before the belly.)
+    armpit or at a stud, and dies out on its way. No two bodies have the same ones, and no side is like the other: which one is drawn more is told by the measures of the body. (With one table for all of them,
+    five women had the same two dents before the belly.)
     A `coat` (1.0) is held by the studs down its front as well, and stiff cloth breaks from them across to the armpits; a shirt by its buttons, less of it."""
     pit, hem = m.hole[:, 2].min(), m.hem
     heights = np.arange(hem, pit + 0.021, 0.008)
@@ -2573,12 +2619,7 @@ def pulls(cloth, m, look, coat=0.0):
     at = lambda values, some, best: heights[some][best(values[some])]
     chance = np.random.default_rng(int(round(1e4 * (side.sum() + 3 * front.sum() + 7 * back.sum()))))
     m.stamp = int(round(1e4 * (side.sum() + 3 * front.sum() + 7 * back.sum())))
-    waist = at(side, among(hem + 0.10, pit - 0.05), np.argmin) if np.ptp(side[among(hem, pit - 0.05)]) > 0.012 else hem + 0.55 * (pit - hem)
     value = lambda values, height: float(np.interp(height, heights, values))
-    hips = float(np.clip((side[among(hem, waist)].max() - value(side, waist)) / 0.07, 0.25, 1.0))
-    hollow = float(np.clip((back[among(hem, waist)].max() - back[among(hem + 0.05, pit)].min()) / 0.07, 0.3, 1.0))
-    belly = at(front, among(hem, pit - 0.13), np.argmax)
-    stout = float(np.clip((value(front, belly) - value(front, pit - 0.04)) / 0.03, 0, 1))
     mesh, map_ = [], []
 
     def share(name, x, z):
@@ -2620,42 +2661,29 @@ def pulls(cloth, m, look, coat=0.0):
     if look.sex == "female":
         chest = at(front, among(pit - 0.10, pit + 0.02), np.argmax)
         tip = min(0.62 * 0.5 * value(side, chest) / 0.075, 0.62)
-        swells = float(np.clip((value(front, chest) - np.min(front[among(waist - 0.02, chest)], initial=value(front, chest))) / 0.030, 0.55, 1.0))
-        # From the armpit to the bust; from under the bust down, longer the farther it stands out; and from the side into the waist, where there is one.
-        asks(1.0, "front", (one * 0.97, pit - u(0.012, 0.030)), [(one * (tip - u(0.10, 0.34)), chest - u(-0.020, 0.030)), (one * u(0.50, 0.66), chest - u(0.050, 0.080))], 0.0026, 0.0080, 0.006, 0.0040)
-        asks(1.3 * swells, "front", (-one * tip, chest - u(0.028, 0.044)), [(-one * (tip + u(-0.06, 0.20)), waist - swells * u(0.02, 0.09)), (-one * (tip - u(0.18, 0.36)), waist - u(-0.010, 0.040))], 0.0026 * swells, 0.0105, 0.0, 0.0058)
-        asks(1.1 * hips, "front", (one * 0.97, waist - u(-0.014, 0.020)), [(one * u(0.02, 0.34), waist - u(0.024, 0.060)), (one * u(0.40, 0.58), waist - u(0.066, 0.096))], 0.0026 * hips, 0.0085, u(0.004, 0.016), 0.0036 * hips)
-        asks(0.8 * hips, "front", (-one * 0.97, waist - u(0.010, 0.050)), [(-one * u(0.30, 0.54), waist - u(0.030, 0.090))], 0.0022 * hips, 0.0085, u(0.004, 0.014), 0.0030 * hips)
+        # The bust holds the cloth, and from the armpits it is drawn to it: on the one side over it and under it, on the other less. Under that it hangs. (One that began under the bust itself or low at the side seam was a
+        # dent in open cloth.)
+        asks(1.4, "front", (one * 0.97, pit - u(0.012, 0.030)), [(one * (tip - u(0.10, 0.34)), chest - u(-0.020, 0.020)), (one * u(0.40, 0.56), chest - u(0.050, 0.080))], 0.0032, 0.0085, 0.006, 0.0042)
+        asks(0.7, "front", (-one * 0.97, pit - u(0.016, 0.034)), [(-one * u(0.36, 0.52), chest - u(0.030, 0.060)), (-one * u(0.50, 0.64), chest - u(0.070, 0.095))], 0.0024, 0.0085, 0.006, 0.0026)
     else:
-        asks(1.0, "front", (one * 0.97, pit - u(0.014, 0.034)), [(one * u(0.02, 0.30), pit - u(0.050, 0.100)), (one * u(0.36, 0.56), pit - u(0.110, 0.150))], 0.0026, 0.0085, 0.008, 0.0034)
+        asks(1.4, "front", (one * 0.97, pit - u(0.014, 0.034)), [(one * u(0.02, 0.30), pit - u(0.050, 0.100)), (one * u(0.36, 0.56), pit - u(0.110, 0.150))], 0.0028, 0.0085, 0.008, 0.0042)
         if not coat:
-            asks(0.7, "front", (-one * 0.97, pit - u(0.020, 0.044)), [(-one * u(0.44, 0.64), pit - u(0.080, 0.130))], 0.0020, 0.0080, 0.004, 0.0024)
-        if stout > 0.3:
-            # A belly holds the cloth: under it that comes in from the one side in a bow, on the other it hangs from the armpit past the belly and dies out beside it.
-            asks(1.4 * stout, "front", (one * 0.97, belly - u(0.024, 0.054)), [(one * u(0.06, 0.34), belly - u(0.090, 0.116)), (one * u(0.42, 0.56), belly - u(0.056, 0.076))], 0.0027 * stout, 0.0095, u(0.010, 0.020), 0.0052 * stout)
-            asks(0.9 * stout, "front", (-one * 0.97, belly + u(-0.010, 0.034)), [(-one * u(0.40, 0.58), belly - u(0.030, 0.070))], 0.0022 * stout, 0.0095, 0.012, 0.0030 * stout)
-        else:
-            rest = hem + u(0.34, 0.52) * (waist - hem)
-            asks(1.1 * max(hips, 0.6), "front", (-one * 0.97, rest), [(-one * u(0.02, 0.32), rest + u(0.020, 0.050)), (-one * u(0.36, 0.52), rest + u(0.060, 0.086))], 0.0026 * max(hips, 0.7), 0.0090, u(0.006, 0.016), 0.0042 * hips)
-    # (On who has no waist the narrowest place is right under the arms: there both met in one knot, and the back below was blank.)
-    small = min(waist, hem + 0.68 * (pit - hem))
-    # Behind the small of the back holds it, from the one side, over the seat; higher up the shoulder blade, from the armpit of the other or of the same.
-    asks(1.5 * max(hollow, 0.7), "back", (one * 0.97, small + u(0.000, 0.030)), [(u(-0.24, 0.24), small - u(0.010, 0.040)), (one * u(0.30, 0.54), small - u(0.044, 0.074))], 0.0028 * max(hollow, 0.85), 0.0095, u(0.010, 0.022), 0.0060 * hollow)
-    # (These are creases alone: a swelling in the mesh so near over the hips, however low, bore the hem off them.)
-    asks(0.8 * hollow, "back", (-one * 0.97, small - u(0.006, 0.036)), [(-one * u(0.18, 0.50), small - u(0.040, 0.080))], 0.0022 * max(hollow, 0.8), 0.0085, 0.010)
-    asks(1.2, "back", (-one * 0.97, pit - u(0.010, 0.026)), [(-one * u(0.10, 0.36), pit - u(0.060, 0.096)), (-one * u(0.40, 0.56), pit - u(0.110, 0.140))], 0.0032, 0.0095, 0.006, 0.0062)
-    asks(0.7, "back", (one * 0.97, pit - u(0.004, 0.020)), [(one * u(0.30, 0.54), pit - u(0.040, 0.084))], 0.0028, 0.0090, 0.006, 0.0046)
+            asks(0.7, "front", (-one * 0.97, pit - u(0.020, 0.044)), [(-one * u(0.38, 0.52), pit - u(0.080, 0.110)), (-one * u(0.50, 0.64), pit - u(0.120, 0.150))], 0.0018, 0.0080, 0.004, 0.0024)
+    # Behind from both armpits down to the small of the back, on the one side farther than on the other. All of them come from where one sees the cloth held: those that began at the side seam, over a hip or under a belly,
+    # had nothing beside them that drew them, and were taken for stains and damage.
+    asks(1.5, "back", (-one * 0.97, pit - u(0.010, 0.026)), [(-one * u(0.00, 0.24), pit - u(0.120, 0.160)), (-one * u(0.24, 0.40), pit - u(0.050, 0.080))], 0.0021, 0.0095, 0.006, 0.0038)
+    asks(1.0, "back", (one * 0.97, pit - u(0.008, 0.024)), [(one * u(0.16, 0.36), pit - u(0.080, 0.130)), (one * u(0.44, 0.58), pit - u(0.120, 0.150))], 0.0018, 0.0090, 0.006, 0.0032)
     if coat:
         # Held by the studs or buttons as well: from the armpit the cloth is drawn to one of them, and lower down from the side seam to another. (Told from the stud outwards they were deepest beside it and gone halfway,
         # two stamps in open cloth.)
         asks(1.2 * coat, "front", (-one * 0.97, pit - u(0.018, 0.036)), [(-one * 0.15, pit - u(0.085, 0.110)), (-one * u(0.34, 0.50), pit - u(0.112, 0.136))], 0.0025 * coat, 0.0090, 0.008, 0.0044 * coat)
         low = hem + u(0.36, 0.50) * (pit - hem)
         asks(1.1 * coat, "front", (one * 0.97, low + u(0.014, 0.036)), [(one * 0.15, low)], 0.0024 * coat, 0.0090, 0.012, 0.0036 * coat)
-    # Of all these only those that pull hardest on this body are seen, three in front and three behind (four on the front of a coat); the second fold of each comes when there is much to hold it. Told all at once, everybody wore the same dozen.
+    # Of all these only those that pull hardest on this body are seen, two in front and two behind (three on the front of a coat), each as a pair that comes out of one place: a single one read as a dent. Told all at once, everybody wore the same dozen.
     for name in ("front", "back"):
-        for number, (pull, _, (start, ends, high, *rest)) in enumerate(sorted((some for some in asked if some[1] == name), key=lambda some: -some[0])[:4 if coat and name == "front" else 3]):
-            broad = chance.uniform(1.10, 1.50)
-            fan(name, start, ends if pull > 1.0 else ends[:1], high * (1.0, 0.85, 0.7, 0.7)[number], (rest[0] if rest else 0.0085) * broad, *rest[1:])
+        for number, (pull, _, (start, ends, high, *rest)) in enumerate(sorted((some for some in asked if some[1] == name), key=lambda some: -some[0])[:3 if coat and name == "front" else 2]):
+            broad = chance.uniform(1.05, 1.35)
+            fan(name, start, ends, high * (1.0, 0.85, 0.7, 0.7)[number], (rest[0] if rest else 0.0085) * broad, *rest[1:])
     return mesh, map_
 
 
@@ -2736,7 +2764,7 @@ def draped(places, there, lines):
         along = np.clip((points[some] - line[0]) @ chord / np.linalg.norm(line[-1] - line[0]), 0, 1)
         t = np.where((points[some] - on_it) @ (way - (way @ chord) * chord) > 0, 1.0, -1.0) * far / (wide * (0.60 + 0.80 * along))
         # (It comes as softly as it goes: begun within a finger's breadth it was struck into the cloth with a chisel.)
-        share = 1.05 * high * eased(along / 0.20) * (1 - eased((along - 0.30) / 0.70)) ** 0.8
+        share = 1.05 * high * eased(along / 0.30) * (1 - eased((along - 0.42) / 0.58))
         behind, before = np.exp(-(np.abs(np.minimum(t, 0)) / 1.9) ** 1.5), np.exp(-(np.maximum(t, 0) / 0.62) ** 2)
         crest, hollow = share * np.where(t < 0, behind, before), share * 0.46 * np.exp(-((t - 1.15) / 0.62) ** 2)
         at = rows[some], columns[some]
