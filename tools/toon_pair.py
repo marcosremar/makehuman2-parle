@@ -5,6 +5,7 @@ What two people do together, worked out for the very two: hands that hold each o
 
 Then every picture is looked at (`sure`): hands and forearms in the other or in oneself, trunk, head and hair of one in the other, feet that slide, jolts.
 """
+import functools
 import json
 import sys
 from pathlib import Path
@@ -383,7 +384,19 @@ def alike(make, apart=meet.APART, aside=meet.PALMS[0], most=.04, soft=.0008):
     return both
 
 
-PAIR = {"parleShake": shake, "parleTwoKisses": two_kisses, "parleHug": hug, "parleFistBump": alike(meet.fist_bump, aside=meet.FISTS), "parleHighFive": alike(meet.high_five, *meet.FIVE), **give.GIVE}
+def high_five(A, B):
+    """What is measured on a hand alone does not tell whether two different ones meet with fingers and palms: where they do not, the hands lean a little more or less, and the first that is good is taken."""
+    best = None
+    for before in (.0012, .003, .0045, 0):
+        clips, at = alike(functools.partial(meet.high_five, before=before), *meet.FIVE)(A, B); off = max(v / NEAR[k] for k, v in meeting(A, B, clips, at, "parleHighFive").items())
+        if best is None or off < best[0]:
+            best = off, clips, at
+        if off <= 1:
+            break
+    return best[1:]
+
+
+PAIR = {"parleShake": shake, "parleTwoKisses": two_kisses, "parleHug": hug, "parleFistBump": alike(meet.fist_bump, aside=meet.FISTS), "parleHighFive": high_five, **give.GIVE}
 KEPT = ("times", "turns", "hips", "props", "partner", "marks", "met", "clasp", "told", "cheeks")
 
 
