@@ -277,12 +277,26 @@ def joints_of(points):
     return out
 
 
-def upright(joints, sex):
+# How the three bones of the back of somebody who stands lean ahead (degrees), from the hips up: over the hips ahead, then nearly plumb, and back to the neck. Nearly as the skeleton of the game has them, whose movements
+# are laid on ours by the way the bones lie; the lowest by half as much, for a movement stands on hips laid back by 4 degrees, and with 12 ears and shoulders hung 5 cm behind the ankles, with 6 they are over them.
+BACKBONE = (("Spine2", "Neck", -10.0), ("Spine1", "Spine2", -2.0), ("Spine", "Spine1", 6.0))
+
+
+def upright(joints, sex, variant=None):
     """The same joints as a body stands: the hips straight over the knees and the spine straight over the hips, in the middle of the body. MakeHuman has them where the backbone lies, up to 10 cm behind that, and as soon as a movement
     laid the thighs the way it wants them the whole trunk stood 3 cm ahead of the feet (2026-12-26). Not the middle of the trunk itself: a belly would take the joints with it. Only for the finished figure: what
-    shapes it (`toon_figure`) goes by the joints as they were."""
+    shapes it (`toon_figure`) goes by the joints as they were.
+    A trunk that leans back is set up by that plumb line: a movement lays its bones as they lean on whoever it was made for. One that stands already (MakeHuman's backbone goes straight up in it, as in our women; in our men it
+    lies back by a twelfth of its length) was tipped over by the same: waist and chest 15 degrees ahead over the seat, and she stood swaybacked in every movement. There the bones lean as a `BACKBONE` does.
+    (Of the people who are drawn, `variant`; the two plain ones, who have no figure of their own, stay on the plumb line.)"""
     over = (joints["LeftLeg"][2] + joints["RightLeg"][2]) / 2 - 0.008
     out = {name: np.array([at[0], at[1], over]) if name in ("Hips", "LeftUpLeg", "RightUpLeg", "Spine", "Spine1", "Spine2") else at for name, at in joints.items()}
+    long = joints["Neck"][1] - joints["LeftUpLeg"][1]
+    stands = float(variant in toon_figure.FIGURES and variant != sex) * toon_figure.smooth(-0.06, 0.01, (joints["Spine2"][2] - joints["Spine"][2]) / long)
+    line = {"Neck": out["Neck"][2]}
+    for name, above, ahead in BACKBONE:
+        line[name] = line[above] - (out[above][1] - out[name][1]) * np.tan(np.radians(ahead))
+        out[name] = out[name] + (0, 0, stands * (line[name] - out[name][2]))
     # Nor do the hips stand farther apart on who has more on them: MakeHuman's went with the flesh by a fifth, and the legs of a stout one stood as if astride.
     apart = {"male": 0.0555, "female": 0.0600}[sex] * joints["HeadTop_End"][1]
     for side, way in (("Left", 1), ("Right", -1)):
@@ -794,7 +808,7 @@ def made(sex, variant=None):
     """The whole character: its `joints` and its `parts`, each with points, triangles, map, the number of the place of each point (`place`), weights, shape keys and a picture."""
     plain = shaped(sex, False, variant)
     points, paint = shaped(sex, variant=variant), paint_for(sex, variant)
-    joints, moves = upright(joints_of(points), sex), keys_of(points, toon_heads.told(sex, variant)[0]["head"], toon_heads.jaw_share(points, plain),
+    joints, moves = upright(joints_of(points), sex, variant), keys_of(points, toon_heads.told(sex, variant)[0]["head"], toon_heads.jaw_share(points, plain),
                                          toon_heads.mouth_share(points, plain))
     hang = hang_of(points, joints, sex, variant)
     on_head = lambda count: np.eye(len(NAMES))[np.full(count, NUMBER["Head"])]

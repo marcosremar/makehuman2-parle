@@ -405,6 +405,8 @@ def shaped(points, sex, name=None, tell=None):
         level = (out[:SKIN, 1] - joints["LeftUpLeg"][1]) / (joints["Neck"][1] - joints["LeftUpLeg"][1])
         out[:SKIN, 0] *= 1 + 0.055 * np.exp(-((level - 0.18) / 0.16) ** 2) * smooth(0.3, 0.8, trunk)
     out = side_line(out, joints, start.weights_of(out, joints)[:SKIN], how["side"]) if how.get("side") else out
+    if name in FIGURES and name != sex:
+        out = calmed(out, joints, start.weights_of(out, joints))
     return palms_in(out) if name in FIGURES and name != sex else out
 
 
@@ -459,6 +461,58 @@ def side_line(points, joints, weights, side):
         out[:SKIN, 2] -= long * np.clip(legs, 0, 1) * curve_through(*np.array(((-0.40, 0.0), *side["thigh"], (1.15, 0.0))).T, high)
     if side.get("round"):
         out[:SKIN, 2] = rounded_off(out[:SKIN], np.clip(weights[:, [start.NUMBER[bone] for bone in ("Spine", "Spine1", "Spine2")]].sum(axis=1), 0, 1), hip, long, joints["Spine2"][2], side["round"])
+    return out
+
+
+# How deep the small of a back may lie in from the line that touches seat and blades (shares of the way from the hips to the neck), and how much of what is over that stays. On eight people measured dressed, the
+# men had 0.06 to 0.09 and stood well; the women 0.115 to 0.145, and every judge called them swaybacked.
+CALM, OVER_CALM = 0.080, 0.15
+# Of what the small of the back goes back the front goes along by this share; and by this share of it the hips come ahead to meet it, instead of all being done at the waist.
+FRONT_ALONG, HIPS_AHEAD = 0.45, 0.30
+
+
+def hollow_of(points, joints, weights):
+    """The hollow of a back seen from the side: levels (0 the joints of the hips, 1 the neck), how far it lies in there from the line that touches seat and blades (shares of the way from the hips to the neck)."""
+    import toon_start as start
+
+    hip, long = joints["LeftUpLeg"][1], joints["Neck"][1] - joints["LeftUpLeg"][1]
+    arms = weights[:SKIN, [number for number, bone in enumerate(start.NAMES) if any(word in bone for word in ("Arm", "Hand", "Wrist", "Elbow"))]].sum(axis=1)
+    skin = points[:SKIN][(arms < 0.3) & (np.abs(points[:SKIN, 0]) < 0.3 * long)]
+    levels, high = np.linspace(-0.20, 0.95, 47), (skin[:, 1] - hip) / long
+    back = np.array([skin[np.abs(high - level) < 0.03, 2].min() for level in levels]) / long
+    seat, blades = (np.flatnonzero(some)[back[some].argmin()] for some in ((levels < 0.30), (levels > 0.50) & (levels < 0.90)))
+    line = np.interp(levels, levels[[seat, blades]], back[[seat, blades]])
+    return levels, np.where((levels > levels[seat]) & (levels < levels[blades]), np.maximum(back - line, 0), 0)
+
+
+def calmed(points, joints, weights):
+    """A calmer back: whose small of the back lies in deeper than `CALM` stands swaybacked, the seat out behind and the chest thrust ahead. The levels of the trunk slide over each other, back to front, until only
+    `OVER_CALM` of what was too much is left: the waist back, the hips a little ahead, down to the knees less and less. What anybody has round bust, waist and hips stays; who stands well is left as they are."""
+    import toon_start as start
+
+    levels, hollow = hollow_of(points, joints, weights)
+    if hollow.max() <= CALM:
+        return points
+    goal = CALM + OVER_CALM * (hollow.max() - CALM)
+    hip, long = joints["LeftUpLeg"][1], joints["Neck"][1] - joints["LeftUpLeg"][1]
+    knee, level = (joints["LeftLeg"][1] - hip) / long, (points[:, 1] - hip) / long
+    trunk = np.clip(weights[:, [start.NUMBER[bone] for bone in ("Hips", "Spine", "Spine1", "Spine2", "LeftUpLeg", "RightUpLeg")]].sum(axis=1), 0, 1)
+    legs = np.clip(trunk + weights[:, [start.NUMBER[side + "Leg"] for side in SIDES]].sum(axis=1), 0, 1)
+    front = smooth(-0.02, 0.10, points[:, 2] - joints["Spine1"][2])
+    # (Not the sides under the armpits: there the skin of the trunk went a centimetre back beside that of the arm, which stays, and came out of the shirt as soon as she lifted the arm.)
+    trunk = trunk * (1 - smooth(0.45, 0.85, np.abs(points[:, 0]) / abs(joints["LeftArm"][0])) * smooth(0.38, 0.55, level))
+    # (Evened over the height, or the slide would begin with an edge over the seat; that takes something off its top, so it is done until it is reached.)
+    even = np.exp(-0.5 * ((levels[:, None] - levels) / 0.05) ** 2)
+    even /= even.sum(axis=1, keepdims=True)
+    out = points.copy()
+    for _ in range(4):
+        much = hollow.max() - goal
+        if much < 0.002:
+            break
+        back = (1 - HIPS_AHEAD) * np.interp(level, levels, even @ hollow) * much / hollow.max()
+        ahead = HIPS_AHEAD * much * smooth(knee, 0.0, level) * (1 - smooth(0.05, 0.45, level))
+        out[:, 2] += long * (ahead * legs - back * trunk * (1 - (1 - FRONT_ALONG) * front))
+        levels, hollow = hollow_of(out, joints, weights)
     return out
 
 

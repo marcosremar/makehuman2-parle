@@ -23,7 +23,7 @@ NUMBER, SKIN = toon_start.NUMBER, toon_start.SKIN
 @functools.lru_cache(maxsize=None)
 def person(name):
     points = toon_start.shaped(PEOPLE[name], variant=name)
-    joints = toon_start.upright(toon_start.joints_of(points), PEOPLE[name])
+    joints = toon_start.upright(toon_start.joints_of(points), PEOPLE[name], name)
     faces = toon_start.triangles_of("body")[0]
     own = np.zeros(SKIN, bool)
     own[faces] = True

@@ -27,7 +27,7 @@ NUMBER, SIDE = toon_start.NUMBER, "Left"
 @functools.lru_cache(maxsize=None)
 def person(name):
     points = toon_start.shaped(PEOPLE[name], variant=name)
-    joints = toon_start.upright(toon_start.joints_of(points), PEOPLE[name])
+    joints = toon_start.upright(toon_start.joints_of(points), PEOPLE[name], name)
     return SimpleNamespace(points=points[:toon_start.SKIN], faces=toon_start.triangles_of("body")[0], weights=toon_start.skin_hung(points, joints)[:toon_start.SKIN], joints=joints)
 
 
