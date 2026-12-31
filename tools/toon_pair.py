@@ -101,18 +101,36 @@ ROUNDS = 16
 
 def settled(A, B, clips, gap, rounds=2, most=5, good=1.2):
     """Leads the arms of both out of the other and of themselves, in turns, by `toon_clear`. What the arms do to clear oneself may bring them into the other again, so the end is looked at, and what is not good goes round again; the best is kept."""
-    clips = list(clips); best = None
+    clips = list(clips); begun = list(clips); best = None
     for r in range(most):
         for i, (me, you) in enumerate(((A, B), (B, A))):
             m = len(clips[i]["times"]); new, told = clear.clear(me, clips[i], loop=False, others=sure_.person(you, clips[1 - i], gap, PI, m), rounds=ROUNDS); clips[i] = {**clips[i], **new}
         if r < rounds - 1:
             continue
-        clips = [windows.solved(x, c)[0] for x, c in zip((A, B), clips)]; told = sure(A, B, clips, gap); worst = max([v[0] for k in "AB" for side in told[k]["hands"].values() for v in side.values()], default=0)
+        clips = [windows.solved(x, c)[0] for x, c in zip((A, B), clips)]; clips = [hung(x, c, o) for x, c, o in zip((A, B), clips, begun)]; told = sure(A, B, clips, gap); worst = max([v[0] for k in "AB" for side in told[k]["hands"].values() for v in side.values()], default=0)
         if best is None or worst < best[0]:
             best = worst, list(clips)
         if worst <= good:
             break
     return best[1]
+
+
+def hung(worn, clip, begun, ease=6):
+    """The curves that lead an arm out of something reach a little way past it, also to where it still hangs at the start or hangs again at the end: there it goes back to how it hung, if that is better."""
+    b, of = worn.body, worn.body.of; t, own, hips = clear.laid_out(b, clip); t0, old, _ = clear.laid_out(b, begun); m = len(t); names = [n for n in clip["turns"] if n in of and any(x in n for x in ("Arm", "Hand"))]
+    if len(t0) != m or m < 4 * ease:
+        return clip
+    deep = lambda x, some: max([float(r[2].max()) for s in SIDES for rows in clear.looked(worn, *clear.walk(b, x, hips), s, some, ()).values() for r in rows] or [0.0]); new = own.copy(); done = False
+    for some in (np.arange(ease + 1), m - 1 - np.arange(ease + 1)):  # from the very end inwards
+        was = deep(new, some)
+        if was < .001:
+            continue
+        x = new.copy(); u = np.linspace(0, 1, ease + 1); u = u * u * (3 - 2 * u)
+        for n in names:
+            i = of[n]; x[some, i] = Rotation.from_rotvec(Rotation.from_matrix(new[some, i] @ np.swapaxes(old[some, i], 1, 2)).as_rotvec() * u[:, None]).as_matrix() @ old[some, i]
+        if deep(x, some) < was:
+            new, done = x, True
+    return {**clip, "times": np.round(t, 4).tolist(), "hips": np.round(hips, 5).tolist(), "turns": {**clip["turns"], **{n: windows.written(new[:, of[n]]) for n in clip["turns"] if n in of}}} if done else clip
 
 
 def posed(worn, clip, i, rows=None):
@@ -241,7 +259,7 @@ def hug(A, B):
         c = settled(A, B, out, HUG, 2); t = sure(A, B, c, HUG); deep = max([v[0] for k in "AB" for x in t[k]["hands"].values() for v in x.values()], default=0); off = [reached(A, B, c, HUG, k) for k in range(2)]; worst = max(max(0, deep - 1), .5 * max(0, max(v for o in off for v in o.values()) - .7 * NEAR["left hand on the other"]))
         if best is None or worst < best[0]:
             best = worst, c
-        if worst == 0 or turn == 2:
+        if worst == 0 or turn == 2 or max(v for o in off for v in o.values()) <= .7 * NEAR["left hand on the other"]:  # laying them nearer is all another turn can do
             break
         for k in range(2):
             for s in SIDES:
