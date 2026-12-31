@@ -567,12 +567,9 @@ def paint_long(sheet, cloth, m, how, colours):
                     line = np.array([(left, low + along * (high - low)), (right, low + along * (high - low))]) if name == "belt" else np.array([(left + along * (right - left), low), (left + along * (right - left), high)])
                     seam_on(sheet, part, line, 0.0, 0.0016, 0.80 * ground, 0.0, 0.0)
         if not how.get("zips"):
-            # Wool: a nap in which no two threads are quite of one colour, over a twill; or gabardine, finer and even.
-            fine, deep = (0.0052, 0.00012) if not how.get("belt") else (0.0048, 0.00010)
+            # A nap in which no two threads are quite of one colour; the weave comes from `toon_weave`.
             nap = mottled(part.u.shape, 31 + number, (max(0.0022 / part.px, 1), max(0.0014 / part.px, 1)))
-            twill = np.cos(2 * np.pi * (part.u + part.v) / fine)
-            sheet.colour[part.box] *= (1 + (0.045 if not how.get("belt") else 0.02) * nap + 0.018 * twill)[..., None].astype(np.float32)
-            sheet.bump[part.box] += (deep * (twill + nap)).astype(np.float32)
+            sheet.colour[part.box] *= (1 + (0.045 if not how.get("belt") else 0.02) * nap)[..., None].astype(np.float32)
     front, back = sheet.part("front"), sheet.part("back")
     uv = cloth.pieces["front"].uv
     middle, low = uv.shape[1] // 2, how["low"]
