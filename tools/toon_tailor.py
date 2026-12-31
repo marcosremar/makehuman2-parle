@@ -779,7 +779,9 @@ def turned_in(cloth, name, ring, above, thick, deep):
         grid[:, -1] = grid[:, 0]
     grid = cloth.piece(name, grid)
     at = cloth.at[ring]
-    cloth.at[grid[2]] = at - 0.45 * thick * normal + 0.42 * thick * down
+    # (Thick cloth comes round its edge in a roll that stands a little out before the rest, as what is folded and sewn does; thin cloth lies flat.)
+    roll = np.clip((thick - 0.0036) / 0.0030, 0, 1)
+    cloth.at[grid[2]] = at - (0.45 - 0.25 * roll) * thick * normal + (0.42 + 0.14 * roll) * thick * down
     cloth.at[grid[1]] = at - thick * normal + 0.05 * thick * down
     cloth.at[grid[0]] = at - (thick + 0.0006) * normal - deep * down
     cloth.hidden.add(name)

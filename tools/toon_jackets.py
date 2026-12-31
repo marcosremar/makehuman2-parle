@@ -662,7 +662,7 @@ def flaps_on(cloth, m, how, normals):
         flat[0, 1:-1, 1], flat[0, (0, -1), 1] = -deep, -0.90 * deep
         flat[..., 1] -= 0.07 * side * flat[..., 0]
         high = np.zeros(flat.shape[:2])
-        high[1:4, 1:-1] = 0.0046
+        high[1:4, 1:-1] = np.array([0.0082, 0.0074, 0.0056])[:, None]
         sewn_on(cloth, name, "front", flat + at, high, normals)
 
 
@@ -680,7 +680,7 @@ def welt_on(cloth, m, how, normals):
     flat = np.stack(np.broadcast_arrays(across[None], up[:, None]), axis=-1).copy()
     flat[..., 1] += 0.16 * flat[..., 0]
     high = np.zeros(flat.shape[:2])
-    high[1:3, 1:-1] = 0.0052
+    high[1:3, 1:-1] = np.array([0.0058, 0.0080])[:, None]
     sewn_on(cloth, "welt", "front", flat + at, high, normals)
 
 

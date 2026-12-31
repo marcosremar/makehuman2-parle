@@ -250,10 +250,12 @@ def closed_with(cloth, m, how, outside, normals):
     tall = np.zeros(flat.shape[:2])
     tall[1:-1, 1:3] = high
     sewn_on(cloth, "placket", "front", flat, tall, normals)
+    if how["closes"] == "zip":
+        toon_tops.slider_at(cloth, met_from_the_front(outside, np.array([0.0]), np.array([outside.points[m.front[-1, middle]][2] - 0.030]))[0], outside, 0.0022)
     if how["closes"] == "snaps":
         top = outside.points[m.front[-1, middle]][2] - 0.020
         for number, height in enumerate(np.linspace(top, m.hem + 0.075, 5)):
-            button_at(cloth, f"button {number}", met_from_the_front(outside, np.array([0.0]), np.array([height]))[0], outside, 0.0066, 0.0036)
+            button_at(cloth, f"button {number}", met_from_the_front(outside, np.array([0.0]), np.array([height]))[0], outside, 0.0070, 0.0036, sewn=False)
 
 
 def pockets_on(cloth, m, how, normals):
@@ -270,8 +272,8 @@ def pockets_on(cloth, m, how, normals):
         flat = np.stack([half[:, None] * across[None], np.broadcast_to((base + size * tall * share)[:, None], (len(share), len(across)))], axis=-1)
         high = np.zeros(flat.shape[:2])
         # It hangs a little fuller in the middle, and gapes where the hands go in.
-        high[1:-1, 1:-1] = 0.0040 + 0.0030 * (np.sin(np.pi * share[1:-1, None]) * np.cos(0.5 * np.pi * across[None, 1:-1])) ** 0.7
-        high[4:-1, 1:3], high[4:-1, -3:-1] = np.maximum(high[4:-1, 1:3], 0.0064), np.maximum(high[4:-1, -3:-1], 0.0064)
+        high[1:-1, 1:-1] = 0.0056 + 0.0036 * (np.sin(np.pi * share[1:-1, None]) * np.cos(0.5 * np.pi * across[None, 1:-1])) ** 0.7
+        high[4:-1, 1:3], high[4:-1, -3:-1] = np.maximum(high[4:-1, 1:3], 0.0090), np.maximum(high[4:-1, -3:-1], 0.0090)
         sewn_on(cloth, "pouch", "front", flat, high, normals)
         m.pouch = flat
     if how.get("flaps"):
@@ -283,8 +285,8 @@ def pockets_on(cloth, m, how, normals):
             across, down = np.array([-1.0, -0.96, -0.5, 0.0, 0.5, 0.96, 1.0]) * half, np.array([-deep, -deep + 0.0016, -0.5 * deep, -0.0016, 0.0])
             flat = np.stack(np.broadcast_arrays(uv[2, middle, 0] + side * 0.215 * broad + across[None], how["folded"] + over + down[:, None] - 0.10 * side * across[None]), axis=-1)
             high = np.zeros((5, 7))
-            high[1:-1, 1:-1] = 0.0030
-            high[1, 1:-1] = 0.0046
+            high[1:-1, 1:-1] = 0.0050
+            high[1, 1:-1] = 0.0072
             sewn_on(cloth, name, "front", flat, high, normals)
             m.flaps.append(flat)
     if how.get("breast"):
@@ -293,8 +295,8 @@ def pockets_on(cloth, m, how, normals):
         across, down = np.array([-1.0, -0.96, 0.0, 0.96, 1.0]) * half, np.array([-deep, -deep + 0.0016, -0.5 * deep, -0.0016, 0.0])
         flat = np.stack(np.broadcast_arrays(aside + across[None], top + down[:, None]), axis=-1)
         high = np.zeros((5, 5))
-        high[1:-1, 1:-1] = 0.0028
-        high[-2, 1:-1] = 0.0040
+        high[1:-1, 1:-1] = 0.0042
+        high[-2, 1:-1] = 0.0062
         sewn_on(cloth, "breast", "front", flat, high, normals)
         m.breast = flat
 
