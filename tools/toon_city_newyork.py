@@ -1,0 +1,59 @@
+"""
+    License information: data/licenses/makehuman_license.txt
+
+    What people wear in New York, for `toon_cities`: the street in autumn, the snow, the office in Manhattan, Brooklyn on a Saturday, a night out.
+"""
+from toon_people import BLACK, NAVY, WHITE, checks, dress, dress_shoes, heels, jeans, made, sneakers, suit, tee, trousers, wears
+from toon_wardrobe import CHARCOAL, MILK, STONE, apart_from, boots, calm, darker, deep, jeans_for, layer, light, lighter, one_of
+
+CAMEL, TAXI, OLIVE, RUST, FOREST = (184, 140, 92), (246, 190, 44), (92, 96, 62), (168, 78, 44), (36, 74, 58)
+
+
+def long_over(kind, cloth, under, **more):
+    """A coat of `toon_outer` over a jumper with a polo neck."""
+    cut = more.pop("cut", None)
+    return made(kind, cloth, more, cut, under=made("blouse", under, {}))
+
+
+def rua(p):
+    """The street in autumn: a bomber whose sleeves are of another colour, dark jeans and white shoes."""
+    ink = one_of(p.who, "bomber", NAVY, (122, 30, 42), FOREST, (38, 38, 44), deep(p.own, 0.24))
+    sleeves = one_of(p.who, "sleeves", MILK, (222, 206, 176), (196, 198, 204))
+    return wears(layer("bomber", ink, trim=ink, sleeves=sleeves, button=MILK), jeans_for(ink, "blue", "black") if not p.her else jeans("black" if light(ink) > 0.14 else "light"), sneakers(MILK, detail=ink))
+
+
+def inverno(p):
+    """Snow: a quilted jacket full of down, a thick scarf, dark trousers and boots."""
+    ink = one_of(p.who, "puffer", (190, 38, 44), (28, 30, 36), (30, 66, 120), TAXI, (212, 100, 40), (46, 92, 84))
+    scarf = apart_from(ink, one_of(p.who, "scarf", (214, 204, 184), (156, 40, 48), (70, 78, 92)), (214, 204, 184), (60, 64, 74))
+    return wears(layer("puffer", ink, scarf=scarf, scarf_stripe=darker(scarf, 0.35)), jeans("dark" if light(ink) > 0.16 and ink[2] < 100 else "black"), boots((66, 46, 36)))
+
+
+def escritorio(p):
+    """To the office through Manhattan: a long coat of wool over a polo neck, trousers with a crease, polished shoes."""
+    ink = one_of(p.who, "coat", CAMEL, (58, 60, 68), (34, 42, 64), (108, 104, 100))
+    under = MILK if light(ink) < 0.35 else (44, 42, 46)
+    legs = made("suit_trousers", (44, 46, 54) if light(ink) > 0.28 else (92, 92, 98), {})
+    return wears(long_over("overcoat", ink, under, button=darker(ink, 0.45)), legs, heels((40, 30, 30)) if p.her else dress_shoes((54, 34, 26)))
+
+
+def brooklyn(p):
+    """Saturday in Brooklyn: a jacket of denim, black trousers or jeans of another wash, shoes with a colour."""
+    return wears(layer("denim_jacket", (84, 118, 162), button=(176, 122, 74), thread=(204, 156, 92)), trousers(one_of(p.who, "legs", (46, 46, 52), (150, 126, 92), (86, 88, 62))),
+                 sneakers(one_of(p.who, "feet", MILK, (176, 44, 44), (44, 46, 54)), detail=MILK))
+
+
+def noite(p):
+    """A night out: she in the little black dress or one as deep as wine, he in a dark suit without a tie."""
+    if p.her:
+        ink = one_of(p.who, "night", (30, 28, 34), (104, 20, 40), (24, 62, 58), (34, 36, 84))
+        return wears(dict(dress(ink), cut=dict(satin=0.32, belted=True, band=(0.034, 0.0066, 0.0), longer=0.04 if p.years < 50 else 0.14, wider=-0.40)), None, heels((214, 172, 96)))
+    ink = one_of(p.who, "suit", (34, 36, 44), (32, 40, 66), (74, 26, 36))
+    jacket, below = suit(ink, (40, 40, 46) if light(ink) > 0.15 else MILK)
+    return wears(jacket, below, dress_shoes((30, 26, 26)))
+
+
+CITY = dict(name="newyork", called="Nova York", looks={
+    "rua": dict(of=rua, called="street", formal=1, out=True, warm=1), "inverno": dict(of=inverno, called="winter", formal=1, out=True, warm=2),
+    "escritorio": dict(of=escritorio, called="office", formal=2, out=True, warm=2), "brooklyn": dict(of=brooklyn, called="weekend", formal=0, out=True, warm=1),
+    "noite": dict(of=noite, called="night", formal=2, out=True, warm=0)})
