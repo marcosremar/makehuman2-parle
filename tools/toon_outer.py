@@ -41,7 +41,10 @@ SHORT = {
 
 
 def of_a_tee(kind, sex):
-    own = SHORT[kind]
+    own = dict(SHORT[kind])
+    if sex == "female" and "chest" in own:
+        # (Smaller, and nearer to the buttons: over a bust those of a man went round to the side, drawn out, and a corner stood off in the air.)
+        own["chest"] = (0.40, 0.72, 0.035, 0.070, 0.027)
     return {**{word: value for word, value in TOPS["tee"][sex].items() if word != "sleeve_long"}, **toon_layers.SLEEVE, **own}
 
 
@@ -211,7 +214,7 @@ def on_the_chest(cloth, m, how, normals):
         lid = np.stack(np.broadcast_arrays(across[None] * 1.05, np.array([-flap, -flap + 0.0016, -0.5 * flap, 0.0, 0.0016])[:, None]), axis=-1).copy()
         lid[:2, (0, 1, 3, 4), 1] += 0.012
         high = np.zeros((5, 5))
-        high[1:-1, 1:-1] = np.array([0.0088, 0.0080, 0.0062])[:, None]
+        high[1:-1, 1:-1] = np.array([0.0064, 0.0062, 0.0056])[:, None]
         sewn_on(cloth, name + " flap", "front", lid + at, high, normals)
         m.chest.append((bag + at, lid + at))
 
