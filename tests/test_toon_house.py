@@ -1,0 +1,114 @@
+"""At home with doors and tools: the hand is on what it uses for as long as it uses it, doors turn round their hinge, tools stay where they belong, what goes round for ever has no seam: `python tests/test_toon_house.py`."""
+import sys
+from pathlib import Path
+
+import numpy as np
+from scipy.spatial.transform import Rotation
+
+sys.path[:0] = [str(Path(__file__).resolve().parent), str(Path(__file__).resolve().parents[1] / "tools"), str(Path(__file__).resolve().parents[1])]
+import test_toon_moves as M  # noqa: E402
+import toon_house as H  # noqa: E402
+import toon_shop as S  # noqa: E402
+import toon_sure as sure  # noqa: E402
+from toon_dressed import run_all  # noqa: E402
+
+DONE = {}
+
+
+def chosen(ways, make, sides, a, z, few=3):
+    """The ways looked at quickly, the best three made: enough to try."""
+    how = S.HOW[5]; quick = [(make(*w, how, True), w) for w in ways]; near = sorted(range(len(ways)), key=lambda i: max(quick[i][0]["missed"].values()) + max(S.bent(quick[i][0], s, a, z) for s in sides))[:: max(1, len(ways) // 6)][:4]
+    return min((make(*ways[i], how) for i in near), key=lambda c: max(c["missed"].values()) + 3 * max(c["leans"]))
+
+
+H.chosen = chosen
+
+
+def made(name):
+    if name not in DONE:
+        DONE[name] = H.HOUSE[name](M.BODY)
+    return DONE[name]
+
+
+def track(c, thing):
+    q = np.array(c["props"][thing]["track"], float); return q[:, :3], Rotation.from_quat(q[:, 3:]).as_matrix()
+
+
+def between(c, a, z):
+    return slice(int(round(c["marks"][a] * 30)), int(round(c["marks"][z] * 30)) + 1)
+
+
+def test_the_finger_goes_in_with_the_button_and_no_further():
+    c = made("parleRingBell"); p, _ = track(c, "button"); assert c["missed"]["on the button"] < 1.5, c["missed"]
+    assert abs(np.ptp(p[:, 2]) - H.PRESS) < .0004 and abs(p[-1, 2] - p[0, 2]) < 1e-4  # it goes in and comes out
+
+
+def test_three_knocks_and_away_from_the_door_between_them():
+    c = made("parleKnock"); assert max(v for k, v in c["missed"].items() if k.startswith("knock")) < 1.5, c["missed"]
+    at = H.foremost(M.BODY, ["Index", "Middle"], [0, 0, -1.0]); p, F = c["at"]["Right"]; z = np.array([(p[i] + F[i] @ at(c, "Right", i))[2] for i in range(70)]); hit = [int(round(c["met"][f"knock {i}"][0] * 30)) for i in (1, 2, 3)]
+    for a, b in zip(hit, hit[1:]):
+        assert z[a:b].min() < min(z[a], z[b]) - .035
+
+
+def test_the_door_turns_round_its_hinge_with_the_hand_on_it():
+    c = made("parleOpenFridge"); p, R = track(c, "door"); q, _ = track(c, "handle"); assert np.ptp(p, axis=0).max() < 1e-4 and np.ptp(np.linalg.norm(q - p, axis=1)) < 1e-3
+    turned = np.degrees(np.arctan2(R[:, 0, 2], R[:, 2, 2])); assert 40 < turned.max() < 60 and abs(turned[0]) + abs(turned[-1]) < .1 and np.diff(turned).max() < 4 and c["missed"]["hand on the handle"] < 2, (turned.max(), c["missed"])
+
+
+def test_the_drawer_comes_out_and_goes_in():
+    c = made("parleOpenDrawer"); p, _ = track(c, "machine"); assert abs(np.ptp(p[:, 2]) - H.OUT) < .004 and np.ptp(p[:, :2], axis=0).max() < 1e-4 and np.linalg.norm(p[0] - p[-1]) < 1e-4 and c["missed"]["hand on the handle"] < 1.5, c["missed"]
+    hips = np.array(c["hips"]); assert hips[:, 2].min() < hips[0, 2] - .02  # one bends to it, the hips going back
+
+
+def test_the_cloth_stays_on_the_counter_under_the_hand():
+    c = made("parleWipeTable"); p, R = track(c, "cloth"); assert np.ptp(p[:, 1]) < 1e-4 and np.ptp(p[:, 0]) > .15 and R[:, 1, 1].min() > .9999 and c["missed"]["hand on the cloth"] < 1.5, c["missed"]
+
+
+def test_the_spoon_goes_round_in_the_pot_and_not_through_it():
+    c = made("parleStirPot"); q, R = track(c, "spoon"); at, _ = track(c, "soup"); u = np.linspace(.03, H.POT[1], 8)
+    for y in u:  # wherever it is below the rim it is inside the wall
+        along = (at[0, 1] + y - q[:, 1]) / R[:, 1, 1]; x = q + R[:, :, 1] * along[:, None]; assert np.hypot(*(x - at[0])[:, [0, 2]].T).max() < H.POT[0] + .001, y
+    i = between(c, "loop", "round"); a = np.unwrap(np.arctan2(*(q[i] - q[i].mean(0))[:, [2, 0]].T)); assert abs(abs(a[-1] - a[0]) - 8 * np.pi) < .4 and c["missed"]["hand on the spoon"] < 2
+
+
+def test_the_blade_stays_off_the_other_hand_and_stops_at_the_board():
+    c = made("parleChop"); q, R = track(c, "knife"); n = len(q); hand = c["at"]["Left"][0]; edge = np.array([[0, H.KNIFE[1] / 2 + s * H.KNIFE[2], z] for s in np.linspace(.05, 1, 12) for z in (-.012, H.KNIFE[3] - .012)]); blade = np.einsum("tij,kj->tki", R, edge) + q[:, None]
+    import toon_grip as grip
+    s = grip.skin(M.BODY, "Left"); skin = s.posed(c["shape"]["Left"][0]); far = min(float(np.linalg.norm((skin @ c["at"]["Left"][1][i].T + hand[i])[:, None] - blade[i][None], axis=2).min()) for i in range(0, n, 6)); assert far > .012, far
+    top = H.KITCHEN + H.BOARD; low = blade[:, :, 1].min(1); assert low.min() > top - .012 and sum((low[1:-1] < low[:-2]) & (low[1:-1] <= low[2:]) & (low[1:-1] < top + .02)) >= 6, (low.min() - top)
+
+
+def test_slices_fall_one_after_the_other_and_lie_on_the_board():
+    c = made("parleChop"); top = H.KITCHEN + H.BOARD; when = []
+    for k in [k for k in c["props"] if k.startswith("slice")]:
+        q, R = track(c, k); moved = np.linalg.norm(q - q[0], axis=1); when.append(int((moved > .004).argmax())); p = np.concatenate([np.array(x["points"]) for x in c["props"][k]["pieces"]]) @ R[-1].T + q[-1]; assert -.002 < p[:, 1].min() - top < .02, (k, p[:, 1].min() - top)
+    assert len(when) == 7 and (np.diff(when) > 5).all(), when
+
+
+def test_both_hands_stay_on_the_broom_and_the_broom_on_the_floor():
+    c = made("parleSweep"); q, R = track(c, "broom"); assert max(c["missed"].values()) < 4 and -.001 < q[:, 1].min() < .001 and np.ptp(q[:, 0]) > .30, c["missed"]
+    i = between(c, "loop", "round"); v = np.gradient(q[i, 0]); assert q[i, 1][v < -.004].mean() > q[i, 1][v > .004].mean() + .01  # it is lifted on its way back
+
+
+def test_the_can_runs_over_the_earth_only():
+    c = made("parleWaterPlant"); q, R = track(c, "can_"); earth = track(c, "plant")[0][0]; mouth = q + R @ H.ROSE; i = between(c, "run", "dry"); assert np.hypot(*(mouth[i] - earth)[:, [0, 2]].T).max() < .075, np.hypot(*(mouth[i] - earth)[:, [0, 2]].T).max()
+    level = R[:, 1, 2] * -1; assert level[i].min() > .25 and level[0] < .35  # its nose is down while it runs
+    for k in [k for k in c["props"] if k.startswith("drop")]:
+        p = track(c, k)[0]; out = p[:, 1] > earth[1] + .01; assert not out[:int(c["marks"]["run"] * 30) - 3].any() and not out[-15:].any()
+
+
+def test_what_goes_round_for_ever_has_no_seam():
+    for name in ("parleWipeTable", "parleStirPot", "parleSweep"):
+        c = made(name); i = between(c, "loop", "round"); assert c["seam"] < 1.0, (name, c["seam"])
+        for q in c["turns"].values():
+            q = np.array(q); assert abs(abs(q[i.start] @ q[i.stop - 1]) - 1) < 1e-4
+        assert np.allclose(np.array(c["hips"])[i.start], np.array(c["hips"])[i.stop - 1], atol=1e-4)
+
+
+def test_the_things_are_known_to_the_measure():
+    for name, thing in (("parleStirPot", "spoon"), ("parleChop", "knife"), ("parleWaterPlant", "can_")):
+        assert thing in sure.FAR and made(name)["props"][thing]["held"]
+
+
+if __name__ == "__main__":
+    run_all(globals(), "doors and tools at home")
