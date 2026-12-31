@@ -547,6 +547,56 @@ def neck_evened(points, name, rounds=24):
         # A broad jaw goes over into a thick neck behind its corner: there it stood over it like a shelf, and where the two met the skin lay in a thorn under the ear.
         near = smooth(-0.32, -0.06, under) * (1 - smooth(0.55, 0.95, under)) * smooth(corner[1] - 0.55, corner[1] - 0.10, back) * (1 - smooth(corner[1] + 0.75, corner[1] + 1.15, back))
         out = toon_heads.eased(out, near * smooth(0.30, 0.55, aside) * (1 - ear), 40, 0.5)
+    return raised(out, under, NECK_LONG[sex] * FIGURES[name].get("neck", 1.0)) if sex in NECK_LONG else out
+
+
+# How long a neck is at the least, from the foot of the chin to the pit of the throat, in heights of the head (chin to crown). Women's came out at 0.17 to 0.26 of one, and chin and collar met (2026-12-31). Those of
+# the men stand at 0.31, but for the stout, whose head is meant to sit between their shoulders (`yoked`). Who is told a long or a short neck has it as many times as long (`neck` of a figure).
+NECK_LONG = {"female": 0.28}
+# Where the throat ends and the chest begins: there the front has come so far ahead of the hollow of the throat (heights of the head).
+PIT_AHEAD = 0.05
+
+
+def throat_of(points, at, foot):
+    """How high the hollow of the throat and the pit under it are, and how high the head is (eye distances; `foot`: the foot of the chin, aside, back, up)."""
+    import toon_start as start
+
+    on = np.zeros(SKIN, bool)
+    on[np.unique(start.triangles_of("body")[0])] = True
+    up, high = (points[:SKIN, 1] - at.middle[2]) / at.unit, (points[:SKIN, 1].max() - at.middle[2]) / at.unit - foot[2]
+    line = on & (np.abs(points[:SKIN, 0] - at.middle[0]) < 0.02 * high * at.unit) & (up < foot[2] - 0.05 * high) & (up > foot[2] - 0.8 * high) & (points[:SKIN, 2] > start.joints_of(points)["Neck"][2])
+    line = np.flatnonzero(line)[np.argsort(-up[line])]
+    ahead = points[line, 2] / at.unit
+    hollow = int(np.argmin(ahead))
+    return up[line[hollow]], float(np.interp(ahead[hollow] + PIT_AHEAD * high, ahead[hollow:], up[line[hollow:]])), high
+
+
+def raised(points, under, long):
+    """The neck made at least so `long` (NECK_LONG): the head goes up as one rigid body, with all that is over the line of the jaw, and only the bare column between the jaw and the pit of the throat is drawn out.
+    Chest and shoulders stay to the last point, so what is worn on them lies as it did. `under` as in `slim_up`."""
+    import toon_heads
+    import toon_start as start
+
+    # (Where the head stands now, not where it stood before it was let down.)
+    at = toon_heads.marks_of(start.to_blender(points))
+    foot = toon_heads.shape.known(at).foot
+    _, pit, high = throat_of(points, at, foot)
+    lift = long * high - (foot[2] - pit)
+    if lift <= 0:
+        return points
+    low, head = start.joint(points, "neck01"), start.joint(points, "head")
+    up, aside = (points[:SKIN, 1] - at.middle[2]) / at.unit, np.abs(points[:SKIN, 0] - at.middle[0]) / at.unit
+    # (Beside the neck, where it goes over into the shoulder, it begins higher: else the shoulder is drawn up into a tent, and a collar climbs the neck with it.)
+    begins = pit + 0.5 * (foot[2] - pit) * smooth(0.42, 0.85, aside)
+    share = np.empty(len(points))
+    share[:SKIN] = np.maximum(smooth(0, 1, (up - begins) / (foot[2] + 0.05 * high - begins)), 1 - smooth(0.0, 0.10, under))
+    share[:SKIN] *= np.linalg.norm(points[:SKIN, [0, 2]] - low[[0, 2]], axis=1) < 3.0 * at.unit
+    # The helpers as in `sunk`.
+    share[SKIN:] = np.clip((points[SKIN:, 1] - low[1]) / (head[1] - low[1]), 0, 1)
+    for first, last in (start.TONGUE, start.LOWER, start.UPPER, *start.GLOBES.values()):
+        share[first:last] = 1
+    out = points.copy()
+    out[:, 1] += lift * at.unit * share
     return out
 
 

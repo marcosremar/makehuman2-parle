@@ -8,6 +8,7 @@ bend of the elbow, three at the wrist) as slow curves over the movement, and the
 
 * nothing of forearm, hand and the lower half of the upper arm is behind the outer side of clothes, skin or the other hand;
 * the hand stays where the movement has it, as nearly as that allows, hands that belong together keep their places to each other, and nothing starts or stops with a jerk;
+* an arm that hangs (`hanging`) goes on hanging: it comes out to its side, stays as near as it was, a little bent, and its upper half lies on the trunk as far as sleeve and flesh give way (`GIVES`);
 * the hand turns no farther than a hand can (`TWIST`, `BEND`): the clips of the game turn it by 140 degrees on a forearm that does not turn at all. What is too much goes to elbow and shoulder;
 * what is left of that turn is shared by forearm and hand (`SHARE`), as the two bones of a forearm do it, so that the wrist is not wrung.
 
@@ -26,6 +27,7 @@ from scipy.spatial.transform import Rotation
 sys.path[:0] = [str(Path(__file__).resolve().parent), str(Path(__file__).resolve().parents[1])]
 import toon_clear  # noqa: E402
 from toon_clear import HELPERS, SIDES  # noqa: E402
+from toon_limits import joints_of  # noqa: E402
 from toon_moves import unit  # noqa: E402
 
 # How far (radians) a hand turns on its forearm to either side of the thumb being up, and how far it bends out of the line of the forearm.
@@ -36,12 +38,28 @@ ELBOW = np.radians(4), np.radians(142)
 WRUNG, FAIR = np.radians(50), 0.003
 # What is left so deep on the mean of all pictures (metres) is good enough to stop.
 DONE = 0.0002
+# And what is deeper than this somewhere in the end is asked for more there.
+PRESSED = 0.004
 # How much of the turn of a hand the forearm takes.
 SHARE = 0.5
 # So far off a surface the arm is led (metres), and from how near on it is looked at.
 ROOM, NEAR = 0.0015, 0.02
 # A knot of the curves every so many seconds.
 KNOTS = 0.20
+# So far (metres) an arm may be in the side of the trunk, by how high up on it (0 the elbow, .5 the middle of the upper arm, below nought the forearm): sleeve and flesh give way there, and an arm that hangs lies on them.
+GIVES = (-0.30, 0.0, 0.15, 0.35), (0.0, 0.004, 0.007, 0.024)
+# So much of that for an arm that does something else than hang: it does not lie on anything.
+LIFTED = 0.3
+# And where less than all of it is allowed (`freed`), the hand keeps up to so far (metres) off: beside a hem that stands out from the thigh a finger can be between the two, which this cloud of places does not see.
+AWAY = 0.012
+# An arm that hangs (`hanging`) is wanted as near as it was, so strictly (metres across, for hand and elbow), and with an elbow no straighter than this.
+HANGS, LOOSE, CROOKED = (0.030, 0.025, 0.030, 0.025), np.radians(16), 0.20
+# A hand that is this near to a thigh (metres) that is this level (how much its bone points down) lies on it (`lapped`): it stays there, so strictly (metres, and radians for how it is turned).
+TOUCHES, LEVEL, LIES = 0.012, 0.60, (0.012, 0.25)
+# It is led so far off the cloth (metres), and what comes nearest of it is drawn back to there when it leaves it, so strictly.
+LAID, DRAWN = 0.003, 0.003
+# From so far out to the side (radians) an arm that hangs in the body comes down on it: straight out of a belly the nearest way is to the front, and there it would stay, like that of somebody who walks asleep.
+STARTS = 0.45
 # An arm still so deep in something at the end (millimetres), and hardly less deep than before, was asked for what cannot be.
 STUCK = 20
 
@@ -129,7 +147,7 @@ class Cloud:
             low = np.isin(worn.strong, [n for n in worn.low[s] if "Elbow" not in n])
             self.arms[s] = self.wall(faces[(solid & low)[faces].all(1)], False)
         self.meet = all(place.shape[0] for place, _ in self.arms.values())
-        self.points, self.mix, self.share = {}, {}, {}
+        self.points, self.mix, self.share, self.gives, self.fingers = {}, {}, {}, {}, {}
         for s in SIDES:
             E, A = b.place[b.of[s + "ForeArm"]], b.place[b.of[s + "Arm"]]
             half = (points - E) @ (A - E) / ((A - E) @ (A - E)) < .5
@@ -142,6 +160,8 @@ class Cloud:
                 for k, limb in enumerate(part):
                     part[limb][b.of[n]] = np.clip(deep - k, 0, 1)
             self.points[s], self.mix[s] = at, mixing(worn, at)
+            self.fingers[s] = np.char.startswith(worn.strong[at].astype(str), s + "Hand").astype(float)
+            self.gives[s] = np.interp((points[at] - E) @ (A - E) / ((A - E) @ (A - E)), *GIVES) * (1 - self.fingers[s])
             self.share[s] = np.stack([(worn.weights[at] * part[limb][worn.order[at]]).sum(1) for limb in part], 1)
 
     def outer(self, faces):
@@ -211,13 +231,14 @@ class Arms:
         b = cloud.worn.body
         self.cloud, self.b, self.of, self.P, self.W = cloud, b, b.of, P, W
         self.T = np.einsum("tbij,bkj->tbik", W, b.world)
-        self.axis, self.hinge, self.rest, self.was, self.neutral, self.bent = {}, {}, {}, {}, {}, {}
+        self.axis, self.hinge, self.rest, self.was, self.neutral, self.bent, self.wrist = {}, {}, {}, {}, {}, {}, {}
         for s in SIDES:
             at = lambda n, s=s: b.place[b.of[s + n]]
             axis = unit(at("Hand") - at("ForeArm"))
             to_arm, thumb = at("Arm") - at("ForeArm"), at("HandIndex1") - at("HandPinky1")
             to_arm, thumb = (unit(v - (v @ axis) * axis) for v in (to_arm, thumb))
             self.axis[s] = axis
+            self.wrist[s] = joints_of(b).get(s + "Hand")
             # How far the thumb lies beside the way the elbow bends, as the body rests.
             self.neutral[s] = np.arctan2(np.cross(to_arm, thumb) @ axis, to_arm @ thumb)
             A, F, H = (self.T[:, self.of[s + n]] for n in ("Arm", "ForeArm", "Hand"))
@@ -228,6 +249,17 @@ class Arms:
             self.rest[s] = plain, H
             up, fore = (unit(P[:, self.of[s + x]] - P[:, self.of[s + y]]) for x, y in (("ForeArm", "Arm"), ("Hand", "ForeArm")))
             self.bent[s] = np.arctan2((np.cross(up, fore) * -self.hinge[s]).sum(1), (up * fore).sum(1))
+
+    def bends(self, side, on):
+        """The line of a hand as it rests, and how far (radians) it is bent past what a wrist does easily: `toon_limits` tells how far that is to each of the four ways, and presses back what goes farther, whatever the hand
+        is then in. So nothing is asked of it here that is taken away there; and no way farther than `BEND`."""
+        joint = self.wrist[side]
+        if joint is None:
+            return self.axis[side], np.maximum(np.arccos(np.clip(np.einsum("i,tij,j->t", self.axis[side], on, self.axis[side]), -1, 1)) - BEND, 0)
+        x, y, _ = joint.told(on)
+        ends = [np.where(v < 0, *(min(end[0], BEND) for end in pair)) for v, pair in zip((x, y), joint.limits())]
+        far = np.hypot(x / ends[0], y / ends[1])
+        return joint.along, np.hypot(x, y) * (1 - 1 / np.maximum(far, 1))
 
     def laid(self, q):
         """Places and turns (from the rest) of all bones; and for each arm its joints, axes and what its wrist does."""
@@ -256,7 +288,7 @@ class Arms:
             on = back(plain) @ T[:, h]
             turn = np.unwrap(twisted(on, self.axis[s]))
             turn -= 2 * np.pi * np.round((np.median(turn) + self.neutral[s]) / (2 * np.pi))
-            bend = np.arccos(np.clip(np.einsum("i,tij,j->t", self.axis[s], on, self.axis[s]), -1, 1))
+            line, bend = self.bends(s, on)
             T[:, e] = plain @ exp((SHARE * turn)[:, None] * self.axis[s])
             for above, below, helper in HELPERS:
                 if s + helper not in of:
@@ -264,7 +296,7 @@ class Arms:
                 up_, lo = T[:, of[s + above]], T[:, of[s + below]]
                 T[:, of[s + helper]] = up_ @ exp(log(back(up_) @ lo) / 2)
             fore = unit(H1 - E1)
-            told[s] = dict(S=S, E=E1, H=H1, hinge=np.einsum("tij,tj->ti", up, self.hinge[s]), fore=fore, turn=turn, bend=bend, along=np.einsum("tij,j->ti", T[:, h], self.axis[s]), hand=hand, spin=spin)
+            told[s] = dict(S=S, E=E1, H=H1, hinge=np.einsum("tij,tj->ti", up, self.hinge[s]), fore=fore, turn=turn, bend=bend, along=np.einsum("tij,j->ti", T[:, h], line), hand=hand, spin=spin)
         return P, T, told
 
 
@@ -308,7 +340,37 @@ def alike(P, T, of):
     return np.clip((.14 - off) / .07, 0, 1)
 
 
-def freed(worn, clip, rounds=18, told_all=False):
+def hanging(P, T, of, side, t, loop):
+    """How much an arm hangs, frame by frame (0 to 1): it points down, from shoulder to elbow and from there to the hand. (Of who walks too: it swings to and fro.)"""
+    chest = T[:, of["Spine2"]]
+    ways = [np.einsum("tji,tj->ti", chest, unit(P[:, of[side + b]] - P[:, of[side + a]])) for a, b in (("Arm", "ForeArm"), ("ForeArm", "Hand"))]
+    down = np.minimum(*(np.clip((-way[:, 1] - .60) / .13, 0, 1) for way in ways))
+    return np.clip(even(down, t, .15, loop), 0, 1)
+
+
+def level(P, of):
+    """Which thighs are level enough for a hand to lie on, frame by frame: (frames, left and right)."""
+    return np.stack([np.abs(unit(P[:, of[s + "Leg"]] - P[:, of[s + "UpLeg"]])[:, 1]) < LEVEL for s in SIDES], 1)
+
+
+def lapped(cloud, P, places, d, levels, side):
+    """How deep (metres, below nought: how far off) a hand is in the thighs under it, at one picture, and with which of its places; -1 where it is on none. `places` of the arm, `d` how deep each of them is in whatever is nearest."""
+    deep, which = -1.0, 0
+    for leg, there in zip(SIDES, levels):
+        a = P[cloud.of[leg + "UpLeg"]]
+        along = P[cloud.of[leg + "Leg"]] - a
+        u = (places - a) @ along / (along @ along)
+        off = places - a - u[:, None] * along
+        on = there & (cloud.fingers[side] > 0) & (u > .15) & (u < 1.1) & (off[:, 1] > .5 * np.linalg.norm(off, axis=1)) & (np.linalg.norm(off, axis=1) < .20)
+        if on.any() and d[on].max() > deep:
+            which = int(np.flatnonzero(on)[d[on].argmax()])
+            deep = float(d[which])
+    return deep, which
+
+
+def freed(worn, clip, rounds=18, told_all=False, gives=None, begin=None):
+    """The movement with both arms out of everything, and what was done. `gives`: {side: how much of `GIVES` the side of the trunk gives way, picture by picture}; all of it when nobody says. `begin`: the knots of a solution
+    of the same movement (what `told_all` tells) to go on from."""
     b, of = worn.body, worn.body.of
     cloud = worn.__dict__.setdefault("_cloud", None) or Cloud(worn)
     worn._cloud = cloud
@@ -349,17 +411,22 @@ def freed(worn, clip, rounds=18, told_all=False):
     head = {s: np.linalg.norm(P0[:, of[s + "Hand"]] - P0[:, of["Head"]], axis=1) for s in SIDES}
     same = even(alike(P0, arms.T, of), t, .15, loop)
     chest = arms.T[:, of["Spine2"]]
+    hang = {s: hanging(P0, arms.T, of, s, t, loop) for s in SIDES}
+    yields = {s: (LIFTED + (1 - LIFTED) * hang[s]) * (1.0 if gives is None else gives[s]) * np.ones(m) for s in SIDES}
+    keeps = {s: AWAY * (1 - (1.0 if gives is None else gives[s])) * np.ones(m) for s in SIDES}
     mirror = np.zeros((m, 7, 7))
     mirror[:, :3, :3] = mirror[:, 4:, 4:] = chest @ (back(chest) * np.array([1.0, -1, -1])[:, None])
     mirror[:, 3, 3] = 1
     far = {}
+    # (The first look at how deep everything is tells what lies on a thigh.)
+    sits, touch, lies = level(P0, of), np.full((m, 2), -1.0), dict.fromkeys(SIDES, np.zeros(m))
     ear = at_the_ear(worn, P0, arms.T, t, loop)
     goal = {s: P0[:, of[s + "Hand"]] + ear[s] for s in SIDES}
     x = np.zeros((K, 14))
     scale = np.tile([.45, .45, .45, .45, .35, .35, .35], 2)
-    deepest = []
+    deepest, press = [], np.ones((m, 3))
     best, lately = (np.inf, x), 0
-    for r in range(rounds + 1):
+    for r in range(rounds + 1) if begin is None else (0, *range(rounds // 2, rounds + 1)):
         if best[0] < DONE or r > lately + 4 > 5:
             r = rounds
         if r == rounds:
@@ -369,19 +436,27 @@ def freed(worn, clip, rounds=18, told_all=False):
         bones = cloud.bones(P, T)
         last = r == rounds
         frames = np.arange(m) if last else every
-        rows = {s: [] for s in SIDES}
+        rows, lap = {s: [] for s in SIDES}, {s: [] for s in SIDES}
         worst = np.zeros((m, 3))
         for i in frames:
             tree, places, ways, straight, rim, middle, area = wall(i)
             both = {s: cloud.mix[s] @ bones[i] for s in SIDES}
             for k, s in enumerate(SIDES):
                 d, n = behind(tree, places, ways, both[s], .12 if r < 4 else .08, straight)
+                d = np.where(d > -1, np.maximum(d - yields[s][i] * cloud.gives[s] + (not last) * (keeps[s][i] * (1 - lies[s][i]) + LAID * lies[s][i]) * cloud.fingers[s], -.99), -1)
                 # A head without the skin under its hair, or a neck, is open: who looks at the inside of the far wall from there is in nothing.
                 doubt = np.flatnonzero(d > .02)
                 doubt = doubt[rim[tree.query(both[s][doubt])[1]]] if len(doubt) else doubt
                 if len(doubt):
                     d[doubt[round_about(both[s][doubt], middle, area) < .5]] = -1
                 worst[i, k] = max(worst[i, k], d.max(initial=-1))
+                if sits[i].any() and (not r or lies[s][i] > .05):
+                    keep = keeps[s][i] * (1 - lies[s][i]) + LAID * lies[s][i]
+                    gap, which = lapped(cloud, P0[i], both[s], d - (not last) * keep * cloud.fingers[s], sits[i], s)
+                    if not r:
+                        touch[i, k] = gap
+                    elif -1 < gap < -LAID:
+                        lap[s].append((i, both[s][which], -LAID - gap, n[which]))
                 at = np.flatnonzero(d > -NEAR)
                 if len(at):
                     rows[s].append((np.full(len(at), i), at, d[at], n[at], both[s][at], False))
@@ -398,14 +473,27 @@ def freed(worn, clip, rounds=18, told_all=False):
             for k, s in enumerate(SIDES):
                 deep = np.maximum(worst[every, k], np.where(worst[every, 2] > .004, worst[every, 2], 0)).clip(0, .12)
                 far[s] = even(np.interp(whole, np.arange(len(every)), deep), t, .3, loop, True)
+                lies[s] = even(np.interp(whole, np.arange(len(every)), np.clip((touch[every, k] + TOUCHES) / .005, 0, 1)), t, .2, loop)
         deepest.append((worst * 1000).max(0).round(1).tolist())
         if last:
             break
-        left = float(np.maximum(worst[every] - .0025, 0).sum(1).mean() + .2 * np.maximum(worst[every] - .004, 0).max())
-        if r > 5 and left < best[0]:
+        left = float(np.maximum(worst[every] - .0025, 0).sum(1).mean() + .5 * np.maximum(worst[every] - .004, 0).max())
+        if r > (5 if begin is None else rounds // 2 + 2) and left < best[0]:  # (what it goes on from was good enough for less than is asked now)
             lately, best = r if left < .85 * best[0] else lately, (left, x)
-        if not r and worst.max() < FAIR and not any(v.any() for v in ear.values()) and all((abs(told[s]["turn"] - arms.was[s]) < WRUNG).all() and (abs(told[s]["turn"] + arms.neutral[s]) < TWIST).all() and (told[s]["bend"] < BEND + .15).all() for s in SIDES):
+        if not r and worst.max() < FAIR and not any(v.any() for v in ear.values()) and all((abs(told[s]["turn"] - arms.was[s]) < WRUNG).all() and (abs(told[s]["turn"] + arms.neutral[s]) < TWIST).all() and (told[s]["bend"] < .15).all() for s in SIDES):
             return clip, {"deep": [deepest[0], deepest[0]], "moved": dict.fromkeys(SIDES, 0)}
+        if not r and begin is not None:
+            x = begin
+            continue
+        if not r and STARTS:
+            aside = np.zeros((m, 14))
+            for k, s in enumerate(SIDES):
+                aside[:, 7 * k:7 * k + 3] = chest[:, :, 2] * ((1, -1)[k] * STARTS * hang[s] * np.clip(far[s] / .02, 0, 1))[:, None]
+            if aside.any():
+                x = np.linalg.solve(B.T @ B + 1e-3 * np.eye(K), B.T @ aside)
+                continue
+        if r > 8:  # what is still in something by now is asked for louder and louder
+            press = np.minimum(press * (1 + np.clip((worst - PRESSED) / .002, 0, 2)), 30)
         hard = .004 if r < 4 else .0015 if r < 9 else .0006
         A, g, sure = np.zeros((m, 14, 14)), np.zeros((m, 14)), []
         heavy = m / len(every)
@@ -435,11 +523,22 @@ def freed(worn, clip, rounds=18, told_all=False):
             # The hand stays: strictly at the head, less so where it only hangs.
             low = np.clip((P0[:, of["Spine"], 1] - P0[:, of[s + "Hand"], 1]) / .15, 0, 1)
             soft = .05 + .07 * low - .025 * np.clip((.32 - head[s]) / .1, 0, 1)
+            soft = soft + (LIES[0] - soft) * lies[s]
             wish(J / soft[:, None, None], (y["H"] - goal[s]) / soft[:, None], k)
+            if lap[s]:
+                fr_, p, gap, n = (np.array(v) for v in zip(*lap[s]))
+                J, off = np.zeros((m, 1, 7)), np.zeros((m, 1))
+                w = lies[s][fr_] * np.sqrt(heavy) / DRAWN
+                J[fr_, 0], off[fr_, 0] = np.einsum("ni,nij->nj", n, moves(p, fr_, np.ones((len(fr_), 3)))) * w[:, None], gap * w
+                wish(J, off, k)
             # An elbow gives way to the side sooner than up: who claps does not flap.
             J = moves(y["E"], fr, np.ones((m, 3)) * [1, 0, 0])[:, 1:2]
             up = (y["E"] - P0[:, of[s + "ForeArm"]])[:, 1:2]
             wish(J * (up > 0)[:, :, None] / .05, np.maximum(up, 0) / .05, k)
+            # An arm that hangs stays near the body, hand and elbow: ahead of it or behind it there is room, away from it only somebody with two buckets has it.
+            for was, p, share, soft in ((goal[s], y["H"], (1, 1, 1), HANGS[:2]), (P0[:, of[s + "ForeArm"]], y["E"], (1, 0, 0), HANGS[2:])):
+                to = np.swapaxes(chest[:, :, [0, 2]], 1, 2) * (hang[s][:, None] / soft)[:, :, None]
+                wish(to @ moves(p, fr, np.ones((m, 3)) * share), np.einsum("tai,ti->ta", to, p - was), k)
             for was, p, share, most in ((goal[s], y["H"], (1, 1, 1), .06 + 2.5 * far[s]), (P0[:, of[s + "ForeArm"]], y["E"], (1, 0, 0), .06 + 1.5 * far[s] + np.linalg.norm(ear[s], axis=1))):
                 go = p - was
                 size = np.linalg.norm(go, axis=1)
@@ -450,6 +549,7 @@ def freed(worn, clip, rounds=18, told_all=False):
             whole = np.zeros((m, 3, 7))
             whole[:, :, :3], whole[:, :, 3], whole[:, :, 4:] = y["spin"] @ turn3, np.einsum("tij,tj->ti", y["spin"], hinge), spin3
             soft = .6 + .6 * low
+            soft = soft + (LIES[1] - soft) * lies[s]
             wish(whole / soft[:, None, None], log(y["hand"]) / soft[:, None], k)
             A[:, range(7 * k, 7 * k + 7), range(7 * k, 7 * k + 7)] += scale[c] ** -2
             g[:, c] -= q[:, c] * scale[c] ** -2
@@ -464,7 +564,7 @@ def freed(worn, clip, rounds=18, told_all=False):
             across = np.cross(fore, y["along"])
             size = np.linalg.norm(across, axis=1, keepdims=True)
             J[:, 0, 4:] = np.einsum("ti,tij->tj", across / np.maximum(size, 1e-6), spin3)
-            over = np.maximum(y["bend"] - BEND, 0)
+            over = y["bend"]
             on = (over > 0)[:, None, None]
             wish(J * on / .05, over[:, None] / .05, k)
             bent = arms.bent[s] + q[:, 7 * k + 3]
@@ -472,6 +572,8 @@ def freed(worn, clip, rounds=18, told_all=False):
             J[:, 0, 3] = 1
             over = np.minimum(bent - ELBOW[0], 0) + np.maximum(bent - ELBOW[1], 0)
             wish(J * (over != 0)[:, None, None] / .05, over[:, None] / .05, k)
+            easy = bent - np.maximum(arms.bent[s], LOOSE)
+            wish(J * hang[s][:, None, None] / CROOKED, (easy * hang[s])[:, None] / CROOKED, k)
             if rows[s]:
                 many = np.bincount(np.concatenate([z[0][z[2] > -ROOM] for z in rows[s]]), minlength=m)
                 for hands_ in (False, True):
@@ -488,6 +590,7 @@ def freed(worn, clip, rounds=18, told_all=False):
                         J[:, 7 * (1 - k):7 * (1 - k) + 7] = -np.einsum("ni,nij->nj", n, moves(p, fr, np.tile([1, 1, .7], (len(fr), 1)), o))
                     # A crowd of neighbours asks for the same: together as much as a few.
                     w = np.sqrt(heavy * np.minimum(1, 12 / np.maximum(many[fr], 1))) / (max(hard, .002) if hands_ else hard)
+                    w = w * np.sqrt(press[fr, 2 if hands_ else k])
                     J = J * w[:, None]
                     first = np.flatnonzero(np.concatenate([[True], fr[1:] != fr[:-1]]))
                     sure.append((fr, J, (np.minimum(d, .04) + (.0005 if hands_ else ROOM)) * w, (J[:, :, None] * J[:, None]).reshape(len(J), -1), first, width))
@@ -544,7 +647,7 @@ def freed(worn, clip, rounds=18, told_all=False):
         if still > STUCK and still > was / 3 and going[s] - np.linalg.norm(ear[s], axis=1).max() > .10:  # led far for little: rather as it was
             return clip, out | {"given_up": s}
     if told_all:
-        out |= {"each": deepest, "worst": worst, "q": q}
+        out |= {"each": deepest, "worst": worst, "q": q, "knots": x}
     return {**clip, "turns": new}, out
 
 
