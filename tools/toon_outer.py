@@ -405,11 +405,31 @@ def hangs_long(cloth, m, look, follow):
         fuller = Rounds(middle, axes_of(UP), upper, 0.65 * hollow * behind[None] * (eased(share / 0.2) * eased((1 - share) / 0.2)))
         high = trunk[(stood[trunk, 2] > upper[0]) & (stood[trunk, 2] < upper[-1])]
         stood[high] += fuller.far(stood[high, 2], fuller.angle(stood[high]))[:, None] * unit((stood[high] - middle) * (1, 1, 0))
+    stood[trunk] += hanging(stood[trunk], middle, top, level, 1.0 if "belt" in cloth.pieces else 0.55)[:, None] * unit((stood[trunk] - middle) * (1, 1, 0))
     cloth.at[trunk] = at_rest(stood[trunk], follow[trunk], look)
     beside_the_arms(cloth, m, look, follow)
     if "belt" in cloth.pieces:
         belt_drawn(cloth, look, follow, trunk)
     return follow
+
+
+# The folds that a long coat falls in from the waist or the belt: where round the body each runs down (degrees from the middle in front, and how far aside it has gone at the hem), how much of a fold it is, and how
+# broad at the hem (degrees). None in front, where the two sides lie one over the other, nor on the slit behind. (Broad ones: the threads of the
+# grid lie two centimetres apart, and narrower they were lost between them.)
+HANGING = ((54, 6, 0.9, 11.0), (97, 4, 1.0, 12.0), (142, -5, 1.0, 12.0), (-60, -5, 1.0, 12.0), (-104, -5, 0.8, 11.0), (-146, 4, 1.0, 12.0))
+
+
+def hanging(at, middle, top, low, much, high=0.0480, wider=0.0120):
+    """How far out of its smooth round each place of a long coat goes for its folds, and for the hem to be wider than the hips (metres): nothing at `top`, all of it at the hem `low`."""
+    down = np.clip((top - at[:, 2]) / max(top - low, 0.05), 0, 1)
+    turn = np.degrees(np.arctan2(at[:, 0], middle[1] - at[:, 1]))
+    out = np.zeros(len(at))
+    for where, aside, share, broad in HANGING:
+        far = (turn - where - aside * down + 180) % 360 - 180
+        wide = broad * (0.55 + 0.45 * down)
+        # A ridge, with a hollow beside it on both sides.
+        out += share * (np.exp(-0.5 * (far / wide) ** 2) - 0.5 * np.exp(-0.5 * (far / (1.7 * wide)) ** 2))
+    return much * down ** 0.85 * (high * out + wider * eased((np.abs(turn) - 12) / 40))
 
 
 def belt_drawn(cloth, look, follow, trunk):

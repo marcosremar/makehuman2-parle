@@ -27,7 +27,7 @@ def noite(p):
         # A deep neckline cut to a point and small sleeves, a sash of the same cloth, and a full skirt that swings.
         cut = dict(round=(0.0220, 0.0780, 1.45, 0.0085), sleeve_long=0.27, belted=True, sleeved=True, band=(0.040, 0.0066, 0.0), longer=0.28, wider=0.55, fabric="crepe", satin=0.16)
         gown = dress(ink)
-        return wears(dict(gown, colours={**gown["colours"], "band": darker(ink, 0.25)}, cut=cut), None, heels((206, 160, 88)), worn=with_on(p, hoops=None, studs=dict(colour=(214, 178, 116))))
+        return wears(dict(gown, colours={**gown["colours"], "band": darker(ink, 0.45)}, cut=cut), None, heels((206, 160, 88)), worn=with_on(p, hoops=None, studs=dict(colour=(214, 178, 116))))
     ink = one_of(p.who, "suit", (178, 160, 130), (70, 96, 138), (112, 118, 104), (52, 60, 86))
     jacket, below = suit(ink, MILK)
     return wears(jacket, below, dress_shoes((118, 70, 42)))
