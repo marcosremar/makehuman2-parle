@@ -1495,6 +1495,9 @@ def tucked(cloths, skin, deep=0.007, start=0.004, over=0.012, more=0.007, gives=
 def mesh_of(cloth, sheet, follow):
     """The garment as a mesh: points, faces (lists of 3 or 4), the place of each point on the map (0..1), how much each follows each bone. A piece
     keeps its own points along its seams: there the map is cut."""
+    if hasattr(cloth, "modelled"):
+        import toon_sculpt_tops
+        return toon_sculpt_tops.mesh_of(cloth, sheet, follow)
     if hasattr(cloth, "finer"):
         import toon_finer
         return toon_finer.finer(cloth, sheet, follow)
