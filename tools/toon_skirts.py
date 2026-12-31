@@ -33,7 +33,7 @@ SLOPES, FOLDS, MANY = (-0.12, 0.10, 0.30), (0.0, 0.004, 0.038), 9
 # How much less it goes out in front (a share).
 AHEAD = 0.7
 # Over how many metres from the joints of the hips up it begins to go with the thighs, and how often what one thread takes from each of them is evened out over those beside it.
-HIPS, BETWEEN = (0.075, 0.085), 200
+HIPS, BETWEEN = (0.075, 0.085), 40
 
 # The few calm folds in which it hangs from the hips, seen as the cloth lies round who stands: (angle from the middle in front, in degrees, to the left of who wears it; the share of the way up from the hem) from above
 # down, how far each stands out and how wide it is (metres). No two alike and none in the middle: cloth that hangs the same on both sides is a lampshade.
@@ -294,6 +294,10 @@ def hung_on_both(cloth, look, stands):
     follow, edges = (1 - share) * hips + share * own, cloth.edges("front", "back")
     for _ in range(BETWEEN):
         follow = follow + 0.5 * share * (cloth.mean(follow, edges) - follow)
+    # (Right between the legs once more, and nowhere else: going over from one thigh to the other within two threads, the hem had a notch there. On the thighs themselves it would have them come through at a step.)
+    middle = share * np.exp(-(stands[:, :1] / 0.028) ** 2)
+    for _ in range(60):
+        follow = follow + 0.5 * middle * (cloth.mean(follow, edges) - follow)
     follow = strongest(follow)
     # The right side as the left.
     mirror = [look.bones.index(bone.replace("Left", "*").replace("Right", "Left").replace("*", "Right")) for bone in look.bones]
