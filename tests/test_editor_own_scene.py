@@ -62,7 +62,7 @@ def far(some, others):
 
 def main(words):
     if not words:
-        print("ok nothing to try: no person was named")
+        print("NOT TRIED: no person was named")
         return
     import toon_pilot
     shape, source = toon_own.fields(), words[0]

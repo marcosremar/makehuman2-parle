@@ -142,6 +142,22 @@ def test_the_fingers_of_both_hands_close_to_the_palm():
                 assert np.allclose(mirrored, rest[name.replace("Left", "Right")], atol=0.02), (sex, name)
 
 
+def test_both_eyes_have_a_light():
+    """One clear light in the iris of each eye, up on the same side of both. It is painted, so the material must not have a name on which the game lays another one over it."""
+    for path in MADE:
+        names = [one["name"] for one in toon_glb.read(path)[0]["materials"]]
+        assert "Human.low-poly" in names and not set(toon_start.toon_eyes.EYE_NAMES.values()) & set(names), (path.name, names)
+        picture = next(pixels for name, pixels in pictures(path) if name.endswith(":start-low-poly"))[..., :3] / 255
+        size, middles = picture.shape[0], []
+        down, across = (np.mgrid[:size, :size] + 0.5) / size - 0.5
+        inside = np.hypot(down, across) < 0.85 * toon_start.toon_eyes.IRIS_UV
+        for eye in (picture[:, :size], picture[:, size:]):
+            light = inside & (eye.min(axis=2) > 0.9)
+            assert 0.004 < light.sum() / inside.sum() < 0.05, (path.name, light.sum() / inside.sum())
+            middles.append((across[light].mean(), down[light].mean()))
+        assert all(aside < 0 and low < 0 for aside, low in middles) and np.allclose(*middles, atol=0.005), (path.name, middles)
+
+
 def test_an_oh_is_round():
     for path in MADE:
         at = lambda key: next(mesh.points for mesh in toon_glb.character(str(path), {key: 1.0} if key else None).meshes if mesh.name == "Body")
@@ -163,6 +179,22 @@ def test_an_oh_is_round():
         (oh, high), (oo, low), (ah, _) = hole("viseme_O"), hole("viseme_U"), hole("jawOpen")
         assert oh < 0.6 and high > 0.55 * oh, (path.name, oh, high, "narrow, and nearly as tall as wide: it was a slit of 0.8 by 0.4")
         assert oo < 0.5 and 0.05 < low < high and ah > 0.8, (path.name, oo, low, ah, "and an oo smaller still")
+
+
+def test_no_teeth_across_an_oo():
+    """The hole of an "oo" is small and wants to be dark: the upper row stood right across it. In the middle, where the lips part, no tooth hangs lower than the upper lip."""
+    for path in MADE:
+        meshes = lambda keys: {"Base_Teeth" if "teeth" in mesh.name else mesh.name: mesh.points for mesh in toon_glb.character(str(path), keys).meshes}
+        rest, jaw, now = meshes({}), meshes({"jawOpen": 1.0}), meshes({"viseme_U": 1.0})
+        upper = np.abs(jaw["Base_Teeth"] - rest["Base_Teeth"]).max(axis=1) < 1e-5
+        assert 0 < upper.sum() < len(upper), path.name
+        # The upper lip where it meets the lower one: together at rest, and the jaw takes only the lower one along.
+        skin, fall = rest["Body"], rest["Body"][:, 2] - jaw["Body"][:, 2]
+        near = np.flatnonzero((np.abs(skin[:, 0]) < 0.006) & (np.abs(skin[:, 2] - rest["Base_Teeth"][:, 2].mean()) < 0.025) & (skin[:, 1] < rest["Base_Teeth"][:, 1].min() + 0.004))
+        above, below = np.nonzero((np.linalg.norm(skin[near][:, None] - skin[near][None], axis=2) < 0.003) & (fall[near][None] - fall[near][:, None] > 0.3 * fall.max()))
+        lip = now["Body"][near[above], 2].min()
+        low = now["Base_Teeth"][upper & (np.abs(rest["Base_Teeth"][:, 0]) < 0.006), 2].min()
+        assert low > lip - 0.0005, (path.name, low, lip, "teeth in the hole")
 
 
 def test_a_mouth_moves_as_the_game_takes_it():

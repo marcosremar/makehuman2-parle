@@ -18,9 +18,11 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import toon_legs  # noqa: E402
 from toon_tailor import (  # noqa: E402
-    ANGLES, UP, Cloth, Rounds, axes_of, creased, eased, even_steps, filled, flattened, near, rolled, rounds, seam_on, softened, spanned, standing, strongest, turned_in)
+    ANGLES, UP, Cloth, Rounds, axes_of, creased, eased, even_steps, filled, flattened, near, rolled, rounds, seam_on, softened, spanned, standing, strongest, turned_in, unit)
 from toon_tops import ALL_OVER, said, weave_on  # noqa: E402
 
+# How far under the waist the belt of a dress ends (metres).
+BELTED = 0.004
 # `across`: threads round half of it; `step`: how far its rows are apart (metres); `air` off the skin at the waist and round the hips; `band`: how high the waistband is and how far it stands off;
 # `folded`: how deep the hem.
 SKIRTS = {"skirt": {sex: dict(across=44, step=0.024, air=(0.0022, 0.0050), thick=0.0036, folded=0.024, band=(0.032, 0.0024, 0.0), waist_in=0.03) for sex in ("female", "male")}}
@@ -28,6 +30,8 @@ SKIRTS = {"skirt": {sex: dict(across=44, step=0.024, air=(0.0022, 0.0050), thick
 HEMS = 0.150, 0.018, 0.060
 # How far the cloth goes out on its way down, metres a metre, for `wider` at -1, 0 and 1; and how far its folds stand out at the hem then (shares of the way down from the waist), how many there are.
 SLOPES, FOLDS, MANY = (-0.12, 0.10, 0.30), (0.0, 0.004, 0.038), 9
+# How much less it goes out in front (a share).
+AHEAD = 0.7
 # Over how many metres from the joints of the hips up it begins to go with the thighs, and how often what one thread takes from each of them is evened out over those beside it.
 HIPS, BETWEEN = (0.075, 0.085), 40
 
@@ -58,8 +62,13 @@ def drawn(look, how, waist):
     origin, axes = np.array([0.0, (points[hips, 1].min() + points[hips, 1].max()) / 2, 0.0]), axes_of(UP)
     levels = np.arange(hem, waist + 0.0125, 0.012)
     air = how["air"][0] + (how["air"][1] - how["air"][0]) * eased((waist - levels) / 0.10)
-    far = softened(spanned(filled(rounds(body, origin, axes, levels))) + air[:, None], 5.0, even=False)
+    met = filled(rounds(body, origin, axes, levels))
+    # (Where the skin that is counted ends, one level may catch the edge of an arm or of a fold: no wider than those over and under it.)
+    met[1:-1] = np.minimum(met[1:-1], np.maximum(met[:-2], met[2:]) + 0.004)
+    far = softened(spanned(met) + air[:, None], 5.0, even=False)
+    # (In front it falls nearly straight from the belly: the more it stood off the thighs there, the higher over them it stood on who sits.)
     slope = between(SLOPES, how.get("wider"))
+    slope = slope * (1 - AHEAD * np.maximum(np.cos(ANGLES), 0)) if slope > 0 else slope
     out = np.maximum(far, softened(fallen(far, levels, slope), 7.0, 2.0, even=False))
     # What is wider than what it hangs on falls in folds, the deeper the farther down.
     down = np.clip((waist - levels) / max(waist - hem, 1e-6), 0, 1)
@@ -71,7 +80,10 @@ def drawn(look, how, waist):
 def skirt(look, how, top=None, shoe=None):
     """A skirt, with its hem folded in, its band and its lining."""
     waist = toon_legs.waist_of(look, how)
-    if top and top.hem < waist:
+    if top and how.get("belted"):
+        # Its band is the belt of a dress: it lies over the bodice, in the waist, right under the knot there.
+        waist = top.waist_at - BELTED - how["band"][0]
+    elif top and top.hem < waist:
         # Under a top that hangs out one sees no band: it goes on up under that.
         how = {**how, "band": None}
     body, hem, fork = drawn(look, how, waist)
@@ -106,6 +118,25 @@ def skirt(look, how, top=None, shoe=None):
     return cloth, m
 
 
+def tucked_in(top, m, cloth, cut, high=0.040, under=0.30):
+    """The bodice of a dress (its `Cloth`, its cut) goes in under the belt of its skirt (`cloth`, `cut`), and comes out of that softly: it is one dress and not a top over a skirt. Under the belt only the
+    share `under` of its length is left: down to the seat it came out through the skirt."""
+    band = cloth.at[np.unique(cloth.pieces["band"].grid)][:, 2]
+    edge, start = band.max(), band.min() + 0.006
+    top.at[:, 2] = np.where(top.at[:, 2] < start, start + under * (top.at[:, 2] - start), top.at[:, 2])
+    levels = np.arange(top.at[np.unique(m.front)][:, 2].min() - 0.03, edge + high + 0.01, 0.004)
+    ring = lambda surface, *names: filled(rounds(SimpleNamespace(points=surface.at, triangles=surface.triangles(*names)), m.body.origin, m.body.axes, levels))
+    own, over = ring(top, "front", "back"), ring(cloth, "front", "back", "band")
+    over[levels > edge - 0.004] = over[np.flatnonzero(levels <= edge - 0.004)[-1]]
+    much = 1 - eased((levels - edge + 0.002) / high)[:, None]
+    move = Rounds(m.body.origin, m.body.axes, levels, much * np.minimum(over - 0.0062 - own, 0))
+    some = np.unique(np.concatenate([piece.grid.ravel() for name, piece in top.pieces.items()]))
+    some = some[(some >= 0)]
+    some = some[top.at[some, 2] < levels[-1]]
+    places = top.at[some]
+    top.at[some] += move.far(m.body.height(places), m.body.angle(places))[:, None] * unit((places - m.body.origin) * (1, 1, 0))
+
+
 def trunk_of(look, body, waist, high):
     """The rounds of the bare waist, for the band to lie on."""
     trunk = look.skin.weights[:, [bone in ("Hips", "Spine", "Spine1", "Spine2") or bone.endswith("UpLeg") for bone in look.bones]].sum(axis=1) > 0.6
@@ -136,7 +167,22 @@ def hung_on_both(cloth, look, stands):
     for name in ("front", "back"):
         grid = cloth.pieces[name].grid
         follow[grid] = (follow[grid] + follow[grid[:, ::-1]][:, :, mirror]) / 2
-    return follow
+    return in_pairs(follow, mirror)
+
+
+def in_pairs(follow, mirror, most=4):
+    """Of the weights of each place the strongest `most`, a bone of the left always with that of the right: in the middle both have the same, and where one of them was left out by chance the cloth between the
+    legs stood a finger off to one side, a row lower to the other, and folded over itself."""
+    pairs = np.array(sorted({(min(bone, twin), max(bone, twin)) for bone, twin in enumerate(mirror)}))
+    held = np.where(pairs[:, 0] == pairs[:, 1], 0.5, 1.0) * (follow[:, pairs[:, 0]] + follow[:, pairs[:, 1]])
+    many = (follow[:, pairs[:, 0]] > 0) * 1 + ((follow[:, pairs[:, 1]] > 0) & (pairs[:, 0] != pairs[:, 1]))
+    order, out, room, every = np.argsort(-held, axis=1, kind="stable"), np.zeros(follow.shape), np.full(len(follow), most), np.arange(len(follow))
+    for pair in order.T:
+        taken = (many[every, pair] > 0) & (many[every, pair] <= room)
+        room = room - taken * many[every, pair]
+        for bone in pairs[pair].T:
+            out[every[taken], bone[taken]] = follow[every[taken], bone[taken]]
+    return out / np.maximum(out.sum(axis=1, keepdims=True), 1e-9)
 
 
 def at_rest(places, follow, look):
@@ -169,13 +215,13 @@ def given(look, m, how):
 
 def goes(cloth, m, look, follow):
     """The weights of the skirt as it was cut by them; the folded hem, the lining and the band as the cloth they lie on."""
-    out = m.follow.copy()
+    # (The band is sewn on after the rest is hung, and so has no place among those weights; the edge it is sewn to it has in common with the skirt.)
+    out = strongest(follow.copy())
+    out[:len(m.stands)] = m.follow[:len(m.stands)]
     hem = cloth.pieces["hem"].grid
     out[hem[:3]] = out[hem[3]]
     for grid, wall in m.inside.values():
         out[grid] = out[wall]
-    if "band" in cloth.pieces:
-        out[cloth.pieces["band"].grid] = follow[cloth.pieces["band"].grid]
     return out
 
 
@@ -200,7 +246,9 @@ def paint_skirt(sheet, cloth, m, how, colours, denim=False):
             sheet.colour[part.box] = sheet.colour[part.box] + pale[..., None] * (worn - sheet.colour[part.box])
         for column in (0, -1):
             seam_on(sheet, part, uv[:, column], 0.0008, 0.0020, colour_deep=0.12)
-        line = part.v - uv[0, :, 1].min() - how["folded"] + 0.003
+        # (As far over the hem everywhere: in the middle of the front that lies lower on the cloth than at the sides.)
+        order = np.argsort(uv[0, :, 0])
+        line = part.v - np.interp(part.u, uv[0, order, 0], uv[0, order, 1]) - how["folded"] + 0.003
         for apart in ((0.0, 0.006) if denim else (0.0,)):
             near_ = np.exp(-0.5 * ((line - apart) / 0.0010) ** 2)[..., None].astype(np.float32)
             sheet.bump[part.box] -= 0.0005 * near_[..., 0]

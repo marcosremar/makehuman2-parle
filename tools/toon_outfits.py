@@ -29,8 +29,18 @@
     `top` (modules `toon_tops`, `toon_jackets`, `toon_dresses`)
       tee         a T-shirt of the people of Rio. Colours: `cloth`; may be told: `trim` (neck band and ends of the sleeves), `sleeves`
       shirt       theirs with buttons, open at the neck, the sleeves turned up: `cloth`, `button`; may be told: `collar`, `placket`, `cuffs`, `yoke`
-      suit        a man's jacket with two buttons over a shirt: `cloth`; may be told: `button`
+      suit        a man's jacket with two buttons over a shirt: `cloth`; may be told: `button`, `tie` (with it he wears one), `tie_stripe` (across it)
       blazer      a woman's open one over a high neck: as a suit
+      coat        a long one over a high neck, for men and women: as a suit
+      jumper      knitted, ribs at the hem and the cuffs
+      hoodie      the same with a hood that lies on the shoulders and a pocket for both hands: `cloth`, `cord`
+      long_tee    a T-shirt with long sleeves
+      track_top   a high collar and a zip down the front
+      raincoat    with a hood and press studs under a flap, wide over what is worn below
+      whites      the jacket of a cook, with two rows of buttons
+      scrubs      the tunic of a nurse, short sleeves and a pocket on the breast
+                  these seven (`toon_layers`) as a tee: `cloth`; may be told: `side` two stripes down the sleeves, `zip`, `button`, `lining` of a hood, `cord`
+                  any of these and a tee or a shirt may have an apron over them: its colour `apron`, and in `cut` apron=dict(long=how far down to the knee, 0..1)
       dress       tied at the neck, gathered at the waist, to the middle of the thigh: `cloth`
       swim        a woman's plain and sporty short top with broad straps, for the water (`toon_swim`): `cloth`; may be told: `edge` (the bindings and the band)
       jersey      a T-shirt with a ribbed band that lies round the base of the neck; `cut=dict(neck="high")` has it stand on the neck. Colours: `cloth`
@@ -63,7 +73,9 @@
         chino       plain, with pockets behind that button: `horn` (the button)
         leaves      as chino, printed all over with leaves: `horn`, `leaf` (whole ones), `frond` (feathered ones under them)
       trousers    long ones cut out of the body: `cloth`, and as slacks; plain ones may name `side` (a stripe down the leg) and `button`
+                  and with a pattern of `toon_patterns` all over, as pyjamas and cooks have them
       suit_trousers  pressed, what goes with a suit or a blazer: `cloth`
+      skirt       (`toon_skirts`) from round the hips to wide folds, by `longer` and `wider` in `cut`, from -1 to 1: `cloth`; may be told: `band` (the waistband)
       jeans       as slacks, close to the leg
       denim_shorts  as slacks, over the knee
       shorts      loose, gathered in a band, over the knee: `cloth`, `cord`; may be told: `side`, `hem`, `waistband`
@@ -76,6 +88,7 @@
       plimsolls   low, with laces: `shoe`, `rubber`, `sole` (what treads), `tab` (at the heel), `line` (round the sole), `sock`, `lace`
       sandals     a thick sole and two broad straps laid over each other: `strap`, `shoe`, `insole`
       slides      the same with one broad strap
+      boots       of rubber, up to the calf: `shoe`
       sneakers    padded, with laces that cross; a woman's on a high sole: `shoe`, `detail`, `sole`
       dress_shoes  a man's to a suit, and heels, a woman's: `shoe`, all else in darker shades of it
       heels       with a pin of a heel: `shoe`

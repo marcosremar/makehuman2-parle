@@ -17,11 +17,14 @@ from pathlib import Path
 import bmesh
 import bpy
 import numpy as np
+from mathutils import Quaternion
 
 sys.path.insert(0, str(Path(__file__).parent))
 import toon_small  # noqa: E402
+import parle_clips  # noqa: E402
 import parle_mouth  # noqa: E402
 import parle_polish  # noqa: E402
+import parle_rig  # noqa: E402
 import parle_style  # noqa: E402
 import toon_glb  # noqa: E402
 import toon_pilot  # noqa: E402
@@ -245,6 +248,40 @@ def test_clips():
     assert head[4] == "STEP" and np.allclose(head[2], (0, 0.5, 1)), "a turn in steps stays one"
     hips = next(channel for channel in clips["Walk"] if channel[:2] == ("Hips", "translation"))
     assert hips[4] == "LINEAR" and len(hips[2]) == 13 and abs(np.ptp(hips[3][:, 2]) - 0.03) < 0.002, "half of 60 mm to and fro, along the file's own axis"
+
+
+def test_the_arms_hang_beside_what_is_worn():
+    """Who only stands holds the arms out of a wide shirt, both alike and no farther than need be; under a narrow one they stay as the clip has them, and no movement is changed."""
+    def hanging(half):
+        scene = opened()
+        idle, walk = scene.actions()
+        idle.name, scene.clip_names = "idle", ["idle", "Walk"]
+        rig = scene.rig
+        rig.animation_data.action = idle
+        for side, sign in (("Left", 1), ("Right", -1)):
+            bone = rig.pose.bones[side + "Arm"]
+            lie = (rig.matrix_world @ bone.bone.matrix_local).to_quaternion()
+            bone.rotation_mode = "QUATERNION"
+            bone.rotation_quaternion = lie.inverted() @ Quaternion((0, 1, 0), sign * np.radians(84)) @ lie
+            for frame in (0, 24):
+                bone.keyframe_insert("rotation_quaternion", frame=frame)
+        rig.animation_data.action = None
+        for top in [obj for obj in scene.garments if obj.name.startswith("Outfit_Top")]:
+            scene.move(top, scene.points(top) * (half / 0.15 - 1, 0, 0))
+        turns = lambda action, side: [[key.co[1] for key in curve.keyframe_points] for name, curves in scene.curves(action).items() if name == (side + "Arm", "rotation_quaternion") for curve in curves.values()]
+        before = turns(idle, "Left"), scene.clips()["Walk"]
+        wide = scene.arms_beside()
+        after = turns(idle, "Left"), scene.clips()["Walk"]
+        assert all(np.allclose(one[3], two[3]) for one, two in zip(before[1], after[1])), "a movement is not touched"
+        left = scene.arms_in([idle], parle_clips.arm_parts(rig, False)[0])
+        scene.rest()
+        return wide, left, np.allclose(before[0], after[0])
+
+    wide, left, same = hanging(0.13)
+    assert wide == 0 and same, (wide, "they hang free")
+    wide, left, same = hanging(0.175)
+    assert 0.02 < wide < 0.2 and left < 0.004 and not same, (wide, left)
+    assert abs(hanging(0.40)[0] - parle_rig.ARM_OPENING_MOST) < 1e-6, "nobody spreads their wings"
 
 
 def test_a_curve_that_bends_is_read_at_every_frame():

@@ -1,8 +1,10 @@
 """Hands stay out of clothes and bodies: what is inside of an open shirt is found, on every frame, and led out without a jerk: `python tests/test_toon_clear.py`."""
 import sys
 from pathlib import Path
+from types import SimpleNamespace
 
 import numpy as np
+from scipy.spatial.transform import Rotation
 
 sys.path[:0] = [str(Path(__file__).resolve().parent), str(Path(__file__).resolve().parents[1] / "tools"), str(Path(__file__).resolve().parents[1])]
 import test_toon_moves as S  # noqa: E402
@@ -66,6 +68,15 @@ def test_hands_that_belong_together_are_known():
 def test_the_wrist_stays_straight_and_nothing_jerks():
     clip = gesture(-.03); new, told = C.clear(WORN, clip); assert told["wrist"] <= 5.1 and told["wrist_most"][1] <= max(45, told["wrist_most"][0]) + .1 and told["jerk_added"] <= 2 and told["off"] < 3, told
     a, b = (C.laid_out(WORN.body, c)[1][:, WORN.body.of["RightShoulder"]] for c in (clip, new)); assert np.allclose(a, b, atol=1e-3)  # the collar bone is left alone
+
+
+def test_the_helpers_turn_half_as_far_as_the_bone_below():
+    """What leads an arm out turns the bones; the helpers of shoulder, elbow and wrist follow, or the skin of the armpit stays behind."""
+    names = ["LeftShoulder", "LeftArm", "LeftShoulderHelper", "LeftForeArm", "LeftElbowHelper"]; rng = np.random.default_rng(1); some = lambda n: Rotation.from_rotvec(rng.normal(0, .6, (n, 3))).as_matrix()
+    body = SimpleNamespace(names=names, of={n: i for i, n in enumerate(names)}, parent=[-1, 0, 0, 1, 1], world=some(5)); own = np.repeat(some(5)[None], 3, 0); new = C.helped(body, own)
+    for a, b, h in ((0, 1, 2), (1, 3, 4)):  # from the rest, as the bone above sees it
+        turn = lambda i: Rotation.from_matrix(body.world[a] @ new[0, i] @ body.world[i].T).as_rotvec(); assert np.allclose(turn(h) * 2, turn(b), atol=1e-6)
+    assert np.allclose(new[:, [0, 1, 3]], own[:, [0, 1, 3]])
 
 
 def test_the_curves_are_even_and_a_loop_closes():

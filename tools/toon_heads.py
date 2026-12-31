@@ -68,14 +68,15 @@ STYLE = {
 # "mouth_out", "chin_out", how far mouth and chin go ahead, "corner_out" how far the corner of the jaw goes aside, "ears_up" how much higher the ears sit; "jaw", "chin_wide", "ears", "head", "neck", sizes against what they were;
 # "more", what sliders of the face do, by their names; "outline", half the breadth of the face at each of `LEVELS`; "ears_ahead", how much nearer the ears are; "jaw_up", how far the line of the jaw
 # rises to the ear; "even", "nostril", "nose_soft", rounds of evening out the sides of the face, the holes of the nose and the nose; "teeth", the breadth of the rows of teeth.
-# The eyes as `toon_eyes.LOOK` tells them, in numbers of our own.
+# The eyes as `toon_eyes.LOOK` tells them, in numbers of our own. `lights`: how many of its two lights are painted into the map of an eye. They are painted because the game lays a light of its own only on
+# eyes whose material is named as `toon_eyes.EYE_NAMES` says, which these are not: with both, a second and larger one would lie over the pupil.
 LOOK = {
     "female": {"ball": 0.352, "ahead": 0.0, "inner": (-0.272, -0.034), "outer": (0.284, 0.036), "top": (0.158, 0.56, 0.62), "foot": (-0.156, 0.64, 0.60), "thick": (0.030, 0.016),
                "fold": (0.044, 0.018, 0.046, 0.0008), "iris": 0.162, "gaze": 0.022, "pupil": 0.46, "lash": (0.004, 0.014, 0.012),
-               "brow": ((0.215, 0.372), (0.34, 0.408), (0.50, 0.428), (0.66, 0.412), (0.80, 0.352)), "brow_tall": (0.044, 0.058, 0.052, 0.036, 0.004), "brow_off": 0.010, "ring": (0.85, 0.82), "lights": 0, "glow": 0.10, "pupil_soft": 0.03, "wall": 0.08, "roll": (0.006, 0.0), "socket": 0.034, "reach": 0.165, "lashes": (7, 0.055, 0.009, 4, 0.024, 0.005)},
+               "brow": ((0.215, 0.372), (0.34, 0.408), (0.50, 0.428), (0.66, 0.412), (0.80, 0.352)), "brow_tall": (0.044, 0.058, 0.052, 0.036, 0.004), "brow_off": 0.010, "ring": (0.85, 0.82), "lights": 2, "glow": 0.10, "pupil_soft": 0.03, "wall": 0.08, "roll": (0.006, 0.0), "socket": 0.034, "reach": 0.165, "lashes": (7, 0.055, 0.009, 4, 0.024, 0.005)},
     "male": {"ball": 0.310, "ahead": 0.0, "inner": (-0.235, -0.014), "outer": (0.235, 0.004), "top": (0.098, 0.50, 0.50), "foot": (-0.098, 0.66, 0.60), "thick": (0.036, 0.016),
              "fold": (0.030, 0.006, 0.044, 0.0015), "iris": 0.124, "gaze": 0.006, "pupil": 0.50, "lash": (0.002, 0.004, 0.0),
-             "brow": ((0.165, 0.214), (0.33, 0.236), (0.53, 0.268), (0.72, 0.288), (0.88, 0.240)), "brow_tall": (0.100, 0.128, 0.120, 0.086, 0.010), "lights": 0, "glow": 0.10, "pupil_soft": 0.03, "wall": 0.08, "roll": (0.005, 0.0), "socket": 0.024, "straight": 0.76, "reach": 0.140}}
+             "brow": ((0.165, 0.214), (0.33, 0.236), (0.53, 0.268), (0.72, 0.288), (0.88, 0.240)), "brow_tall": (0.100, 0.128, 0.120, 0.086, 0.010), "lights": 2, "glow": 0.10, "pupil_soft": 0.03, "wall": 0.08, "roll": (0.005, 0.0), "socket": 0.024, "straight": 0.76, "reach": 0.140}}
 # What is painted, by sex (sRGB; iris, brow and lash 0 to 1): the iris, the brow, the skin, the lips, the blush and how much of it there is, and how tall the lips are drawn over and under the line
 # where they meet (eye distances).
 PAINT = {

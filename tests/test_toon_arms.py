@@ -17,17 +17,18 @@ FOLDER = Path(tempfile.mkdtemp(prefix="toon-arms-"))
 
 
 def somebody(name, **clips):
-    """The character with clips that hold the arms down by so many degrees from where they rest, straight out: {clip: (left, right)}."""
+    """The character with clips that hold the arms down by so many degrees from where they rest, straight out: {clip: (left, right)}, or a list of those, one a second."""
     path = toon_small.write(FOLDER / f"{name}.glb", toon_small.character(clips=False))
     bones, (doc, binary) = Figure.read(path, images=False).bones, toon_glb.read(path)
     binary, told, back = bytearray(binary), {}, TO_BLENDER[:3, :3]
     for clip, down in clips.items():
         told[clip] = []
-        for side, much in zip(("Left", "Right"), down):
+        keys = down if isinstance(down, list) else [down] * 2
+        for side, much in zip(("Left", "Right"), zip(*keys)):
             arm = bones.names.index(f"{side}Arm")
             above, lying = (bones.lying[place][:3, :3] / np.linalg.norm(bones.lying[place][:3, :3], axis=0) for place in (bones.parent[arm], arm))
-            by = back.T @ toon_arms.swing(1 if side == "Left" else -1, -much, 0) @ back
-            told[clip].append((f"{side}Arm", "rotation", np.array([0.0, 1.0]), np.repeat(toon_arms.quaternion(above.T @ by @ lying)[None], 2, axis=0), "LINEAR"))
+            turns = [toon_arms.quaternion(above.T @ back.T @ toon_arms.swing(1 if side == "Left" else -1, -one, 0) @ back @ lying) for one in much]
+            told[clip].append((f"{side}Arm", "rotation", np.arange(len(turns), dtype=float), np.stack(turns), "LINEAR"))
     toon_glb.add_clips(doc, binary, told)
     toon_glb.write(path, doc, binary)
     return path
@@ -72,6 +73,62 @@ def test_an_arm_in_the_body_comes_out_and_the_other_stays():
         for number, name in enumerate(names):
             same = np.allclose(old.pose(clip, 0.5)[number], after.pose(clip, 0.5)[number], atol=1e-4)
             assert same == (clip != "walk" or name not in ("LeftArm", "LeftForeArm", "LeftHand")), (clip, name)
+
+
+def test_a_hand_on_a_belly_goes_to_the_front_and_one_at_the_head_stays_there():
+    # What only the front helps: 50 mm deep, 2 mm less for each degree, so 23.5 of them; the next that is tried is 24.
+    deep = np.maximum(0.050 - 0.0 * toon_arms.OUT[:, None] - 0.002 * toon_arms.AHEAD, 0)
+    assert toon_arms.chosen(deep)[:2] == (0.0, 24.0) and toon_arms.chosen(deep, toon_arms.MEETING)[:2] == (0.0, 24.0), toon_arms.chosen(deep)
+    assert toon_arms.chosen(deep, toon_arms.AT_HEAD)[1] == toon_arms.AT_HEAD_AHEAD, "a telephone stays at the ear"
+
+
+def test_hands_that_meet_go_the_same_way():
+    path, was = somebody("meet", walk=(112, 45)), toon_arms.most_out
+    try:
+        toon_arms.most_out = lambda *_: toon_arms.MEETING
+        rows = toon_arms.fitted(path, FOLDER / "meet-out.glb")["clips"]["walk"]
+    finally:
+        toon_arms.most_out = was
+    left, right = rows["left"], rows["right"]
+    assert (left["out"], left["ahead"]) == (right["out"], right["ahead"]) != (0.0, 0.0), rows
+    assert left["now_mm"] < left["was_mm"], rows
+
+
+def test_hands_that_only_pass_each_other_do_not_meet():
+    # Both arms straight ahead: the hands are near each other all the time.
+    path, near = somebody("run", jogging=(0, 0), clapping=(0, 0)), toon_arms.MEET
+    try:
+        toon_arms.MEET = 9.0
+        figure = Figure.read(path, images=False)
+        assert toon_arms.most_out(figure, "clapping") == toon_arms.MEETING
+        assert toon_arms.most_out(figure, "jogging") > toon_arms.MEETING, "who runs may open the arms"
+    finally:
+        toon_arms.MEET = near
+
+
+def test_the_turn_changes_in_time_and_goes_back():
+    # Free, 40 mm deep for a while (2 mm less for each degree out: 18.5 of them, so 20), and free again.
+    deep = np.where(np.arange(21)[:, None, None] // 7 == 1, np.maximum(0.040 - 0.002 * toon_arms.OUT[:, None] - 0.0 * toon_arms.AHEAD, 0), 0.0)
+    way, turns = toon_arms.cheapest(np.stack([toon_arms.priced(one) for one in deep]), loop=True)
+    assert turns[0].tolist() == turns[-1].tolist() and turns[0, 0] <= 4 and turns[10, 0] >= 18, turns.tolist()
+    assert np.abs(np.diff(turns[:, 0])).max() <= 14, "slowly there and back: so many degrees in a quarter of a second"
+    pinned = toon_arms.cheapest(np.stack([toon_arms.priced(one) for one in deep]), pinned={10: 0})[1]
+    assert pinned[10].tolist() == [0.0, 0.0] and pinned[7, 0] > 0, "and nowhere else where it is told where to be"
+
+
+def test_a_gesture_in_which_the_hands_meet_once_is_led_out_beside_that():
+    # The arms rest in the body to begin with and at the end; between that they are held out beside it, and for that moment the hands count as meeting.
+    path, was, was_at = somebody("once", hug=[(112, 112), (112, 112), (30, 30), (112, 112), (112, 112)]), toon_arms.most_out, toon_arms.most_at
+    try:
+        toon_arms.most_out = lambda *_: toon_arms.MEETING
+        toon_arms.most_at = lambda figure, clip, moments: np.where(np.abs(np.asarray(moments) - 0.5) < 0.08, toon_arms.MEETING, 90.0)
+        rows = toon_arms.fitted(path, FOLDER / "once-out.glb")["clips"]["hug"]
+    finally:
+        toon_arms.most_out, toon_arms.most_at = was, was_at
+    assert rows["left"].get("changes") and rows["left"]["out"] > toon_arms.MEETING, rows
+    before, after = (Figure.read(one, images=False) for one in (path, FOLDER / "once-out.glb"))
+    ends = [toon_arms.depths_at(figure, "hug", [0.0, 1.0])["Left"][:, 0, 0].max() for figure in (before, after)]
+    assert ends[0] > 0.015 and ends[1] < 0.006, ends
 
 
 def test_the_game_gets_one_turn_for_walking_and_one_for_each_gesture_that_wants_it():

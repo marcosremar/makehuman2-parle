@@ -19,8 +19,8 @@ from toon_dressed import JOINTS, person, run_all, standing_over  # noqa: E402
 from test_toon_tops_kinds import folded  # noqa: E402
 
 INNER = {"suit": dict(kind="shirt", pattern="stripes", colours=dict(cloth=(225, 60, 50), stripe=(238, 238, 238), button=(232, 214, 60)), cut=dict(order=(("cloth", 1), ("stripe", 1)), repeat=0.042, level=True)),
-         "blazer": dict(kind="blouse", pattern="plain", colours=dict(cloth=(232, 214, 60)))}
-SEX = {"suit": "male", "blazer": "female"}
+         "blazer": dict(kind="blouse", pattern="plain", colours=dict(cloth=(232, 214, 60))), "coat": dict(kind="blouse", pattern="plain", colours=dict(cloth=(232, 214, 60)))}
+SEX = {"suit": "male", "blazer": "female", "coat": "male"}
 MADE = {}
 
 
@@ -220,9 +220,12 @@ def test_the_points_of_the_shirts_collar_lie_over_the_lapels():
 
 def test_the_first_button_holds_the_collar():
     look, top = worn("suit", True)
-    height = [top.cloth.at[np.unique(top.cloth.pieces[f"button shirt {number}"].grid)][:, 2].mean() for number in range(2)]
+    buttons = [name for name in top.cloth.pieces if name.startswith("button shirt ")]
+    height = [top.cloth.at[np.unique(top.cloth.pieces[f"button shirt {number}"].grid)][:, 2].mean() for number in range(len(buttons))]
     seam = top.cloth.at[top.cut.throat[:-1]][:, 2].min()
     assert height[0] > seam > height[1], (height, seam)
+    apart = -np.diff(height)
+    assert len(buttons) > 2 and apart.min() > 0.85 * apart.max(), (apart.round(4), "two of them stand close together")
 
 
 def test_a_blouse_goes_down_into_the_trousers():

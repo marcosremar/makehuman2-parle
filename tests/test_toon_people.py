@@ -281,7 +281,7 @@ def test_the_same_people_told_in_words():
         shapes[who] = new["shape"]
     assert len({repr(sorted(shape.items())) for shape in shapes.values()}) == len(shapes)
     assert all("top" in toon_people.person(f"parle-{who}-{look}")["outfit"] for who, (years, _) in toon_people.WORDS.items() if years < 18 for look in LOOKS)
-    for wrong in ("parle-ninguem-casa", "parle-ana-festa"):
+    for wrong in ("parle-ninguem-casa", "parle-ana-carnaval"):
         try:
             toon_people.person(wrong)
         except KeyError as error:

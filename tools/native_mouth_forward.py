@@ -81,7 +81,8 @@ def main(arguments):
             found = forward(told, SPREAD[language], group)
             if found:
                 held.setdefault(name, {})[one["speaker"]] = found
-    out = {name: {**{lip: together([one[lip] for one in people.values()]) for lip in LIPS}, "people": {who: {lip: [round(x, 4) for x in one[lip]] for lip in LIPS} for who, one in people.items()}} for name, people in held.items()}
+    # What is written is of all together: the numbers of one face stay out of the file.
+    out = {name: {lip: together([one[lip] for one in people.values()]) for lip in LIPS} for name, people in held.items()}
     Path(arguments[0]).write_text(json.dumps({language: out}, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
     for name, row in out.items():
         print(name, "up", row["up"], "low", row["low"])

@@ -134,7 +134,7 @@ def trunk_lean(ahead, reach):
     return {name: Quaternion((1.0, 0.0, 0.0), -angle * (index + 1) / len(SPINE)) for index, name in enumerate(SPINE)}
 
 
-ARM_PARTS = ("Shoulder", "Arm", "ForeArm")
+ARM_PARTS = ("Shoulder", "Arm", "ForeArm", "ShoulderHelper", "ElbowHelper", "WristHelper")
 # Rafa's file holds the few clips he does not have as copies of his idle (thinking, waving): a clip of another length is another motion.
 SAME_CLIP_FRAMES = 3
 

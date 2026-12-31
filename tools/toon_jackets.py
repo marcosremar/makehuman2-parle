@@ -22,7 +22,7 @@ import toon_legs  # noqa: E402
 import toon_prints  # noqa: E402
 from toon_prints import sewn_on  # noqa: E402
 from toon_tailor import (  # noqa: E402
-    ANGLES, FLIP, UP, Rounds, axes_of, bands, bent, coons, curve, dot, eased, even_steps, filled, flattened, fold_lines, folds, laid_on, larger, met_from_the_front, met_near, mixed,
+    ANGLES, FLIP, UP, Rounds, axes_of, bands, bent, coons, cover, curve, dot, eased, even_steps, filled, flattened, fold_lines, folds, laid_on, larger, met_from_the_front, met_near, mixed,
     near, no_less, normals_of, off_skin, on, over_skin, rolled, rounds, seam_on, stands_at, turned_in, unit)
 from toon_tops import (  # noqa: E402
     ALL_OVER, BACK, DOWN, ELBOW_FOLDS, OVER, button_at, collar_on, cut_apart, cut_top, edges_of, into_the_armholes, lay_top, long_sleeves, measured, pressed, said, settled, sunk,
@@ -53,6 +53,8 @@ JACKETS = {
                        flaps=None, blouse=0.615, sign_at=(0.080, 0.015)),
     },
 }
+# A coat for the few cold days: a blazer that goes down over the hips, with long sleeves and pockets with flaps, over a polo neck, on men and women alike.
+JACKETS["coat"] = {sex: {**JACKETS["blazer"]["female"], "under_hips": 0.120, "long": 0.95, "cuff": 0.036, "thick": 0.0046, "over": 0.0085, "flaps": (0.62, 0.300, 0.050, 0.036)} for sex in ("female", "male")}
 # Where the places of the edge stand along a lapel, from its lower end to the neck (shares), the last of them: its tip, the notch, the corner of the collar, and on to the neck.
 NOTCH = (0.760, 0.776, 0.845, 0.895, 0.948, 1.0)
 # A blouse goes this far down into the trousers (metres).
@@ -370,14 +372,44 @@ def worn_under(cloth, m, look, how, base, outside):
         some = SimpleNamespace(points=cloth.at.copy(), triangles=cloth.triangles("bib", "band"))
         some.normals = normals_of(some.points, some.triangles)
         top, end = cloth.at[m.throat[:-1]][:, 2].min(), left[m.first, 2]
-        # The first holds the collar, the second is close under it.
-        for number, height in enumerate([*([] if how.get("vee") else [top + 0.009]), *np.arange(top - 0.009, end + 0.012, -0.042)]):
+        # The first holds the collar, the others follow as far apart as any two of them: one close under it looked like a button sewn on twice.
+        for number, height in enumerate(np.arange(top + (-0.009 if how.get("vee") else 0.009), end + 0.012, -0.042)):
             button_at(cloth, f"button shirt {number}", (0.0, m.body.at(height, 0.0)[1], height), some, how["shirt_button"], 0.0006, plain="under button")
     else:
         part = slice(len(place), len(place) + len(low))
         turned_in(cloth, "under hem", grid[0, part], grid[1, part], how["thick"], 0.012)
         cloth.plain["under hem"] = "under"
     rolled(cloth, "band")
+
+
+def tie_on(cloth, m, look, how):
+    """A tie on the front of the shirt: the knot between the two points of the collar, and the blade, that widens on its way down till it goes in under the button."""
+    front = SimpleNamespace(points=cloth.at.copy(), triangles=cloth.triangles("bib", "band"))
+    front.normals = normals_of(front.points, front.triangles)
+    top = cloth.at[m.throat[:-1]]
+    top = top[top[:, 1].argmin(), 2] + 0.35 * how["band"]
+    end = cloth.at[m.left_edge][m.first, 2] - 0.026
+    # Rows from below up: (height, half as wide, how far off the shirt).
+    knot = 0.034
+    rows = [(end, 0.0310, 0.0022), *((end + share * (top - knot - end), 0.0310 - 0.0175 * share, 0.0030 + 0.0012 * share) for share in np.linspace(0.12, 0.94, 8)),
+            (top - knot + 0.0010, 0.0120, 0.0036), (top - knot - 0.0010, 0.0142, 0.0080), (top - 0.60 * knot, 0.0170, 0.0104), (top - 0.10 * knot, 0.0196, 0.0092), (top + 0.0020, 0.0186, 0.0040)]
+    across = np.array([-1.0, -0.93, -0.45, 0.0, 0.45, 0.93, 1.0])
+    proud = np.array([-0.0008, 0.55, 0.92, 1.0, 0.92, 0.55, -0.0008])
+    grid = cloth.piece("tie", np.full((len(rows), 7), -1))
+    for row, (height, half_, lift) in enumerate(rows):
+        x = across * half_
+        at = met_from_the_front(front, x, np.full(7, height))
+        # Straight over what is hollow between its two sides.
+        at[:, 1] = np.minimum(at[:, 1], np.interp(x, x[[0, 3, 6]], at[[0, 3, 6], 1]))
+        cloth.at[grid[row]] = at + np.stack([0 * x, -lift * proud, 0 * x], axis=1)
+    cloth.pair(grid, grid[:, ::-1])
+    rolled(cloth, "tie")
+    # It goes as the shirt under it.
+    triangle, shares, _ = near(cloth.at[grid.ravel()], front)
+    cloth.like.append((grid.ravel(), front.triangles[triangle], shares))
+    for name in [name for name in cloth.pieces if name.startswith("button shirt")]:
+        # (The buttons are under it.)
+        cloth.at[cloth.pieces[name].grid] += np.array([0.0, 0.006, 0.0])
 
 
 def cuffs_on(cloth, m, look, how):
@@ -485,6 +517,8 @@ def jacket(look, how):
         flaps_on(cloth, m, how, outside.normals)
     worn_under(cloth, m, look, how, base, outside)
     lapels_on(cloth, m, how, outside)
+    if "tie" in how["colours"] and how["blouse"] is None:
+        tie_on(cloth, m, look, how)
     if how["blouse"] is None:
         shirt_collar(cloth, m, how, base)
     way = m.hole[0][2] - m.low
@@ -563,6 +597,16 @@ def paint_jacket(sheet, cloth, m, how, colours):
             sheet.bump[part.box] += (0.00010 * wave).astype(np.float32)
             sheet.colour[part.box] *= (1 - 0.018 * np.maximum(-wave, 0))[..., None].astype(np.float32)
         seam_on(sheet, part, np.array([(part.u.min(), 0.007), (part.u.max(), 0.007)]), 0.0012, 0.0026, colour_deep=0.16)
+    if "tie" in cloth.pieces:
+        ink, second = said(colours, "tie", "tie_stripe")
+        part = sheet.part("tie")
+        sheet.colour[part.box] = ink
+        if second is not None:
+            slant = (part.v - 0.8 * part.u) % 0.030
+            sheet.colour[part.box] = mixed(sheet.colour[part.box], second, cover(np.abs(slant - 0.015) - 0.0030, part.px))
+        uv = cloth.pieces["tie"].uv
+        for row in (9, 10):
+            seam_on(sheet, part, uv[row], 0.0010, 0.0030, colour_deep=0.35)
     if "pocket" in how:
         points = toon_prints.picture(how["pocket"])
         aside, more = how["sign_at"]
@@ -573,5 +617,5 @@ def paint_jacket(sheet, cloth, m, how, colours):
 
 
 KINDS = {word: SimpleNamespace(how=JACKETS[word], cut=jacket, laid=True, sewn=True, colours=("cloth",), patterns={
-    name: SimpleNamespace(paint=paint_jacket, colours=names, may=("button",), rough=rough, hollow=0.16, back=0.4) for name, names in ALL_OVER.items()})
-    for word, rough in (("suit", 0.80), ("blazer", 0.82))}
+    name: SimpleNamespace(paint=paint_jacket, colours=names, may=("button", "tie", "tie_stripe"), rough=rough, hollow=0.16, back=0.4) for name, names in ALL_OVER.items()})
+    for word, rough in (("suit", 0.80), ("blazer", 0.82), ("coat", 0.92))}

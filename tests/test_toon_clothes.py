@@ -15,7 +15,7 @@ import toon_outfits  # noqa: E402
 import toon_shoes  # noqa: E402
 import toon_tailor  # noqa: E402
 import toon_tops  # noqa: E402
-from toon_dressed import dressed, made_up, person, reach, run_all, sewn, spun, widths  # noqa: E402
+from toon_dressed import dressed, made_up, person, reach, run_all, sewn, spun, struck, widths  # noqa: E402
 
 
 def seen(cloth, name, but=()):
@@ -309,30 +309,58 @@ def test_the_fork_lies_between_the_hips_and_the_knees():
         assert look.joints["LeftLeg"][2] + 0.05 < toon_clothes.fork_of(look) < look.joints["LeftUpLeg"][2] + 0.04, (sex, toon_clothes.fork_of(look))
 
 
-def test_a_bare_chest_goes_with_the_trunk():
-    """The front between the arms leaves the shoulder and the arm; the arm itself, the back and the belly keep their weights, and every point still has a whole one."""
-    across, up = np.meshgrid(np.linspace(-0.3, 0.3, 41), np.linspace(0.9, 1.4, 31))
-    front = np.stack([across.ravel(), np.full(across.size, -0.12), up.ravel()], axis=1)
-    points, number = np.concatenate([front, front + (0, 0.25, 0)]), np.arange(across.size).reshape(across.shape)
-    quads = np.stack([number[:-1, :-1], number[:-1, 1:], number[1:, 1:], number[1:, :-1]], axis=-1).reshape(-1, 4)
-    triangles = np.concatenate([quads[:, :3], quads[:, [0, 2, 3]]])
-    triangles = np.concatenate([triangles, triangles + across.size])
-    bones = ["Spine1", "Spine2", "LeftShoulder", "LeftArm", "RightShoulder", "RightArm"]
-    arms = np.clip((np.abs(points[:, 0]) - 0.03) / 0.15, 0, 1) * (points[:, 2] > 1.05)
-    weights = np.zeros((len(points), 6))
-    weights[:, 0] = weights[:, 1] = (1 - arms) / 2
-    weights[points[:, 0] > 0, 3], weights[points[:, 0] <= 0, 5] = arms[points[:, 0] > 0], arms[points[:, 0] <= 0]
-    out = toon_clothes.calm_chest(points, triangles, weights, bones, {"LeftArm": (0.15, 0.03, 1.3), "RightArm": (-0.15, 0.03, 1.3)})
-    limbs, chest = lambda told: told[:, 2:].sum(axis=1), (np.abs(np.abs(points[:, 0]) - 0.08) < 0.01) & (np.abs(points[:, 2] - 1.2) < 0.05) & (points[:, 1] < 0)
-    assert np.allclose(out.sum(axis=1), 1) and (out > -1e-9).all()
-    assert limbs(weights)[chest].mean() > 0.3 and limbs(out)[chest].mean() < 0.12, limbs(out)[chest].mean()
-    same = (points[:, 1] > 0) | (np.abs(points[:, 0]) > 0.24) | (points[:, 2] < 0.95)
-    assert np.allclose(out[same], weights[same], atol=0.02), np.abs(out[same] - weights[same]).max()
-    # With every point there twice, as along a seam of the map, both of a pair go the same way.
-    count = len(points)
-    twice = toon_clothes.calm_chest(np.concatenate([points, points]), np.concatenate([triangles[::2], triangles[1::2] + count]), np.concatenate([weights, weights]), bones,
-                                    {"LeftArm": (0.15, 0.03, 1.3), "RightArm": (-0.15, 0.03, 1.3)})
-    assert np.allclose(twice[:count], twice[count:]) and np.allclose(twice[:count], out)
+def turned(axis, degrees):
+    """The matrix of a turn about an axis."""
+    x, y, z = axis
+    cross = np.array([[0, -z, y], [z, 0, -x], [-y, x, 0]])
+    return np.eye(3) + np.sin(np.radians(degrees)) * cross + (1 - np.cos(np.radians(degrees))) * cross @ cross
+
+
+def test_no_skin_comes_through_a_tee_as_the_arms_go_up():
+    """Whoever waved or cheered had flakes of skin on the front of the T-shirt, before the armpits. Asked all over the faces, not at their corners alone: they are larger than the folds."""
+    look = person("male", whole=True, stout=0.045)
+    look.collar, look.name = toon_clothes.neckline_of(look), "nobody"
+    # The skin of an arm goes with the arm alone, as on the people of Rio.
+    beyond = np.abs(look.skin.points[:, 0]) - 0.19
+    for side, sign in (("Left", 1), ("Right", -1)):
+        here = (beyond > 0) & (look.skin.points[:, 0] * sign > 0) & (look.skin.points[:, 2] > 1.05)
+        much = toon_tailor.eased(beyond[here] / 0.010)[:, None]
+        arm = look.skin.weights[here] * [bone in (side + "ForeArm", side + "Hand") for bone in look.bones]
+        arm[:, look.bones.index(side + "Arm")] = 1 - arm.sum(axis=1)
+        look.skin.weights[here] = (1 - much) * look.skin.weights[here] + much * arm
+    toon_outfits.OUTFITS["nobody"] = {"top": dict(kind="tee", pattern="plain", colours=dict(cloth=(200, 60, 60), trim=(240, 240, 240)))}
+    try:
+        made = toon_clothes.hung_on(look)
+    finally:
+        del toon_outfits.OUTFITS["nobody"]
+    skin, top, before = look.skin, made["top"], toon_clothes.drawn_in(look, made)
+    ways = toon_clothes.as_the_cloth(look, made, before)
+    step = toon_clothes.to_the_joints(look, made, before, ways)
+    middle = skin.points[skin.triangles].mean(axis=1)
+    beside = np.min([np.linalg.norm(middle - look.joints[side + "Arm"], axis=1) for side in ("Left", "Right")], axis=0) < 0.14
+    faces = skin.triangles[beside & (middle[:, 2] < 1.26) & (np.linalg.norm(step, axis=1) > 0.004)[skin.triangles].all(axis=1)]
+    assert len(faces) > 500
+    within = np.array([(a, b, 3 - a - b) for a in range(4) for b in range(4 - a)]) / 3
+    all_over = lambda values: np.einsum("sk,tkx->tsx", within, values[faces]).reshape(-1, 3)
+    for aside, ahead, shoulder in ((0, 0, 0), (60, 0, 10), (100, 0, 20), (70, 60, 20)):
+        look.turns = {}
+        for side, sign in (("Left", 1), ("Right", -1)):
+            look.turns[side + "Shoulder"] = turned((0, 1, 0), -sign * shoulder)
+            look.turns[side + "Arm"] = turned((0, 0, 1), -sign * ahead) @ turned((0, 1, 0), -sign * aside)
+        posed = lambda points, weights: toon_tailor.standing(points, weights, look)
+        cloth = posed(top.cloth.at, top.follow)[top.cloth.triangles("front", "back", "left", "right")]
+        points, out = all_over(posed(skin.points + step, ways)), toon_tailor.unit(all_over(toon_tailor.normals_of(posed(skin.points, ways), skin.triangles, toon_tailor.places_of(skin.points))))
+        some = np.flatnonzero(struck(points, -out, cloth, 0.0005, 0.030))
+        some = some[~struck(points[some], out[some], cloth, 0.0, 0.060)]
+        assert not len(some), (aside, ahead, len(some), "places of the skin before the cloth", points[some[:3]].round(3))
+    # What is over the joints, beside an open edge or an arm in sight stays, and what goes mostly with the trunk goes in by little, straight to the middle.
+    gone = step - before
+    moved, arm = np.linalg.norm(gone, axis=1) > 1e-6, ways[:, ["Arm" in bone or "Hand" in bone for bone in look.bones]].sum(axis=1)
+    rims = top.cloth.at[np.concatenate([top.cut.neck, top.cut.front[0], top.cut.back[0], *(top.cloth.pieces[name].grid[0] for name in ("left", "right"))])]
+    trunk = moved & (arm < 0.44)
+    assert moved.sum() > 50 and arm[moved].max() < 1 - 1e-6 and (skin.points + before)[moved, 2].max() < look.joints["LeftArm"][2] + 0.031
+    assert np.linalg.norm(skin.points[moved][:, None] - rims[None], axis=2).min() > 0.014
+    assert trunk.any() and np.abs(gone[trunk, 1:]).max() < 1e-9 and (gone[trunk, 0] * skin.points[trunk, 0]).max() <= 0 and np.abs(gone[trunk, 0]).max() <= 0.0201
 
 
 if __name__ == "__main__":

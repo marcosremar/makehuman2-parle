@@ -110,6 +110,8 @@ def share(local, known, beard):
     fine = np.clip(0.5 + 1.5 * (0.55 * grain(local, 0.009, 0.015) + 0.45 * grain(local, 0.017, 0.024) - 0.5), 0, 1)
     # (All but the stubble are cut clean: a little ragged and next to no fading, or a small moustache is gone.)
     much = kind(x, back, up + (0.018 if kind is stubble else 0.012 if kind is full else 0.007) * (fine - 0.5), known, 0.042 if kind is stubble else 0.036 if kind is full else 0.018 if kind is goatee else 0.013, **more)
+    if grey and beard.get("hairs"):
+        return np.clip(much * (0.80 + 0.30 * fine), 0, 0.97)
     return np.clip((0.98 if grey else beard.get("strength", 0.8)) * much * (0.96 if grey else 0.45 + 0.80 * fine if kind is stubble else 0.76 + 0.30 * fine + 0.06 * (much > 0.98)), 0, 1)
 
 
@@ -132,6 +134,10 @@ def colour(local, known, beard):
     lip = np.exp(-(local[:, 0] / 0.16) ** 2 - ((local[:, 2] - known.mouth + 0.17) / 0.035) ** 2)
     light = 1.20 + 0.30 * chin + 0.35 * cheek - 0.30 * under - 0.25 * lip + 0.16 * (grain(local, 0.010, 0.020) - 0.5)
     told = np.array(beard["colour"], float)
+    if told.mean() > 110 and beard.get("hairs"):
+        # Told `hairs`: single ones, light over dark, longer than broad, so that a white beard is hair and no foam. The skin comes through a little (`share`).
+        hair = 0.6 * grain(local, 0.007, 0.050) + 0.4 * grain(local, 0.015, 0.028)
+        return np.minimum(told * (1.05, 1.0, 1.03) * ((0.54 + 0.18 * light) * (0.76 + 0.48 * hair))[:, None], 242)
     if told.mean() > 110:
         # A grey one is cool and as bright as the hair, or the light of the photographs makes it yellow.
         return np.minimum(told * (1.15, 1.10, 1.21) * (0.80 + 0.17 * light[:, None]), 238)

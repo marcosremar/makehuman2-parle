@@ -42,6 +42,7 @@ import toon_figure  # noqa: E402
 import toon_glb  # noqa: E402
 import toon_heads  # noqa: E402
 import toon_relief  # noqa: E402
+import toon_shoulders  # noqa: E402
 import toon_smile  # noqa: E402
 import toon_tone  # noqa: E402
 import toon_words  # noqa: E402
@@ -158,7 +159,7 @@ SPOKEN = [f"viseme_{name}" for name in ("TH", "DD", "kk", "CH", "SS", "nn", "RR"
 # on the finished lips, as `toon_smile.ROUND` has them but for what is said here: with the lips as full as they are, the jaw opens them more and the upper one covers more of the teeth.
 ROUNDED = {
     "viseme_O": {"wide": 0.47, "up": -0.030, "down": 0.030, "forward": (0.070, 0.065), "jaw": 0.58, "thin": 0.0},
-    "viseme_U": {"wide": 0.40, "hole": 0.75, "up": -0.006, "down": 0.012, "forward": (0.085, 0.078), "jaw": 0.10, "thin": 0.0},
+    "viseme_U": {"wide": 0.40, "hole": 0.75, "up": -0.006, "down": 0.012, "forward": (0.085, 0.078), "jaw": 0.10, "thin": 0.40},
     "viseme_CH": {"wide": 0.64, "up": 0.020, "down": 0.030, "forward": (0.065, 0.050), "jaw": 0.10, "thin": 0.0},
     "mouthPucker": {}, "mouthFunnel": {"up": 0.025, "down": 0.035, "thin": 0.0}}
 # Beside the lips (from, whole: eye distances from the line they meet on) the skin follows them so many times evened out: drawn alone, it had creases like a star round a narrow mouth.
@@ -308,6 +309,15 @@ def weights_of(points, joints):
     return out / out.sum(axis=1, keepdims=True)
 
 
+def skin_hung(points, joints, size=1.0):
+    """The same as the skin of a finished figure hangs, with the shoulders and all round them as `toon_shoulders` finds them (`weights_of` alone serves who only asks what is arm and what is trunk, as
+    those who shape a figure do). `size`: how much larger the figure is written than these points are."""
+    out, made = weights_of(points, joints), rig()
+    between = np.stack([made.share[:SKIN, made.names.index(f"shoulder01.{side}")] for side in "LR"], axis=1)
+    out[:SKIN] = toon_shoulders.hung(size * points[:SKIN], triangles_of("body")[0], {name: size * at for name, at in joints.items()}, out[:SKIN], NAMES, between)
+    return out
+
+
 def neck_hung(points, out):
     """The same for a head whose neck was laid anew (`neck_tube`): there a point is no longer where it was on MakeHuman's head, and what it hangs on is told by the place it has now. All of the jaw is the head's down to the
     throat, under it less and less, and shoulders and chest hold nothing over the foot of the neck: the corner of the jaw came out in spikes as soon as the head was held a little otherwise than the neck."""
@@ -329,6 +339,10 @@ def neck_hung(points, out):
     # Where what was told ends it goes over into what was: along the net, a few rounds.
     pairs, soft = toon_heads.neighbours(), np.zeros(len(points))
     soft[here] = rise(level[here], -1.7, -1.3) * rise(level[here], 0.6, 0.3)
+    # (Behind the axis of the neck there is no jaw, and MakeHuman's shares go over from the head to the neck all the way down it: on the short stretch told here a shelf stood out of the nape
+    # whenever a head was laid back.)
+    axis = (to_blender(joint(points, "neck01")[None])[0, 1] - spot.marks.middle[1]) / spot.marks.unit
+    soft[here] *= rise(local[here, 1], axis + 0.5, axis)
     many = np.maximum(np.bincount(pairs.ravel(), minlength=len(points)), 1)[:, None]
     out = out + soft[:, None] * (new - out)
     for _ in range(4):
@@ -765,7 +779,7 @@ def made(sex, variant=None):
     points, paint = shaped(sex, variant=variant), paint_for(sex, variant)
     joints, moves = upright(joints_of(points), sex), keys_of(points, toon_heads.told(sex, variant)[0]["head"], toon_heads.jaw_share(points, plain),
                                          toon_heads.mouth_share(points, plain))
-    hang = weights_of(points, joints)
+    hang = skin_hung(points, joints, toon_figure.scale_of(variant, np.ptp(points[:SKIN, 1])))
     if "neck_tube" in toon_heads.told(sex, variant)[0]:
         hang = neck_hung(points, hang)
     on_head = lambda count: np.eye(len(NAMES))[np.full(count, NUMBER["Head"])]
@@ -836,6 +850,9 @@ def made(sex, variant=None):
         moves[key] = np.concatenate([np.zeros_like(moves[key][:SKIN]), jaw * moves["jawOpen"][SKIN:]])
         if key in tooth_moves:
             tooth_moves[key] = jaw * tooth_moves["jawOpen"]
+    # The hole of an "oo" is small and wants to be dark: without this the upper row stood right across it, a bar of teeth from corner to corner.
+    out_of_it = np.repeat([away * marks.unit for away in toon_smile.TEETH_AWAY["viseme_U"]], [len(row[0]) for row in rows])
+    tooth_moves["viseme_U"] = ROUNDED["viseme_U"]["jaw"] * tooth_moves["jawOpen"] + out_of_it[:, None] * (0, 1, 0)
     in_order(skin, faces, skin_moves)
     known, local, inside = toon_heads.shape.known(marks), (to_blender(skin[of]) - marks.middle) / marks.unit, lining.astype(float)
     front = local[split_faces]
@@ -1179,6 +1196,9 @@ def main(words):
     if "--variant" in words:
         variant = words.pop(words.index("--variant") + 1)
         words.remove("--variant")
+        import toon_new
+
+        toon_new.known(variant)
     if "--clips" in words:
         folder = words.pop(words.index("--clips") + 1)
         words.remove("--clips")

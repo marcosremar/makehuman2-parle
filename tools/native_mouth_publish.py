@@ -2,7 +2,7 @@
 
     python tools/native_mouth_publish.py LANGUAGE OUT.json TOKENS.json...
 
-The aligner has its own names (`ow`, `ej`, `ʉː`); NAMES turns them into ours. The table is that of `native_mouth.table`, with the people and the tokens of each. The curves have 20 steps (the first 0.12 s before
+The aligner has its own names (`ow`, `ej`, `ʉː`); NAMES turns them into ours. The table is that of `native_mouth.table`, with how many people it is of, and nothing of any one of them: what is measured on a face stays with the tokens, out of the repository. The curves have 20 steps (the first 0.12 s before
 the vowel, the last 0.12 s after it, 18 across it), against the closed mouth of each speaker: `wide` in shares of its width, the rest in eye distances. First the median within a person, then the mean of the people.
 
 Left out: the vowels of hesitation ("uh", "um") and those the dictionary of the aligner has wrong ("going" as "goyng"). Apart: the English ɔ, ɑ and ʊ before an r ("for", "start", "sure"), which the r rounds: they stand as ɔɹ, ɑɹ, ʊɹ. `beside` counts what stands next to a vowel, since
@@ -72,9 +72,8 @@ def publish(files, language):
             (Path(folder) / f"{one['speaker']}.json").write_text(json.dumps(one, ensure_ascii=False), encoding="utf-8")
         table = native_mouth.table(sorted(Path(folder).glob("*.json")))[language]
     for vowel, row in table.items():
-        row["by_speaker"] = dict(sorted(counts[vowel].items()))
         row["beside"] = neighbours(people, vowel)
-    return {"language": language, "names": NAMES.get(language, {}), "enough": ENOUGH, "short": {vowel: row for vowel, row in counts.items() if sum(number >= ENOUGH for number in row.values()) < 3},
+    return {"language": language, "names": NAMES.get(language, {}), "enough": ENOUGH, "short": {vowel: sum(row.values()) for vowel, row in counts.items() if sum(number >= ENOUGH for number in row.values()) < 3},
             "vowels": table, "curves": curves(people)}
 
 

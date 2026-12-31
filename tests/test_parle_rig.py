@@ -29,7 +29,7 @@ from mathutils import Quaternion  # noqa: E402
 
 from parle_rig import moves_with_arm, same_clip  # noqa: E402
 
-for name in ("LeftShoulder", "RightArm", "LeftForeArm", "RightHand", "LeftHandIndex2", "RightHandThumb4"):
+for name in ("LeftShoulder", "RightArm", "LeftForeArm", "RightHand", "LeftHandIndex2", "RightHandThumb4", "LeftWristHelper", "RightElbowHelper"):
     assert moves_with_arm(name), f"{name} is not the arm's"
 for name in ("Spine2", "Neck", "Head", "LeftUpLeg", "RightFoot", "Hips"):
     assert not moves_with_arm(name), f"{name} passed for a bone of the arm"

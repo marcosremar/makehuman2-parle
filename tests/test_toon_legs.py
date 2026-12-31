@@ -475,18 +475,22 @@ def test_the_cord_lies_on_the_cloth():
         assert -0.0010 < over.min() < 0.0030 and over.max() < 0.0130, (name, over.min(), over.max())
 
 
+def hem_over(look, hem):
+    """A top that ends so much over the joints of the hips, as what is on the legs sees it: a round about the trunk, a finger off it."""
+    low = look.joints["LeftUpLeg"][2] + hem
+    heights, middle = np.arange(low - 0.004, low + 0.2, 0.006), np.array([0, look.joints["Hips"][1], 0])
+    axes = toon_tailor.axes_of(toon_tailor.UP)
+    trunk = SimpleNamespace(points=look.skin.points, triangles=look.skin.triangles[(np.abs(look.skin.points[:, 0]) < 0.24)[look.skin.triangles].all(axis=1)])
+    round_ = toon_tailor.softened(toon_tailor.filled(toon_tailor.rounds(trunk, middle, axes, heights)), 9.0, 1.0) + 0.013
+    return SimpleNamespace(hem=low, body=toon_tailor.Rounds(middle, axes, heights, round_), inside=toon_tailor.Rounds(middle, axes, heights, round_ - 0.003))
+
+
 @functools.lru_cache(maxsize=None)
 def shorts(sex, hem=None, belly=0.0, uneven=0.0, **more):
     """Shorts on somebody whole: (the person, the cloth, its cut, their measures). `hem`: how much over the joints of the hips a top ends that they wear over them; `more`: other measures."""
     look, how, over = whole(sex, belly, uneven), {**toon_legs.LEGS["shorts"][sex], **more}, None
     if hem is not None:
-        # The top, as the trousers see it: a round about the trunk, a finger off it.
-        low = look.joints["LeftUpLeg"][2] + hem
-        heights, middle = np.arange(low - 0.004, low + 0.2, 0.006), np.array([0, look.joints["Hips"][1], 0])
-        axes = toon_tailor.axes_of(toon_tailor.UP)
-        trunk = SimpleNamespace(points=look.skin.points, triangles=look.skin.triangles[(np.abs(look.skin.points[:, 0]) < 0.24)[look.skin.triangles].all(axis=1)])
-        round_ = toon_tailor.softened(toon_tailor.filled(toon_tailor.rounds(trunk, middle, axes, heights)), 9.0, 1.0) + 0.013
-        over = SimpleNamespace(hem=low, body=toon_tailor.Rounds(middle, axes, heights, round_), inside=toon_tailor.Rounds(middle, axes, heights, round_ - 0.003))
+        over = hem_over(look, hem)
     return (look, *toon_legs.KINDS["shorts"].cut(look, how, over), how)
 
 
@@ -665,6 +669,26 @@ def test_shorts_go_on_up_under_a_top():
     # A top that ends higher up than shorts go does not hang over them: they end in their band.
     short_top = shorts("female", hem=0.16)
     assert "band" in short_top[1].pieces and abs(short_top[1].at[short_top[2].open[-1]][:, 2].max() - toon_legs.waist_of(short_top[0])) < 0.03
+
+
+def test_shorts_under_a_belly_have_no_waist():
+    """Narrow hips under a belly, thighs that stand out below them, a tee that ends in between: from its hem the shorts fall straight at the sides, and do not go in under it and out again."""
+    def sides(belly):
+        look, how = whole("male", belly=0.09), toon_legs.LEGS["shorts"]["male"]
+        points, hip = look.skin.points, look.joints["LeftUpLeg"][2]
+        out = 0.030 * np.exp(-0.5 * ((points[:, 2] - hip + 0.05) / 0.030) ** 2) * toon_tailor.eased(np.abs(points[:, 0]) / 0.12)
+        points[:, 0] += np.sign(points[:, 0]) * out * (np.abs(points[:, 0]) < 0.24)
+        look.skin.normals = toon_tailor.normals_of(points, look.skin.triangles)
+        over = hem_over(look, 0.02)
+        over.goes_over, over.belly = belly, belly
+        cloth, cut = toon_legs.KINDS["shorts"].cut(look, how, over)
+        at = cloth.at[cut.left]
+        width = lambda height: max(np.interp(height, at[:, column, 2], at[:, column, 0]) for column in range(at.shape[1]))
+        return [width(over.hem - low) for low in np.arange(0.0, 0.16, 0.01)]
+
+    before, now = sides(False), sides(True)
+    assert max(before) - before[0] > 0.025, ("what this test is about", before)
+    assert max(now) - now[0] < 0.6 * (max(before) - before[0]) and np.diff(now).max() < 0.004 and max(now) - max(before) < 0.008, (now, before, "straight down, and hardly wider than they were")
 
 
 def test_the_parts_of_shorts_have_their_colours():
