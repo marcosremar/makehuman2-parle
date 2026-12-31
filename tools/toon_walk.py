@@ -649,6 +649,17 @@ def on_thighs(b, p, clip, on, bow):
     return replace(p, arms=arms, shape=shape)
 
 
+def winged(b, p):
+    """The elbows of hands that lie on something go out from the trunk, picture by picture, as far as they have to: who leans ahead has the belly between the arms."""
+    ways = {s: [unit(np.asarray(p.arms[s]["pole"], float)), *(unit(np.array(v)) for v in ((1, -.1, -.45), (1, .3, -.25), (1, .7, 0)))] for s in SIDES}; deep = {s: [] for s in SIDES}
+    for i in range(4):
+        d = deep_arms(b, laid(b, replace(p, arms={s: {**p.arms[s], "pole": ways[s][i]} for s in SIDES})), step=2); [deep[s].append(np.maximum(0, d[s] - .002) + .003 * i) for s in SIDES]
+    arms = {}
+    for s in SIDES:
+        share = np.eye(4)[np.argmin(deep[s], 0)]; arms[s] = {**p.arms[s], "pole": unit(gaussian_filter1d(share, 4, axis=0, mode="nearest") @ np.array(ways[s]))}
+    return replace(p, arms=arms)
+
+
 def settled(b, p, front, sit, on):
     """The pelvis meets the seat and stays on it: `sit` (0 to 1) says when it is on it. Then the hands."""
     lie = np.clip(gaussian_filter1d(sit, 3, mode="nearest") * 2, 0, 1)
@@ -657,7 +668,7 @@ def settled(b, p, front, sit, on):
     c, best = laid(b, p), {s: (9.0, .05) for s in SIDES}
     for x in (.03, .07, .11, .16) if min(o.min() for o in on.values()) < 1 else (.05,):  # round what is worn on the hips, no farther than need be
         d = deep_arms(b, laid(b, on_thighs(b, p, c, on, dict.fromkeys(SIDES, x))), step=2); best = {s: min(best[s], (max(.004, round(float(d[s].max()), 3)) + .09 * x, x)) for s in SIDES}
-    p = on_thighs(b, p, c, on, {s: x for s, (_, x) in best.items()}); clip = laid(b, p); clip["props"] = {"seat": chair(front)}; clip["sit"] = sit; clip["front"] = front; return freed(b, clip, bool(sit.min() > .99), on)
+    p = on_thighs(b, p, c, on, {s: x for s, (_, x) in best.items()}); p = winged(b, p); clip = laid(b, p); clip["props"] = {"seat": chair(front)}; clip["sit"] = sit; clip["front"] = front; return freed(b, clip, bool(sit.min() > .99), on)
 
 
 def sitting(b):
@@ -665,6 +676,11 @@ def sitting(b):
     t = np.arange(8 * FPS + 1) / FPS; go, front, tip = seated(b); air = breath(t, 4.0); q = waves(t, 12, 6, True); one = lambda *k: track(k, t, .2)[:, 0]; n = len(t); o = np.ones(n)
     yaw = one((0, 0), (1.6, 0), (2.3, .28), (3.7, .24), (4.4, 0), (8, 0)); over = one((0, 0), (.6, 0), (1.8, 1), (3.6, .9), (5.2, -.8), (6.6, -.7), (7.7, 0), (8, 0)); pelvis = np.stack([.02 * over, tip + .010 * q[:, 0], .022 * over], 1); chest = np.stack([.22 * np.interp(t - .15, t, yaw) + .006 * q[:, 2], lean_of(b) + .022 * air + .015 * q[:, 0] - .02 * np.abs(over), -.035 * np.interp(t - .2, t, over)], 1); head = np.stack([yaw + .01 * q[:, 3], .03 + .010 * q[:, 4] + .05 * one((0, 0), (4.6, 0), (5.4, 1), (6.4, .8), (7.2, 0), (8, 0)), .012 * q[:, 5]], 1)
     p = Pose(t, np.repeat(go[None], n, 0) + np.stack([.012 * over, 0 * t, 0 * t], 1), pelvis, chest, head, stood(b, t), {s: dict(lift=.010 * air) for s in SIDES}); clip = settled(b, p, front, o, {s: o for s in SIDES}); clip["loop"] = True; return clip
+
+
+def bow(b):
+    """How far who sits down or stands up leans ahead: as far as anybody, or till the belly comes to lie on the hands."""
+    return .92 - .22 * soft((b.belly() + .02) / .08)
 
 
 def chair_path(b, t, back, down, lean, tip, look, sit, on, arms):
@@ -675,13 +691,13 @@ def chair_path(b, t, back, down, lean, tip, look, sit, on, arms):
 
 def sit_down(b):
     """A look at the chair, the trunk leans ahead while the hips go back and down, the seat is met softly, only then the back comes up and the hands find the thighs."""
-    t = np.arange(int(2.6 * FPS) + 1) / FPS; _, _, tip = seated(b); one = lambda *k: track(k, t, .06)[:, 0]; L = one((0, 0), (.18, .01), (.95, .90), (1.30, .90), (1.62, .60), (2.15, lean_of(b) + .03), (2.45, lean_of(b)), (2.6, lean_of(b))); s = one((0, 0), (1.32, 0), (1.46, 1), (2.6, 1))
+    t = np.arange(int(2.6 * FPS) + 1) / FPS; _, _, tip = seated(b); most = bow(b); one = lambda *k: track(k, t, .06)[:, 0]; L = one((0, 0), (.18, .01), (.95, most), (1.30, most), (1.62, .67 * most), (2.15, lean_of(b) + .03), (2.45, lean_of(b)), (2.6, lean_of(b))); s = one((0, 0), (1.32, 0), (1.46, 1), (2.6, 1))
     return chair_path(b, t, soft((t - .12) / 1.25), soft((t - .22) / 1.26), L, L * .55 * (1 - s) + (tip + .55 * np.maximum(0, L - lean_of(b) - .05)) * s, one((0, 0), (.06, 0), (.38, .42), (.62, .40), (1.05, .04), (1.4, 0), (2.6, 0)), s, {x: soft((t - .72 - .05 * i) / .95) for i, x in enumerate(SIDES)}, {x: dict(swing=.35 * np.sin(np.pi * np.clip((t - .25) / 1.6, 0, 1)) ** 2, bend=.25 * np.sin(np.pi * np.clip((t - .25) / 1.6, 0, 1)) ** 2) for x in SIDES})
 
 
 def stand_up(b):
     """The trunk goes ahead till the weight is over the feet, then the legs push, the hands help on the thighs, the back comes up last."""
-    t = np.arange(int(2.3 * FPS) + 1) / FPS; _, _, tip = seated(b); one = lambda *k: track(k, t, .06)[:, 0]; L = one((0, lean_of(b)), (.10, lean_of(b)), (.74, .94), (.98, .90), (1.45, .34), (1.85, .02), (2.1, 0), (2.3, 0)); s = one((0, 1), (.70, 1), (.84, 0), (2.3, 0)); up = 1 - soft((t - .68) / 1.16)
+    t = np.arange(int(2.3 * FPS) + 1) / FPS; _, _, tip = seated(b); most = bow(b); one = lambda *k: track(k, t, .06)[:, 0]; L = one((0, lean_of(b)), (.10, lean_of(b)), (.74, most), (.98, .96 * most), (1.45, .36 * most), (1.85, .02), (2.1, 0), (2.3, 0)); s = one((0, 1), (.70, 1), (.84, 0), (2.3, 0)); up = 1 - soft((t - .68) / 1.16)
     return chair_path(b, t, 1 - soft((t - .56) / 1.18), up, L, (tip + .55 * np.maximum(0, L - lean_of(b))) * s + L * .55 * (1 - s), 0 * t, s, {x: 1 - soft((t - 1.02 - .04 * i) / .74) for i, x in enumerate(SIDES)}, {x: dict(swing=.10 * np.sin(np.pi * np.clip((t - 1.0) / 1.2, 0, 1)) ** 2) for x in SIDES})
 
 
