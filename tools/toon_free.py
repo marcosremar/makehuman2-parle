@@ -26,6 +26,7 @@ from scipy.spatial.transform import Rotation
 
 sys.path[:0] = [str(Path(__file__).resolve().parent), str(Path(__file__).resolve().parents[1])]
 import toon_clear  # noqa: E402
+import toon_held  # noqa: E402
 from toon_clear import HELPERS, SIDES  # noqa: E402
 from toon_limits import joints_of  # noqa: E402
 from toon_moves import unit  # noqa: E402
@@ -53,9 +54,11 @@ LIFTED = 0.3
 # And where less than all of it is allowed (`freed`), the hand keeps up to so far (metres) off: beside a hem that stands out from the thigh a finger can be between the two, which this cloud of places does not see.
 AWAY = 0.012
 # An arm that hangs (`hanging`) is wanted as near as it was, so strictly (metres across, for hand and elbow), and with an elbow no straighter than this.
-HANGS, LOOSE, CROOKED = (0.030, 0.025, 0.030, 0.025), np.radians(16), 0.20
+HANGS, LOOSE, CROOKED = (0.030, 0.025, 0.030, 0.025), np.radians(16), 0.12
 # A hand that is this near to a thigh (metres) that is this level (how much its bone points down) lies on it (`lapped`): it stays there, so strictly (metres, and radians for how it is turned).
 TOUCHES, LEVEL, LIES = 0.012, 0.60, (0.012, 0.25)
+# A hand with a cup in it (`toon_held.holding`) takes it along, so it stays strictly too, and level: while it waits, and at the lips; the elbow goes out instead.
+HOLDS = (0.030, 0.006), 0.10
 # It is led so far off the cloth (metres), and what comes nearest of it is drawn back to there when it leaves it, so strictly.
 LAID, DRAWN = 0.003, 0.003
 # From so far out to the side (radians) an arm that hangs in the body comes down on it: straight out of a belly the nearest way is to the front, and there it would stay, like that of somebody who walks asleep.
@@ -340,11 +343,11 @@ def alike(P, T, of):
     return np.clip((.14 - off) / .07, 0, 1)
 
 
-def hanging(P, T, of, side, t, loop):
-    """How much an arm hangs, frame by frame (0 to 1): it points down, from shoulder to elbow and from there to the hand. (Of who walks too: it swings to and fro.)"""
-    chest = T[:, of["Spine2"]]
-    ways = [np.einsum("tji,tj->ti", chest, unit(P[:, of[side + b]] - P[:, of[side + a]])) for a, b in (("Arm", "ForeArm"), ("ForeArm", "Hand"))]
-    down = np.minimum(*(np.clip((-way[:, 1] - .60) / .13, 0, 1) for way in ways))
+def hanging(P, T, of, side, t, loop, down=(.60, .73)):
+    """How much an arm hangs, frame by frame (0 to 1): it points down, from shoulder to elbow and from there to the hand (`down`: from so much of its way on, and wholly). (Of who walks too: it swings to and fro.)
+    Down is where things fall: seen from the chest, which leans by a hand's breadth from one body to the next, the arms of whoever is short in the neck hung nowhere."""
+    ways = [unit(P[:, of[side + b]] - P[:, of[side + a]]) for a, b in (("Arm", "ForeArm"), ("ForeArm", "Hand"))]
+    down = np.minimum(*(np.clip((-way[:, 1] - down[0]) / (down[1] - down[0]), 0, 1) for way in ways))
     return np.clip(even(down, t, .15, loop), 0, 1)
 
 
@@ -421,6 +424,8 @@ def freed(worn, clip, rounds=18, told_all=False, gives=None, begin=None):
     # (The first look at how deep everything is tells what lies on a thigh.)
     sits, touch, lies = level(P0, of), np.full((m, 2), -1.0), dict.fromkeys(SIDES, np.zeros(m))
     ear = at_the_ear(worn, P0, arms.T, t, loop)
+    holds = {s: even(much, t, .1, loop) for s, much in toon_held.holding(worn, W0).items()}
+    ear = {s: ear[s] * (1 - holds[s].max()) for s in SIDES}  # (a cup is no telephone)
     goal = {s: P0[:, of[s + "Hand"]] + ear[s] for s in SIDES}
     x = np.zeros((K, 14))
     scale = np.tile([.45, .45, .45, .45, .35, .35, .35], 2)
@@ -524,6 +529,7 @@ def freed(worn, clip, rounds=18, told_all=False, gives=None, begin=None):
             low = np.clip((P0[:, of["Spine"], 1] - P0[:, of[s + "Hand"], 1]) / .15, 0, 1)
             soft = .05 + .07 * low - .025 * np.clip((.32 - head[s]) / .1, 0, 1)
             soft = soft + (LIES[0] - soft) * lies[s]
+            soft = soft + (HOLDS[0][0] + (HOLDS[0][1] - HOLDS[0][0]) * np.clip((.32 - head[s]) / .1, 0, 1) - soft) * holds[s]
             wish(J / soft[:, None, None], (y["H"] - goal[s]) / soft[:, None], k)
             if lap[s]:
                 fr_, p, gap, n = (np.array(v) for v in zip(*lap[s]))
@@ -550,6 +556,7 @@ def freed(worn, clip, rounds=18, told_all=False, gives=None, begin=None):
             whole[:, :, :3], whole[:, :, 3], whole[:, :, 4:] = y["spin"] @ turn3, np.einsum("tij,tj->ti", y["spin"], hinge), spin3
             soft = .6 + .6 * low
             soft = soft + (LIES[1] - soft) * lies[s]
+            soft = soft + (HOLDS[1] - soft) * holds[s]
             wish(whole / soft[:, None, None], log(y["hand"]) / soft[:, None], k)
             A[:, range(7 * k, 7 * k + 7), range(7 * k, 7 * k + 7)] += scale[c] ** -2
             g[:, c] -= q[:, c] * scale[c] ** -2

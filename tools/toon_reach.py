@@ -23,9 +23,15 @@ The arm is solved by its two bones, and the hand keeps the very turn it had in t
 there as flat as it did. The elbow stays on the side where it was as long as the wrist can do that. Where it cannot (`WRIST`) the elbow is lifted or lowered, as people do, and what is still too much
 is taken from the turn of the hand, not from its place: left to `toon_limits`, which holds the wrist and not the palm, a cup went 8 cm away from the mouth.
 
+Three things are more than a place, and there hand and fingers are led by what they do (`toon_held`): a cup one drinks from, a telephone between two hands, and a palm that lies on the chest for longer than `PASSES`.
+
 License information: data/licenses/makehuman_license.txt
 """
+from types import SimpleNamespace
+
 import numpy as np
+
+import toon_held
 
 SIDES = {"Left": 1.0, "Right": -1.0}
 ARM = ("Shoulder", "Arm", "ForeArm", "Hand", "HandMiddle1", "HandIndex1", "HandPinky1")
@@ -40,6 +46,8 @@ NEAR = {"mouth": (1.6, 2.7), "chest": (0.72, 1.15), "thigh": (1.1, 1.9), "hands"
 # that a small share (`LOOSE`) is left, so that a hand that moves there still moves.
 HOLDS = {"mouth": 0.35, "chest": 0.34, "hands": 0.78}
 LOOSE = 0.15
+PASSES = 0.35                   # seconds: a hand that is before the chest for less only goes by
+CUP = 2.0                       # and two palms with a cup between them, the fingers of one of them round it
 GRIP = (0.3, 0.45)              # where a hand grips when nothing is known of its fingers: from the root of the forefinger so far back to the wrist, and out of the palm (hands)
 BELOW = 0.15                    # the grip is so far (hands) under the line on which the lips meet, for the lower lip carries the rim
 BESIDE, ROLLS = 5.0, 45.0       # degrees: a hand does not hold a cup from above. It is rolled round the cup, which is round, till the back of the hand is so far below level, but never farther than the second
@@ -148,6 +156,7 @@ def measured(joints, points, strong, teeth):
             nearest = np.argmin((rows - row) ** 2 + (columns - column) ** 2)
             front[row, column] = front[rows[nearest], columns[nearest]]
         out["front"] = front
+    out["hands"] = toon_held.hands_of(joints, points, strong)
     return out
 
 
@@ -422,25 +431,46 @@ def reached(theirs, ours, marks=None, step=1 / 24, their_marks=None):
     their, our = Posed(theirs, their_marks), Posed(ours, marks)
     was = {side: our.grip(side) for side in SIDES}
     round_ = max(np.linalg.norm(their.grip(side)[0] - their.grip(side)[-1]) for side in SIDES) < 0.5 * their.of.hand
-    go, tips, points, held, rests = {}, {}, {}, {}, 0.0
+    go, tips, points, held, rests, cups, laid = {}, {}, {}, {}, 0.0, {}, {}
+    hands = (marks or {}).get("hands") or toon_held.hands_of(ours.rest)
     for side in SIDES:
         chest, down, tip = at_chest(their, our, side)
         lips, up, roll = at_mouth(their, our, side)
         # (With the head bowed a hand on the chest is near the mouth as well, and on its way there nearer still: what it goes to is what it meets.)
         lips = lips * (1 - bound(chest, step, round_)) * (1 - chest)
+        laid[side], cups[side] = chest, toon_held.drinking(their, side, lips, step, round_)
         tips[side] = tip * (chest * np.minimum(1, np.radians(TIPS) / np.maximum(np.linalg.norm(tip, axis=1), 1e-9)))[:, None] + lips[:, None] * roll
         go[side] = chest[:, None] * down + lips[:, None] * up
         points[side] = was[side] + eased(lips[:, None], step, round_) * (our.between(side) - was[side])
         rests = np.maximum(rests, on_a_thigh(their, side))
         held[side] = np.clip(chest + lips, 0, 1)
     both, way = of_two(their, our)
-    more = (both * (1 - rests))[:, None] * (way - (was["Left"] + go["Left"] - was["Right"] - go["Right"]))
+    both = both * (1 - rests)
+    typed = toon_held.phoning(their, both, step, round_)
+    holds = next((side for side in SIDES if cups[side]), None) if typed is None else None
+    out = {} if typed is None else toon_held.phone_in(their, our, typed, hands, step, round_)
+    if holds:
+        # A hand with a cup in it is led by the cup alone, and the other one, when it comes to it, by that one: it is on the other side of the cup.
+        out = toon_held.cup_in(their, our, holds, *cups[holds], hands, step, round_)
+        there = Posed(SimpleNamespace(rest=ours.rest, since={**ours.since, **out}), marks).grip(holds)
+        side, sign = ("Right", -1.0) if holds == "Left" else ("Left", 1.0)
+        go[side] = go[side] + both[:, None] * (there + sign * unit(way) * CUP * our.of.hand - was[side] - go[side])
+        both = np.zeros(len(both))
+    more = both[:, None] * (way - (was["Left"] + go["Left"] - was["Right"] - go["Right"]))
     # The one that is held by nothing else goes the farther.
     free = {side: 1.05 - held[side] for side in SIDES}
     for side, sign in SIDES.items():
         go[side] = go[side] + sign * more * (free[side] / (free["Left"] + free["Right"]))[:, None]
-    out = {}
-    for side in SIDES:
+    for side in SIDES if typed is None else ():
+        if side == holds:
+            continue
+        for rows in toon_held.stretches(laid[side] > 0.05, round_):
+            if (laid[side][rows] > 0.5).sum() * step < PASSES:       # (one that only goes by does not lie down)
+                laid[side][rows] = 0
+        if laid[side].max() > 0.6:
+            across, high, _ = toon_held.seen_from_chest(their, their.grip(side))
+            out |= toon_held.flat_on(their, our, side, eased(rising(laid[side], 0.3, 0.85)[:, None], step, round_)[:, 0], across, high, HOLDS["chest"] * our.of.hand, hands, step, round_)
+            continue
         if np.abs(go[side]).max() < SAME:
             continue
         tip = turn_of(eased(tips[side], step, round_))
