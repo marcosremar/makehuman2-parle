@@ -405,9 +405,15 @@ def room(cloth, how, look, net, stood, names, cut, belt=None):
     if belt and not tucked:
         held[edge & ~arms] = 0.010
     held *= np.where(arms, 1.0, eased((look.pit + 0.06 - z) / 0.10) * 0.65 + 0.35)
-    if arms.any() and np.ptp(z[arms]) < 0.20:
-        # Short sleeves stay as they were cut: what little of them could fall only curled their hems.
-        held[arms], net.fast[arms] = 0, True
+    # Sleeves stay as they were cut: what little of a short one could fall only curled its hem, and a long one got lumps at the elbow.
+    held[arms], net.fast[arms] = 0, True
+    # (And the trunk little beside them: its folds went up into the armhole and stood out of it in shards.)
+    if arms.any():
+        line = net.at[arms & (seen > 1)]
+        if len(line):
+            far = np.concatenate([np.linalg.norm(part[:, None] - line[None], axis=2).min(axis=1) for part in np.array_split(net.at, len(net.at) // 1500 + 1)])
+            held *= eased((far - 0.010) / 0.050)
+            net.fast |= far <= 0.010
 
     def more(kind, middle, pairs):
         out, on_arm = np.ones(len(middle)), arms[pairs].all(axis=1)

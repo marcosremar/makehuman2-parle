@@ -552,6 +552,8 @@ def folded_in(look, top, step, ways, wide=0.10, under=0.0060, by=0.0060, times=1
     close = away(skin.points, np.concatenate(rings)) < wide
     close[close] = away(skin.points[close], edges) > 0.027
     close[close] = inside_the_sleeves(look, top, np.flatnonzero(close))
+    # (Never the head: a round jaw is near the shoulders of somebody with a short neck, and was drawn down into a high collar in flaps.)
+    close &= np.asarray(skin.weights)[:, list(look.bones).index("Head")] < 0.05
     some = skin.triangles[close[skin.triangles].all(axis=1)]
     if not len(some):
         return step
