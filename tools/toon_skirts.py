@@ -162,10 +162,12 @@ def skirt(look, how, top=None, shoe=None):
     m.stands = m.stands + m.folds[:, None] * way
     if how.get("belted"):
         # Where it falls outwards it hangs a little lower: the hem is a soft line and no cut.
-        m.stands[:, 2] -= 0.30 * m.folds * eased((waist - m.stands[:, 2]) / (waist - hem))
+        m.stands[:, 2] -= 0.15 * m.folds * eased((waist - m.stands[:, 2]) / (waist - hem))
     cloth.at = at_rest(m.stands, m.follow, look, toon_legs.INWARD)
     ring, above = (np.concatenate([front[row], back[row, 1:]]) for row in (0, 1))
     turned_in(cloth, "hem", ring, above, how["thick"], how["folded"])
+    if how.get("belted"):
+        cloth.plain["hem"] = "hem"
     lined(cloth, m, fork)
     floored(cloth, m, look, draped=bool(how.get("draped")))
     m.follow = np.concatenate([m.follow, np.zeros((len(cloth.at) - len(m.follow), m.follow.shape[1]))])
@@ -447,6 +449,10 @@ def paint_skirt(sheet, cloth, m, how, colours, denim=False):
             sheet.bump[part.box] += (0.0009 * cover(strip, 3 * part.px) + 0.0007 * cover(line, 3 * part.px)).astype(np.float32)
             thread = cover(np.abs(line + 0.0016) - 0.0006, part.px) * cover(np.abs((part.u % 0.0062) - 0.0031) - 0.0022, part.px)
             sheet.colour[part.box] = mixed(sheet.colour[part.box] * (1 - 0.22 * np.exp(-0.5 * (line / 0.0016) ** 2))[..., None].astype(np.float32), tone, 0.8 * thread)
+    if "hem" in sheet.plain:
+        # (The strip goes round the edge: left in the cloth, the lip of it was a white line under a check.)
+        x, y = sheet.plain["hem"]
+        sheet.colour[y - 5:y + 20, x - 5:x + 20] = 0.9 * tone
     if denim:
         part, uv = sheet.part("front"), cloth.pieces["front"].uv
         top, column = uv[-1, :, 1].mean(), uv.shape[1] // 2
@@ -483,29 +489,6 @@ def paint_skirt(sheet, cloth, m, how, colours, denim=False):
         edge = np.exp(-0.5 * ((v - 0.06) / 0.025) ** 2)
         sheet.bump[band.box] -= (0.0008 * edge).astype(np.float32)
         sheet.colour[band.box] *= (1 - 0.18 * edge)[..., None].astype(np.float32)
-        if how.get("buckle"):
-            strapped(sheet, cloth, band, v, np.array(how["buckle"], np.float32) / 255)
-
-
-def strapped(sheet, cloth, band, v, metal):
-    """A belt of leather: a row of stitches along both of its edges, and a buckle before, a frame of `metal` with its tongue over the end of the belt that goes in under it."""
-    grid, uv = cloth.pieces["band"].grid, cloth.pieces["band"].uv
-    middle = uv[len(uv) // 2, int(np.argmin(cloth.at[grid[len(grid) // 2], 1])), 0]
-    tall = max(float(np.ptp(band.v)), 1e-6)
-    x, y = band.u - middle, (v - 0.5) * tall
-    row = np.exp(-0.5 * ((np.abs(v - 0.5) - 0.34) * tall / 0.0008) ** 2) * (np.cos(2 * np.pi * band.u / 0.0065) > -0.3)
-    sheet.colour[band.box] *= (1 - 0.30 * row)[..., None].astype(np.float32)
-    half, high, wide = 0.0235, 0.41 * tall, 0.0050
-    outer = np.maximum(np.abs(x) - half, np.abs(y) - high)
-    frame = cover(np.maximum(outer, -(outer + wide)), band.px)
-    tongue = cover(np.maximum(np.abs(y) - 0.0019, np.maximum(-half - x, x - half + 0.003)), band.px)
-    shade = np.exp(-0.5 * (np.minimum(np.abs(outer), np.abs(outer + wide)) / 0.0016) ** 2)
-    sheet.colour[band.box] *= (1 - 0.45 * shade * (1 - frame))[..., None].astype(np.float32)
-    # (Lighter along its upper side, where the light falls on it.)
-    lit = metal * (0.86 + 0.24 * np.clip(y / high, -1, 1))[..., None]
-    on = np.maximum(frame, tongue)[..., None]
-    sheet.colour[band.box] = (sheet.colour[band.box] * (1 - on) + np.clip(lit, 0, 1) * on).astype(np.float32)
-    sheet.bump[band.box] += (0.0016 * np.maximum(frame, tongue)).astype(np.float32)
 
 
 def stitch(sheet, part, line, colour, wide=0.0007):

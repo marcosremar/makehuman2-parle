@@ -11,8 +11,8 @@
       inverno    wind from the ocean: white wool stitched with small signs in red and black
       tasca      who serves in the tavern: tiles on the apron side of blue and white
 """
-from toon_city import aproned, boots, curly, flats, loafers, plaid, shirt, tucked, tweed, unlike, with_on
-from toon_people import WHITE, checks, dress, dress_shoes, heels, jeans, pattern, sandals, shorts, sneakers, suit, tee, trousers, wears
+from toon_city import aproned, boots, curly, dress, flats, loafers, plaid, shirt, tucked, tweed, unlike, with_on
+from toon_people import WHITE, checks, dress_shoes, heels, jeans, pattern, sandals, shorts, sneakers, suit, tee, trousers, wears
 from toon_wardrobe import MILK, deep, layer, lighter, one_of, skirt, with_a_tie
 
 TILE_BLUE, PALE_BLUE, OCHRE, WINE_RED, OLIVE, TRAM, BRICK, NIGHT, CORK, SAND_ = (30, 80, 158), (142, 182, 220), (232, 176, 62), (124, 30, 48), (104, 110, 70), (246, 190, 36), (196, 86, 56), (30, 34, 50), (178, 128, 84), (214, 196, 162)
@@ -28,7 +28,7 @@ def tiled(p, dark=False, repeat=0.115):
 def azulejo(p):
     cloth = tiled(p, dark=one_of(p.who, "dark", False, True, False))
     if p.her:
-        return wears(dict(dress(cloth), cut={**cloth["cut"], "belted": True, "sleeved": True, "band": (0.034, 0.0066, 0.0), "buckle": (196, 160, 84), "longer": 0.20, "wider": 0.60}), None, sandals(CORK))
+        return wears(dict(dress(cloth), cut={**cloth["cut"], "belted": True, "sleeved": True, "band": (0.034, 0.0066, 0.0), "longer": 0.20, "wider": 0.60}), None, sandals(CORK))
     return wears(shirt(cloth), unlike(cloth, one_of(p.who, "below", trousers(SAND_), trousers((244, 240, 230)), shorts(SAND_)), trousers(SAND_), trousers((150, 122, 90))), sneakers(MILK, detail=TILE_BLUE))
 
 
@@ -44,7 +44,7 @@ def eletrico(p):
 
 def fado(p):
     if p.her:
-        how = dict(belted=True, sleeved=True, band=(0.034, 0.0066, 0.0), buckle=(196, 160, 84), longer=0.65, wider=0.35)
+        how = dict(belted=True, sleeved=True, band=(0.034, 0.0066, 0.0), longer=0.65, wider=0.35)
         shawl = one_of(p.who, "shawl", WINE_RED, (156, 36, 46), (34, 78, 74))
         return wears(dict(dress((30, 30, 36)), cut=how), None, heels((34, 30, 32)), worn=with_on(p, shawl=dict(cloth=shawl, fringe=deep(shawl, 0.20))))
     # Who plays the guitar for her: a white shirt and a dark red tie, or the shirt itself in that red.
@@ -120,6 +120,6 @@ CITY = dict(name="lisbon", called="Lisboa", draped=1.5, looks={
     "santos": dict(of=santos, called="june feast", formal=0, out=True, warm=0), "pescador": dict(of=pescador, called="harbour", formal=1, out=True, warm=1, trade=True),
     "inverno": dict(of=inverno, called="winter", formal=1, out=True, warm=2), "tasca": dict(of=tasca, called="tavern", formal=1, out=False, warm=0, trade=True)},
     prints={
-        "lisbon-eletrico": dict(lines=(("LISBOA", (232, 104, 60)),), font="narrow", wide=0.132, drawing="tram", ink=(40, 48, 66), body=TRAM, glass=(250, 246, 236), share=0.95, share_of_height=0.104),
+        "lisbon-eletrico": dict(lines=(("LISBOA", (232, 104, 60)),), font="narrow", wide=0.132, drawing="tram", ink=(40, 48, 66), body=TRAM, glass=(250, 246, 236), share=0.95, share_of_height=0.090),
         "lisbon-sardinhas": dict(lines=(("SARDINHA", TILE_BLUE), ("no pão", (200, 60, 56), 0.62)), font="narrow", wide=0.136, drawing="sardines", ink=TILE_BLUE, second=(214, 84, 60), third=(40, 126, 112), share=0.96, share_of_height=0.108)},
     drawings={"tram": (0.98, tram), "sardines": (0.62, sardines)})

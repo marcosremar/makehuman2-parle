@@ -203,7 +203,7 @@ def hung_on(look):
 def laid_out(part, colours, size=SIZE, like=None):
     """The map of a garment (one of `hung_on`) before it is painted, `size` points wide: its pieces side by side, and for each point the place of the cloth there, at rest and as one
     stands, and the light on it. Those are taken from `like`, a map of the same cut and size, if there is one."""
-    cloth, tint = part.cloth, lambda name: np.array(colours[name], np.float32) / 255
+    cloth, tint = part.cloth, lambda name: np.array(colours[name if name in colours else "cloth"], np.float32) / 255
     sheet = Sheet(cloth, tint("inside" if "inside" in colours else "cloth"), {name: tint(name) for name in sorted(set(cloth.plain.values()) - {None})}, size=size)
     sheet.calm = part.calm
     if like is None:
