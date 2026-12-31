@@ -1293,7 +1293,8 @@ def follows(cloth, look, kind):
         # Over an old top without sleeves a new sleeve goes with the arm alone, which is bare there.
         if len(garment.triangles) and len(body.triangles):
             own, (flesh, far) = take(garment)[0], take(body)
-            share = eased(1 - (far - 0.014) / 0.045)[:, None]
+            # (`full`: how far a quilted cloth stands off by itself. Its cuffs went half as the short sleeves of the old top, and the wrist came through them.)
+            share = eased(1 - (far - 0.014 - getattr(cloth, "full", 0.0)) / 0.045)[:, None]
             own = (1 - share) * own + share * flesh
         else:
             own = take(garment if len(garment.triangles) else body)[0]
