@@ -115,7 +115,7 @@ def sardines(b, ink, second, third):
             b.line([(at(x), y - 0.022), (at(x + 0.035), y), (at(x), y + 0.022)], 0.012, mark)
 
 
-CITY = dict(name="lisbon", called="Lisboa", draped=1.5, simulated=1.0, looks={
+CITY = dict(name="lisbon", called="Lisboa", draped=1.5, simulated=1.0, sculpted=1.0, looks={
     "azulejo": dict(of=azulejo, called="tiles", formal=1, out=True, warm=0), "eletrico": dict(of=eletrico, called="tram", formal=0, out=True, warm=0), "fado": dict(of=fado, called="night of song", formal=2, out=True, warm=1),
     "santos": dict(of=santos, called="june feast", formal=0, out=True, warm=0), "pescador": dict(of=pescador, called="harbour", formal=1, out=True, warm=1, trade=True),
     "inverno": dict(of=inverno, called="winter", formal=1, out=True, warm=2), "tasca": dict(of=tasca, called="tavern", formal=1, out=False, warm=0, trade=True)},

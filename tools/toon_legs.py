@@ -1352,7 +1352,8 @@ def trousers(look, how, top=None, shoe=None):
             look.bottom = raised(look, top, top.hem + how["waist_in"])
     cloth, m = cut_legs(look, how, top, shoe)
     if how.get("sculpted"):
-        cloth, m = toon_sculpt.on_a_finer_net(cloth, m, halves)
+        cloth, m = toon_sculpt.on_a_finer_net(cloth, m, halves, look.joints["LeftLeg"][2])
+        m.shoe, how = shoe, {**how, "thick": max(how["thick"], toon_sculpt.HEM)}
     m.under = of_body and top is not None
     if how.get("folds") == "few" or m.short and of_body:
         # What little sky comes in between the legs drew a dark V at the fork: smooth jeans are light there as well, and short legs, whose seat goes in under who is stout, were smudged.
@@ -1586,7 +1587,13 @@ def paint_legs(sheet, cloth, m, how, colours, kind, printed=None, band_of=None):
             shade = (0.34 if m.short else 0.30) * np.exp(-inner / (0.010 if m.short else 0.014)) * eased((uv[m.low, 0, 1] + 0.004 - part.v) / (0.070 if m.short else 0.030))
             sheet.colour[part.box] *= (1 - shade)[..., None].astype(np.float32)
         side = np.stack([np.zeros(len(uv)), uv[:, around // 2, 1]], axis=1)
-        sewn_on(sheet, part, side, 0.0015, 0.0028, thread, sort)
+        if how.get("sculpted"):
+            # (A seam that is sewn, and not a line that is drawn.)
+            toon_sculpt.puckered(sheet, part, *far_from(side, part, 0.02), 0.0003 if sort == "pressed" else 0.0006)
+        if how.get("sculpted") and not denim:
+            seam_on(sheet, part, side, 0.0012, 0.0024, colour_deep=0.07)
+        else:
+            sewn_on(sheet, part, side, 0.0015, 0.0028, thread, sort)
         for edge in (uv[:, 0], uv[:, -1]):
             # (Right under the fork, where all seams meet and the map is squeezed, that of the leg would be a black patch: it begins a hand's thickness lower.)
             after = lambda line, far: line[int(np.searchsorted(np.cumsum(np.linalg.norm(np.diff(line, axis=0), axis=1)), far)) + 1:]

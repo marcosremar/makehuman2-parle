@@ -29,6 +29,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import toon_prints  # noqa: E402
+import toon_sculpt  # noqa: E402
 import toon_wardrobe  # noqa: E402
 
 CITIES = {told["name"]: told for told in (importlib.import_module(path.stem).CITY for path in sorted(HERE.glob("toon_city_*.py")))}
@@ -50,6 +51,7 @@ DRAPES = ("tee", "long_tee", "shirt", "jumper", "dress", "skirt", "suit", "blaze
 # they lost by it. Nor what is quilted or knitted.) The tailored ones get the finer mesh alone (`toon_finer`).
 FALLS = ("dress", "skirt", "trench")
 TAILORED = ("suit", "blazer", "coat", "overcoat", "leather")
+# And `sculpted`: long trousers with folds in their mesh, by kinds and how much of them each (`toon_sculpt.MUCH`).
 
 
 def look_of(who, look):
@@ -63,11 +65,15 @@ def look_of(who, look):
             told = with_word(told, word, city[word], kinds)
     if city.get("simulated"):
         told = with_word(told, "finer", 1.0, TAILORED)
+    if city.get("sculpted"):
+        for kind, much in toon_sculpt.MUCH.items():
+            told = with_word(told, "sculpted", city["sculpted"] * much, (kind,))
     return told
 
 
 def with_word(look, word, much, kinds):
-    """A look whose garments of some `kinds` have a word in their cut: `draped`, cloth that falls in large folds, `simulated`, cloth that falls by itself, or `finer`, more faces."""
+    """A look whose garments of some `kinds` have a word in their cut: `draped`, cloth that falls in large folds, `simulated`, cloth that falls by itself, `finer`, more faces, or `sculpted`, trousers with folds
+    in their mesh."""
     outfit = {part: {**one, "cut": {**one.get("cut", {}), word: much}, "firm": {**one.get("firm", {}), word: much}} if part in ("top", "bottom") and one["kind"] in kinds else one
               for part, one in look["outfit"].items()}
     return {**look, "outfit": outfit}

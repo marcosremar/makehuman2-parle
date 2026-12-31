@@ -254,7 +254,7 @@ def painted(hung, word, garment, sheet, colours, how=None):
     if hasattr(part.cloth, "fallen"):
         toon_drape.told_on(sheet, part.cloth)
     if hasattr(part.cloth, "sculpted"):
-        toon_sculpt.told_on(sheet, part.cloth)
+        toon_sculpt.told_on(sheet, part.cloth, part.how)
     edged(hung, word, sheet)
     return pattern
 
