@@ -79,9 +79,8 @@ def inverno(p):
 
 def tasca(p):
     ink = one_of(p.who, "ink", TILE_BLUE, WINE_RED, OLIVE)
-    if p.her:
-        return wears(with_an_apron(tee(MILK, trim=ink, sleeves=ink), ink, 0.86), trousers(NIGHT), sneakers((44, 46, 56), sole=(44, 46, 56)))
-    return wears(with_an_apron(shirt(checks((238, 238, 234), lighter(ink, 0.55), ink, repeat=0.036)), ink, 0.86), trousers(NIGHT), dress_shoes((44, 36, 34)))
+    shoes = sneakers((44, 46, 56), sole=(44, 46, 56)) if p.her else dress_shoes((44, 36, 34))
+    return wears(with_an_apron(shirt(checks((238, 238, 234), lighter(ink, 0.55), ink, repeat=0.036)), ink, 0.86), trousers(NIGHT), shoes)
 
 
 def tram(b, ink, body, glass):

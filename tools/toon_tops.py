@@ -89,6 +89,9 @@ TOPS["shirt"] = {"male": {**TOPS["camp_shirt"]["male"], "under_hips": 0.050, "lo
                           "stand": (0.030, 0.056), "leaf": (0.042, 0.007), "leaf_to": 0.50, "uneven": (5.0, 0.08), "thread": 0.35, "off": (0.0085, 0.0045), "tail": (0.032, 8), "open_from": 28.0,
                           "slant": 20.0, "point_to": 10.0, "soft": 0.55, "bare": True,
                           "broad": (0.188, 0.180)}}
+# A woman's: the same collar, buttons and turned-up sleeves on the trunk of her T-shirt.
+TOPS["shirt"]["female"] = {**{word: value for word, value in TOPS["shirt"]["male"].items() if word not in ("box", "broad", "fall", "waist", "tail")},
+                           **{word: TOPS["tee"]["female"][word] for word in ("arm_out", "ease", "hang", "swing", "off_legs", "drape")}, "under_hips": 0.035, "tail": (0.024, 8), "sleeve_more": 0.014, "open": 0.090}
 
 
 # ---- the trunk

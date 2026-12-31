@@ -43,7 +43,7 @@ SHOES = {
                       ball=0.57, back=0.30, last=0.0, rim=(0.0080, 0.0055), edge=(0.0030, 0.0050), tread=(0.80, 0.60)),
     "slipons": dict(margin=0.0004, under=0.093, sole=0.088, toe=0.100, nose=0.22, columns=40, rows=10, round=0.66, open=(0.53, 0.025), low=0.40, sides=0.232, behind=0.310, gap=0.0028, apron=False,
                     spring=(0.0125, 0.0070), ball=0.55, back=0.36, last=0.75, rim=(0.0, 0.0), edge=(0.0030, 0.0040), tread=(0.80, 0.72)),
-    "loafers": dict(margin=0.0020, under=0.073, sole=0.066, toe=0.105, nose=0.26, columns=40, rows=10, round=0.66, open=(0.53, 0.025), low=0.36, sides=0.215, behind=0.275, gap=0.0028, apron=True,
+    "loafers": dict(margin=0.0048, under=0.073, sole=0.066, toe=0.105, nose=0.26, columns=40, rows=10, round=0.66, open=(0.53, 0.025), low=0.36, sides=0.215, behind=0.275, gap=0.0028, apron=True,
                     spring=(0.0145, 0.0080), ball=0.55, back=0.36, last=0.75, rim=(0.0, 0.0), edge=(0.0030, 0.0040), tread=(0.80, 0.72)),
     "flats": dict(margin=0.0010, under=0.046, sole=0.042, toe=0.095, nose=0.55, columns=40, rows=10, round=0.76, open=(0.735, 0.025), low=0.44, sides=0.150, behind=0.270, gap=0.0020, apron=False,
                   spring=(0.0090, 0.0050), ball=0.55, back=0.36, last=0.75, rim=(0.0, 0.0), edge=(0.0025, 0.0035), tread=(0.80, 0.72)),

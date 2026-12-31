@@ -33,7 +33,7 @@ from toon_jewels import Surface, held_by  # noqa: E402
 from toon_worn import first_hit  # noqa: E402
 
 NAMES = {"scarf": "Acc_Cachecol", "sash": "Acc_Faixa"}
-TRIANGLES_MOST = {"scarf": 2600, "sash": 1500}
+TRIANGLES_MOST = {"scarf": 2800, "sash": 2100}
 SCARF = dict(long=0.55, thick=1.0, fringe=None, tucked=False, small=False)
 SASH = dict(high=0.085, at=0.30, end=0.26, side=1, buckle=None)
 # How far off what it lies on the under side of a cloth is, and how wide the map is, in points.
