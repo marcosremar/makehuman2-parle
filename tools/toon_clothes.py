@@ -221,6 +221,7 @@ def painted(hung, word, garment, sheet, colours, how=None):
     pattern.paint(sheet, part.cloth, part.cut, how or part.how, colours)
     if "apron" in part.cloth.pieces:
         toon_layers.paint_apron(sheet, part.cloth, part.how, colours)
+    toon_weave.dyed(sheet, toon_weave.dye_of(sheet, part.cloth, toon_weave.fabric_of(garment["kind"], part.how)))
     in_the_light(hung, word, garment, sheet, pattern)
     edged(hung, word, sheet)
     return pattern
@@ -295,6 +296,9 @@ def taken_apart(hung, word, garment, size=SIZE, like=None):
         pattern.paint(sheet, part.cloth, part.cut, how, mine)
         if "apron" in part.cloth.pieces:
             toon_layers.paint_apron(sheet, part.cloth, how, mine)
+        if start < 0:
+            dye = toon_weave.dye_of(sheet, part.cloth, toon_weave.fabric_of(garment["kind"], part.how))
+        toon_weave.dyed(sheet, dye)
         if start < 0:
             rest, lines, first = sheet.colour, sheet.lines, sheet
             sheet.colour = np.ones((size, size, 3), np.float32)

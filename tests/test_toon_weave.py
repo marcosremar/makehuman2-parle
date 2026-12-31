@@ -64,8 +64,19 @@ def test_who_says_nothing_gets_the_cloth_of_the_kind():
         raise AssertionError("a cloth nobody knows")
 
 
+def test_trousers_as_close_as_leggings_are_of_a_knit_that_stretches():
+    assert weave.fabric_of("trousers", dict(wider=-0.75)) == "sport" and weave.fabric_of("trousers", dict(wider=-0.2)) == weave.fabric_of("trousers", {}) == "twill"
+
+
+def test_a_paler_thread_is_seen_on_dark_cloth_and_not_on_a_pale_one():
+    for tone, least, most in ((0.13, 0.03, 0.12), (0.92, 0.0, 0.02)):
+        sheet = SimpleNamespace(colour=np.full((8, 8, 3), tone, np.float32))
+        weave.dyed(sheet, np.full((8, 8), 0.10, np.float32))
+        assert least <= np.abs(sheet.colour - tone).max() <= most, tone
+
+
 def test_every_name_in_the_table_is_a_cloth():
-    assert set(weave.BY_KIND.values()) <= set(weave.FABRICS)
+    assert set(weave.BY_KIND.values()) <= set(weave.FABRICS) and set(weave.DYED) <= set(weave.FABRICS)
 
 
 if __name__ == "__main__":

@@ -171,6 +171,16 @@ def test_the_edge_of_a_lapel_runs_straight_up_to_its_tip():
         assert high > low + 0.10, (kind, low, high)
 
 
+def test_the_slit_behind_is_one_side_over_the_other():
+    """Its edge stands on the back as thick as cloth, down to the hem, and its far side goes into the back."""
+    for kind in ("suit", "blazer"):
+        cloth = worn(kind)[1].cloth
+        grid, back = cloth.pieces["vent"].grid, SimpleNamespace(points=cloth.at, triangles=cloth.triangles("back"))
+        _, _, place = toon_tailor.near(cloth.at[grid].reshape(-1, 3), back)
+        far = np.linalg.norm(cloth.at[grid] - place.reshape(grid.shape + (3,)), axis=2)
+        assert (far[1:4, 2] > 0.0022).all() and far.max() < 0.0060, (kind, far.round(4))
+
+
 def test_buttons_are_darker_than_their_cloth_and_on_white_hardly():
     under = toon_clothes.inks(dict(colours=dict(cloth=(28, 40, 78)), under=dict(colours=dict(cloth=(200, 220, 240)))))
     assert all(0.80 * light < button < 0.95 * light for button, light in zip(under["under button"], (200, 220, 240))), under
