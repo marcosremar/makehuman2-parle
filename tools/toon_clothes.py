@@ -221,6 +221,8 @@ def hung_on(look):
         toon_tops.folded_again(*cuts["top"][:2], cuts["top"][2]["thick"])
         if hasattr(cuts["bottom"][1], "left"):
             ways["top"] = toon_tops.on_the_lap(*cuts["top"], ways["top"], cuts["bottom"][0], ways["bottom"], look)
+    if hangs(look, cuts) and hasattr(cuts["bottom"][1], "left") and "front" in cuts["top"][0].pieces:
+        toon_legs.one_side(*cuts["bottom"][:2], cuts["top"][0], look, ways["bottom"], ways["top"])
     apron = cuts["top"][2].get("apron") if "top" in cuts and "bottom" in cuts else None
     tie = lambda: toon_layers.tied_over(*cuts["top"], ways["top"], cuts["bottom"][0], ways["bottom"], look)
     if apron and not apron.get("pleats"):
