@@ -635,7 +635,8 @@ def cut_legs(look, how, top=None, shoe=None):
         if how.get("air"):
             radius = radius + aired((first - step) / (first - last), how["air"])
         if how.get("close") and not short:
-            radius = radius + (settled(pace * (first - step)) if of_body else broken(pace * (first - step), rest))
+            # (One that ends over the ankle lies on nothing: with all of the rolls it was a bell.)
+            radius = radius + ((0.45 if how.get("over", 0) > 0.050 else 1.0) * settled(pace * (first - step)) if of_body else broken(pace * (first - step), rest))
         ring = Rounds(centre, frame, [0.0, 1.0], np.repeat(radius, 2, axis=0))
         inner, outer = (np.pi / 2, -np.pi / 2) if short else seams_of(ring)
         if sides is not None:
@@ -735,11 +736,13 @@ def cut_legs(look, how, top=None, shoe=None):
         cloth.at[right] = cloth.at[left[:, ::-1]] * FLIP
         # (More than once: what goes to another place goes with other bones there.)
         for _ in range(3):
-            filled_in(cloth, left, low, standing(cloth.at, follows(cloth, look, "bottom"), look, INWARD), parts=3.5 if short else 0.9)
+            filled_in(cloth, left, low, standing(cloth.at, follows(cloth, look, "bottom"), look, INWARD), parts=2.0 if short else 0.9)
             cloth.at[right] = cloth.at[left[:, ::-1]] * FLIP
         one_sheet(cloth, left, low)
         if short:
-            parted(cloth, left, low, standing(cloth.at, follows(cloth, look, "bottom"), look, INWARD), how.get("parted", 0.0170 if np.ndim(how["ease"]) and how["ease"][0] > 0.0105 else 0.0110))
+            parted(cloth, left, low, standing(cloth.at, follows(cloth, look, "bottom"), look, INWARD), how.get("parted", 0.0140 if np.ndim(how["ease"]) and how["ease"][0] > 0.0105 else 0.0110))
+            # (Never into a thigh that fills the leg.)
+            cloth.at[left[:low - 2]] = off_skin(look.skin, cloth.at[left[:low - 2]].reshape(-1, 3), how["thick"]).reshape(-1, around + 1, 3)
         cloth.at[right] = cloth.at[left[:, ::-1]] * FLIP
     if not short:
         # The hem is a little higher in front, and no part of the end of the leg is in the shoe.
@@ -1314,8 +1317,8 @@ def trousers(look, how, top=None, shoe=None):
             look.bottom = raised(look, top, top.hem + how["waist_in"])
     cloth, m = cut_legs(look, how, top, shoe)
     m.under = of_body and top is not None
-    if how.get("folds") == "few":
-        # What little sky comes in between the legs drew a dark V at the fork: smooth jeans are light there as well.
+    if how.get("folds") == "few" or m.short and of_body:
+        # What little sky comes in between the legs drew a dark V at the fork: smooth jeans are light there as well, and short legs, whose seat goes in under who is stout, were smudged.
         m.lit = {"left": 0.45, "right": 0.45}
     if how.get("slit"):
         slit_up(cloth, m, how["slit"])
@@ -1542,7 +1545,7 @@ def paint_legs(sheet, cloth, m, how, colours, kind, printed=None, band_of=None):
         if m.of_body:
             # Between the legs each goes round into the shade of the other, from the fork to the hem: with none there, short ones were a skirt.
             inner = np.min([np.abs(part.u - np.interp(part.v, uv[:, edge, 1], uv[:, edge, 0])) for edge in (1, -2)], axis=0)
-            shade = (0.50 if m.short else 0.30) * np.exp(-inner / (0.010 if m.short else 0.008)) * eased((uv[m.low, 0, 1] + 0.004 - part.v) / 0.030)
+            shade = (0.34 if m.short else 0.30) * np.exp(-inner / (0.010 if m.short else 0.008)) * eased((uv[m.low, 0, 1] + 0.004 - part.v) / (0.070 if m.short else 0.030))
             sheet.colour[part.box] *= (1 - shade)[..., None].astype(np.float32)
         side = np.stack([np.zeros(len(uv)), uv[:, around // 2, 1]], axis=1)
         sewn_on(sheet, part, side, 0.0015, 0.0028, thread, sort)
