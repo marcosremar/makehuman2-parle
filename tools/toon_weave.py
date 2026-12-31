@@ -1,0 +1,155 @@
+"""
+    License information: data/licenses/makehuman_license.txt
+
+    What a garment is made of, as the eye sees it: the stitches of a jersey, the slanting ribs of a twill, the felt of a wool, the slubs of a linen. A cloth of one colour without
+    any of it looks like smooth plastic, whatever folds it has. Numpy alone.
+
+        toon_weave.laid_on(sheet, cloth, toon_weave.fabric_of(kind, how))
+
+    `toon_clothes.in_the_light` calls it once for every garment, after its painter, so a new kind has a cloth without a line of its own: `BY_KIND` says which, `jersey` for who is not in there, and
+    an outfit may name another, `cut=dict(fabric="wool")`. `FABRICS` has them all.
+
+    One point of the map is about a millimetre, so no thread can be drawn as fine as it is: the weave is that of a doll's clothes, some millimetres from rib to rib, low in the relief and lower still
+    in the colour. From two steps away the ribs melt into each other, and what is left is the soft unevenness of a dyed cloth (`cloudy`), without which it looks sprayed on.
+
+    A fabric is a function of a part of the map (`u` across and `v` up it, metres, `px` one point) and gives its form, about -1..1. With it go: `lean`, how much its flanks lean at the most (as a share: 0.2 is
+    eleven degrees; so a coarse one stands higher than a fine one that is seen as well), `dark`, by how much its hollows are darker, and `cloudy`.
+"""
+import sys
+from pathlib import Path
+from types import SimpleNamespace
+
+import numpy as np
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from toon_tailor import mottled  # noqa: E402
+
+# No rib is drawn narrower than so many points of the map: finer ones beat with its points in broad false waves.
+FINEST = 3.6
+
+
+def period(part, wide):
+    """How far it is from rib to rib, in metres: as told, or as fine as the map can show."""
+    return max(wide, FINEST * part.px)
+
+
+def seed_of(part): return sum(map(ord, part.name))
+
+
+def rough(part, tall, wide, more=0):
+    """Chance that is `tall` and `wide` metres from one patch to the next, about -1..1."""
+    return mottled(part.u.shape, seed_of(part) + more, (max(tall / part.px, 1.2), max(wide / part.px, 1.2)))
+
+
+def stitches(part, wide, tall):
+    """Knitted cloth: columns of stitches side by side, each a row of small V."""
+    wide, tall = period(part, wide), period(part, tall)
+    across = part.u / wide
+    aside = np.abs((across % 1.0) - 0.5) * 2
+    legs = np.cos(2 * np.pi * (part.v / tall - 0.55 * aside))
+    # The two legs of a V stand up from the gap between one column and the next.
+    return 0.9 * (1 - 2 * aside ** 3) * (0.80 + 0.20 * legs) + 0.1 * legs
+
+
+def jersey(part): return 0.75 * stitches(part, 0.0040, 0.0040) + 0.25 * rough(part, 0.003, 0.003)
+def knit(part): return stitches(part, 0.0105, 0.0085)
+
+
+def twill(part, line=0.0062, lean=0.8):
+    """Ribs that slant. (Drawn as fine as those that stand they looked like rows of beads: what slants crosses the points of the map in steps.)"""
+    line = max(line, 6 * part.px)
+    return 0.8 * np.sin(2 * np.pi * (part.u + lean * part.v) / line) + 0.2 * rough(part, 0.004, 0.004)
+
+
+def poplin(part):
+    """Fine plain weave: threads both ways, none quite as thick as the next."""
+    return 0.55 * rough(part, 0.022, 0.0016) + 0.55 * rough(part, 0.0016, 0.022, 7)
+
+
+def linen(part): return 0.60 * rough(part, 0.040, 0.0024) + 0.60 * rough(part, 0.0024, 0.034, 7)
+
+
+def wool(part, wide=0.030):
+    """A suiting: ribs that slant one way and then the other, herringbone, under a soft felt."""
+    wide = max(wide, 12 * part.px)
+    zigzag = np.abs((part.u / wide) % 1.0 - 0.5) * wide
+    return 0.65 * np.sin(2 * np.pi * (part.v + 1.0 * zigzag) / period(part, 0.0056)) + 0.35 * rough(part, 0.003, 0.003)
+
+
+def fleece(part): return 0.6 * rough(part, 0.0040, 0.0040) + 0.4 * rough(part, 0.009, 0.009, 3)
+
+
+def leather(part, wide=0.0075):
+    """Grain: small cushions, none like the next, with creases between them."""
+    wide = max(wide, 5 * part.px)
+    x, y = part.u / wide, part.v / wide
+    column, row = np.floor(x).astype(int), np.floor(y).astype(int)
+    least, second = np.full(x.shape, np.inf), np.full(x.shape, np.inf)
+    chance = np.random.default_rng(5).random((64, 64, 2))
+    for i in (-1, 0, 1):
+        for j in (-1, 0, 1):
+            middle = chance[(row + j) % 64, (column + i) % 64]
+            far = np.hypot(column + i + 0.15 + 0.7 * middle[..., 0] - x, row + j + 0.15 + 0.7 * middle[..., 1] - y)
+            least, second = np.minimum(least, far), np.minimum(second, np.maximum(least, far))
+    return 1.6 * np.clip((second - least) / 0.45, 0, 1) ** 0.6 - 0.8 + 0.2 * rough(part, 0.020, 0.014, 5)
+
+
+def nylon(part): return 0.7 * rough(part, 0.016, 0.026) + 0.3 * rough(part, 0.007, 0.010, 3)
+
+
+def quilt(part, wide=0.052):
+    """Padded and sewn in diamonds."""
+    a, b = (part.u + part.v) / wide, (part.u - part.v) / wide
+    cushion = np.abs(np.sin(np.pi * a) * np.sin(np.pi * b)) ** 0.5
+    return 2 * cushion - 1
+
+
+def made(form, lean, dark, cloudy): return SimpleNamespace(form=form, lean=lean, dark=dark, cloudy=cloudy)
+
+
+FABRICS = {
+    "jersey": made(jersey, 0.20, 0.035, 0.022), "knit": made(knit, 0.46, 0.110, 0.020), "twill": made(twill, 0.24, 0.035, 0.025), "poplin": made(poplin, 0.16, 0.030, 0.014),
+    "linen": made(linen, 0.26, 0.060, 0.022), "wool": made(wool, 0.24, 0.065, 0.030), "fleece": made(fleece, 0.24, 0.040, 0.030), "leather": made(leather, 0.24, 0.045, 0.030),
+    "nylon": made(nylon, 0.20, 0.020, 0.012), "quilt": made(quilt, 0.42, 0.100, 0.015),
+    # Denim has its colours from its painter (`toon_legs.washed`); here it gets the relief alone. Satin is smooth.
+    "denim": made(twill, 0.26, 0.030, 0.0), "satin": None, "smooth": None,
+}
+
+# What each kind of garment is made of, if the outfit does not say.
+BY_KIND = {
+    "shirt": "poplin", "camp_shirt": "poplin", "blouse": "poplin", "dress": "linen", "sundress": "linen", "skirt": "twill", "apron": "linen",
+    "suit": "wool", "blazer": "wool", "suit_trousers": "wool", "coat": "wool", "overcoat": "wool", "trench": "twill", "whites": "twill", "scrubs": "poplin",
+    "trousers": "twill", "slacks": "twill", "shorts": "twill", "bermudas": "twill", "trunks": "nylon", "jeans": "denim", "denim_shorts": "denim", "denim_skirt": "denim", "denim_jacket": "denim",
+    "jumper": "knit", "hoodie": "fleece", "track_top": "nylon", "raincoat": "smooth", "puffer": "nylon", "bomber": "twill", "leather": "leather",
+}
+# Bands of ribs, cords and what is drawn on them have a form of their own already.
+OWN_FORM = ("band", "cuff", "rib", "cord", "strings")
+
+
+def fabric_of(kind, how):
+    """The name of the cloth of a garment, from its kind and its measures (`how`), in which an outfit may have named one."""
+    if how.get("satin"):
+        return "satin"
+    name = how.get("fabric") or ("denim" if how.get("wash") else BY_KIND.get(kind, "jersey"))
+    if name not in FABRICS:
+        raise KeyError(f"no fabric is called {name}: there are {', '.join(FABRICS)}")
+    return name
+
+
+def laid_on(sheet, cloth, name):
+    """The cloth `name` on every piece of a painted map that is seen: its form in the relief, its hollows and its clouds in the colour."""
+    fabric = FABRICS[name]
+    if fabric is None:
+        return
+    for piece in cloth.pieces:
+        if piece in cloth.hidden or piece in cloth.upon or any(word in piece for word in OWN_FORM):
+            continue
+        part = sheet.part(piece)
+        form = np.asarray(fabric.form(part), np.float32)
+        # As high as makes its flanks lean as told, whatever the size of the map: 2 % of them may lean more.
+        steep = np.percentile(np.hypot(*np.gradient(form)), 98) / part.px
+        sheet.bump[part.box] += form * (fabric.lean / max(steep, 1e-6))
+        shade = 1 + fabric.dark * np.clip(form, -1, 0.4)
+        if fabric.cloudy:
+            shade = shade + fabric.cloudy * (rough(part, 0.045, 0.035, 11) + 0.6 * rough(part, 0.012, 0.010, 13))
+        sheet.colour[part.box] *= np.clip(shade, 0.7, 1.08)[..., None].astype(np.float32)
