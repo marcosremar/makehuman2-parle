@@ -25,6 +25,13 @@
         checks      broad bands up and across, a thin line between: `stripe`, `line`
         dots        round ones in rows: `dot`
         leopard     open rings round a heart: `spot`, `heart`
+        houndstooth small checks whose corners break into teeth: `stripe`
+        herringbone rows of slanting threads, one this way and the next that: `stripe`
+        plaid       a tartan of three colours over the cloth: `stripe`, `other`, `line`
+        stitched    small signs sewn in rows, every other one moved on by half a step: `first`, `second`
+        azulejo     the painted tiles of Lisbon: `ink`, `wash`
+        trencadis   broken tiles, as on the benches of Barcelona: `first`, `second`, `third`, `fourth`
+        panot       the flower on the paving stones of Barcelona: `ink`
 
     `top` (modules `toon_tops`, `toon_jackets`, `toon_dresses`)
       tee         a T-shirt of the people of Rio. Colours: `cloth`; may be told: `trim` (neck band and ends of the sleeves), `sleeves`
@@ -40,7 +47,8 @@
       whites      the jacket of a cook, with two rows of buttons
       scrubs      the tunic of a nurse, short sleeves and a pocket on the breast
                   these seven (`toon_layers`) as a tee: `cloth`; may be told: `side` two stripes down the sleeves, `zip`, `button`, `lining` of a hood, `cord`
-                  any of these and a tee or a shirt may have an apron over them: its colour `apron`, and in `cut` apron=dict(long=how far down to the knee, 0..1)
+                  any of these and a tee or a shirt may have an apron over them: its colour `apron`, and in `cut` apron=dict(long=how far down to the knee, 0..1);
+                  `gathers` and `folds` (metres), a `bow` before, `stripes` (colour, how far apart, how wide)
       puffer      a quilted jacket with a zip and a collar that stands: `cloth`; may be told: `zip`, `lining`, `trim`; `cut=dict(band=0.034)` ends it in a band
       bomber      with ribs at the neck, the cuffs and the hem: `cloth`, `trim` (the ribs); may be told: `sleeves`, `rib_stripe` (two stripes in the ribs), `button`, `zip`;
                   `cut=dict(closes="zip")` closes it with that and not with press studs, `patch=dict(...)` sews a print on the breast

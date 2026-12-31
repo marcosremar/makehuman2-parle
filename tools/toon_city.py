@@ -32,11 +32,12 @@ def shirt(cloth, **cut):
     return {**garment, "cut": {**garment.get("cut", {}), **neat, **cut}, "firm": {**neat, **cut}}
 
 
-def aproned(garment, colour, long=0.80, waist=False):
+def aproned(garment, colour, long=0.80, waist=False, **more):
     """The apron of a café, tied round the hips over the shirt, whose hem goes in under its band, or round the `waist`, which it draws in; it falls in a few folds and has a pocket sewn on."""
-    told = dict(long=long, up=0.030, half=112.0, band=0.026, tucked=True, folds=0.0125, many=7, round=0.08, pocket=(0.085, 0.115, 0.055))
+    told = dict(long=long, up=0.030, half=88.0, band=0.026, tucked=True, folds=0.0085, early=0.55, many=12, gathers=0.0042, bow=0.045, round=0.10, pocket=(0.085, 0.115, 0.065))
     if waist:
-        told.update(up=0.120, half=112.0, folds=0.0150)
+        told.update(up=0.120, folds=0.0095)
+    told.update(more)
     close = dict(waist=0.03, swing=None, hang=(0.30, 0.0, 0.20), drape=0.0) if waist else {}
     return {**garment, "colours": {**garment["colours"], "apron": colour}, "cut": {**garment.get("cut", {}), **close, "apron": told}}
 

@@ -93,8 +93,8 @@ STANDS = {"male": SimpleNamespace(near=1.0, apart=(0.070, 0.078), toes=4, upper=
 # How our own people (`parle-...`) stand: the feet under the hips and nearly side by side, the arms hanging, the hands relaxed, the fingers half closed, each more than
 # the one before, the thumb beside them. `trunk`: how far Hips, Spine, Spine1, Spine2 and Neck bend ahead of the one below (degrees), whatever the clip does: the chest is open and the head
 # goes back over it. (Straight as they are at rest they had the head 3 cm farther ahead, and the lamps before the legs shone up over the chest under every chin, 2026-12-25.)
-OURS = {"male": SimpleNamespace(near=1.0, apart=(0.086, 0.089), toes=6, upper=(5.0, -5.0), fore=(4.5, 14.0), palm=22, curl=(24, 38, 24), most=5.0, thumb=-65, together=1.0, trunk=(-4, 1, -1, -1, 6)),
-        "female": SimpleNamespace(near=1.0, apart=(0.060, 0.064), toes=5, upper=(0.0, -5.0), fore=(3.0, 15.0), palm=20, curl=(20, 34, 22), most=6.0, thumb=-65, together=1.0, trunk=(-4, 1, -1, -1, 6))}
+OURS = {"male": SimpleNamespace(near=1.0, apart=(0.086, 0.089), toes=6, upper=(5.0, -5.0), fore=(4.5, 14.0), palm=22, curl=(24, 38, 24), most=9.0, thumb=-65, together=1.0, trunk=(-4, 1, -1, -1, 6)),
+        "female": SimpleNamespace(near=1.0, apart=(0.060, 0.064), toes=5, upper=(0.0, -5.0), fore=(3.0, 15.0), palm=20, curl=(20, 34, 22), most=14.0, thumb=-65, together=1.0, trunk=(-4, 1, -1, -1, 6))}
 
 TRUNK = ("Hips", "Spine", "Spine1", "Spine2", "Neck")
 
