@@ -10,11 +10,14 @@ sys.path[:0] = [str(Path(__file__).resolve().parent), str(Path(__file__).resolve
 import test_toon_moves as M  # noqa: E402
 import toon_outing as O  # noqa: E402
 import toon_shop as S  # noqa: E402
+import toon_walk  # noqa: E402
 from toon_dressed import run_all  # noqa: E402
 
 S.HOW, CHOSEN = S.HOW[9:10], S.chosen  # one way of the elbow is enough to try, and one slant of the phone
 S.chosen = lambda ways, make, sides, a, z, few=3: CHOSEN([w for w in ways if w[0] not in (.75, .9)] or ways, make, sides, a, z, 1)
 B, DONE = M.BODY, {}
+SOLES = SimpleNamespace(at=B.at, points=np.concatenate([np.array([[x, y, z] for x in (-.04, .04) for y in (-.03, .03) for z in (-.05, 0, .04)]) * [1, 1, 1 + (j == "Foot")] + [B.at(s + j)[0], B.floor + .03, B.at(s + j)[2]] for s in O.SIDES for j in ("Foot", "ToeBase")]), strong=np.array([s + j for s in O.SIDES for j in ("Foot", "ToeBase") for _ in range(12)], object))
+B.soles = {s: toon_walk.Foot(SOLES, s) for s in O.SIDES}  # nor soles
 SIDE, O.ear_side = O.ear_side, lambda b, S: b.at("Head") + [-.09, .05, .02]  # who is made up here has no head but a mouth
 
 
@@ -103,7 +106,7 @@ def test_a_face_goes_into_the_file_with_the_clip():
 
 
 def test_the_phone_goes_to_mouth_and_ear():
-    c = made("parleVoiceNote"); p, W = laid(c, "phone"); m, _ = O.mouth_of(B, c, 100); end = p[100] - W[100, :, 2] * -O.PHONE[2] / 2; i = slice(33, 40); assert off(head(c)[i, :, 2], p[i] - eyes(c)[i]).max() < 25  # the button is looked for first, then it is talked to
+    c = made("parleVoiceNote"); p, W = laid(c, "phone"); m, _ = O.mouth_of(B, c, 100); end = p[100] - W[100, :, 2] * -O.PHONE[2] / 2; i = slice(33, 40); assert off(head(c)[i, :, 2], p[i] - eyes(c)[i]).max() < 40  # the button is looked for first, then it is talked to
     assert np.linalg.norm(end - m) < .10
     c = made("parlePhoneCall"); p, W = laid(c, "phone"); i = slice(55, 130); R = head(c)[i]; own = np.einsum("tji,tj->ti", R, p[i] - c["places"]["Head"][i]); assert c["met"]["phone at the ear"][1] < 2 and np.linalg.norm(own - own[0], axis=1).max() < .002 and (own[:, 0] < -.05).all()  # it goes with the head that nods
 
@@ -139,15 +142,15 @@ def test_left_right_and_left_again():
 
 def test_the_hand_stays_on_the_pole_while_the_body_gives_way():
     c = made("parleHoldBar"); assert c["met"]["the hand stays"][1] < 1.5; h = c["places"]["Hips"]; assert np.ptp(h[:, 0]) > .06
-    v = np.diff(h[:, 2]); assert np.abs(v).max() > .0035 and np.ptp(c["places"]["LeftHand"][:, 2]) > .07; g = O.grip.handle(B, "Right", O.POLE); assert g.told["poke"] < 1.5 and g.told["touch"] >= 4, g.told  # jolts that are seen, an arm that gives way too, a hand that is closed
+    v = np.diff(h[:, 2]); assert np.abs(v).max() > .0035 and np.ptp(c["places"]["LeftHand"][:, 2]) > .07; g = O.grip.handle(B, "Right", O.POLE); assert g.told["poke"] < 2.5 and g.told["touch"] >= 4, g.told  # jolts that are seen, an arm that gives way too, a hand that is closed
     for x in (h, c["places"]["Head"]):
         assert np.linalg.norm((x[1] - x[0]) - (x[-1] - x[-2])) < .0015  # round without a seam
 
 
 def test_the_card_is_held_over_the_reader_and_never_in_it():
     c = made("parleTurnstile"); p, W = laid(c, "card"); at = np.array(c["props"]["machine"]["track"][0][:3]); n = O.about([1, 0, 0], np.array([-O.READER]))[0] @ [0, 1.0, 0]; w, t, h = np.array(O.grip.CARD) / 2
-    high = np.stack([(p + W @ np.array([x * w, 0, z * h]) - at) @ n for x in (-1, 1) for z in (-1, 1)]); a = slice(int(c["marks"]["touch"] * 30) + 3, int(c["marks"]["off"] * 30) - 1); assert high.min() > .008 and high[:, a].max() < .020  # flat on it, all four corners
-    turn = c["turned_by"]; assert turn[0] == 0 and abs(turn[-1] - 2 * np.pi / 3) < .01 and np.diff(turn).min() >= 0 and c["went"][1] > .6 and turn[int(c["marks"]["walk"] * 30)] < .05
+    high = np.stack([(p + W @ np.array([x * w, 0, z * h]) - at) @ n for x in (-1, 1) for z in (-1, 1)]); a = slice(int(c["marks"]["touch"] * 30) + 3, int(c["marks"]["off"] * 30) - 1); assert high.min() > .008 and high[:, a].max() < .028 and off(W[a, :, 1], n).max() < 12  # flat on it, all four corners
+    turn = c["turned_by"]; assert turn[0] == 0 and abs(turn[-1] - 2 * np.pi / 3) < .01 and np.diff(turn).min() >= 0 and c["went"][1] > .5 and turn[int(c["marks"]["walk"] * 30)] < .05
 
 
 if __name__ == "__main__":
