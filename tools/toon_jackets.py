@@ -50,7 +50,7 @@ JACKETS = {
                        hang=(0.60, 0.25, 0.35), waist=0.075, fall=0.92, drape=0.002, waves=6.0, thick=0.0038, folded=0.018, long=0.72, cuff=0.030, fuller=0.0,
                        over=0.0070, wider=0.010, open_from=36.0, closes=0.60, gap=((0.60, 0.027), (0.40, 0.027), (0.0, 0.040)), turn=0.040, bow=1.5,
                        lapel=(0.050, 0.030, 0.038), collar_wide=0.034, rise=0.016, buttons=((0.56, 0.040), (0.39, 0.042), (0.21, 0.049)), button=0.0085, sleeve_ends=None,
-                       flaps=None, blouse=0.615, sign_at=(0.080, 0.015)),
+                       flaps=(0.60, 0.290, 0.044, 0.030), blouse=0.615, sign_at=(0.080, 0.015)),
     },
 }
 # A coat for the few cold days: a blazer that goes down over the hips, with long sleeves and pockets with flaps, over a polo neck, on men and women alike.
