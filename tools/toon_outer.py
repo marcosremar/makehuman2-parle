@@ -37,7 +37,7 @@ SHORT = {
     "bomber": dict(fabric="twill", over=0.0045, thick=0.0060, folded=0.016, ribbed=0.046, drawn_in=(0.0060, 0.0065), rib=0.0056, closes="studs", neck="high", seen=0.036, band=0.026, band_up=-0.004, inside=0.25, soft=0.9, slim=0.0220, close=0.0090,
                    band_profile=toon_layers.COLLAR, welts=(0.62, 0.26, 0.110, 0.34)),
     "denim_jacket": dict(fabric="poplin", over=0.0035, thick=0.0062, folded=0.014, cuff=0.044, fuller=0.0050, closes="buttons", neck="high", seen=0.030, band=0.020, band_up=-0.006, inside=0.25, soft=0.7, slim=0.0200, close=0.0085, further=-0.004,
-                         waisted=0.038, chest=(0.47, 0.70, 0.046, 0.088, 0.034), leaf_of=(0.040, 0.050)),
+                         waisted=0.038, square=0.0210, pads=(0.0050, 0.0080), head=0.0024, chest=(0.47, 0.70, 0.046, 0.088, 0.034), leaf_of=(0.042, 0.074)),
 }
 
 
@@ -118,7 +118,9 @@ def leaf_on(cloth, m, how, outside):
     line = np.stack([np.interp(ask, turn[order], crest[order, axis], period=2 * np.pi) for axis in range(3)], axis=1)
     front = np.minimum(ask, 2 * np.pi - ask)
     behind, ahead = how["leaf_of"]
-    wide = behind + (ahead - behind) * (1 - eased((front - begins) / np.radians(60)))
+    wide = behind + (ahead - behind) * (1 - eased((front - begins) / np.radians(75)))
+    # Its ends are cut aslant, from the neck out to the points: cut straight down it was a band with no points at all.
+    aslant = 0.55 * (1 - eased((front - begins) / np.radians(65)))[:, None] * np.sign(np.pi - ask)[:, None] * np.array([1.0, 0, 0])
     way = unit((line - middle) * (1, 1, 0))
     # The point in front looks down and a little aside.
     drop = eased((front - begins) / np.radians(50))[:, None]
@@ -126,7 +128,7 @@ def leaf_on(cloth, m, how, outside):
     share = np.linspace(1, 0, 7)
     for row, s in enumerate(share):
         far = (s * wide)[:, None]
-        at = line + 0.0022 * way + far * (way * (0.42 + 0.22 * drop) - np.array([0, 0, 1.0]) * (0.86 - 0.10 * drop)) + (0.0030 * np.sin(np.pi * min(s * 1.2, 1)) * np.array([0, 0, 1.0]))
+        at = line + 0.0022 * way + far * (way * (0.42 + 0.22 * drop) - np.array([0, 0, 1.0]) * (0.86 - 0.10 * drop) + aslant) + (0.0030 * np.sin(np.pi * min(s * 1.2, 1)) * np.array([0, 0, 1.0]))
         # Down to the jacket it lies on, and never in it. (As one cloth: each place lifted by itself, the collar was all lumps on a sloping shoulder. And more than once: over full
         # shoulders the points in front came out of the first time still half in the jacket.)
         for turn_ in range(5):
@@ -275,7 +277,17 @@ def shut(look, how):
     over_all_skin(cloth, m, look)
     toon_layers.off_the_body(cloth, m, how["over"])
     off_the_bust(cloth, m, how)
+    if how.get("square"):
+        # Stiff cloth keeps the shoulders it is cut with: laid on round and sloping ones, collar, shoulder and sleeve were all one bell.
+        toon_jackets.padded(cloth, look, how["pads"])
+        # The more they slope the more is built on them: half of it on the level ones, which were puffed up by all of it.
+        ring, end = cloth.at[m.neck], cloth.at[m.left][cloth.at[m.left][:, 2].argmax()]
+        beside = ring[ring[:, 0].argmax()]
+        slope = (beside[2] - end[2]) / (end[0] - beside[0])
+        toon_jackets.set_in(cloth, m, look, {**how, "square": how["square"] * (0.5 + 0.5 * eased((slope - 0.45) / 0.35))})
     into_the_armholes(cloth, m)
+    if how.get("square"):
+        toon_jackets.headed(cloth, m, how)
     if how.get("ribbed"):
         toon_layers.drawn_by_ribs(cloth, m, how["ribbed"], *how["drawn_in"])
         toon_layers.snug(cloth, look, m, how)
