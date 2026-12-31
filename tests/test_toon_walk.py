@@ -110,6 +110,36 @@ def test_the_seat_is_met_and_kept():
     lean = at(down, "Neck")[:, 2] - at(down, "Hips")[:, 2]; met = np.flatnonzero(down["sit"] > .5)[0]; assert lean[:met].max() > lean[0] + .2 and lean[-1] < lean[:met].max() - .15  # ahead first, up again on the seat
 
 
+def test_the_hands_lie_on_the_thighs_with_every_finger():
+    c = made("parleSit")
+    for s in W.SIDES:
+        at_, F, told = B.laps[s]; off = told[8]; assert np.sort(off[:4])[2] < .007 and off[:4].max() < .015, (s, off.round(4))  # the four fingers
+        palm = (c["all"][1][0][B.of[s + "Hand"]] @ B.world[B.of[s + "Hand"]].T @ B.hand[s] @ G.skin(B, s).level.T)[:, 1]; assert palm[1] < -.45, (s, palm)  # down, not to the side
+        assert told[5] < 65 and np.ptp(np.einsum("tji,tj->ti", c["all"][1][:, B.of[s + "UpLeg"]], at(c, s + "Hand") - at(c, s + "UpLeg")), axis=0).max() < .002  # and they stay there
+    up = made("parleStandUp"); left = np.flatnonzero(up["sit"] < .5)[0]
+    for s in W.SIDES:
+        own = np.einsum("tji,tj->ti", up["all"][1][:, B.of[s + "UpLeg"]], at(up, s + "Hand") - at(up, s + "UpLeg")); assert np.linalg.norm(own[:left] - own[0], axis=1).max() < .02, s  # they push till the seat is left
+
+
+def elbow(clip, side):
+    a, b, c = (at(clip, side + x) for x in ("Arm", "ForeArm", "Hand")); return np.degrees(np.arccos(np.clip((M.unit(b - a) * M.unit(c - b)).sum(1), -1, 1)))
+
+
+def test_who_is_in_a_hurry_leans_steps_out_and_bends_the_arms():
+    walk, fast = made("parleWalk"), made("parleHurry"); ahead = lambda c: float((at(c, "Neck") - at(c, "Hips"))[:, 2].mean()); assert ahead(fast) > ahead(walk) + .05 and fast["told"]["stride"] > 1.25 * walk["told"]["stride"] and fast["speed"] > 1.5 * walk["speed"]
+    for s in W.SIDES:
+        assert elbow(fast, s).min() > 40 and elbow(fast, s).max() < 100, (s, elbow(fast, s).round())
+        for c in (walk, fast):
+            assert c["shape"][s][:, [1, 4, 7, 10]].min() > .55, s  # no hand with its fingers stretched
+
+
+def test_a_small_step_lifts_the_foot_little_and_the_trunk_goes_along():
+    for name in ("parleStepLeft", "parleStepRight", "parleStepBack", "parleTurnLeft", "parleTurnRight"):
+        c = made(name); assert max(sole(c, s).max() for s in W.SIDES) < .040, name; P, T = c["all"]; lean = np.degrees(Rotation.from_matrix(T[:, B.of["Spine2"]] @ B.world[B.of["Spine2"]].T).as_euler("yxz")); assert max(np.ptp(lean[:, 1]), np.ptp(lean[:, 2])) > 3, (name, np.ptp(lean, axis=0))
+        for s in W.SIDES:
+            own = np.einsum("tji,tj->ti", T[:, B.of["Spine2"]], at(c, s + "Hand") - at(c, s + "Arm")); assert np.linalg.norm(own - own[0], axis=1).max() > .025 and np.linalg.norm(own[-1] - own[0]) < .02, (name, s)  # the arms answer, and hang at the end
+
+
 def test_the_bag_hangs_in_the_hand_and_clear_of_the_legs():
     c = made("parleWalkCarry"); q = np.array(c["props"]["bag"]["track"]); P, T = c["all"]; own = np.einsum("tji,tj->ti", T[:, B.of["RightHand"]], q[:, :3] - P[:, B.of["RightHand"]]); assert np.linalg.norm(own - own[0], axis=1).max() < .001 and c["told"]["bag in legs"] < 1 and c["told"]["bag over the floor"] > .05
     assert np.degrees(Rotation.from_quat(q[:, 3:]).magnitude()).max() < 8
@@ -117,6 +147,7 @@ def test_the_bag_hangs_in_the_hand_and_clear_of_the_legs():
 
 def test_the_box_of_the_seller_hangs_from_the_other_shoulder():
     c = made("parleWalkBeach"); way = np.array(c["props"]["strap"]["cords"][0]); assert way.shape[0] == len(c["times"]) and np.linalg.norm(way[0] - way[-1], axis=1).max() < .01 and (way[:, :, 0].min(1) < 0).all()
+    palm = (c["all"][1][:, B.of["LeftHand"]] @ B.world[B.of["LeftHand"]].T @ B.hand["Left"] @ G.skin(B, "Left").level.T)[:, :, 1]; assert palm[:, 1].max() < -.97  # the whole palm lies on the lid
     top = np.array([w[w[:, 1].argmax()] for w in way]); assert (np.linalg.norm(top - at(c, "RightArm"), axis=1) < .16).all() and np.linalg.norm(np.diff(way, axis=0), axis=2).max() < .05
 
 
