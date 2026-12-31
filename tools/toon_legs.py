@@ -1351,14 +1351,16 @@ def trousers(look, how, top=None, shoe=None):
         if top:
             look.bottom = raised(look, top, top.hem + how["waist_in"])
     cloth, m = cut_legs(look, how, top, shoe)
+    if how.get("slit") and how.get("sculpted"):
+        slit_up(cloth, m, how["slit"])
     if how.get("sculpted"):
         cloth, m = toon_sculpt.on_a_finer_net(cloth, m, halves, look.joints["LeftLeg"][2])
         m.shoe, how = shoe, {**how, "thick": max(how["thick"], toon_sculpt.HEM)}
     m.under = of_body and top is not None
     if how.get("folds") == "few" or m.short and of_body:
         # What little sky comes in between the legs drew a dark V at the fork: smooth jeans are light there as well, and short legs, whose seat goes in under who is stout, were smudged.
-        m.lit = {"left": 0.45, "right": 0.45}
-    if how.get("slit"):
+        m.lit = dict.fromkeys(("left", "right"), 0.20 if how.get("sculpted") and m.short else 0.45)
+    if how.get("slit") and not how.get("sculpted"):
         slit_up(cloth, m, how["slit"])
     for name in ("left", "right"):
         grid = cloth.pieces[name].grid
@@ -1372,9 +1374,14 @@ def trousers(look, how, top=None, shoe=None):
     # The threads run up along the side seam, as they do in a real leg: on the map it is a straight line, and a way up that leaves it draws the cloth beside it wide.
     middle = cloth.at[m.left[:, m.left.shape[1] // 2]]
     along = -m.way if m.short else unit(np.gradient(middle, axis=0))[:len(m.way)]
+    if how.get("sculpted"):
+        # (But not aside with it: over a broad thigh that thread goes in under the hip by half as much as up, all threads were told to go so, and in front the map lay folded over itself, dark teeth in the cloth.)
+        along = unit(np.stack([-m.way[:, 0], along[:, 1], along[:, 2]], axis=1))
     up = np.concatenate([along, np.tile(UP, (len(m.left) - len(m.way), 1))])
     for name, side in (("left", 1), ("right", -1)):
         flattened(cloth, (name,), {name: np.repeat((up * (side, 1, 1))[:, None], m.left.shape[1], axis=1)}, cloth.pieces[name].grid[0], {name: m.left.shape[1] // 2})
+        if how.get("sculpted"):
+            toon_sculpt.unfolded(cloth, name)
     # Where the skin comes out: at the two hems, and over the band.
     m.open = [cloth.pieces["left"].grid[0], cloth.pieces["right"].grid[0]]
     m.hem_low = cloth.at[m.open[0], 2].min()
@@ -1402,6 +1409,8 @@ def trousers(look, how, top=None, shoe=None):
 # The seams of shorts and trousers, on the map of a half: u in metres from the side seam (the front is less than 0), v from the waist down.
 FLY, FLY_LONG = 0.034, 0.135
 FRONT_POCKET = {"denim": [(-0.082, 0.0), (-0.078, -0.042), (-0.050, -0.072), (0.0, -0.086)], "chino": [(-0.044, 0.0), (-0.030, -0.070), (-0.012, -0.135), (0.0, -0.160)]}
+# Where the pocket of trousers that are `sculpted` begins under the band and ends before the seam at the side: straight and aslant, far enough in front to be seen from there and long enough to come out under a shirt.
+SLANTED = (-0.114, -0.036), (-0.046, -0.205)
 BACK_POCKET = [(-0.056, 0.0), (0.056, 0.0), (0.054, -0.088), (0.0, -0.118), (-0.054, -0.088), (-0.056, 0.0)]
 # On who is dressed by the body alone they are smaller by so much, and their points lie so far under the joints of the hip (metres): on the seat, where one sees them under a shirt that hangs out, and with their upper edge under the band.
 HIGH_POCKET = 0.80, 0.064
@@ -1557,6 +1566,7 @@ def paint_legs(sheet, cloth, m, how, colours, kind, printed=None, band_of=None):
         # (`draped`: folds told more loudly.)
         sheet.relief += (0.45 + 0.30 * (how.get("draped") or 0.0)) * fold
         sheet.bump += 0.20 * (how.get("draped") or 0.0) * fold
+    sculpted = bool(how.get("sculpted"))
     around = m.left.shape[1] - 1
     for number, name in enumerate(("left", "right")):
         part, uv, front = sheet.part(name), cloth.pieces[name].uv, -1.0 if name == "left" else 1.0
@@ -1584,7 +1594,7 @@ def paint_legs(sheet, cloth, m, how, colours, kind, printed=None, band_of=None):
             # Between the legs each goes round into the shade of the other, from the fork to the hem: with none there, short ones were a skirt.
             # (All of what lies past the first thread beside the seam is in it: along that thread alone it was one dark line on each side of the seam.)
             inner = np.min([np.maximum(way * (part.u - np.interp(part.v, uv[:, edge, 1], uv[:, edge, 0])), 0) for edge, way in ((1, np.sign(uv[0, -1, 0] - uv[0, 0, 0])), (-2, -np.sign(uv[0, -1, 0] - uv[0, 0, 0])))], axis=0)
-            shade = (0.34 if m.short else 0.30) * np.exp(-inner / (0.010 if m.short else 0.014)) * eased((uv[m.low, 0, 1] + 0.004 - part.v) / (0.070 if m.short else 0.030))
+            shade = ((0.14 if how.get("sculpted") else 0.34) if m.short else 0.30) * np.exp(-inner / (0.010 if m.short else 0.014)) * eased((uv[m.low, 0, 1] + 0.004 - part.v) / (0.070 if m.short else 0.030))
             sheet.colour[part.box] *= (1 - shade)[..., None].astype(np.float32)
         side = np.stack([np.zeros(len(uv)), uv[:, around // 2, 1]], axis=1)
         if how.get("sculpted"):
@@ -1599,6 +1609,10 @@ def paint_legs(sheet, cloth, m, how, colours, kind, printed=None, band_of=None):
             after = lambda line, far: line[int(np.searchsorted(np.cumsum(np.linalg.norm(np.diff(line, axis=0), axis=1)), far)) + 1:]
             for piece in (after(edge[m.low:], 0.010)[::-1], after(edge[m.low::-1], 0.030)):
                 if len(piece) > 1:
+                    if sculpted and m.short and not denim:
+                        # (Fine and soft: the two halves of light cloth lie flat against each other.)
+                        seam_on(sheet, part, piece, 0.0012, 0.0024, colour_deep=0.07)
+                        continue
                     sewn_on(sheet, part, piece, 0.0012, 0.0026, thread, sort if denim else "pressed")  # (Stitched on both sides it was a stripe of three lines.)
         if not how.get("cuff"):
             # The hem, folded in and stitched.
@@ -1608,12 +1622,14 @@ def paint_legs(sheet, cloth, m, how, colours, kind, printed=None, band_of=None):
             # (On plain cloth no stitches: of the colour of the cloth they broke up into dashes, some seen and some not.)
             stitched(sheet, part, np.abs(part.v - hem + 0.002) if denim or SEWN[sort][1] is None else np.ones(part.u.shape), part.u - part.u.min(), 0.0, thread, *(() if SEWN[sort][1] is None else (SEWN[sort][2], SEWN[sort][4], SEWN[sort][3])))
         pocket = bent(down(FRONT_POCKET["denim" if denim else "chino"]), 10)
-        sculpted = bool(how.get("sculpted"))
-        sewn_on(sheet, part, pocket, *((0.0036, 0.0034) if sculpted else (0.0024, 0.0030)), thread, sort)
-        if not denim and kind != "swim":
+        if sculpted and not denim and kind != "swim":
+            open_pocket(sheet, part, bent(down([SLANTED[0], (SLANTED[1][0], max(SLANTED[1][1], uv[m.low, 0, 1] - 0.004 - (uv[-1, 0, 1] - drop)))]), 24), -front)
+        else:
+            sewn_on(sheet, part, pocket, *((0.0036, 0.0034) if sculpted and kind != "swim" else (0.0024, 0.0030)), thread, sort)
+        if not denim and kind != "swim" and not sculpted:
             # The mouth of a pocket is an edge that lies over the cloth: its shade is wider than that of a seam.
             far, _ = far_from(pocket, part, 0.02)
-            sheet.colour[part.box] *= (1 - (0.42 if sculpted else 0.20) * ridge(np.where(np.isfinite(far), far, 1.0), 0.0060))[..., None].astype(np.float32)
+            sheet.colour[part.box] *= (1 - 0.20 * ridge(np.where(np.isfinite(far), far, 1.0), 0.0060))[..., None].astype(np.float32)
         # Back pockets lie half way between the side and the middle of the back.
         half = abs(uv[-1, -1 if name == "left" else 0, 0])
         if denim:
@@ -1665,6 +1681,21 @@ def paint_legs(sheet, cloth, m, how, colours, kind, printed=None, band_of=None):
     if not m.short:
         # Lit from in front a fold is hardly seen: it is painted as well, its ridge a little paler and the hollows beside it darker; of denim the ridge is rubbed.
         sheet.colour *= 1 + (np.clip(26 * fold, -0.16, 0.12) if denim else np.clip(34 * fold, -0.17, 0.02))[..., None]
+
+
+def open_pocket(sheet, part, line, behind):
+    """The slanted mouth of a pocket: the front of the leg ends there in an edge, thick with what is folded in, that lies over the cloth behind it (`behind`: 1 if that is where u grows) and throws a shade on it; a
+    row of stitches runs along the edge, and at both ends it is sewn fast."""
+    far, along = far_from(line, part, 0.03)
+    far = np.where(np.isfinite(far), far, 1.0)
+    order = np.argsort(line[:, 1])
+    side, ends = np.where((part.u - np.interp(part.v, line[order, 1], line[order, 0])) * behind > 0, 1.0, -1.0), eased(np.minimum(part.v - line[:, 1].min(), line[:, 1].max() - part.v) / 0.006 + 0.5)
+    lies = ends * np.where(side < 0, np.exp(-(far / 0.0110) ** 2), 0.0)
+    sheet.bump[part.box] += (0.0020 * lies - 0.0016 * ends * (side > 0) * np.exp(-far / 0.0060) - 0.0007 * ends * (side < 0) * ridge(np.abs(far - 0.0070), 0.0022)).astype(np.float32)
+    shade = np.where(side > 0, 0.50 * np.exp(-far / 0.0022) + 0.24 * np.exp(-far / 0.0100), 0.42 * np.exp(-far / 0.0010)) + 0.13 * (side < 0) * ridge(np.abs(far - 0.0070), 0.0018)
+    sheet.colour[part.box] *= (1 - ends * np.clip(shade, 0, 0.75))[..., None].astype(np.float32)
+    for end in (line[0], line[-1]):
+        sheet.colour[part.box] *= (1 - 0.30 * cover(np.hypot(part.u - end[0], 2.5 * (part.v - end[1])) - 0.0035, part.px))[..., None].astype(np.float32)
 
 
 def gathers(along, wide=0.0088):
@@ -1826,7 +1857,8 @@ def paint_trousers(sheet, cloth, m, how, colours, pressed=False):
                 far = np.where(np.isfinite(far), far, 1.0)
                 # An edge has two sides, that look two ways: the cloth goes up to it like a roof, and the light does the rest. (A pale line along it read as chalk.)
                 fades = eased((line[-1, 1] - part.v) / 0.16)
-                sheet.bump[part.box] += (fades * 0.0024 * np.maximum(1 - far / 0.0080, 0) ** 1.15).astype(np.float32)
+                # (Where the cloth itself has folds the edge is soft and low: a sharp one caught the light all the way down, a pale stripe.)
+                sheet.bump[part.box] += (fades * (0.0008 * np.exp(-(far / 0.0065) ** 2) if how.get("sculpted") else 0.0024 * np.maximum(1 - far / 0.0080, 0) ** 1.15)).astype(np.float32)
         return colour
 
     easy = not pressed and ("side" in inks or weave is not None)

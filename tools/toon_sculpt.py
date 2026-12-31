@@ -1,4 +1,4 @@
-"""Long trousers with folds that are modelled and not drawn (numpy only): the two halves are laid on a finer net, and in it stand the pulls at the fork, the slack at the knee and the breaks over the shoe.
+"""Trousers and shorts with folds that are modelled and not drawn (numpy only): the two halves are laid on a finer net, and in it stand the pulls at the fork, the slack at the knee and the breaks over the shoe.
 Nothing is simulated: where folds may run is told by hand (`FOLDS`), by the place they belong to and in several ways each; who wears them (`seed_of`) says which of the ways either leg has and how large each fold
 is, so no two legs are alike and the same person always gets the same ones. One form (`stands`) says how a fold looks: a narrow ridge where it is pulled, that grows wide and flat. The mesh takes what its threads
 can hold, the map the rest, and the finest creases are on the map alone. (Let fall as cloth, the leg slid down as a whole, the pulls at the fork went out and the hem rippled.)
@@ -12,13 +12,17 @@ import numpy as np
 from toon_tailor import FLIP, bent, blurred, dot, eased, larger, near, normals_of, off_skin, spread, standing, unit
 
 # Which garments take the word, and how much of it each: what is pressed keeps its crease and has little beside it.
-MUCH = {"trousers": 1.0, "jeans": 0.85, "suit_trousers": 0.35}
+MUCH = {"trousers": 1.0, "jeans": 0.85, "suit_trousers": 0.35, "shorts": 0.80, "denim_shorts": 0.55}
+# Those that end over the knee, cut from the body alone (`over_knee`): they have a few soft folds of their own.
+SHORT = ("shorts", "denim_shorts")
 # What is cut closer than this (`wider`) lies on the leg and has no folds.
 CLOSE = -0.5
 # How high over the floor (share of the stature) the hem lies of those that end on the shoe, and what ends higher than `ENDS_HIGH` is meant to and stays; how thick the hem is (metres).
 ON_SHOE, ENDS_HIGH, HEM = {"trousers": 0.036, "jeans": 0.037}, 0.050, 0.0058
 # Plain cloth is a heavy cotton with ribs one sees, but for one as pale as this (of 255), on which they were dirt.
 PALE = 205
+# The strongest of the three colours of white trousers (of 255).
+PALEST = 218
 # How many threads run round a leg, how far they lie apart up it (metres, by the height: 0 the hem, 1 the knee, 2 the fork), over the fork, most of which a top hides, and how many there may be.
 AROUND, APART, OVER_FORK, ROWS = 56, ((0.0, 0.0052), (0.42, 0.0062), (0.62, 0.0092), (0.80, 0.0074), (1.0, 0.0060), (1.20, 0.0076), (1.50, 0.0104), (1.75, 0.0072), (2.0, 0.0066)), 0.0104, 100
 
@@ -26,14 +30,27 @@ AROUND, APART, OVER_FORK, ROWS = 56, ((0.0, 0.0052), (0.42, 0.0062), (0.62, 0.00
 HOLLOW = 27.0
 
 
+def in_shade(look):
+    """A look whose trousers with folds in their mesh are no paler than `PALEST`: white as paper they burn out in any light, and neither fold nor seam is seen. By that light they are still white."""
+    below = look["outfit"].get("bottom")
+    if not below or not below.get("cut", {}).get("sculpted") or max(below["colours"]["cloth"]) <= PALEST:
+        return look
+    cloth = below["colours"]["cloth"]
+    colours = {**below["colours"], "cloth": tuple(int(round(PALEST * part * warm / max(cloth))) for part, warm in zip(cloth, (1, 0.985, 0.95)))}
+    return {**look, "outfit": {**look["outfit"], "bottom": {**below, "colours": colours}}}
+
+
 def asked(kind, how):
     """The measures of a garment that has the word: without it where it has no sense, and with a hem that reaches the shoe, so that there is something to break."""
     if not how.get("sculpted"):
         return how
     wider = how.get("wider") or 0.0
-    if kind not in MUCH or wider <= CLOSE:
+    if kind not in MUCH or wider <= CLOSE or kind in SHORT and "over_knee" not in how:
         return {word: much for word, much in how.items() if word != "sculpted"}
     how = {**how, "sculpted": how["sculpted"] * min(1 + wider, 1)}
+    if how.get("creased"):
+        # (The pressed edge is a soft one: as high as on the wide net of before it was a pale stripe down each leg.)
+        how["creased"] = 0.5 * how["creased"]
     if kind in ON_SHOE and how.get("over", 1.0) < ENDS_HIGH and not how.get("cuff"):
         how["over"] = min(how["over"], ON_SHOE[kind])
     if kind == "trousers" and how.get("pattern", "plain") == "plain" and np.mean(how["colours"]["cloth"]) < PALE:
@@ -82,8 +99,49 @@ def on_a_finer_net(cloth, m, halves, knee):
     fine = np.moveaxis(through(more, np.arange(-2.0, old + 3), np.linspace(0, old, AROUND + 1)), 0, 1)
     fresh, left, right = halves(AROUND, fork, len(wanted) - 1 - fork)
     fresh.at[left], fresh.at[right] = fine, fine[:, ::-1] * FLIP
+    if m.short:
+        smooth_at_the_fork(fresh, left, right, fork)
     along = lambda told: through(told, level[:low + 1], wanted[:fork + 1])
     return fresh, SimpleNamespace(**{**vars(m), "left": left, "right": right, "low": fork, "line": along(m.line), "way": unit(along(m.way))})
+
+
+def climbing(values, heavy):
+    """The numbers nearest to `values` of which none is less than the one before; the first counts `heavy` times."""
+    runs = []
+    for number, value in enumerate(values):
+        runs.append([value, heavy if number == 0 else 1.0, 1])
+        while len(runs) > 1 and runs[-2][0] > runs[-1][0]:
+            (one, weight, many), (two, more, others) = runs[-2:]
+            runs[-2:] = [[(one * weight + two * more) / (weight + more), weight + more, many + others]]
+    return np.concatenate([np.full(many, value) for value, _, many in runs])
+
+
+def unfolded(cloth, name, least=0.45):
+    """The map of a half goes up along every thread, by no less than `least` of the way the cloth has there. Laid flat with its hem level and its lines level over a thigh that stands out under the hip, some rounds of
+    so fine a net came to lie lower than those under them: there the map was folded over itself, and what is painted on it stood in the cloth as dark wedges with teeth."""
+    piece = cloth.pieces[name]
+    long = np.linalg.norm(np.diff(cloth.at[piece.grid], axis=0), axis=2)
+    # (Beside the seam in the middle, behind, some steps are ten times as long as the others.)
+    floor = np.concatenate([np.zeros((1, long.shape[1])), np.cumsum(least * np.minimum(long, np.median(long, axis=1)[:, None]), axis=0)])
+    for column in range(long.shape[1]):
+        piece.uv[:, column, 1] = climbing(piece.uv[:, column, 1] - floor[:, column], 1e6) + floor[:, column]
+
+
+def smooth_at_the_fork(cloth, left, right, low, across=8, along=8, times=16):
+    """Where all four seams meet the few threads of the cut lie in a crumple, that finer ones showed as slivers: there, behind, the cloth finds its way from edge to edge by itself, and stays on its own side.
+    (In front it was smooth already, and evened out it parted in a dark cleft.)"""
+    edges, much, around = cloth.edges("left", "right"), np.zeros(len(cloth.at)), left.shape[1] - 1
+    beside = around - np.arange(around + 1)
+    much[left] = 0.5 * eased(1.4 * (1 - beside / across))[None] * eased(1.4 * (1 - np.abs(np.arange(len(left)) - low) / along))[:, None]
+    # (The seam itself stays: evened out as well it sank in, a dark groove down the middle of the front.)
+    much[left[low:][:, [0, -1]]] = 0
+    for _ in range(times):
+        cloth.at = cloth.at + much[:, None] * (cloth.mean(cloth.at, edges) - cloth.at)
+        cloth.at[left[:, 1:-1], 0] = np.maximum(cloth.at[left[:, 1:-1], 0], 0.0006)
+        cloth.at[left[:low, 0], 0] = np.maximum(cloth.at[left[:low, 0], 0], 0.0003)
+        inner = right[:, 1:-1]
+        cloth.at[inner] = cloth.at[left[:, ::-1][:, 1:-1]] * FLIP
+        cloth.at[right[:low, 0]] = cloth.at[left[:low, 0]] * FLIP
 
 
 # ---- the folds
@@ -127,12 +185,25 @@ FOLDS = {
         [([(0.55, 0.36), (0.66, 0.27), (0.84, 0.23)], 4.5, 10, 0.85, PULLED), ([(1.05, 0.17), (0.84, 0.115), (0.70, 0.11)], 4.5, 9, 0.5, PULLED)],
         [([(1.05, 0.23), (0.84, 0.15), (0.64, 0.13)], 6.5, 12, 0.4, PULLED), ([(0.55, 0.40), (0.60, 0.35), (0.71, 0.34)], 2.5, 8, 0.8, PULLED)]],
 }
+# Short legs hang from the hips and end in the air: 1 is their hem, 2 the fork. A soft pull from the fork, one that falls from the hip to the hem, and one under the seat.
+SHORT_FOLDS = {
+    "fork": [
+        [([(0.02, 1.90), (0.11, 1.98), (0.22, 2.14), (0.33, 2.22)], 4.2, 13, 0.45, PULLED), ([(0.02, 1.66), (0.10, 1.50), (0.17, 1.26)], 2.8, 14, 0.25, PULLED)],
+        [([(0.02, 1.80), (0.13, 1.84), (0.27, 1.98), (0.38, 2.02)], 4.0, 14, 0.35, PULLED), ([(0.01, 1.98), (0.08, 2.20), (0.14, 2.42)], 2.4, 11, 0.45, PULLED)],
+        [([(0.02, 1.72), (0.12, 1.66), (0.25, 1.70), (0.36, 1.68)], 3.8, 13, 0.40, PULLED), ([(0.02, 1.96), (0.12, 2.12), (0.22, 2.24)], 2.8, 13, 0.35, PULLED)]],
+    "side": [
+        [([(0.46, 2.30), (0.41, 1.90), (0.37, 1.45), (0.35, 1.05)], 3.4, 16, 0.15, LIES)], [([(0.53, 1.72), (0.44, 1.54), (0.33, 1.46)], 3.8, 13, 0.40, PULLED)],
+        [([(0.54, 2.10), (0.44, 1.88), (0.34, 1.76)], 3.6, 14, 0.30, PULLED)]],
+    "seat": [
+        [([(0.99, 1.78), (0.88, 1.72), (0.74, 1.76), (0.63, 1.84)], 4.0, 13, 0.45, PULLED)], [([(0.99, 1.66), (0.87, 1.66), (0.72, 1.78), (0.60, 1.82)], 4.2, 14, 0.35, PULLED)],
+        [([(0.98, 1.84), (0.90, 1.60), (0.84, 1.24)], 3.8, 15, 0.25, PULLED)]],
+}
 # How much higher and wider all of them are on our own figures, whose folds are few and large.
 LOUD = 2.3, 1.30
 # How deep the hollow under a fold is, as a share of its height, if not 0.72: beside the fork a deep one made a lump of the cloth over it.
 HOLLOWS = {"fork": 0.40, "seat": 0.50}
 # How far a fold may stand out (metres), at the seams, where it is the outline of the leg and would be a knob, and in the middle of front and back.
-STANDS = 0.0024, 0.0150
+STANDS = 0.0009, 0.0125
 # How high over the skin (metres) a hollow has to stay; less than 0: so far it may go in.
 INTO = -0.0015
 
@@ -142,16 +213,16 @@ def seed_of(look, how):
     return crc32(f"{getattr(look, 'name', '')} {how.get('pattern')}".encode())
 
 
-def chosen(seed, much, stiff, on_shoe):
+def chosen(seed, much, stiff, on_shoe, short=False):
     """The folds of both legs: [(line, high, wide, sharp, pulled, how deep the hollow under it is)] each, and the fine creases that only the map has. One leg bears the weight and is the straighter one; the other gives at the knee."""
     chance, out, fine = np.random.default_rng(seed), ([], []), ([], [])
     bears = int(chance.integers(2))
     small = 1 if much < 0.6 else 2 if stiff else 3
-    for place, ways in FOLDS.items():
+    for place, ways in (SHORT_FOLDS if short else FOLDS).items():
         for leg, way in zip((0, 1), chance.permutation(len(ways))[:2]):
             # What is pressed or stiff breaks over the shoe nearly as others do; what ends over it has nothing to break on.
             share = much ** (0.6 if place in ("break", "heel") else 1.0) * (1.0 if on_shoe or place not in ("break", "heel") else 0.45)
-            share *= {"knee": (0.75, 1.35), "hollow": (0.70, 1.1), "break": (1.10, 0.80), "heel": (1.0, 0.80), "shin": (0.8, 1.25)}.get(place, (0.70, 0.85))[0 if leg == bears else 1]
+            share *= {"knee": (0.75, 1.35), "hollow": (0.60, 0.80), "break": (1.10, 0.80), "heel": (1.0, 0.80), "shin": (0.8, 1.25)}.get(place, (0.70, 0.85))[0 if leg == bears else 1]
             for line, high, wide, sharp, pulled in ways[way][:small]:
                 line = np.array(line) + np.stack([chance.uniform(-0.018, 0.018, len(line)), np.full(len(line), chance.uniform(-0.030, 0.030)) + chance.uniform(-0.012, 0.012, len(line))], axis=1)
                 out[leg].append((line, 0.001 * LOUD[0] * high * share * chance.uniform(0.80, 1.20), 0.001 * LOUD[1] * wide * chance.uniform(0.85, 1.25), float(np.clip(sharp + chance.uniform(-0.15, 0.15) + 0.2 * stiff, 0, 1)), pulled, HOLLOWS.get(place, 0.72)))
@@ -209,8 +280,13 @@ def stands(folds, u, up, round_, heights, thread=0.0):
         down.ravel()[some] += 0.35 * high * much * np.exp(-(far / (1.2 * wide)) ** 2)
     # No knob on the outline: what would stand far out goes flat, and at the seams nearly all of a fold is its hollow.
     least, most = STANDS
-    most = least + (most - least) * np.sin(2 * np.pi * u) ** 2
-    return np.where(out > 0, most * np.tanh(out / most), 1.3 * most * np.tanh(out / (1.3 * most))), down
+    most = least + (most - least) * np.abs(np.sin(2 * np.pi * u)) ** 3
+    return np.where(out > 0, most * np.tanh(out / most), 1.1 * most * np.tanh(out / (1.1 * most))), down * off_the_seams(u)
+
+
+def off_the_seams(u, wide=0.09):
+    """0 on the seams of a leg and 1 from `wide` of the way round away from them: a crease that runs over one lies there in the outline, and was a dark nick."""
+    return eased((0.25 - np.abs((u % 0.5) - 0.25)) / wide)
 
 
 def seated(u, up, heights):
@@ -223,13 +299,13 @@ def seated(u, up, heights):
 def sculpted(cloth, m, how, follow, look, under=np.inf):
     """The folds go into the mesh of trousers that are cut and hang; `under`: how high the hem of the top over them lies."""
     much, stood = float(how["sculpted"]), standing(cloth.at, follow, look)
-    faces, on_shoe = cloth.triangles("left", "right"), m.shoe is not None and not how.get("cuff") and how.get("over", 0) < ENDS_HIGH
+    faces, on_shoe = cloth.triangles("left", "right"), m.shoe is not None and not m.short and not how.get("cuff") and how.get("over", 0) < ENDS_HIGH
     normals = normals_of(stood, faces)
     knee = look.joints["LeftLeg"][2]
     fork, low = stood[m.left[m.low, 0]][2], stood[m.left[0]][:, 2].min()
-    heights = ((0, low), (1, knee), (2, fork), (3, fork + (fork - knee)))
+    heights = ((0, 2 * low - fork), (1, low), (2, fork), (3, fork + (fork - knee) / 2)) if m.short else ((0, low), (1, knee), (2, fork), (3, fork + (fork - knee)))
     seed = seed_of(look, how)
-    aim, (folds, fine), chance = stood.copy(), chosen(seed, much, bool(how.get("wash")), on_shoe), np.random.default_rng(seed + 1)
+    aim, (folds, fine), chance = stood.copy(), chosen(seed, much, bool(how.get("wash")), on_shoe, m.short), np.random.default_rng(seed + 1)
     told = {"seed": seed, "heights": heights, "free": np.zeros(len(stood)), "u": np.zeros(len(stood)), "up": stood[:, 2], "round": np.ones(len(stood)), "out": np.zeros(len(stood)), "legs": {}}
     for number, (name, grid) in enumerate((("left", m.left), ("right", m.right))):
         own = grid[:, ::-1] if number else grid
@@ -308,8 +384,8 @@ def told_on(sheet, cloth, how):
         # (The way round from the threads of the map themselves: it has a jump where it closes.)
         u = across(cloth, sheet, part, name, turned)
         out = free * stands(folds, u, up, round_, told.heights)[0]
-        thin = free * stands(fine, u, up, round_, told.heights)[0]
-        sheet.bump[part.box] += (np.clip(out - held, -0.0022, 0.0022) + thin).astype(np.float32)
+        thin = free * off_the_seams(u) * stands(fine, u, up, round_, told.heights)[0]
+        sheet.bump[part.box] += (off_the_seams(u) * np.clip(out - held, -0.0022, 0.0022) + thin).astype(np.float32)
         full[part.box] = np.where(np.abs(up) > 0, out + 1.6 * thin, 0)
     light = np.clip(sheet.colour.mean(axis=2), 0, 1)
     shade = HOLLOW * (full - blurred(full, 34)) + 0.9 * HOLLOW * (full - blurred(full, 9))
