@@ -1,5 +1,5 @@
 """
-What the movements of a day (`toon_serve`, `toon_street`) share: they are made on a body and looked at on every picture as those of the shop are (`toon_sure`), with what is new about their things: a flat round plate, tongs with an arm that moves, a hand that leans.
+What the movements of a day (`toon_serve`, `toon_street`, `toon_house`, `toon_talk`, `toon_outing`) share: they are made on a body and looked at on every picture as those of the shop are (`toon_sure`), with what is new about their things: a flat round plate, tongs with an arm that moves, a hand that leans. Those of the whole body (`toon_walk`) are measured in their own way (`checked`).
 
     python tools/toon_day.py OUT.json BODY.glb [NAME ...]          all of them, or those named: made, checked, written
 """
@@ -49,7 +49,7 @@ def looked(worn, clip):
     wrong += [f"{s} pull {v}" for s, v in told["pull"].items() if v > PULL]; told["wing"] = clip.get("wing", 0); wrong += [f"elbow {told['wing']} out"] if told["wing"] > 12 and "aims" not in clip else []; n = len(clip["times"])
     t_, own_, hips_ = clear.laid_out(b, clip); P, _ = clear.walk(b, own_, hips_); knee = 0.0  # one leans from the hips and the back, not into the knees
     for side in ("Left", "Right"):
-        a, k, f = (P[side + x] if isinstance(P, dict) else P[:, b.of[side + x]] for x in ("UpLeg", "Leg", "Foot")); u, v = k - a, f - k; bend = np.degrees(np.arccos(np.clip((u * v).sum(1) / np.linalg.norm(u, axis=1) / np.linalg.norm(v, axis=1), -1, 1))); knee = max(knee, float(bend.max() - bend[0]))
+        a, k, f = (P[side + x] if isinstance(P, dict) else P[:, b.of[side + x]] for x in ("UpLeg", "Leg", "Foot")); u, v = k - a, f - k; bend = np.degrees(np.arccos(np.clip((u * v).sum(1) / np.linalg.norm(u, axis=1) / np.linalg.norm(v, axis=1), -1, 1))); knee = max(knee, *(float(bend[i:j + 1].max() - bend[0]) for i, j in sure.stands(clip, side, n)))  # a leg that steps bends as it likes
     told["legs"] = {"knee": round(knee, 1), "pelvis": round(1000 * float(np.array(hips_)[0, 1] - np.array(hips_)[:, 1].min()), 1)}; wrong += [f"{k} {v}" for (k, v), most in zip(told["legs"].items(), (15, 30)) if v > most]
     if "plate" in clip["props"]:
         up = np.degrees(np.arccos(np.clip(Rotation.from_quat(np.array(clip["props"]["plate"]["track"], float)[:, 3:]).as_matrix()[:, 1, 1], -1, 1))); told["tilted"] = {"on the way": round(float(up.max()), 1)}; wrong += [f"plate tilted {up.max():.1f}"] if up.max() > 8 else []
@@ -76,9 +76,33 @@ def looked(worn, clip):
 
 
 def all_moves():
+    import toon_house
+    import toon_outing
     import toon_serve
     import toon_street
-    return {**toon_serve.SERVE, **toon_street.STREET}
+    import toon_talk
+    import toon_walk
+    return {**toon_serve.SERVE, **toon_street.STREET, **toon_house.HOUSE, **toon_talk.TALK, **toon_outing.OUTING, **toon_walk.WALK}
+
+
+def walked(b, clip):
+    """`toon_walk.looked`, and what of it is not good: an arm deeper than the loose cloth gives way, a leg in the other, one too short for its foot, a jerk, a seat not met."""
+    import toon_walk as walk
+    told = walk.looked(b, clip); seat = told.get("seat", {}); bag = told.get("told", {}).get("bag in legs", 0)
+    wrong = [f"{s} arm {v} mm in" for s, v in told.get("arms", {}).items() if v > 1000 * walk.LIES] + [f"legs {told['legs']} mm in each other"] * (told.get("legs", 0) > 1.5) + [f"leg {told['over']} mm short"] * (told["over"] > 2) + [f"{n} pull {v}" for n, v in told["pull"].items() if "Foot" not in n and v > PULL] + [f"bag {bag} in the legs"] * (bag > 1)
+    wrong += [f"seat {v}" for v in seat.get("on it", ()) if abs(v + 1000 * walk.PRESSED) > 3] + [f"in the seat {-v}" for v in [seat.get("off it") or 0] if v < -1]; return told, wrong
+
+
+def checked(worn, name, clip):
+    """A movement looked at in the way of its kind: (what was measured, what is not good)."""
+    import toon_walk
+    return walked(worn.body, clip) if name in toon_walk.WALK else looked(worn, clip)
+
+
+def carries(name):
+    """What is written of a movement. (`turned` is a turn of the person in `toon_walk` alone, elsewhere a measure.)"""
+    import toon_walk
+    return toon_walk.KEPT if name in toon_walk.WALK else tuple(dict.fromkeys((*shop.KEPT, "face", "feet", "size", "angle", "laid", "aims")))
 
 
 def main(argv, moves=None):
@@ -87,9 +111,9 @@ def main(argv, moves=None):
     import toon_clear as clear
     moves = moves or all_moves(); out, glb, *names = argv; worn = clear.Worn.read(glb); b = worn.body; b.worn = worn; clips = {}; who = Path(glb).stem.split("-")[0]; shop.at_rest(b)
     for n in names or moves:
-        start = time.time(); c = moves[n](b); told, wrong = looked(worn, c); clips[n] = {k: c[k] for k in (*shop.KEPT, "size", "angle", "laid", "aims") if k in c}; clips[n]["told"], clips[n]["wrong"] = told, wrong
-        print(who, n, f"{time.time() - start:.0f}s", json.dumps({**told, **{k: c[k] for k in ("missed", "low", "leans", "way") if k in c}}, default=float), [(g[1], g[2].told) for g in c.get("grips", [])], "\n   " + who, n, "WRONG: " + "; ".join(wrong) if wrong else "good", flush=True)
-        Path(out).write_text(json.dumps({"clips": clips}, separators=(",", ":"), default=float))
+        start = time.time(); c = moves[n](b); told, wrong = checked(worn, n, c); clips[n] = {k: c[k] for k in carries(n) if k in c}; clips[n]["told"], clips[n]["wrong"] = told, wrong
+        print(who, n, f"{time.time() - start:.0f}s", json.dumps({**told, **{k: c[k] for k in ("missed", "low", "leans", "way") if k in c}}, default=lambda o: o.tolist()), [(g[1], g[2].told) for g in c.get("grips", [])], "\n   " + who, n, "WRONG: " + "; ".join(wrong) if wrong else "good", flush=True)
+        Path(out).write_text(json.dumps({"clips": clips}, separators=(",", ":"), default=lambda o: o.tolist()))
 
 
 if __name__ == "__main__":

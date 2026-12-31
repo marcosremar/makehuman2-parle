@@ -348,5 +348,16 @@ def test_all_the_files_of_a_person_and_going_on_where_it_stopped():
     assert np.isclose(table["Hips", "translation"][0][-1], 2.0)
 
 
+def test_what_was_worked_out_is_old_when_any_file_behind_it_changed():
+    """Only the files named in `STEPS` counted: after a repair of `toon_free` or `toon_clear` the old movements were taken again without a word."""
+    with tempfile.TemporaryDirectory() as folder:
+        for path in Path(M.__file__).parent.glob("*.py"):
+            (Path(folder) / path.name).write_bytes(path.read_bytes())
+        before = M.stamp(b"body", {}, folder); assert M.stamp(b"body", {}, folder) == before == M.stamp(b"body", {})
+        for name in ("toon_free", "toon_clear", "toon_ruler", "toon_motion", "toon_things", "toon_limits"):
+            path = Path(folder) / f"{name}.py"; was = path.read_bytes(); path.write_bytes(was + b"\n"); assert M.stamp(b"body", {}, folder) != before, name; path.write_bytes(was)
+        path = Path(folder) / "toon_hair_buns.py"; path.write_bytes(b"\n"); assert M.stamp(b"body", {}, folder) == before, "a file that has no hand in it does not count"
+
+
 if __name__ == "__main__":
     run_all(globals(), "motion")

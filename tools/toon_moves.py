@@ -362,7 +362,7 @@ def solve(body, length, hands, bend=((0, 0),), twist=((0, 0),), tilt=((0, 0),), 
     for i, name in enumerate(body.names):
         if name in done:
             q = Rotation.from_matrix(L[i]).as_quat(); flip = np.where((q[1:] * q[:-1]).sum(1) < 0, -1.0, 1.0); q *= np.concatenate([[1.0], np.cumprod(flip)])[:, None]; turns[name] = np.round(q, 5).tolist()
-    return {"times": np.round(t, 4).tolist(), "turns": turns, "hips": np.round(P[of["Hips"]], 5).tolist(), "places": {n: P[of[n]] for n in SEEN if n in of}, "world": {n: W[of[n]] for n in SEEN if n in of},
+    return {"times": np.round(t, 4).tolist(), "turns": turns, "hips": np.round(P[of["Hips"]], 5).tolist(), "places": {n: P[of[n]] for n in SEEN if n in of}, "world": {n: W[of[n]] for n in SEEN if n in of}, **({"feet": {s: [tuple(k) for k in feet[s]] for s in SIDES}} if feet else {}),
             "short": short, "wrist": bents, "shape": shapes}
 
 
