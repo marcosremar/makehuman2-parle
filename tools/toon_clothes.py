@@ -462,7 +462,12 @@ def giving(look, made):
     if getattr(look, "whole", False) and "left" in made["top"].cloth.pieces:
         # The cloth spans the hollows beside the arms and lies smooth over what bulges there.
         holes = made["top"].cloth.at[np.concatenate([made["top"].cloth.pieces[name].grid[-1] for name in ("left", "right")])]
-        gives = gives | (np.sqrt(((look.skin.points[:, None] - holes[None]) ** 2).sum(axis=-1)).min(axis=1) < 0.10)
+        beside = np.sqrt(((look.skin.points[:, None] - holes[None]) ** 2).sum(axis=-1)).min(axis=1) < 0.10
+        cut, how = made["top"].cut, made["top"].how
+        if hasattr(cut, "lapel"):
+            # (But not the neck that comes out of an open collar: on who has narrow shoulders it is as near to the armholes, and was drawn down into the jacket in a crease at either side.)
+            beside &= cut.collar.height(look.skin.points) < how["band_up"] + how["band"]
+        gives = gives | beside
     # A cut that is firm over more of the skin says so itself.
     return gives | (made["top"].cut.gives if hasattr(made["top"].cut, "gives") else toon_tops.under_the_neckline(look, made["top"].cut, made["top"].how))
 
