@@ -16,7 +16,7 @@ DONE = {}
 
 
 def chosen(ways, make, sides, a, z, few=3):
-    """The ways looked at quickly, the best three made: enough to try."""
+    """The ways looked at quickly, two of the best made: enough to try."""
     how = S.HOW[5]; quick = [(make(*w, how, True), w) for w in ways]; near = sorted(range(len(ways)), key=lambda i: max(quick[i][0]["missed"].values()) + max(S.bent(quick[i][0], s, a, z) for s in sides))[:: max(1, len(ways) // 6)][:4]
     return min((make(*ways[i], how) for i in near), key=lambda c: max(c["missed"].values()) + 3 * max(c["leans"]))
 

@@ -432,7 +432,7 @@ def knife():
 def claw(b, skew=0.0, slope=0.0):
     """The left hand over a long round thing on a board: the palm above it, the ends of the bent fingers on it, none of them under it; the fingers point `skew` nearer to its end than straight across, and `slope` down to the board."""
     def make():
-        s = grip.skin(b, "Left"); k = s.sign; best = None
+        s = grip.skin(b, "Left"); k = s.sign; hands = []
         for bend in (.75, .95, 1.15):
             for up in (0.0, .012, .024) if slope else (0.0,):  # a hand that comes down steeply stands higher over it
                 n = unit([np.sin(slope), np.cos(slope), 0]); turn = grip.axes(z=n, y=np.array([np.sin(skew), 0, k * np.cos(skew)]) - n * n[0] * np.sin(skew)); a = turn[:, 1]; v = grip.flat(((bend, bend * 1.05, .35), (bend, bend * 1.1, .35), (bend, bend * 1.05, .35), (bend * .95, bend * .95, .35), (.35, .55, .75), (.25, .35), .9)); p = s.posed(v); tips = p[np.any([s.of(f + "3") for f in ("Index", "Middle", "Ring")], 0)]; low = float((tips @ n).max()); at = np.array([float(tips[:, 0].mean()) - GREEN * .75, 0, 0])
@@ -444,10 +444,11 @@ def claw(b, skew=0.0, slope=0.0):
                         for y in (-.3, 0, .3):
                             w[3 * g:3 * g + 3] = keep + [x, y, y * .3]; d = float(far(s.posed(w))[rows].min()); tried.append((abs(d - .0003) * (5 if d < 0 else 1) + .0012 * abs(x) + .0012 * abs(y), len(tried), w[3 * g:3 * g + 3].copy()))
                     w[3 * g:3 * g + 3] = min(tried)[2]
-                w = grip.oppose(s, w, far, at + [-GREEN, 0, k * .012], (.35, .55, .75, .25, .35), keep=.02); told = grip.judged(s, w, far); palm = float(far(s.posed(w))[s.of("")].min()); worth = told["touch"] - 2 * max(0, told["poke"] - .4) - 200 * max(0, .004 - palm)
-                if best is None or worth > best[0]:
-                    best = (worth, grip.Grip(w, at, turn, far, told))
-        return best[1]
+                p = s.posed(w); hands.append((sum(abs(float(far(p)[s.of(f)].min()) - .0003) for f in grip.FINGERS) + max(0, .004 - float(far(p)[s.of("")].min())), len(hands), w, at, far))
+        made_ = []
+        for _, i, w, at, far in sorted(hands, key=lambda x: x[:2])[:2]:  # the thumb takes long: only where the fingers lie well
+            w = grip.oppose(s, w, far, at + [-GREEN, 0, k * .012], (.35, .55, .75, .25, .35), keep=.02); told = grip.judged(s, w, far); palm = float(far(s.posed(w))[s.of("")].min()); made_.append((told["touch"] - 2 * max(0, told["poke"] - .4) - 200 * max(0, .004 - palm), -i, grip.Grip(w, at, turn, far, told)))
+        return max(made_, key=lambda x: x[:2])[2]
     return kept(b, ("claw", skew, slope), make)
 
 
@@ -470,7 +471,7 @@ def chop(b):
                              [(0, glance(b, first, .3)), (T["off"], glance(b, first + [.02, 0, 0], .3)), (T["off"] + .4, (-.10, .30, -.05)), (T["off"] + .9, (-.08, .28, -.06)), (end, glance(b, first, .3))], .5 * low, fix, elbow=elbow, twist=.0, hips=.0, after=.05), aside=.02, tilt=.02, stoop=[(0, s), (end, s)]), b, tuple(SIDES))
         c = met(b, make, goals, end, most=.6, quick=quick); c["leans"] = [max(0, c.get("leans", [0])[0] - 5)]; p, W = with_hand(b, c, "Right", g); down_ = [int(round(x * FPS)) for x in hit]; c["missed"]["edge on the board"] = round(1000 * max(float(np.linalg.norm((p + W @ cuts_ - at - R @ cuts_)[i])) for i in down_), 2); c["props"] = {"knife": {"pieces": knife(), "track": things.rows(p, W), "held": [[0, end, "right"]]}, "food": {"pieces": [things.tube(GREEN, .17, (0, 0, 0), "#5fa045", "y"), things.tube(GREEN - .003, .1704, (0, 0, 0), "#dcebc0", "y")], "track": things.rows([first + along_ * (SLICE * cuts + .0855)], np.stack([np.cross(along_, UP), along_, UP], 1))}, **slices(first, along_, hit, t, top), "table": {**stands, "pieces": stands["pieces"] + moving([things.box((.42, BOARD, .27), (0, BOARD / 2, 0), "#d8b27a")], first * [1, 0, 1] + [.06, 0, 0] - [0, 0, near])}}
         c["far"] = far_of("knife"); c["grips"] = [("Right", "knife", g, 0, end)]; c["marks"] = T; c["met"] = at_met(c, goals); return c
-    return chosen([(s, r, u, d) for s in (.7, .8, .9) for r in (.5, .65) for u in (.6,) for d in (.45, .6)], one, tuple(SIDES), 0, end, 2)
+    return chosen([(s, r, u, d) for s in (.7, .8) for r in (.5, .65) for u in (.6,) for d in (.45, .6)], one, tuple(SIDES), 0, end, 2)
 
 
 def slices(first, along_, hit, t, top):
@@ -510,7 +511,7 @@ def plant():
 
 def water_plant(b):
     """Has the can before the body, brings it over the plant, tilts it until it runs, goes a little round with it, and draws it back upright."""
-    near = max(b.front(y) for y in (.75, .85, .95)) + .10; T = {"go": .40, "touch": 1.35, "run": 1.75, "dry": 3.75, "off": 4.10, "back": 5.05, "end": 5.6}; end = T["end"]; t = times(end); S = b.at("RightArm"); earth = np.array([-.02, .82, max(S[2] + .75 * b.reach + .30, near + .28)]); held = b.before(-.15, .76, .055 + .10 * b.belly()); tau = track([(0, 0), (T["go"] + .2, 0), (T["touch"], .25), (T["run"], TILT), (T["dry"], TILT), (T["off"] + .1, .20), (T["back"], 0), (end, 0)], t, .07)[:, 0]; w = track([(0, 0), (T["go"], 0), (T["touch"], 1), (T["off"], 1), (T["back"], 0), (end, 0)], t, .06)[:, :1]; u = np.clip((t - T["run"]) / (T["dry"] - T["run"]), 0, 1); round_ = .024 * np.stack([np.sin(2 * np.pi * u), 0 * u, np.cos(2 * np.pi * u) - 1], 1) * 1.0
+    near = max(b.front(y) for y in (.75, .85, .95)) + .10; T = {"go": .40, "touch": 1.35, "run": 1.75, "dry": 3.75, "off": 4.10, "back": 5.05, "end": 5.6}; end = T["end"]; t = times(end); S = b.at("RightArm"); earth = np.array([-.02, .82, max(S[2] + .75 * b.reach + .30, near + .28)]); held = b.before(-.15, .76, .055 + .10 * b.belly()); tau = track([(0, 0), (T["go"] + .2, 0), (T["touch"], .25), (T["run"], TILT), (T["dry"], TILT), (T["off"] + .1, .20), (T["back"], 0), (end, 0)], t, .07)[:, 0]; w = track([(0, 0), (T["go"], 0), (T["touch"], 1), (T["off"], 1), (T["back"], 0), (end, 0)], t, .06)[:, :1]; u = np.clip((t - T["run"]) / (T["dry"] - T["run"]), 0, 1); round_ = .024 * np.stack([np.sin(2 * np.pi * u), 0 * u, .6 * (np.cos(2 * np.pi * u) - 1)], 1)
 
     def one(slant, roll, aim, how, quick=False):
         elbow, arc = how; g = bar_grip(b, JUG[0], slant, 0.0, roll); Y = about(UP, aim * w[:, 0] + .95 * (1 - w[:, 0])); R = Y @ about([1.0, 0, 0], tau); rose = earth + [-.02, .165, -.035] + round_; there = rose - np.einsum("tij,j->ti", Y @ about([1.0, 0, 0], np.full(len(t), TILT)), ROSE); at = held * (1 - w) + there * w + np.outer(.05 * np.sin(np.pi * w[:, 0]), UP); F = R @ np.eye(3) @ g.turn.T; goals = [("rose over the earth", "Right", T["run"] - .1, T["dry"] + .1, g.at + g.turn @ ROSE, at + np.einsum("tij,j->ti", R, ROSE), F), ("the can before the body", "Right", 0, T["go"] - .1, g.at, at, F), ("the can before the body again", "Right", T["back"] + .1, end, g.at, at, F)]
