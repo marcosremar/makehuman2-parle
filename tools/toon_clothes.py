@@ -82,6 +82,8 @@ def cut_all(look):
     if "top" in outfit:
         kind = GARMENTS["top"][outfit["top"]["kind"]]
         how = measures(kind, outfit["top"])
+        if toon_tops.for_sport(outfit):
+            how["sport"] = True
         if "bottom" not in outfit and look.bottom:
             # What stays on the legs as it was has no skin above its edge: the top has to come down over it.
             how["covers"] = max(open_rings(look.bottom), key=lambda ring: ring[:, 2].mean())[:, 2].min() - 0.015
@@ -166,7 +168,7 @@ def hung_on(look):
             own, beside = toon_legs.tied_over(cuts["bottom"][0], cuts["top"][0])
             ways["bottom"][own] = ways["top"][beside]
     if "top" in cuts and cuts["top"][2].get("ribbed"):
-        toon_layers.gathered(*cuts["top"], cuts["bottom"][0] if "bottom" in cuts else None, look)
+        toon_layers.gathered(*cuts["top"], cuts["bottom"][0] if "bottom" in cuts else None, look, ways["top"], ways.get("bottom"))
     if hangs(look, cuts) and "hem" in cuts["top"][0].pieces and not hasattr(cuts["top"][1], "lapel"):
         toon_tops.folded_again(*cuts["top"][:2], cuts["top"][2]["thick"])
     if "top" in cuts and "bottom" in cuts and cuts["top"][2].get("apron"):

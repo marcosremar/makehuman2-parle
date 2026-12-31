@@ -574,7 +574,7 @@ def taut(heights, far):
 
 # The jersey of a T-shirt: so fine that from two steps away one sees none of it. With the stitches of the common one, darker in their hollows, a white tee was streaked with grey from the chest to the hem, and with the
 # clouds of that it looked unwashed.
-toon_weave.FABRICS["fine_jersey"] = toon_weave.made(toon_weave.jersey, 0.13, 0.006, 0.007)
+toon_weave.FABRICS["fine_jersey"] = toon_weave.made(toon_weave.jersey, 0.09, 0.004, 0.007)
 
 # How much of the hollow between chest and hips a top goes straight over, at the sides, in front and behind: the rest it follows.
 OVER_THE_WAIST = (0.30, 0.55, 0.50)
@@ -2002,6 +2002,8 @@ def tee(look, how):
         m.folds = folds_ + SLEEVE_FOLDS + m.folds[len(TEE_FOLDS[look.sex]):]
         m.soft = creases + SLEEVE_CREASES
         how.setdefault("fabric", "fine_jersey")
+        # The thin cloth of sport is of nylon, and shines a little.
+        m.gleam = 0.17 if how.get("sport") else 0
     pressed(cloth, m.folds, m.neck)
     taken_in(cloth, m)
     off_arm(cloth, m, how)
@@ -2571,10 +2573,32 @@ def paint_print(sheet, cloth, m, how, colours):
         sheet.colour[part.box] = arms if own else weave_on(sheet, cloth, m, part, (how["pattern"], colours, how))
         if "bands" in how:
             bands_on(sheet, cloth, m, how, part)
+    if how.get("sport") and trim is not None:
+        in_panels(sheet, cloth, m, how, trim)
     for word in ("front", "back"):
         if word in how:
             toon_prints.on_the_trunk(sheet, cloth, m, word, how[word])
     finished(sheet, cloth, m, how, ground, trim, arms)
+
+
+def for_sport(outfit):
+    """Whether a T-shirt is one to do sport in: plain, with ends of another colour, over shorts or leggings with a stripe down their sides. With a print on it, it is one to go out in."""
+    top, below = outfit.get("top", {}), outfit.get("bottom", {})
+    return top.get("kind") == "tee" and "trim" in top["colours"] and "side" in below.get("colours", {}) and not {"front", "back", "bands"} & {*top, *top.get("cut", {})}
+
+
+def in_panels(sheet, cloth, m, how, trim):
+    """The sides of a top for sport, cut from the colour of its ends: narrow at the waist and broader to the hem and to the armpit, each sewn on with a flat seam."""
+    for name in ("front", "back"):
+        part, uv = sheet.part(name), cloth.pieces[name].uv
+        for column, way in ((0, 1), (uv.shape[1] - 1, -1)):
+            edge = uv[:how["low"] + 1, column]
+            up = np.linspace(0, 1, len(edge))
+            line = edge + np.stack([way * (0.017 + 0.026 * np.abs(up - 0.52) ** 1.6), np.zeros(len(edge))], axis=1)
+            off = way * (part.u - np.interp(part.v, line[:, 1], line[:, 0]))
+            here = part.v < edge[-1, 1] + 0.012
+            sheet.colour[part.box] = mixed(sheet.colour[part.box], trim, cover(off, part.px) * here)
+            seam_on(sheet, part, line, 0.0010, 0.0024, 0.80 * trim, 0.0032, 0.16)
 
 
 def paint_palms(sheet, cloth, m, how, colours):

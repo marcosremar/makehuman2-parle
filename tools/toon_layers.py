@@ -95,7 +95,7 @@ def in_even_columns(cloth, rows=5):
             cloth.at[grid[row][1:-1]] = np.stack([np.interp(gone[rows] / gone[rows][-1] * gone[row][-1], gone[row], line[:, axis]) for axis in range(3)], axis=1)[1:-1]
 
 
-def gathered(cloth, m, how, legs, look):
+def gathered(cloth, m, how, legs, look, own=None, theirs=None):
     """The ribs of the hem close round the hips, over what is worn on them, and the cloth over them falls down on them as a soft roll. Comes after the hem lies as it stays (`toon_clothes.hung_on`)."""
     deep, high = how["ribbed"], 0.110
     # (Behind with more air: the seat goes out as the legs come together, and stood out through the ribs in four places on who is stout.)
@@ -116,6 +116,18 @@ def gathered(cloth, m, how, legs, look):
     cloth.at[some, :2] = m.body.origin[:2] + ((wide + roll)[:, None] * unit(way))[:, :2]
     if getattr(look, "whole", False):
         in_even_columns(cloth)
+        if legs is not None and own is not None:
+            # Behind on who stands: as the legs come together the seat goes out, and the trousers looked through the ribs at the middle of the back.
+            stood, below = standing(cloth.at, own, look), standing(legs.at, theirs, look)
+            low = stood[np.concatenate([m.front[0], m.back[0]])][:, 2].min()
+            heights = np.arange(low - 0.010, low + deep + 0.040, 0.006)
+            under = rounds(SimpleNamespace(points=below, triangles=legs.triangles()), m.body.origin, m.body.axes, heights)
+            some = np.unique(np.concatenate([piece[:6].ravel() for piece in (m.front, m.back)]))
+            some = some[some >= 0]
+            way = (stood[some] - m.body.origin) * (1, 1, 0)
+            need = Rounds(m.body.origin, m.body.axes, heights, softened(spanned(filled(under)), 9.0, 1.0)).far(m.body.height(stood[some]), m.body.angle(stood[some]))
+            more = np.clip(need + how["thick"] + 0.0020 - np.linalg.norm(way, axis=1), 0, 0.016)
+            cloth.at[some] = at_rest(stood[some] + more[:, None] * unit(way), own[some], look)
 
 
 def snug(cloth, look, m, how):
