@@ -1403,6 +1403,7 @@ def joined(scene, objects):
 
 def apply(scene):
     """The step `worn`: what a person came with on the head and for a jewel (`toon_jewels`) or over the shoulder (`toon_towel`) goes, and the same of ours comes."""
+    import toon_beanie
     import toon_berets
     import toon_jewels
     import toon_scarves
@@ -1412,6 +1413,7 @@ def apply(scene):
         scene.say("nothing of ours for this person to wear")
     on_the_head(scene)
     toon_berets.apply(scene)
+    toon_beanie.apply(scene)
     toon_jewels.apply(scene)
     toon_towel.apply(scene)
     toon_scarves.apply(scene)

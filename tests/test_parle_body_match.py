@@ -24,7 +24,8 @@ whole = re.search(r"def natural_body\(meshes, rig, height, sex, kit\):.*?(?=\n\n
 assert whole, "the cast and the loop have no step in common"
 steps = re.findall(r"\b(natural_\w+)\(", whole.group(0).split('"""')[-1])
 # The lengths go first (2026-11-14): the build reads the joints where the lengths leave them.
-assert steps == ["natural_lengths", "natural_arms", "natural_build"], f"the body is the lengths, the arms, then the build: {steps}"
+# And the girth of the forearm last (2026-11-16): the build thins a man's arm.
+assert steps == ["natural_lengths", "natural_arms", "natural_build", "natural_forearms"], f"the body is the lengths, the arms, the build, then the forearms: {steps}"
 dump = (ROOT / "tools" / "body_dump.py").read_text()
 assert re.findall(r"parle_polish\.(natural_\w+)\(", dump) == ["natural_body"], "the dump measures a body the cast does not build"
 assert "body=" in (ROOT / "tools" / "body_match.py").read_text(), "the loop does not ask the dump for the cast's step"

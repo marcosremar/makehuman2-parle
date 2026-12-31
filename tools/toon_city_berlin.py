@@ -1,0 +1,73 @@
+"""
+    License information: data/licenses/makehuman_license.txt
+
+    What people wear in Berlin, for `toon_cities`: black in the clubs, long coats between the galleries, denim in Kreuzberg, down in January, and the park in July.
+"""
+from toon_city import curly, with_on
+from toon_city_newyork import OLIVE, RUST, long_over
+from toon_people import BLACK, checks, dress_shoes, jeans, made, shirt, shorts, sneakers, stripes, tee, trousers, wears
+from toon_wardrobe import CHARCOAL, MILK, STONE, apart_from, boots, calm, darker, deep, layer, light, lighter, one_of
+
+SOOT, MUSTARD, PETROL, BRICK = (36, 36, 40), (206, 152, 44), (30, 84, 96), (150, 62, 48)
+
+
+def clube(p):
+    """The clubs: a jacket of black leather over a black polo neck, black jeans, heavy boots."""
+    return wears(long_over("leather", (34, 32, 34), one_of(p.who, "polo", (24, 24, 28), (146, 148, 154), (120, 30, 36))), jeans("black"), boots((30, 28, 30)))
+
+
+def galeria(p):
+    """From one gallery to the next: a long dark coat, a jumper with a colour under it, wide trousers."""
+    ink = one_of(p.who, "coat", (46, 48, 54), PETROL, (92, 86, 78), (66, 34, 44))
+    under = one_of(p.who, "polo", MUSTARD, MILK, BRICK, (170, 176, 180))
+    legs = {**trousers(SOOT if light(ink) > 0.20 else (112, 108, 104)), "cut": dict(wider=0.35)}
+    return wears(long_over("overcoat", ink, under, button=darker(ink, 0.4)), legs, sneakers(MILK, detail=SOOT) if p.her else dress_shoes((34, 30, 30)))
+
+
+def kreuzberg(p):
+    """Kreuzberg in spring: a bomber of olive green, the lining of the ribs in the same, trousers of black, light shoes."""
+    ink = one_of(p.who, "bomber", OLIVE, SOOT, BRICK, PETROL)
+    return wears(layer("bomber", ink, dict(satin=0.34, closes="zip"), trim=darker(ink, 0.25), zip=(196, 198, 202), back="berlin-costas"), {**trousers(SOOT if light(ink) > 0.18 else (128, 120, 104)), "cut": dict(wider=0.2)}, sneakers(MILK, detail=ink))
+
+
+def inverno(p):
+    """January: a quilted jacket in a quiet colour with a scarf in a loud one."""
+    ink = one_of(p.who, "puffer", SOOT, PETROL, (96, 100, 72), (84, 60, 92))
+    scarf = apart_from(ink, one_of(p.who, "scarf", MUSTARD, (190, 60, 48), (212, 206, 194)), MUSTARD, (212, 206, 194))
+    return wears(layer("puffer", ink, dict(band=0.010)), jeans("black") if light(ink) > 0.17 else jeans("dark"), boots((44, 38, 36)),
+                 worn=with_on(p, scarf=dict(cloth=scarf), **({} if curly(p) else dict(beanie=dict(cloth=scarf)))))
+
+
+def parque(p):
+    """The old airfield in July: a T-shirt with the tower on it, short trousers."""
+    ink = one_of(p.who, "tee", MILK, SOOT, MUSTARD, (176, 200, 196))
+    return wears(tee(ink, front="berlin-turm"), shorts(one_of(p.who, "legs", (84, 88, 66), (70, 76, 92)) if light(ink) > 0.3 else (150, 140, 118)), sneakers(MILK, detail=ink if light(ink) < 0.8 else SOOT))
+
+
+def turm(b, ink, ball):
+    """The tower on the square: a shaft that grows thinner, a ball and its mast, over the roofs."""
+    b.shape([(0.475, 0.62), (0.488, 0.27), (0.512, 0.27), (0.525, 0.62)], ink)
+    b.shape([(0.492, 0.20), (0.4975, 0.0), (0.5025, 0.0), (0.508, 0.20)], ink)
+    b.disc(0.5, 0.235, 0.115, ball)
+    b.shape([(0.443, 0.226), (0.557, 0.226), (0.557, 0.244), (0.443, 0.244)], ink)
+    roofs = [(0.0, 0.62), (0.0, 0.50), (0.09, 0.50), (0.09, 0.455), (0.17, 0.455), (0.17, 0.53), (0.24, 0.53), (0.24, 0.42), (0.27, 0.39), (0.30, 0.42), (0.30, 0.54), (0.39, 0.54), (0.39, 0.50), (0.455, 0.50),
+             (0.455, 0.56), (0.55, 0.56), (0.55, 0.49), (0.64, 0.49), (0.64, 0.535), (0.71, 0.535), (0.71, 0.44), (0.80, 0.44), (0.80, 0.51), (0.90, 0.51), (0.90, 0.47), (1.0, 0.47), (1.0, 0.62)]
+    b.shape(roofs, ink)
+
+
+def feira(p):
+    """Sunday at the flea market: a jacket of black or pale denim, wide trousers in a warm colour, a kerchief or a scarf from one of the stalls."""
+    pale = one_of(p.who, "wash", True, False)
+    jacket = layer("denim_jacket", (136, 160, 186) if pale else (64, 66, 74), button=(190, 186, 176), thread=(222, 206, 176) if pale else (150, 150, 156))
+    legs = {**trousers(one_of(p.who, "legs", (132, 74, 48), (96, 94, 62), (168, 134, 84))), "cut": dict(wider=0.30)}
+    return wears(jacket, legs, sneakers(MILK, detail=SOOT), worn=with_on(p, scarf=dict(cloth=one_of(p.who, "found", MUSTARD, BRICK, PETROL), small=True)))
+
+
+CITY = dict(name="berlin", called="Berlim", looks={
+    "clube": dict(of=clube, called="club", formal=1, out=True, warm=1), "galeria": dict(of=galeria, called="gallery", formal=2, out=True, warm=2),
+    "kreuzberg": dict(of=kreuzberg, called="street", formal=0, out=True, warm=1), "inverno": dict(of=inverno, called="winter", formal=1, out=True, warm=2),
+    "parque": dict(of=parque, called="park", formal=0, out=True, warm=0),
+    "feira": dict(of=feira, called="flea market", formal=0, out=True, warm=1)},
+    prints={"berlin-costas": dict(lines=(("KREUZBERG", (240, 236, 226)), ("36", (232, 116, 40), 0.42)), font="narrow", wide=0.20, share_of_height=0.115),
+            "berlin-turm": dict(lines=(("BERLIN", (196, 60, 48)),), font="narrow", wide=0.195, drawing="turm", ink=(70, 78, 92), ball=(206, 152, 44), share=0.98, share_of_height=0.112)},
+    drawings={"turm": (0.62, turm)})

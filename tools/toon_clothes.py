@@ -26,6 +26,7 @@ import toon_jackets  # noqa: E402
 import toon_layers  # noqa: E402
 import toon_legs  # noqa: E402
 import toon_neck  # noqa: E402
+import toon_outer  # noqa: E402
 import toon_shoes  # noqa: E402
 import toon_skirts  # noqa: E402
 import toon_tops  # noqa: E402
@@ -46,7 +47,7 @@ except ModuleNotFoundError:
     toon_swim = SimpleNamespace(TOPS={}, BOTTOMS={})
 
 # Where the words of an outfit are looked up.
-GARMENTS = {"top": {**toon_tops.KINDS, **toon_jackets.KINDS, **toon_layers.KINDS, **toon_dresses.KINDS, **toon_swim.TOPS}, "bottom": {**toon_legs.KINDS, **toon_skirts.KINDS, **toon_swim.BOTTOMS}, "shoes": toon_shoes.KINDS}
+GARMENTS = {"top": {**toon_tops.KINDS, **toon_jackets.KINDS, **toon_layers.KINDS, **toon_outer.KINDS, **toon_dresses.KINDS, **toon_swim.TOPS}, "bottom": {**toon_legs.KINDS, **toon_skirts.KINDS, **toon_swim.BOTTOMS}, "shoes": toon_shoes.KINDS}
 
 
 # What an outfit tells of a garment beside its pattern, its colours and its cut.
@@ -321,6 +322,8 @@ def goings(look, cuts):
         # A skirt is drawn on who stands by weights of its own; with others it was not what had been drawn, and lay in a fold in the middle of the front.
         ways["bottom"] = below.goes(*cuts["bottom"][:2], look, ways["bottom"])
     kind = GARMENTS["top"][OUTFITS[look.name]["top"]["kind"]] if "top" in ways else None
+    # (A long coat asks what it hangs over: `toon_outer.beside_the_arms`.)
+    look.worn_below = SimpleNamespace(points=cuts["bottom"][0].at, triangles=cuts["bottom"][0].triangles(), weights=ways["bottom"]) if "bottom" in ways else None
     if hasattr(kind, "goes"):
         # A dress says by itself how its skirt goes with the legs.
         ways["top"] = kind.goes(*cuts["top"][:2], look, ways["top"])
@@ -348,6 +351,9 @@ def goings(look, cuts):
             triangle, shares, _ = near(cloth.at[some], band)
             much = (1 - eased((cloth.at[some, 2] - low.at[np.unique(low.pieces["band"].grid), 2].max()) / 0.040))[:, None]
             ways["top"][some] = strongest((1 - much) * ways["top"][some] + much * (shares[:, :, None] * ways["bottom"][band.triangles[triangle]]).sum(axis=1))
+    if hasattr(kind, "settles"):
+        # A jacket gives way to the arms that hang beside it.
+        kind.settles(*cuts["top"][:2], look, ways["top"])
     return ways
 
 
@@ -443,11 +449,99 @@ def beside_the_band(look, top, step, reach=0.060, under=0.0015, rounds_=6):
     return step, (*first, left)
 
 
+def inside_the_sleeves(look, top, some, room=0.027):
+    """Which of these points of the skin are not beyond the hem of a sleeve, on the arm that comes out of it: that is as bare as it is, however near to it the cloth of the trunk hangs."""
+    skin, bones = look.skin, list(look.bones)
+    arm = np.asarray(skin.weights)[some][:, [number for number, bone in enumerate(bones) if any(word in bone for word in ("Arm", "Hand", "Elbow", "Wrist"))]].sum(axis=1)
+    out = np.ones(len(some), bool)
+    for name, side, ring in (("left", "Left", top.cut.left), ("right", "Right", top.cut.right)):
+        joint, elbow = look.joints[side + "Arm"], look.joints[side + "ForeArm"]
+        way = unit((elbow - joint)[None])[0]
+        hem = ((top.cloth.at[top.cloth.pieces[name].grid[0]] - joint) @ way).min()
+        mine = (skin.points[some, 0] > 0) == (joint[0] > 0)
+        out &= ~(mine & (arm > 0.35) & ((skin.points[some] - joint) @ way > hem - room))
+    return out
+
+
+def flakes_in(look, top, step, wide=0.10, under=0.0030, times=4):
+    """The steps with the last points round the armholes that nothing drew in, a flake of skin on the cloth beside a full chest: each goes to the middle of those beside it, which are under the cloth."""
+    if getattr(top.cut, "left", None) is None or "left" not in top.cloth.pieces:
+        return step
+    skin, cloth, step = look.skin, top.cloth, step.copy()
+    away = lambda places, line: np.concatenate([np.sqrt(((some[:, None] - line[None]) ** 2).sum(axis=-1)).min(axis=1) for some in np.array_split(places, len(places) // 500 + 1)])
+    edges = cloth.at[np.concatenate([top.cut.neck, top.cut.front[0], top.cut.back[0], *(cloth.pieces[name].grid[0] for name in ("left", "right"))])]
+    some = np.flatnonzero(away(skin.points, cloth.at[np.concatenate([top.cut.left, top.cut.right])]) < wide)
+    some = some[away(skin.points[some], edges) > 0.027]
+    some = some[inside_the_sleeves(look, top, some)]
+    if not len(some):
+        return step
+    faces = cloth.triangles("front", "back", "left", "right")
+    normals, place = normals_of(cloth.at, faces), places_of(skin.points)
+    pairs = np.concatenate([skin.triangles[:, [0, 1]], skin.triangles[:, [1, 2]], skin.triangles[:, [2, 0]]])
+    pairs = place[np.concatenate([pairs, pairs[:, ::-1]])]
+    for _ in range(times):
+        at = skin.points + step
+        triangle, shares, on = near(at[some], SimpleNamespace(points=cloth.at, triangles=faces))
+        out = unit((shares[:, :, None] * normals[faces[triangle]]).sum(axis=1))
+        over = np.unique(place[some[dot(at[some] - on, out) > -under]])
+        if not len(over):
+            break
+        mean, many = np.zeros((place.max() + 1, 3)), np.zeros(place.max() + 1)
+        good = pairs[np.isin(pairs[:, 0], over) & ~np.isin(pairs[:, 1], over)]
+        one = np.zeros((place.max() + 1, 3))
+        one[place] = at
+        np.add.at(mean, good[:, 0], one[good[:, 1]])
+        np.add.at(many, good[:, 0], 1)
+        go = np.isin(place, over) & (many[place] > 0)
+        step[go] = mean[place[go]] / many[place[go], None] - skin.points[go]
+    return step
+
+
+def folded_in(look, top, step, ways, wide=0.10, under=0.0060, by=0.0060, times=10):
+    """The steps with the skin round the armholes far enough under the cloth as one stands as well: what goes with arm and trunk at once (`ways`, of `as_the_cloth`) folds before the armpit as
+    the arm comes down, not quite as the cloth does, and a flake of it stood out of the sleeve. Face by face, into the cloth, until none is in sight."""
+    if getattr(top.cut, "left", None) is None or "left" not in top.cloth.pieces:
+        return step
+    skin, cloth, step = look.skin, top.cloth, step.copy()
+    away = lambda places, line: np.concatenate([np.sqrt(((some[:, None] - line[None]) ** 2).sum(axis=-1)).min(axis=1) for some in np.array_split(places, len(places) // 500 + 1)])
+    edges = cloth.at[np.concatenate([top.cut.neck, top.cut.front[0], top.cut.back[0], *(cloth.pieces[name].grid[0] for name in ("left", "right"))])]
+    rings = [cloth.at[ring] for ring in (top.cut.left, top.cut.right)]
+    close = away(skin.points, np.concatenate(rings)) < wide
+    close[close] = away(skin.points[close], edges) > 0.027
+    close[close] = inside_the_sleeves(look, top, np.flatnonzero(close))
+    some = skin.triangles[close[skin.triangles].all(axis=1)]
+    if not len(some):
+        return step
+    place, faces = places_of(skin.points), cloth.triangles("front", "back", "left", "right")
+    middle = np.where(skin.points[:, :1] > 0, rings[0].mean(axis=0), rings[1].mean(axis=0))
+    level = normals_of(cloth.at, faces)
+    within = np.array([(a, b, 3 - a - b) for a in range(4) for b in range(4 - a)]) / 3
+    poses = [(cloth.at, lambda points: points), (standing(cloth.at, top.follow, look), lambda points: standing(points, ways, look))]
+    for _ in range(times):
+        out, inward = np.zeros(place.max() + 1, bool), np.zeros((place.max() + 1, 3))
+        for at, posed in poses:
+            here = np.einsum("sk,tkx->tsx", within, posed(skin.points + step)[some]).reshape(-1, 3)
+            triangle, shares, on = near(here, SimpleNamespace(points=at, triangles=faces))
+            normal = unit((shares[:, :, None] * normals_of(at, faces)[faces[triangle]]).sum(axis=1))
+            over = (dot(here - on, normal) > -under).reshape(len(some), -1).any(axis=1)
+            out[place[some[over]]] = True
+            # (Into the cloth it is nearest to, that of the arm or that of the trunk, as they are at rest.)
+            own = -(shares[:, :, None] * level[faces[triangle]]).sum(axis=1).reshape(len(some), -1, 3).mean(axis=1)
+            for corner in range(3):
+                np.add.at(inward, place[some[over, corner]], own[over])
+        go = out[place]
+        if not go.any():
+            break
+        step[go] += by * unit(0.7 * unit(inward[place[go]]) + 0.3 * unit((middle - skin.points - step)[go]))
+    return step
+
+
 def drawn_in(look, made):
     """How far each point of the skin goes in under these clothes (n x 3). Nothing of the head does: what stands high round a neck comes near a low chin, and drew it in."""
     step = tucked(covering(made), look.skin, gives=giving(look, made))
     if "top" in made and getattr(look, "whole", False):
         step = round_the_armholes(look, made["top"], step) if getattr(made["top"].cut, "arm", None) else in_the_armpits(look.skin, made["top"].cloth, step)
+        step = flakes_in(look, made["top"], step)
         if not hasattr(made["top"].cut, "gives"):
             # (A dress that is tied round the neck says itself what of the skin goes in.)
             step, look.stood_out = beside_the_band(look, made["top"], step)
@@ -970,6 +1064,8 @@ def apply(scene):
     ways = as_the_cloth(look, made, step) if getattr(look, "whole", False) else None
     if ways is not None:
         step = to_the_joints(look, made, step, ways)
+        if "top" in made:
+            step = folded_in(look, made["top"], step, ways)
     scene.move(scene.body, step + look.eased)
     if ways is not None:
         scene.hung = SimpleNamespace(bones=list(look.bones), weights=np.array(look.skin.weights, float), changed=hang(scene.body, look.bones, look.skin.weights, ways))

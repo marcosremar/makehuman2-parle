@@ -48,7 +48,7 @@ def praia(p):
     cloth = stripes((MILK, 3), (ink, 1), repeat=0.045, level=True)
     if p.her:
         return wears(tee(cloth, trim=ink), denim_shorts("light") if p.years < 50 else shorts(LINEN), sandals(ROPE))
-    return wears(tee(cloth, trim=ink), shorts(ink, waistband=ink), slides((150, 104, 66)), worn=with_on(p, **({} if curly(p) else dict(hat=dict(shape="straw", colour=(230, 200, 142), band=ink)))))
+    return wears(tee(cloth, trim=ink), {**shorts(ink, waistband=ink), "cut": dict(over_knee=0.060)}, slides((150, 104, 66)), worn=with_on(p, **({} if curly(p) else dict(hat=dict(shape="straw", colour=(230, 200, 142), band=ink)))))
 
 
 def noite(p):
@@ -89,7 +89,7 @@ CITY = dict(name="barcelona", called="Barcelona", looks={
     "noite": dict(of=noite, called="evening", formal=2, out=True, warm=1), "castell": dict(of=castell, called="human towers", formal=1, out=True, warm=0),
     "bairro": dict(of=bairro, called="old town", formal=0, out=True, warm=0), "vermute": dict(of=vermute, called="vermouth bar", formal=1, out=False, warm=0, trade=True)},
     prints={
-        "barcelona-flor": dict(lines=(("BARCELONA", (72, 84, 96)),), font="narrow", wide=0.155, drawing="tile flower", ink=(200, 96, 62), share=0.62, share_of_height=0.098),
+        "barcelona-flor": dict(lines=(("BARCELONA", (72, 84, 96)),), font="narrow", wide=0.128, drawing="tile flower", ink=(200, 96, 62), share=0.62, share_of_height=0.098),
         "barcelona-bairro": dict(lines=(("BARRI", (250, 246, 236)), ("GÒTIC", (250, 206, 110))), font="narrow", wide=0.185, drawing="arches gate", ink=(250, 246, 236), share=0.52, share_of_height=0.112)})
 
 

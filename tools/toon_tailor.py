@@ -204,7 +204,8 @@ def nearest_by_tree(points, surface):
     except ImportError:
         return None
     tree = BVHTree.FromPolygons(np.asarray(surface.points, float).tolist(), np.asarray(surface.triangles).tolist(), all_triangles=True)
-    return np.array([tree.find_nearest(point)[2] for point in points.tolist()], np.int64).reshape(-1, 1)
+    # (A place that no triangle uses, such as those left over at the end of a cord, may be nowhere: the tree finds nothing for it.)
+    return np.array([tree.find_nearest(point)[2] or 0 for point in points.tolist()], np.int64).reshape(-1, 1)
 
 
 def near(points, surface, among=24, tried=None):

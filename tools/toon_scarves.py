@@ -33,7 +33,7 @@ from toon_jewels import Surface, held_by  # noqa: E402
 from toon_worn import first_hit  # noqa: E402
 
 NAMES = {"scarf": "Acc_Cachecol", "sash": "Acc_Faixa", "shawl": "Acc_Xale"}
-TRIANGLES_MOST = {"scarf": 2800, "sash": 2100, "shawl": 6300}
+TRIANGLES_MOST = {"scarf": 3000, "sash": 2100, "shawl": 6300}
 SCARF = dict(long=0.55, thick=1.0, fringe=None, tucked=False, small=False)
 SASH = dict(high=0.085, at=0.30, end=0.26, side=1, buckle=None)
 SHAWL = dict(long=0.24, back=0.20, front=0.15, fringe=None)
@@ -194,6 +194,9 @@ def neck_round(neck, chest, style):
     """The rings of the cloth round the neck: (angles x round the cloth x 3), and how high it is over what it lies on for the shade."""
     points, faces = chest
     small = style["small"]
+    # (On a broad neck its foot is far down on the shoulders: a cloth is wound where the neck is, or a high collar stood out over it.)
+    up = max(neck.foot[2] - 0.004 - neck.base[2], 0.0)
+    neck = SimpleNamespace(**{**vars(neck), "base": neck.base + (neck.head - neck.foot) * up / (neck.head[2] - neck.foot[2])})
     high, full = (0.052, 0.0115) if small else (0.098, 0.026)
     full *= style["thick"]
     turn = 2 * np.pi * np.arange(44) / 44
@@ -281,16 +284,17 @@ def scarf(neck, chest, trunk, style):
         front = rings[[0, 1, 2, -1, -2]].reshape(-1, 3)
         low, ahead = front[:, 2].min(), front[:, 1].min()
         longer = 0.075 if small else style["long"] * trunk
-        for name, middle, long, lean in (("under", -0.014 if small else -0.030, 0.78 * longer, -0.036), ("over", 0.016 if small else 0.014, longer, 0.030)):
+        proud = []
+        for name, middle, long, lean in (("under", -0.007 if small else -0.011, 0.78 * longer, -0.043 if small else -0.055), ("over", 0.008 if small else 0.007, longer, 0.038)):
             wide = np.linspace(-1, 1, 8)
             columns = middle + half * wide * 0.92
             # They come out from under the last coil.
-            start = np.stack([np.full(8, ahead + (0.013 if not small else 0.006)), np.full(8, low + (0.030 if not small else 0.016))], axis=1)
+            start = np.stack([np.full(8, ahead + (0.013 if not small else 0.006)), np.full(8, low + (0.014 if not small else 0.007))], axis=1)
             grid = hanging(points, faces, columns, start, long + 0.03, 15, spread=0.024 if not small else -0.040)
             down = np.linspace(0, 1, 15)[:, None]
             grid[..., 0] += lean * down
             # Gathered where the coil holds them, and in soft folds from there down.
-            pinch = 1 - 0.42 * (1 - smooth_step(down, 0.0, 0.40))
+            pinch = 1 - (0.50 if small else 0.60) * (1 - smooth_step(down, 0.08, 0.50))
             grid[..., 0] = middle + lean * down + (grid[..., 0] - middle - lean * down) * pinch
             wave = np.cos(np.pi * (1.6 * wide + (0.3 if name == "over" else -0.5)))[None] * (0.35 + 0.65 * (1 - down))
             thick = 0.0042 if small else 0.0085 * style["thick"]
@@ -302,15 +306,30 @@ def scarf(neck, chest, trunk, style):
                 shape = 1 - 0.85 * smooth_step(down, 0.35, 1.0)
                 grid[..., 0] = grid[:, :1, 0] * 0 + middle + lean * down + (grid[..., 0] - middle - lean * down) * shape
             upper, under = thickened(grid, thick)
+            proud.append(upper[(upper[..., 2] > low - 0.020) & (upper[..., 2] < low + 0.016)][:, 1].min())
             tall, flat = gone(grid[:, 4]), gone(grid[-3 if not small else 6])
             mesh.sheet(name, upper, under, tall, flat)
             shades[name] = 0.5 + 0.5 * wave
             if style["fringe"] is not False and not small:
                 fringed(mesh, upper[-1], under[-1], 0.030, name)
+        shades["knot"] = tied(mesh, np.array([0.0, min(proud), low + (0.002 if small else 0.002)]), *((0.0155, 0.0115, 0.0075) if small else (0.0290, 0.0215, 0.0130)))
     made = mesh.made()
     made.shades, made.kind = shades, "scarf"
     made.found = f"{100 * along[-1]:.0f} cm round, {1000 * np.ptp(rings[..., 2]):.0f} mm high"
     return made
+
+
+def tied(mesh, middle, wide, tall, thick, rows=7, columns=9):
+    """The knot that holds both ends: the cloth once round them, a soft cushion before `middle` with its folds running across and a little up. Gives its shade."""
+    up, aside = np.meshgrid(np.linspace(1, -1, rows), np.linspace(-1, 1, columns), indexing="ij")
+    # Full at its middle, round at its corners.
+    x, z = aside * np.sqrt(1 - 0.36 * up ** 2), up * np.sqrt(1 - 0.42 * aside ** 2)
+    full = np.clip(1 - np.maximum(np.abs(x) ** 2.6 + np.abs(z) ** 2.6, 0), 0, 1) ** 0.5
+    fold = np.cos(np.pi * (1.5 * up + 0.35 * aside + 0.2))
+    under = middle + np.stack([wide * x, 0.012 * np.abs(x) ** 2 + 0.004, tall * z + 0.10 * wide * x], axis=-1)
+    upper = under - np.stack([0 * x, thick * full * (1 + 0.12 * fold) + 0.0045, 0 * x], axis=-1)
+    mesh.sheet("knot", upper, under, gone(upper[:, columns // 2]), gone(upper[rows // 2]))
+    return 0.62 + 0.38 * fold
 
 
 def fringed(mesh, upper, under, long, name, count=9):
@@ -388,7 +407,7 @@ def sash(waist, body, style):
     # (Of the levels one over the other too: the trunk is even there.)
     far = without_spikes(far)
     far = np.minimum(far, np.median(far, axis=0) + 0.030)
-    far = np.maximum(smoothed(spanned(np.minimum(far, np.median(far) * 1.8), turn, 0.45), 1), far) + 1.6 * OFF
+    far = np.maximum(smoothed(spanned(np.minimum(far, np.median(far) * 1.8), turn, 0.45), 1), far) + (1.6 if belt else 1.0) * OFF
     if belt:
         far = np.maximum(far, far.max(axis=0) - 0.004)
     share = np.linspace(0, 1, 9)
@@ -398,7 +417,7 @@ def sash(waist, body, style):
         z = np.interp(share, np.linspace(0, 1, 7), heights) + (0 if belt else 0.006 * np.sin(angle * style["side"] + 0.8))
         lobes = 3.0 * share + 0.35 * np.sin(angle) + 0.2 * np.sin(2 * angle + 1)
         fold = np.ones(9) if belt else 0.30 + 0.70 * np.abs(np.sin(np.pi * lobes)) ** 0.6
-        out = (0.0050 if belt else 0.0115) * np.clip(1 - (2 * share - 1) ** (8 if belt else 4), 0, 1) ** 0.5 * fold
+        out = (0.0050 if belt else 0.0085) * np.clip(1 - (2 * share - 1) ** (8 if belt else 4), 0, 1) ** 0.5 * fold
         base = np.interp(share, np.linspace(0, 1, 7), far[:, column])
         place = lambda r, up: waist + ways[column] * r + np.array([0, 0, up])
         rings.append([place(b + o, up) for b, o, up in zip(base, out, z)] + [place(b - 0.002, up) for b, up in zip(base[[6, 2]], z[[6, 2]])])

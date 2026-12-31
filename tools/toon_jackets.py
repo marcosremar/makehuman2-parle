@@ -449,9 +449,11 @@ def worn_under(cloth, m, look, how, base, outside):
     left = cloth.at[m.left_edge]
     if how["blouse"] is None:
         # Down to under the button, that closes the jacket.
-        sides = left[m.first:] + (0.026, 0, 0)
-        # As broad as the sides are where they end: broader than that its corners turned back under it, and the shirt had a dark crease on either side of its buttons.
-        low = np.stack([np.linspace(-1, 1, 5) * sides[0, 0], np.zeros(5), np.full(5, left[m.first, 2] - 0.030)], axis=1)
+        # (Wider below: there the lapels of somebody broad stand off and one saw the skin beside a narrow front; and narrower than its lower edge, the front was folded over beside its buttons.)
+        sides = left[m.first:].copy()
+        sides[:, 0] += 0.026 + 0.022 * np.cos(np.linspace(0, np.pi / 2, len(sides)))
+        sides[:, 0] = np.maximum(sides[:, 0], 0.040)
+        low = np.stack([np.linspace(-0.030, 0.030, 5), np.zeros(5), np.full(5, left[m.first, 2] - 0.030)], axis=1)
     else:
         height = blouse_end(look, how)
         sides = left[left[:, 2] > height + 0.015] + (0.034, 0, 0)
