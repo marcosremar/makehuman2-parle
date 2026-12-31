@@ -48,7 +48,7 @@ def praia(p):
     cloth = stripes((MILK, 3), (ink, 1), repeat=0.045, level=True)
     if p.her:
         return wears(tee(cloth, trim=ink), denim_shorts("light") if p.years < 50 else shorts(LINEN), sandals(ROPE))
-    return wears(tee(cloth, trim=ink), {**shorts(ink, waistband=ink), "cut": dict(over_knee=0.060)}, slides((150, 104, 66)), worn=with_on(p, **({} if curly(p) else dict(hat=dict(shape="straw", colour=(230, 200, 142), band=ink)))))
+    return wears(tee(cloth, trim=ink), {**shorts(ink, waistband=ink), "cut": dict(over_knee=0.060, tails=0.060, bow=True)}, slides((150, 104, 66)), worn=with_on(p, **({} if curly(p) else dict(hat=dict(shape="straw", colour=(230, 200, 142), band=ink)))))
 
 
 def noite(p):
