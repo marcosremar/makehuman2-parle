@@ -23,7 +23,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import toon_patterns  # noqa: E402
 from toon_tailor import (  # noqa: E402
     ANGLES, FLIP, UP, Cloth, Rounds, axes_of, bent, carried_up, coons, cover, dot, eased, even_steps, far_from, filled, flattened, fold_lines, folds, follows, heights_on,
-    laid_on, larger, lifted, met_from_the_front, missing, mixed, mottled, near, no_wider, normals_of, off_skin, open_rings, ridge, rolled, rounds, seam_on, softened, spanned, spread, standing, stitched, turned_in, unit)
+    laid_on, larger, lifted, met_from_the_front, missing, mixed, mottled, near, no_wider, normals_of, off_skin, open_rings, ridge, rolled, rounds, seam_on, softened, spanned, standing, stitched, turned_in, unit)
 
 # ---- the measures
 
@@ -266,6 +266,15 @@ def foot_free(weights, bones, most=0.3):
         out[:, foot] *= kept[:, None]
         out[:, shin] += share * (1 - kept)
     return out
+
+
+# How much of the end of a long leg may go with the foot: of one that lies on its shoe, and of one that ends over a shoe that is open there, where the bare foot turned the hem into a point as it went down on a heel.
+WITH_THE_FOOT = 0.35, 0.04
+
+
+def off_the_foot(follow, cut, bones):
+    """The weights of long legs, so that their ends hang on the shins and keep level."""
+    return foot_free(follow, bones, WITH_THE_FOOT[0 if cut.on_shoe else 1])
 
 
 def draped(look, how, sag=0.016):
@@ -743,7 +752,7 @@ def cut_legs(look, how, top=None, shoe=None):
     if of_body and not short and how.get("creased"):
         ironed(cloth, left, low, how["creased"])
     cloth.at[right] = cloth.at[left[:, ::-1]] * FLIP
-    return cloth, SimpleNamespace(left=left, right=right, low=low, crotch=crotch, waist=waist, hip=hip[2], belt=waist_of(look, how), of_body=of_body, line=line[dense], way=way[dense], short=short, trunk=trunk, lift=lift,
+    return cloth, SimpleNamespace(left=left, right=right, low=low, on_shoe=shoe is not None, crotch=crotch, waist=waist, hip=hip[2], belt=waist_of(look, how), of_body=of_body, line=line[dense], way=way[dense], short=short, trunk=trunk, lift=lift,
                                   straight=fall > 0.75, floor=look.skin.points[:, 2].min())
 
 

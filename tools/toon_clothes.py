@@ -232,8 +232,8 @@ def edged(hung, word, sheet):
     cut = hung[word].cut
     for line in getattr(cut, "over", []):
         under_edge(sheet, line, *getattr(cut, "shade_over", ()))
-    if word == "bottom" and "top" in hung:
-        # The hem of the top throws its shade on what goes up under it.
+    if word == "bottom" and "top" in hung and not hung[word].how.get("belted"):
+        # The hem of the top throws its shade on what goes up under it. (That of a bodice lies inside of the skirt: its shade came through as a dirty line under the belt.)
         over = hung["top"].cut
         under_edge(sheet, hung["top"].cloth.at[np.concatenate([over.front[0], over.back[0, 1:]])], wide=0.014)
 
@@ -320,6 +320,8 @@ def goings(look, cuts):
     if hasattr(below, "goes"):
         # A skirt is drawn on who stands by weights of its own; with others it was not what had been drawn, and lay in a fold in the middle of the front.
         ways["bottom"] = below.goes(*cuts["bottom"][:2], look, ways["bottom"])
+    if "bottom" in ways and getattr(look, "whole", False) and getattr(cuts["bottom"][1], "of_body", False) and not cuts["bottom"][1].short:
+        ways["bottom"] = toon_legs.off_the_foot(ways["bottom"], cuts["bottom"][1], look.bones)
     kind = GARMENTS["top"][OUTFITS[look.name]["top"]["kind"]] if "top" in ways else None
     if hasattr(kind, "goes"):
         # A dress says by itself how its skirt goes with the legs.

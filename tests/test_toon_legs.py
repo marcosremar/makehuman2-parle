@@ -849,6 +849,19 @@ def test_a_long_leg_is_measured_down_to_the_ankle():
     assert np.abs(free.sum(axis=1) - weights.sum(axis=1)).max() < 1e-6 and free[:, foot].sum(axis=1).max() < 0.3001
 
 
+def test_the_end_of_a_long_leg_keeps_level_when_the_foot_turns():
+    """Over a shoe that is open there nearly all of it hangs on the shin: with the bare foot of somebody on heels the hem came down in front in a point."""
+    look, _, cut, _ = long_ones("suit_trousers", "female")
+    bones = list(look.bones)
+    foot = [k for k, bone in enumerate(bones) if bone.startswith(("LeftFoot", "LeftToe"))]
+    follow = np.zeros((4, len(bones)))
+    follow[:, foot[0]], follow[:, bones.index("LeftLeg")] = (0.0, 0.02, 0.4, 0.8), (1.0, 0.98, 0.6, 0.2)
+    for on_shoe, most in ((False, 0.041), (True, 0.351)):
+        cut.on_shoe = on_shoe
+        out = toon_legs.off_the_foot(follow, cut, bones)
+        assert out[:, foot].sum(axis=1).max() < most and np.abs(out.sum(axis=1) - 1).max() < 1e-6, (on_shoe, out[:, foot].sum(axis=1))
+
+
 def test_the_pockets_of_jeans_lie_high_on_the_seat():
     """Their points are six centimetres under the joints of the hip, wherever the waist is: under a shirt that hangs out one sees half of a pocket at the least."""
     tips = []
