@@ -153,5 +153,37 @@ def test_the_card_is_held_over_the_reader_and_never_in_it():
     turn = c["turned_by"]; assert turn[0] == 0 and abs(turn[-1] - 2 * np.pi / 3) < .01 and np.diff(turn).min() >= 0 and c["went"][1] > .5 and turn[int(c["marks"]["walk"] * 30)] < .05
 
 
+def test_the_arms_of_the_turnstile_give_way_to_a_belly_and_never_go_through_it():
+    assert O.spokes(1.0)[0][2] > .3 and abs(O.spokes(0.0)[0] - [1, 0, 0]).max() < 1e-9  # ahead, as one goes
+    g = np.random.default_rng(5).normal(size=(9000, 3)); skin = g / np.linalg.norm(g, axis=1)[:, None]
+    for wide, deep, aside in ((.17, .13, .30), (.21, .20, .37)):  # slim, and with a wide belly
+        clouds = [skin * [wide, .30, deep] + [aside, .02, z] for z in np.interp(np.arange(46), [6, 32], [-.42, .36])]; line = O.pushed(clouds, np.zeros(3)); off_ = [O.arms_off(c, np.zeros(3), x) for c, x in zip(clouds, line)]
+        assert min(off_) > 0 and line[0] < .02 and abs(line[-1] - 2 * np.pi / 3) < .02 and np.diff(line).min() >= 0, (min(off_), line[[0, -1]])
+        for c, x in zip(clouds, line):  # nor is any arm inside, where no skin is near
+            for s in O.spokes(x):
+                q = (s * np.linspace(.05, O.ARM, 30)[:, None] - c.mean(0)) / [wide, .30, deep]; assert (np.linalg.norm(q, axis=1) > .97).all()
+
+
+def test_four_fingers_and_the_thumb_go_round_the_pole_at_the_height_of_the_chest():
+    g = O.pole_grip(B); s = O.grip.skin(B, "Right"); p = s.posed(g.shape); assert g.told["touch"] == 5 and g.told["poke"] < .6, g.told
+    for f in O.grip.FINGERS:  # the end of each beyond the bar, seen from the palm
+        assert p[s.of(f + "3")][:, 1].mean() > g.at[1] + .5 * O.POLE and p[s.of(f + "2")][:, 0].mean() > g.at[0], f
+    assert p[s.of("Thumb3")][:, 0].mean() < p[s.of("Index2")][:, 0].mean(); c = made("parleHoldBar"); assert c["places"]["RightHand"][:, 1].min() > B.high - .16
+
+
+def test_the_menu_is_near_and_has_print_on_its_outside():
+    c = made("parleReadMenu"); p, _ = laid(c, "menu"); assert np.linalg.norm(p - eyes(c), axis=1)[45:120].max() < .60 and np.ptp(c["props"]["menu"]["pieces"][0]["points"], axis=0)[0] > .25
+    under = [q for q in c["props"]["menu"]["pieces"][1:] if np.max(np.array(q["points"])[:, 1]) < 0]; assert len(under) > 20
+    for s in ("Left", "Right"):  # the elbow hangs, it does not stand off like a wing
+        h = c["places"]; u = O.unit(h[s + "ForeArm"] - h[s + "Arm"])[45:60]; assert np.degrees(np.arcsin(abs(u[:, 0]))).max() < 32, s
+
+
+def test_the_code_is_seen_from_both_sides():
+    dark = [np.array(q["points"]).mean(0) for q in O.placard() if q["color"] == "#15181b"]; z = np.array(dark)[:, 2]; mid = (z.min() + z.max()) / 2; assert (z < mid).sum() == (z > mid).sum() > 50
+
+
+def test_the_phone_of_a_selfie_is_no_lower_than_the_eyes():
+    c = made("parleSelfie"); p, _ = laid(c, "phone"); assert (p[50:100, 1] > eyes(c)[50:100, 1] - .02).all()
+
 if __name__ == "__main__":
     run_all(globals(), "phone, food, fruit, menu, pole and card are where they belong")
