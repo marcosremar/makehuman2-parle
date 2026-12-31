@@ -41,11 +41,11 @@ SHOES = {
     # `lift`: how thick the sole is under the foot, in shares of its length, for whom the file has nearly standing on the floor.
     "flipflops": dict(margin=0.0065, reach=0.030, soft=0.0032, lift=0.072, strap=(0.0066, 0.0135), thick=0.0036, post=0.0030, knob=0.0056, ends=0.34, columns=44, spring=(0.0115, 0.0070),
                       ball=0.57, back=0.30, last=0.0, rim=(0.0080, 0.0055), edge=(0.0030, 0.0050), tread=(0.80, 0.60)),
-    "slipons": dict(margin=0.0004, sole=0.088, toe=0.100, nose=0.22, columns=40, rows=10, round=0.66, open=(0.53, 0.025), low=0.40, sides=0.232, behind=0.310, gap=0.0028, apron=False,
+    "slipons": dict(margin=0.0004, under=0.093, sole=0.088, toe=0.100, nose=0.22, columns=40, rows=10, round=0.66, open=(0.53, 0.025), low=0.40, sides=0.232, behind=0.310, gap=0.0028, apron=False,
                     spring=(0.0125, 0.0070), ball=0.55, back=0.36, last=0.75, rim=(0.0, 0.0), edge=(0.0030, 0.0040), tread=(0.80, 0.72)),
-    "loafers": dict(margin=0.0004, sole=0.066, toe=0.105, nose=0.26, columns=40, rows=10, round=0.66, open=(0.53, 0.025), low=0.36, sides=0.215, behind=0.275, gap=0.0028, apron=True,
+    "loafers": dict(margin=0.0048, under=0.073, sole=0.066, toe=0.105, nose=0.26, columns=40, rows=10, round=0.66, open=(0.53, 0.025), low=0.36, sides=0.215, behind=0.275, gap=0.0028, apron=True,
                     spring=(0.0145, 0.0080), ball=0.55, back=0.36, last=0.75, rim=(0.0, 0.0), edge=(0.0030, 0.0040), tread=(0.80, 0.72)),
-    "flats": dict(margin=0.0010, sole=0.042, toe=0.095, nose=0.55, columns=40, rows=10, round=0.76, open=(0.735, 0.025), low=0.44, sides=0.150, behind=0.270, gap=0.0020, apron=False,
+    "flats": dict(margin=0.0010, under=0.046, sole=0.042, toe=0.095, nose=0.55, columns=40, rows=10, round=0.76, open=(0.735, 0.025), low=0.44, sides=0.150, behind=0.270, gap=0.0020, apron=False,
                   spring=(0.0090, 0.0050), ball=0.55, back=0.36, last=0.75, rim=(0.0, 0.0), edge=(0.0025, 0.0035), tread=(0.80, 0.72)),
     "slides": SLIDE,
     # The strap of a sandal is two broad ones, one laid slantwise over the other.
@@ -621,6 +621,11 @@ def slipped_on(look, how):
     # A sole thicker than there is room for goes down under the floor, and the body goes up by that at the end (`raised`).
     room = skin.points[left(skin, 0.09).triangles, 2].min() - floor
     up = max(how["lift"] * long - room, how.get("thicker", 0) * long, 0.0) if "lift" in how else 0.0
+    if "under" in how:
+        # So much of a thin sole is under the foot, where the file has the skin of the foot whole and standing on the floor: else the toes come out below it, where the tip is off the floor. All that is
+        # told from the floor goes up with the foot.
+        up = max(how["under"] * long - room, 0.0)
+        how = dict(how, **{name: how[name] + much * up / long for name, much in (("toe", 0.9), ("sides", 1.0), ("behind", 1.0))})
     floor = floor - up
     cloth, high, middle = Cloth(), how["sole"] * long, (line[:-1, :2] @ aside).mean()
     out = soled(cloth, line, aside, floor, high, how, how.get("belt", 0.0018))

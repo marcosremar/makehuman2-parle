@@ -89,6 +89,9 @@ TOPS["shirt"] = {"male": {**TOPS["camp_shirt"]["male"], "under_hips": 0.050, "lo
                           "stand": (0.030, 0.056), "leaf": (0.042, 0.007), "leaf_to": 0.50, "uneven": (5.0, 0.08), "thread": 0.35, "off": (0.0085, 0.0045), "tail": (0.032, 8), "open_from": 28.0,
                           "slant": 20.0, "point_to": 10.0, "soft": 0.55, "bare": True, "bend": 0.0012,
                           "broad": (0.188, 0.180)}}
+# A woman's: the same collar, buttons and turned-up sleeves on the trunk of her T-shirt.
+TOPS["shirt"]["female"] = {**{word: value for word, value in TOPS["shirt"]["male"].items() if word not in ("box", "broad", "fall", "waist", "tail")},
+                           **{word: TOPS["tee"]["female"][word] for word in ("arm_out", "ease", "hang", "swing", "off_legs", "drape")}, "under_hips": 0.035, "tail": (0.024, 8), "sleeve_more": 0.014, "open": 0.090}
 
 
 # ---- the trunk
@@ -1626,6 +1629,12 @@ def collar_on(cloth, m, how, outside, lift=None):
     # more: as the arms come down from how the body is drawn, the sides of the neck go out there by some 4 mm.
     short = np.max([missing(m.skin, frame(base + share * stand, inner, share), how["clear"] + (0.0035 * share if m.whole else 0))[0] for share in (0.25, 0.5, 0.75, 1.0)], axis=0)
     inner = inner + no_less(np.concatenate([short, np.zeros(8)]))[:len(short)]
+    if how.get("even"):
+        # In one line round behind, over the rolls of a thick neck, whose hollows it followed in dents: first out as far as the farthest beside each place, then evened.
+        wall = np.max([np.pad(inner, 3, mode="edge")[k:k + len(inner)] for k in range(7)], axis=0)
+        for _ in range(12):
+            wall[1:-1] = (wall[:-2] + 2 * wall[1:-1] + wall[2:]) / 4
+        inner = inner + (np.maximum(wall, inner) - inner) * eased(behind / 0.35)
     # The outer edge of the leaf: from the seam at the neck out over the shirt, a step at a time. At the points it goes down the chest.
     heading = front - (start - np.radians(how["point_to"] + more * side)) * ahead
     heading = np.where(turn > np.pi, -heading, heading)
@@ -1650,6 +1659,11 @@ def collar_on(cloth, m, how, outside, lift=None):
         line = path[-1].copy()
         for _ in range(4):
             line[1:-1] = (line[:-2] + 2 * line[1:-1] + line[2:]) / 4
+        if how.get("even"):
+            # (Under the roll of a thick neck the way down the back stopped short in the middle, in a nick.)
+            much = eased((behind[1:-1] - 0.6) / 0.3)[:, None]
+            for _ in range(60):
+                line[1:-1] += much * ((line[:-2] + 2 * line[1:-1] + line[2:]) / 4 - line[1:-1])
         path[-1] = laid_on(outside, line, 0.0)
     edge = laid_on(outside, path[-1], how["thick"] + 0.0012)
     roll = frame(base + stand, inner + 0.0030, 1.0)
@@ -2269,6 +2283,15 @@ def shares_of(sheet, cloth, m, part):
     return (far - low) / (top - low), px / (top - low)
 
 
+def evenly(sheet, part, far):
+    """How high each point of a sleeve lies on who stands if it hung straight: as high as it does between the elbow and the shoulder, and from there by the cloth alone. With the arm down the cap of a sleeve is crumpled,
+    and stripes that went by its true height broke into bits there; a real one is cut from striped cloth, and its stripes run round it."""
+    there = larger(sheet.there.astype(np.float32))[part.box] > 0.5
+    high = part.v[there]
+    some = (part.v > np.quantile(high, 0.35)) & (part.v < np.quantile(high, 0.70)) & there
+    return (part.v + np.median(far[some] - part.v[some])).astype(np.float32)
+
+
 def weave_on(sheet, cloth, m, part, garment):
     """The colours of a piece in the cloth `garment` tells of, (pattern, colours, cut): one colour or a pattern all over it (`toon_patterns`), upright on who stands. Stripes that lie are
     at one height all round the trunk and on both arms."""
@@ -2278,7 +2301,8 @@ def weave_on(sheet, cloth, m, part, garment):
         return np.broadcast_to(ground, part.u.shape + (3,))
     trunk, weave = part.name in ("front", "back"), toon_patterns.woven(pattern, colours, cut, sheet.scale)
     if cut.get("level"):
-        return weave(part.u, heights_on(sheet, part, places=sheet.stood)[0] - m.hem)
+        far = heights_on(sheet, part, places=sheet.stood)[0]
+        return weave(part.u, (far if trunk else evenly(sheet, part, far)) - m.hem)
     return weave(part.u, part.v + lifted(sheet, part) if trunk and pattern not in STREWN else part.v)
 
 

@@ -53,6 +53,9 @@ def drawn(look, how, waist):
     """The skirt on who stands, as rounds: (`Rounds` from the hem up to a little over the waist, the height of the hem, that of the fork)."""
     skin, tall = look.skin, np.ptp(look.skin.points[:, 2])
     lower = skin.weights[:, [not bone.startswith(("Head", "Neck")) and not any(word in bone for word in ("Arm", "Hand", "Shoulder")) for bone in look.bones]].sum(axis=1) > 0.6
+    if how.get("belted"):
+        # As high as the waist of a dress the side of an arm lies in the rounds, and the skirt began as wide as the elbows.
+        lower &= skin.weights[:, [any(word in bone for word in ("Hips", "Spine", "Leg", "Foot", "Toe")) for bone in look.bones]].sum(axis=1) > 0.9
     points = standing(skin.points, skin.weights, look, toon_legs.INWARD)
     knee = standing(look.joints["LeftLeg"][None], np.eye(len(look.bones))[[look.bones.index("LeftLeg")]], look, toon_legs.INWARD)[0, 2]
     floor, longer = points[:, 2].min(), how.get("longer") or 0.0
@@ -73,6 +76,10 @@ def drawn(look, how, waist):
     # What is wider than what it hangs on falls in folds, the deeper the farther down.
     down = np.clip((waist - levels) / max(waist - hem, 1e-6), 0, 1)
     out = out + (between(FOLDS, how.get("wider")) * (waist - hem) / 0.45 * down ** 1.6)[:, None] * np.cos(MANY * ANGLES)[None]
+    if how.get("belted"):
+        # Of a dress it comes out from under the belt: there it is no wider than what the belt lies on, or its upper edge stands out under that like the shade of a lamp.
+        close = softened(spanned(met), 5.0, even=False) + 0.0045
+        far, out = (np.minimum(table, np.maximum(close, close[-1] + 1.0 * np.maximum(waist - 0.004 - levels, 0)[:, None])) for table in (far, out))
     between_ = lower & (np.abs(points[:, 0]) < 0.012) & (points[:, 2] > knee)
     return Rounds(origin, axes, levels, np.maximum(out, far)), hem, points[between_, 2].min() if between_.any() else look.joints["LeftUpLeg"][2]
 
@@ -82,6 +89,10 @@ def skirt(look, how, top=None, shoe=None):
     waist = toon_legs.waist_of(look, how)
     if top and how.get("belted"):
         # Its band is the belt of a dress: it lies over the bodice, in the waist, right under the knot there.
+        if not hasattr(top, "waist_at"):
+            # The bodice is that of a T-shirt, which knows no waist: it is where the dress tied at the neck has it.
+            import toon_dresses
+            top.waist_at = toon_dresses.drawn_on(look, toon_dresses.DRESSES["dress"]["female"])[3]
         waist = top.waist_at - BELTED - how["band"][0]
     elif top and top.hem < waist:
         # Under a top that hangs out one sees no band: it goes on up under that.
@@ -106,13 +117,25 @@ def skirt(look, how, top=None, shoe=None):
     cloth.at = at_rest(m.stands, m.follow, look, toon_legs.INWARD)
     ring, above = (np.concatenate([front[row], back[row, 1:]]) for row in (0, 1))
     turned_in(cloth, "hem", ring, above, how["thick"], how["folded"])
-    lined(cloth, m, fork)
+    lined(cloth, m, fork, every=1 if between(FOLDS, how.get("wider")) > 0.004 else 2)
     floored(cloth, m, look)
     m.follow = np.concatenate([m.follow, np.zeros((len(cloth.at) - len(m.follow), m.follow.shape[1]))])
+    # (Laid flat as it hangs on who stands. As it lies at rest, its cloth is pushed together between the legs, and the squares of a check were drawn out into wedges there.)
+    rest, cloth.at = cloth.at, cloth.at.copy()
+    cloth.at[:len(m.stands)] = m.stands
     flattened(cloth, ("front", "back"), {"front": UP, "back": UP}, ring, {"front": across // 2, "back": across // 2})
+    # (And as wide in every row as the cloth is there: threads that hang straight have no room in the walls of the folds, and one white thread was drawn out there to a wedge as wide as a finger.)
+    for name in ("front", "back"):
+        grid, uv = cloth.pieces[name].grid, cloth.pieces[name].uv
+        along = np.concatenate([np.zeros((len(grid), 1)), np.cumsum(np.linalg.norm(np.diff(cloth.at[grid], axis=1), axis=2), axis=1)], axis=1)
+        uv[..., 0] = np.sign(uv[0, -1, 0] - uv[0, 0, 0]) * (along - along[:, across // 2][:, None])
+    cloth.at = rest
     m.open, m.hem_low = [ring], cloth.at[ring, 2].min()
     if how.get("band"):
         m.trunk = trunk_of(look, body, waist, how["band"][0])
+        if how.get("belted"):
+            # Over a belly the belt lies on the edge of the skirt and goes in to the waist from there.
+            m.trunk.radius = np.maximum(m.trunk.radius, body.far(np.full(len(ANGLES), waist - 0.002), ANGLES)[None] - 0.0055 - 0.55 * np.maximum(m.trunk.heights - waist, 0)[:, None])
         m.under_edge = lambda points: waist + how["band"][0] - points[:, 2]
         m.open.append(toon_legs.banded(cloth, m, how))
     m.gives = given(look, m, how)
@@ -194,18 +217,19 @@ def at_rest(places, follow, look, inward=2.5):
     return out
 
 
-def lined(cloth, m, fork, off=0.0042):
-    """The inside, from the hem up to the fork: every second thread of the cloth, a little farther in and seen from within."""
+def lined(cloth, m, fork, off=0.0042, every=2):
+    """The inside, from the hem up to the fork: every second thread of the cloth (in deep folds each: over one of those a longer step cut through the cloth and showed as a
+    white wedge at the hem), a little farther in and seen from within."""
     rows = [row for row in range(0, len(m.front), 2) if cloth.at[m.front[row, 0], 2] < fork + 0.03]
     normals = cloth.normals("front", "back")
     for name in ("front", "back"):
-        wall = cloth.pieces[name].grid[rows][:, ::-2]
+        wall = cloth.pieces[name].grid[rows][:, ::-every]
         grid = cloth.piece(f"{name} inside", np.full(wall.shape, -1))
         # (It has half as many threads as the hem folded in: down there it stays farther off, or the one came through the other in dark teeth.)
         cloth.at[grid] = cloth.at[wall] - (off + 0.0045 * (np.arange(len(rows)) < 2)[:, None, None]) * normals[wall] + (np.arange(len(rows)) == 0)[:, None, None] * 0.0030 * UP
         cloth.hidden.add(f"{name} inside")
         cloth.plain[f"{name} inside"] = "cloth"
-    m.inside = {name: (cloth.pieces[f"{name} inside"].grid, cloth.pieces[name].grid[rows][:, ::-2]) for name in ("front", "back")}
+    m.inside = {name: (cloth.pieces[f"{name} inside"].grid, cloth.pieces[name].grid[rows][:, ::-every]) for name in ("front", "back")}
 
 
 def floored(cloth, m, look, over=0.045, steps=4):
