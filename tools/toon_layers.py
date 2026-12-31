@@ -528,7 +528,7 @@ def tied_over(cloth, m, how, hung, legs, follow, look):
     # It falls: from above down no nearer to the middle than it was higher up, but for what a belly holds off.
     for row in range(len(heights) - 2, -1, -1):
         # (Before the legs like a board from a table; at the sides, where nothing carries it, it comes in to the hip under it.)
-        far[row] = np.maximum(far[row], far[row + 1] - ((0.05 + 0.05 * np.sin(ANGLES) ** 2) if told.get("pleats") else 0.20) * (heights[row + 1] - heights[row]))
+        far[row] = np.maximum(far[row], far[row + 1] - ((0.05 + 0.15 * np.cos(ANGLES) ** 2) if told.get("pleats") else 0.20) * (heights[row + 1] - heights[row]))
     far = np.maximum(softened(far, 9.0, 2.0), far - 0.0010)
     # (The cloth of the trousers bends in between the points of the apron: a trifle more air down there.)
     around = Rounds(origin, axes, heights, far)
