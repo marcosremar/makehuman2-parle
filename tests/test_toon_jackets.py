@@ -191,6 +191,24 @@ def test_a_shirt_is_light_in_the_opening():
         assert np.median(part) > 0.86 * np.max(INNER[kind]["colours"]["cloth"]) / 255, (kind, np.median(part))
 
 
+def test_the_buttons_of_the_shirt_have_a_shade_with_no_tie_over_them():
+    _, top = worn("suit")
+    sheet, cloth = top.sheet, top.cloth
+    assert "tie" not in cloth.pieces
+    part, buttons = sheet.part("bib"), [name for name in cloth.pieces if name.startswith("button shirt")]
+    light, bib, wide = sheet.colour[part.box].mean(axis=2), cloth.pieces["bib"], top.how["shirt_button"]
+    places, shades = np.zeros((len(cloth.at), 2)), []
+    places[bib.grid[bib.grid >= 0]] = bib.uv[bib.grid >= 0]
+    for name in buttons:
+        middle = cloth.at[np.unique(cloth.triangles(name))].mean(axis=0)[None]
+        corners, shares, _ = toon_tailor.near(middle, outside(cloth, "bib"))
+        up = (shares[0][:, None] * places[outside(cloth, "bib").triangles[corners[0]]]).sum(axis=0)[1]
+        # At its height, the cloth close beside it against that farther out on the strip: the shirt has level stripes here.
+        level, aside = np.abs(part.v - up) < 0.002, np.abs(part.u)
+        shades.append(light[level & (aside < wide + 0.001)].mean() / light[level & (aside > wide + 0.005) & (aside < 0.0135)].mean())
+    assert len(shades) > 3 and max(shades) < 0.80, shades
+
+
 def test_the_edge_of_a_lapel_runs_straight_up_to_its_tip():
     for kind in toon_jackets.KINDS:
         _, top = worn(kind)
