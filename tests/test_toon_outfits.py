@@ -77,7 +77,7 @@ def test_every_outfit_can_be_sewn():
 
 
 def test_the_opening_text_has_every_word():
-    text = toon_outfits.__doc__
+    text = Path(toon_outfits.__file__).read_text(encoding="utf-8").split('"""')[1]  # not `__doc__`: from Python 3.13 on that has lost the spaces before its lines
     for word, kinds in toon_clothes.GARMENTS.items():
         assert f"`{word}`" in text, word
         for name, kind in kinds.items():
