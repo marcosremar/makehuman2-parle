@@ -215,7 +215,13 @@ def door(b, pull):
     """Reaches the handle, presses it, opens. A door that opens to who stands there turns on their right and they stay; one that opens away turns on their left and they go one step with it.
     Nobody goes through the leaf. Pulled, its edge sweeps by whoever stands there: they let go while the arm is still before it, and the hand is back at their side, farther from the hinge than the leaf is wide,
     before it comes by. Pushed, the foot on the side of the handle goes first, where the door is open widest, and the one by the hinge only when it is nearly all open."""
-    high, wide, back = 1.02, .80, .07; z = (.62 if pull else .56) - .75 * (1 - min(1, b.reach / .46)); hx = -.24 * min(1, b.reach / .46) if pull else -.23; side = -1.0 if pull else 1.0; hinge = np.array([hx + side * (wide - back), 0, z]); lever = .062; off = .058
+    high, wide, back = 1.02, .80, .07; z = (.62 if pull else .56) - .75 * (1 - min(1, b.reach / .46)); hx = -.24 * min(1, b.reach / .46) if pull else -.23; side = -1.0 if pull else 1.0; hinge = np.array([hx + side * (wide - back), 0, z])
+    if pull:  # who has short arms stands near the door: hinge and door go so far off that the edge comes by the right foot, as it is shod, and the hand that hangs
+        low = b.high - .975 * b.reach; stand = b.points[np.isin(b.strong, ("RightFoot", "RightToeBase", "RightLeg"))]; stand = np.concatenate([stand, [[-b.side(low - .1, low + .22) - .11, low, .07]]])
+        for _ in range(4):
+            way = (hinge - stand) * [1, 0, 1]; far = np.linalg.norm(way, axis=1); k = int(far.argmin()); hinge = hinge + way[k] / far[k] * max(0, wide + .045 - far[k])
+        hx, z = hinge[0] + wide - back, hinge[2]
+    lever = .062; off = .058
     most, held = (1.0, .40 * min(1, b.reach / .46)) if pull else (1.05, .56); end = 4.3 if pull else 4.3; leave = 2.25 if pull else 2.45; t = np.arange(int(round(end * FPS)) + 1) / FPS
     go = track([(0, 0), (1.35, 0), (1.55, .05), (leave, held), (3.60, most * .95), (4.05, most), (end, most)] if pull else [(0, 0), (1.35, 0), (1.6, .09), (leave, held), (3.2, most * .95), (3.8, most), (end, most)], t, .06)[:, 0]; press = track([(0, 0), (1.05, 0), (1.32, .36 if pull else .46), (1.7, .36 if pull else .46), (2.15, 0), (end, 0)], t, .04)[:, 0]
     # the handle in the door's own axes, the hinge at the origin; the door opens to -z of who pulls, to +z of who pushes
@@ -234,16 +240,19 @@ def door(b, pull):
         right = [(0, None), (.25, None), (.8, *on(0, [0, .055, -.045])), (1.02, *on(0))]
         i = int(round(steps[-1] * FPS)); return right + [(x, *on(int(round(x * FPS)))) for x in steps] + ([(leave + x, *on(j, turn[j] @ off, dip)) for x, off, dip in OFF for j in [int(round((leave + x) * FPS))]] + [(leave + .80, None), (end, None)] if pull else [(leave + .28, *on(i, [0, .05, -.04])), (leave + .95, None), (end, None)])
     look = [(0, (0, 0, 0)), (.4, ("at", near)), (1.3, ("at", near + [0, .1, 0])), (2.0, (0, .02, 0)) if not pull else (2.0, ("at", grip_at(int(2.3 * FPS)) + [.2, .25, .2])), (end - .6, (0, 0, 0)), (end, (0, 0, 0))]
-    step = 0 if pull else .50; k = b.reach / .46; feet = None if pull else {"Right": [(0, (0, 0), 0, 0), (1.55, (0, 0), 0, 0), (2.2, (.07, step), 0, 0), (end, (.07, step), 0, 0)], "Left": [(0, (0, 0), 0, 0), (2.2, (0, 0), 0, 0), (2.5, (0, 0), 0, .30), (3.1, (.07, step), 0, 0), (end, (.07, step), 0, 0)]}
+    step = 0 if pull else z - .06; feet = None if pull else {"Right": [(0, (0, 0), 0, 0), (1.55, (0, 0), 0, 0), (2.2, (.07, step), 0, 0), (end, (.07, step), 0, 0)], "Left": [(0, (0, 0), 0, 0), (2.2, (0, 0), 0, 0), (2.5, (0, 0), 0, .30), (3.1, (.07, step), 0, 0), (end, (.07, step), 0, 0)]}
 
     hold = [(1.1, g.shape), (leave + .04, g.shape)]
 
     def make(u):
         if pull:
-            hips = [(0, (0, 0, 0)), (.9, (-.02, -.004 - .02 * u, .03 + .05 * u)), (1.35, (-.02, -.004 - .02 * u, .03 + .05 * u)), (2.35, (.02, -.012, -.075 + .06 * u)), (2.75, (.02, -.012, -.07 + .06 * u)), (end, (0, 0, 0))]; bend = [(0, 0), (.95, .05 + .3 * u), (1.35, .05 + .3 * u), (2.35, .2 * u), (2.9, 0), (end, 0)]; twist = [(0, 0), (.95, .06 + .2 * u), (1.35, .05 + .2 * u), (2.35, -.22 + .18 * u), (2.75, -.20 + .18 * u), (3.4, -.05), (end, 0)]
+            hips = [(0, (0, 0, 0)), (.9, (-.02 - .05 * u, -.004 - .03 * u, .03 + .06 * u)), (1.35, (-.02 - .05 * u, -.004 - .03 * u, .03 + .06 * u)), (2.35, (.02 - .05 * u, -.012 - .02 * u, -.075 + .12 * u)), (2.75, (.02, -.012, -.07 + .06 * u)), (end, (0, 0, 0))]; bend = [(0, 0), (.95, .05 + .3 * u), (1.35, .05 + .3 * u), (2.35, .3 * u), (3.0, 0), (end, 0)]; twist = [(0, 0), (.95, .06 + .4 * u), (1.35, .05 + .4 * u), (2.35, -.22 + .45 * u), (2.75, -.20 + .30 * u), (3.4, -.05), (end, 0)]
         else:
-            hips = [(0, (0, 0, 0)), (.9, (-.02, -.004 - .02 * u, .02 + .05 * u)), (1.5, (.035, -.012, .05 + .04 * u)), (2.2, (.045, -.030, .30)), (2.6, (.035, -.010, step * .84)), (3.1, (.06, -.006, step)), (end, (.07, 0, step))]; bend = [(0, 0), (.95, .04 + .3 * u), (1.5, .07 + .2 * u), (2.3, .06 + .25 * u), (2.75, .06 + .25 * u), (3.3, .02), (end, 0)]; twist = [(0, 0), (.95, .05 + .2 * u), (1.5, .08 + .1 * u), (2.6, .16), (3.4, .02), (end, 0)]
-        return solve(b, end, {"Right": Hand(reach(), [(0, "loose"), (.5, "loose"), (.8, ready(g, .25)), (.98, ready(g, .4)), *hold, (leave + .22, ready(g, .25)), (leave + .8, "loose"), (end, "loose")], elbow=(.7, -.9, -.45) if pull else (.45, -1, -.35), bulge=.03), "Left": Hand([(0, None)], [(0, "loose")], aside=None if pull else track([(0, 0), (2.1, 0), (2.7, .02), (3.1, .02), (3.8, 0), (end, 0)], t, .1)[:, 0])}, look=look, hips=hips, bend=bend, twist=twist, feet=feet, seed=31, after=.14)
+            # who has short arms brings the shoulder to the handle, and not the head, which would go through the leaf: turned and tipped to that side, with the knees a little bent
+            hips = [(0, (0, 0, 0)), (.9, (-.02 - .05 * u, -.004 - .06 * u, .02 + .05 * u)), (1.5, (.035 - .05 * u, -.012 - .06 * u, .05 + .04 * u)), (2.2, (.045 - .05 * u, -.030 - .06 * u, .30 - .16 * u)), (2.45, (.04 - .05 * u, -.02 - .06 * u, .15 - .08 * u + step * .42)), (2.8, (.035, -.010, step * .84)), (3.1, (.06, -.006, step)), (end, (.07, 0, step))]
+            bend = [(0, 0), (.95, .04 + .2 * u), (1.5, .07 + .2 * u), (2.4, .06 + .2 * u), (2.9, .06), (3.3, .02), (end, 0)]; twist = [(0, 0), (.95, .05 + .3 * u), (1.5, .08 + .3 * u), (2.45, .16 + .3 * u), (3.4, .02), (end, 0)]
+        stoop = [(0, 0), (.95, .25 * u), (1.35, .25 * u), (2.35, .22 * u), (3.0, 0), (end, 0)] if pull else [(0, 0), (.95, .2 * u), (2.4, .2 * u), (3.1, 0), (end, 0)]; tilt = [(0, 0)] if pull else [(0, 0), (.95, .25 * u), (2.4, .25 * u), (3.1, 0), (end, 0)]
+        return solve(b, end, {"Right": Hand(reach(), [(0, "loose"), (.5, "loose"), (.8, ready(g, .25)), (.98, ready(g, .4)), *hold, (leave + .22, ready(g, .25)), (leave + .8, "loose"), (end, "loose")], elbow=(.7, -.9, -.45) if pull else (.45, -1, -.35), bulge=.03), "Left": Hand([(0, None)], [(0, "loose")], aside=None if pull else track([(0, 0), (2.1, 0), (2.7, .02), (3.1, .02), (3.8, 0), (end, 0)], t, .1)[:, 0])}, look=look, hips=hips, bend=bend, stoop=stoop, tilt=tilt, twist=twist, feet=feet, seed=31, after=.14)
     skin = grip.skin(b, "Right"); palm = skin.of("")
 
     def sunk(clip):  # how far the bar is in the palm, which the wrist does not let turn all the way with it: the hand comes off it by that much
@@ -255,7 +264,7 @@ def door(b, pull):
     def in_hand(clip, k):
         return lever_in_hand(b, {**clip, "props": {"lever": {"toward": side, "track": handle}}}, k)
     handle = rows(hinge + np.einsum("tij,j->ti", turn, own), turn @ about(FRONT, -side * press))
-    away = np.zeros((len(t), 3)); u = reached(make, (1.0, leave), 1.5, 6); clip = make(u)
+    away = np.zeros((len(t), 3)); u = reached(lambda u: {"short": {"Right": make(u)["short"]["Right"]}}, (1.0, leave), 1.2, 6); clip = make(u)
     for fit in (0, 0, 1, 0, 1, 0):  # the hand a hair behind the handle, as the door moves: made up for; and the handle turns a little in the hand: the fingers go with it, and the skin of the palm with them
         if fit:
             hold[:] = []; now = grip.flat(g.shape)

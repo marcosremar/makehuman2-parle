@@ -4,7 +4,7 @@ No hand, finger or forearm in the clothes, in the own body or in what stands aro
     from toon_clear import Worn, measure, clear
     worn = Worn.read("somebody.glb")
     measure(worn, clip)            # {side: {what: [worst mm, second, on how many frames]}}, only what is deeper than `TOLERANCE`
-    legs_in(worn, clip)            # the same for legs and feet in a door or its frame: {what: [...]}
+    body_in(worn, clip)            # the same for head, trunk, legs and feet in a door or its frame: {what: [...]}
     clip, told = clear(worn, clip) # the same movement, elbow and hand led out along the skin or cloth they were in, smoothly in time
 
 or  python tools/toon_clear.py BODY.glb CLIPS.json OUT.json [--measure] [--part K/N] [names]
@@ -327,12 +327,12 @@ def measure(worn, clip, others=()):
     t, own, hips = laid_out(worn.body, clip); P, W = walk(worn.body, own, hips); things = around(clip, len(t), t) + list(others); kept = {}; return {s: summed(looked(worn, P, W, s, range(len(t)), things, kept), t) for s in SIDES}
 
 
-def legs_in(worn, clip):
-    """What legs and feet go into of a door and its frame, as `summed` tells it. Nothing here leads them out: a step that is wrong is made anew."""
+def body_in(worn, clip):
+    """What all but the arms - head and hair, trunk, legs, feet - goes into of a door and its frame, as `summed` tells it. Nothing here leads them out: a step that is wrong is made anew."""
     t, own, hips = laid_out(worn.body, clip); P, W = walk(worn.body, own, hips); props = {k: v for k, v in clip.get("props", {}).items() if k in UPRIGHT}; things = around({"props": props}, len(t), t); found = {}
     if not things:
         return {}
-    rows = np.flatnonzero([any(w in n for w in ("Leg", "Foot", "Toe")) for n in worn.strong]); _, one = np.unique(np.round(worn.points[rows] / 1e-3).astype(np.int64), axis=0, return_index=True); rows = rows[one]
+    rows = np.flatnonzero([not any(w in n for w in ("Shoulder", "Arm", "Hand")) for n in worn.strong]); _, one = np.unique(np.round(worn.points[rows] / 4e-3).astype(np.int64), axis=0, return_index=True); rows = rows[one]
     for i in range(len(t)):
         q = worn.posed(P, W, i, rows); told = [(name, None, d) for name, pts, shell in things for d in [shell.deep(pts[i], q)[0]] if (d > 1e-5).any()]
         if told:
@@ -757,7 +757,7 @@ def main(argv):
     names = [n for n in more if not n.startswith("--")] or names; told, kept = {}, {}
     for n in names:
         if only:
-            told[n] = {"before": measure(worn, data["clips"][n]), "legs in": legs_in(worn, data["clips"][n])}
+            told[n] = {"before": measure(worn, data["clips"][n]), "body in": body_in(worn, data["clips"][n])}
         else:
             kept[n], told[n] = clear(worn, data["clips"][n])
         print(Path(glb).stem, n, json.dumps(told[n]), flush=True)

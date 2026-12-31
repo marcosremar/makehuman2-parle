@@ -1,4 +1,4 @@
-"""Nobody goes through a door they open: on the plain woman and man of `toon_start`, no hand, arm, leg or foot is in the leaf or its frame on any picture, and the handle is held while it is held:
+"""Nobody goes through a door they open: on the plain woman and man of `toon_start`, nothing of them, from head to foot, is in the leaf or its frame on any picture, and the handle is held while it is held:
 `python tests/test_toon_door.py`."""
 import subprocess
 import sys
@@ -33,13 +33,13 @@ def test_a_hand_through_a_leaf_is_seen_whole():
 
 def test_a_leg_in_a_leaf_is_seen():
     clip = T.gesture(.10); worn = T.WORN; foot = next(p for p, n in zip(worn.points, worn.strong) if "Leg" in n or "Foot" in n or "Toe" in n); clip["props"] = leaf(float(foot[2]), -.05)  # the made-up one has only the points of the soles, on the ground
-    assert C.legs_in(worn, clip)["door"][0] > 2; clip["props"] = leaf(1.0); assert C.legs_in(worn, clip) == {}
+    assert C.body_in(worn, clip)["door"][0] > 2; clip["props"] = leaf(1.0); assert C.body_in(worn, clip) == {}
 
 
 def looked(sex, name, folder):
     """Runs in a process of its own: makes one movement on one body and fails if anything of them is in the door."""
-    worn = C.Worn.read(str(next(Path(folder, sex).glob("*.glb")))); clip = Y.DAILY[name](worn.body); arms, legs = C.measure(worn, clip), C.legs_in(worn, clip); print(sex, name, arms, legs, Y.told_grips(worn.body, clip), flush=True)
-    assert not legs and not [w for side in arms.values() for w in side if w in ("door", "wall")], (sex, name, arms, legs)
+    worn = C.Worn.read(str(next(Path(folder, sex).glob("*.glb")))); clip = Y.DAILY[name](worn.body); arms, rest = C.measure(worn, clip), C.body_in(worn, clip); print(sex, name, arms, rest, Y.told_grips(worn.body, clip), flush=True)
+    assert not rest and not [w for side in arms.values() for w in side if w in ("door", "wall")], (sex, name, arms, rest)
     held_well(worn.body, name, clip)
 
 
