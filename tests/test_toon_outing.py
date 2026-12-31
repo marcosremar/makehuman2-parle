@@ -168,7 +168,8 @@ def test_four_fingers_and_the_thumb_go_round_the_pole_at_the_height_of_the_chest
     g = O.pole_grip(B); s = O.grip.skin(B, "Right"); p = s.posed(g.shape); assert g.told["touch"] == 5 and g.told["poke"] < .6, g.told
     for f in O.grip.FINGERS:  # the end of each beyond the bar, seen from the palm
         assert p[s.of(f + "3")][:, 1].mean() > g.at[1] + .5 * O.POLE and p[s.of(f + "2")][:, 0].mean() > g.at[0], f
-    assert p[s.of("Thumb3")][:, 0].mean() < p[s.of("Index2")][:, 0].mean(); c = made("parleHoldBar"); assert c["places"]["RightHand"][:, 1].min() > B.high - .16
+    assert p[s.of("Thumb3")][:, 0].mean() < p[s.of("Index2")][:, 0].mean(); c = made("parleHoldBar"); h = c["places"]; assert h["RightHand"][:, 1].min() > B.high - .20
+    F = c["at"]["Right"][1]; up = lambda f: (F @ p[s.of(f)].mean(0))[:, 1]; assert (up("Index2") > up("Pinky2") + .02).all() and (h["RightForeArm"][:, 1] < h["RightArm"][:, 1] - .05).all()  # the thumb above, the elbow below
 
 
 def test_the_menu_is_near_and_has_print_on_its_outside():

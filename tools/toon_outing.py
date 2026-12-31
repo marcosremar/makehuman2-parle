@@ -644,8 +644,8 @@ def closed(c, names, over=.6):
 
 
 def hold_bar(b):
-    """In the bus: one hand on the upright pole, the feet apart, the body giving way as the bus rocks and brakes, the hand staying where it is. Goes round."""
-    end = 6.0; k = 2 * np.pi / end; n = int(end * FPS) + 1; ts = np.arange(n) / FPS; place = np.array([b.at("RightArm")[0] - .08 - .2 * b.belly(), b.high - .06, b.at("RightArm")[2] + .66 * b.reach + .05]); give = min(1, b.reach / .46); ahead = np.array([.5, b.high + .10, 2.0])
+    """In the bus: one hand on the upright pole, the feet apart, the body giving way as the bus rocks and brakes, the hand staying where it is, its thumb up. Goes round."""
+    end = 6.0; k = 2 * np.pi / end; n = int(end * FPS) + 1; ts = np.arange(n) / FPS; place = np.array([b.at("RightArm")[0] - .10 - .2 * b.belly(), b.high - .06, b.at("RightArm")[2] + .66 * b.reach + .05]); give = min(1, b.reach / .46); ahead = np.array([.5, b.high + .10, 2.0])
 
     def jolt(at, rise=.20, fall=.75):
         """A push that comes at once and dies away with one swing back; round with the clip."""
@@ -654,13 +654,13 @@ def hold_bar(b):
     late = lambda v, by: np.interp((ts - by) % end, ts, v); twist = [(t, v) for t, v in zip(ts, .085 * np.cos(k * ts) + .12 * late(brake, .08) - .08 * late(off_, .08))]; tilt = [(t, v) for t, v in zip(ts, .055 * np.cos(k * ts) + .050 * late(bump, .06))]; nod = .12 * late(brake, .10) - .085 * late(off_, .10); hang, L = hanging(b, "Left"); arm = hang + np.stack([give * np.maximum(x, .3 * x) + .018 + .035 * late(abs(brake) + .6 * abs(off_), .12), .012 * abs(late(brake, .12)), .10 * late(brake, .16) - .06 * late(off_, .16) + .010 * np.sin(k * ts)], 1); arm = arm[0] + (arm - arm[0]) * soft(np.minimum(ts, end - ts) / .5)[:, None]; feet = {s: [(0, (.020 * m, -.05 * m), .10 * m)] for s, m in SIDES.items()}
 
     def one(yaw, low_, far, how, quick=False):
-        elbow, arc = how; elbow = (.15 + 4 * elbow, -1, -.35); g = kept(b, "pole", lambda: pole_grip(b)); at = place + [0, -low_, far]; own = g.turn if g.turn[2, 1] < 0 else g.turn * [-1, -1, 1]; ahead_ = about(UP, np.array([yaw]))[0] @ own.T; F = ahead_
+        elbow, arc = how; elbow = (.10 + 3 * elbow, -1, -.3); g = kept(b, "pole", lambda: pole_grip(b)); at = place + [0, -low_, far]; s = grip.skin(b, "Right"); q = s.posed(g.shape) @ g.turn[:, 1]; own = g.turn if q[s.of("Index2")].mean() > q[s.of("Pinky2")].mean() else g.turn * [-1, -1, 1]; ahead_ = about(UP, np.array([yaw]))[0] @ own.T; F = ahead_
 
         def make(low, off):
             w = at + off["pole"]; return tidy(swayed(lambda: done(b, end, {"Right": ([Piece(0, end, w, w, F, F, spot=g.at)], [(0, g.shape), (end, g.shape)]), "Left": ([Riding(0, end, arm, np.tile(L, (n, 1, 1)))], [(0, "loose"), (end, "loose")])}, [(0, (.16, .02, 0)), (1.3, (.16, .02, .02)), (1.75, (.10, .18, .02)), (2.15, (.30, .02, .02)), (2.9, (.32, .02, 0)), (3.5, (-.10, .04, -.03)), (4.3, (-.12, .02, -.02)), (4.6, (.05, -.05, 0)), (5.2, (.14, .05, 0)), (end, (.16, .02, 0))], low, elbow=elbow, after=.05), hips, twist, tilt, feet, list(zip(ts, nod))), b, ("Left", "Right"))
         c = grown(make, [("pole", 0.0, "Right", g.at, at)], quick=quick); closed(c, ("Left", "Right", "Neck", "Head")); p, W = with_hand(b, c, "Right", g); d = p - at; c["props"] = {"pole": {"pieces": [things.tube(POLE, 2.15, (0, 0, 0), "#d8b53a")], "track": things.rows([[at[0], 1.075, at[2]]] * len(p), np.eye(3)), "held": [[0, end, "right"]]}}; c["far"] = grip.bar(POLE); c["grips"] = []
         c["leans"] = [round(max(0, float(np.degrees(np.arccos(np.clip(abs(W[:, 1, 1]), -1, 1))).max()) - 1), 2), round(float(np.linalg.norm(d, axis=1).max()) * 1000 / 2, 2)]; c["marks"] = {"loop": end}; c["met"] = {"the hand stays": [0, round(1000 * float(np.linalg.norm(d, axis=1).max()), 1)]}; return c
-    return chosen([(y, l, f) for y in (-.6, -.3, 0.0, .3, .6) for l in (-.04, .02, .08) for f in (0, .035, .07)], one, ("Right", "Left"), 0, end)
+    return chosen([(y, l, f) for y in (-.3, -.15, 0.0) for l in (.0, .05) for f in (0, .04)], one, ("Right", "Left"), 0, end)
 
 
 READER = .27  # how far the reader leans to whoever comes (radians)
