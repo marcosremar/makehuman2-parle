@@ -1357,6 +1357,24 @@ def fallen(cloth, m, look, how, sinks=0.0060, waves=0.0024, reach=0.55):
         cloth.at[grid[:-1, :-1]] = at[:-1]
 
 
+def straight_under_the_arm(cloth, rows=4):
+    """The last `rows` of a short sleeve under the arm, where they lie over each other on a round trunk: spread evenly between the ring before them and the seam. There the sleeve is but a finger long, and drawn in off
+    the trunk and off the arm its rows changed places: faces that looked the other way were a black hole in the sleeve as the arm went up."""
+    for name in ("left", "right"):
+        if name not in cloth.pieces:
+            continue
+        grid = cloth.pieces[name].grid
+        first, at = max(len(grid) - 1 - rows, 0), cloth.at[grid[:, :-1]]
+        faces = unit(np.cross(np.roll(at, -1, axis=1)[:-1] - at[:-1], at[1:] - at[:-1]))
+        # (Against the face of the ring before them: of two that lie on each other neither tells which is the wrong one.)
+        wrong = (dot(faces[first:], np.broadcast_to(faces[first - 1:first], faces[first:].shape)) < 0.2).any(axis=0) & (np.linalg.norm(at[-1] - at[first], axis=1) < 0.045)
+        wrong = wrong | np.roll(wrong, 1)
+        much = np.maximum.reduce([share * np.roll(wrong, by) for by, share in ((0, 1.0), (1, 0.67), (-1, 0.67), (2, 0.33), (-2, 0.33))])[None, :, None]
+        share = np.linspace(0, 1, len(grid) - first)[:, None, None]
+        at[first:] += much * ((1 - share) * at[first] + share * at[-1] - at[first:])
+        cloth.at[grid[:, :-1]] = at
+
+
 def puffed(cloth, m, look, how):
     """Short sleeves gathered a little on the shoulder: from the first third on they stand out all round but under the arm and fall straight from there to the hem, which stands off as well."""
     for name in ("left", "right"):
@@ -2432,6 +2450,7 @@ def tee(look, how):
     over_all_skin(cloth, m, look)
     if getattr(look, "whole", False):
         fallen(cloth, m, look, how)
+        straight_under_the_arm(cloth)
     if how.get("pattern") in STREWN:
         # What was drawn on since, over the shoulders and under the arms, would draw the flowers out with it.
         lay_top(cloth, m, level_for(how))
@@ -2505,6 +2524,8 @@ def shirt(look, how):
     off_arm(cloth, m, how)
     over_all_skin(cloth, m, look)
     if getattr(look, "whole", False):
+        if not how.get("long"):
+            straight_under_the_arm(cloth)
         m.soft = [(name, line, CRISP * high, wide, way) for name, line, high, wide, way in creases + (LONG_CREASES if how.get("long") else SLEEVE_CREASES)]
         m.lit = dict(TRUNK_LIT)
     m.inside = measured(cloth, m)
