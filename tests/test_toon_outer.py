@@ -1,8 +1,10 @@
 """What is worn over the rest when it is cold (`tools/toon_outer.py`) and the knitted cap (`tools/toon_beanie.py`), on the made-up person of `toon_dressed.py`: run with
 `python tests/test_toon_outer.py` (numpy only; about a minute)."""
+import copy
 import functools
 import sys
 from pathlib import Path
+from types import SimpleNamespace
 
 import numpy as np
 
@@ -12,6 +14,7 @@ import toon_clothes  # noqa: E402
 import toon_outer  # noqa: E402
 import toon_outfits  # noqa: E402
 import toon_tailor  # noqa: E402
+import toon_tops  # noqa: E402
 import toon_worn  # noqa: E402
 from test_toon_worn import head  # noqa: E402
 from toon_dressed import person, run_all  # noqa: E402
@@ -22,12 +25,25 @@ SEXES, LONG = ("female", "male"), ("overcoat", "trench")
 
 
 @functools.lru_cache(maxsize=None)
-def worn(kind, sex):
+def worn(kind, sex, stout=0.0):
     """Somebody whole in one of these over trousers, hung as the clothes step hangs it: (the person, {"top", "bottom"})."""
-    look = person(sex, whole=True)
+    look = person(sex, whole=True, stout=stout)
+    if stout:
+        look = with_a_belly(look)
     look.collar, look.name = toon_clothes.collar_of(look) if getattr(toon_clothes.GARMENTS["top"][kind], "sewn", False) else toon_clothes.neckline_of(look), "nobody"
     toon_outfits.OUTFITS["nobody"] = {"top": told(kind), "bottom": LEGS}
     return look, toon_clothes.hung_on(look)
+
+
+def with_a_belly(look, ahead=0.070):
+    """The same person with a belly that goes ahead, farthest at the navel."""
+    look = copy.deepcopy(look)
+    at, navel = look.skin.points, look.joints["LeftUpLeg"][2] + 0.13
+    trunk = 1 - look.skin.weights[:, [number for number, bone in enumerate(look.bones) if "Arm" in bone or "Hand" in bone]].sum(axis=1)
+    middle = np.median(at[np.abs(at[:, 2] - navel) < 0.03, 1])
+    at[:, 1] -= ahead * np.exp(-0.5 * ((at[:, 2] - navel) / 0.085) ** 2) * np.clip((middle - at[:, 1]) / 0.08, 0, 1) * trunk
+    look.skin.normals = toon_tailor.normals_of(at, look.skin.triangles)
+    return look
 
 
 def told(kind):
@@ -104,6 +120,39 @@ def test_a_jacket_of_leather_closes_aslant_to_the_right():
         for name in [name for name in cloth.pieces if name.startswith(("button", "pull"))]:
             some = np.unique(cloth.triangles(name))
             assert np.linalg.norm(cloth.at[some].mean(axis=0) - leather, axis=1).min() < 0.020, (sex, name)
+
+
+def test_a_button_of_a_long_coat_stays_round():
+    """Each goes as a whole: where the front closes over two thighs the lowest was drawn out to a point."""
+    for sex in SEXES:
+        for kind in LONG:
+            look, hung = worn(kind, sex)
+            part = hung["top"]
+            stood = toon_tailor.standing(part.cloth.at, part.follow, look)
+            for name in [name for name in part.cloth.pieces if name.startswith("button") and len(name.split(" ")) == 2]:
+                rim = stood[part.cloth.pieces[name].grid[0, :-1]]
+                wide = np.linalg.norm(rim - rim.mean(axis=0), axis=1)
+                assert wide.max() < 1.15 * wide.min(), (kind, sex, name, wide)
+
+
+def test_a_belt_never_cuts_into_who_wears_it():
+    """On a fat man the coat was drawn in at its belt closer than his belly allows: skin and what is worn under it lay outside, over the belt and below it."""
+    for sex in SEXES:
+        for kind in LONG:
+            look, hung = worn(kind, sex, 0.06)
+            cloth, follow = hung["top"].cloth, hung["top"].follow
+            if "belt" not in cloth.pieces:
+                continue
+            stood = toon_tailor.standing(cloth.at, follow, look)
+            belt = stood[np.unique(cloth.triangles("belt"))]
+            middle, heights = np.array([0.0, np.median(belt[:, 1]), 0.0]), np.arange(belt[:, 2].min() - 0.12, belt[:, 2].max() + 0.08, 0.008)
+            round_ = lambda points, faces: toon_tailor.rounds(SimpleNamespace(points=points, triangles=faces), middle, toon_tailor.axes_of(toon_tailor.UP), heights)
+            coat = round_(stood, cloth.triangles("front", "back"))
+            body = toon_tops.without_arms(look)
+            body = round_(toon_tailor.standing(body.points, look.skin.weights, look), body.triangles)
+            for what, inside in (("body", body), ("top", round_(stood, cloth.triangles("bib")))):
+                gap = np.where(np.isfinite(inside) & np.isfinite(coat), coat - inside, 1.0)
+                assert gap.min() > 0.0005, (kind, sex, what, round(float(gap.min()), 4), np.round(heights[gap.min(axis=1).argmin()] - belt[:, 2].min(), 3))
 
 
 def test_the_knitted_cap_covers_the_crown_and_touches_no_brow():

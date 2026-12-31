@@ -29,6 +29,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import toon_prints  # noqa: E402
+import toon_slack  # noqa: E402
 import toon_sculpt  # noqa: E402
 import toon_wardrobe  # noqa: E402
 
@@ -65,6 +66,9 @@ def look_of(who, look):
             told = with_word(told, word, city[word], kinds)
     if city.get("simulated"):
         told = with_word(told, "finer", 1.0, TAILORED)
+    if city.get("slack"):
+        for kind, much in toon_slack.MUCH.items():
+            told = with_word(told, "slack", city["slack"] * much, (kind,))
     if city.get("sculpted"):
         for kind, much in toon_sculpt.MUCH.items():
             told = with_word(told, "sculpted", city["sculpted"] * much, (kind,))
