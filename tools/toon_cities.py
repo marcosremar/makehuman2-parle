@@ -46,8 +46,8 @@ FONTS = {"hand": ("Lobster Two:bold", "Kaushan Script", "FreeSerif:bold:italic")
 DRAPES = ("tee", "long_tee", "shirt", "jumper", "dress", "skirt", "suit", "blazer", "coat", "hoodie", "bomber", "denim_jacket", "overcoat", "trench", "leather",
           "trousers", "suit_trousers", "jeans", "shorts", "denim_shorts")
 
-# What falls by itself (`toon_drape`), in a city whose CITY says `simulated`: a coat, a dress. (Not trousers: in the same trial they lost by it. Nor what is quilted or knitted.)
-FALLS = ("dress", "skirt", "suit", "blazer", "coat", "overcoat", "trench", "leather")
+# What falls by itself (`toon_drape`), in a city whose CITY says `simulated`: a dress, a skirt, a coat with a belt. (Not trousers, nor what a tailor builds, a suit or an overcoat: in trials before two judges they lost by it. Nor what is quilted or knitted.)
+FALLS = ("dress", "skirt", "trench")
 
 
 def look_of(who, look):

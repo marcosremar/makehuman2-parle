@@ -84,12 +84,12 @@ def vermute(p):
     return wears(top, trousers((40, 42, 50)), loafers((40, 34, 34)) if p.her else dress_shoes((40, 34, 34)))
 
 
-CITY = dict(name="barcelona", called="Barcelona", draped=1.5, looks={
+CITY = dict(name="barcelona", called="Barcelona", draped=1.5, simulated=1.0, looks={
     "passeio": dict(of=passeio, called="walk", formal=1, out=True, warm=0), "mosaico": dict(of=mosaico, called="mosaic", formal=1, out=True, warm=0), "praia": dict(of=praia, called="beach bar", formal=0, out=True, warm=0),
     "noite": dict(of=noite, called="evening", formal=2, out=True, warm=1), "castell": dict(of=castell, called="human towers", formal=1, out=True, warm=0),
     "bairro": dict(of=bairro, called="old town", formal=0, out=True, warm=0), "vermute": dict(of=vermute, called="vermouth bar", formal=1, out=False, warm=0, trade=True)},
     prints={
-        "barcelona-flor": dict(lines=(("BARCELONA", (72, 84, 96)),), font="narrow", wide=0.128, drawing="tile flower", ink=(200, 96, 62), share=0.62, share_of_height=0.098),
+        "barcelona-flor": dict(lines=(("BARCELONA", (72, 84, 96)),), font="narrow", wide=0.128, drawing="tile flower", ink=(200, 96, 62), share=0.62, share_of_height=0.084),
         "barcelona-bairro": dict(lines=(("BARRI", (250, 246, 236)), ("GÒTIC", (250, 206, 110))), font="narrow", wide=0.185, drawing="arches gate", ink=(250, 246, 236), share=0.52, share_of_height=0.112)})
 
 
