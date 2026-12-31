@@ -326,7 +326,9 @@ def aslant(how, m, heights):
     if not how.get("aslant"):
         return np.zeros_like(heights)
     shares, aside = (np.array(some)[::-1] for some in zip(*how["aslant"]))
-    return np.interp((heights - m.low) / (m.hole[0][2] - m.low), shares, aside)
+    # (`legs_apart`: how far aside a thigh goes for each metre down, at rest, and from what height on. An edge cut straight went to the middle with it as the legs come together.)
+    lean, hip = how.get("legs_apart", (0.0, 0.0))
+    return np.interp((heights - m.low) / (m.hole[0][2] - m.low), shares, aside) + lean * np.maximum(hip - heights, 0)
 
 
 def edge_line(how, m, top, rows, side=1):

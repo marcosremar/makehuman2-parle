@@ -281,6 +281,10 @@ def shut(look, how):
 
 def tailored(look, how):
     """A coat, a trench coat or a jacket of leather: the open jacket, and on it what is its own."""
+    if how.get("aslant") and how.get("under_hips", 0) > 0.1:
+        # How far a thigh goes aside at rest, against how it hangs as one stands (`standing`).
+        way = look.joints["LeftLeg"] - look.joints["LeftUpLeg"]
+        how.update(legs_apart=(0.90 * float(np.tan(np.arctan2(way[0], -way[2]) + np.radians(2.5))), float(look.joints["LeftUpLeg"][2]) - 0.03))
     cloth, m = toon_jackets.jacket(look, how)
     names = ("front", "back", "left", "right")
     normals = cloth.normals(*names)
@@ -411,6 +415,9 @@ def hangs_long(cloth, m, look, follow, still=(), rises=(0.050, 0.170)):
         ring, turn = (some[np.abs(np.degrees(turn)) > 28] for some in (ring, turn))
     order = np.argsort(turn)
     lower = np.interp(np.arctan2(stood[trunk, 0], middle[1] - stood[trunk, 1]), turn[order], (level - stood[ring, 2])[order], period=2 * np.pi) * deep[trunk]
+    # (The hem itself by what each place of it lacks: where one side lies over the other two of them share an angle, and it went up and down there.)
+    own = np.isin(trunk, ring)
+    lower[own] = level - stood[trunk[own], 2]
     triangle, shares, _ = near(stood[trunk], SimpleNamespace(points=stood, triangles=faces))
     much = (shares * lack[faces[triangle]]).sum(axis=1)
     stood[trunk] += much[:, None] * unit((stood[trunk] - middle) * (1, 1, 0))
@@ -934,6 +941,15 @@ def paint_long(sheet, cloth, m, how, colours):
             strap = np.nanmin(grid[..., 1]) + 0.048
             for up in (-0.011, 0.011):
                 seam_on(sheet, part, np.array([(np.nanmin(grid[..., 0]), strap + up), (np.nanmax(grid[..., 0]), strap + up)]), 0.0020, 0.0034, 0.74 * ground, 0.0030, 0.32)
+    if not how.get("zips"):
+        # The edge that lies over the other all the way down to the hem: a thread of shade at it and a seam a finger's breadth beside it. The two sides lie so close that it was lost here and there.
+        place = {number: spot for number, spot in zip(cloth.pieces["front"].grid.ravel(), uv.reshape(-1, 2))}
+        line = np.array([place[number] for number in m.left_edge[:m.first + 1] if number in place])
+        if len(line) > 1:
+            far, _ = far_from(line, front, 0.02)
+            far = np.where(np.isfinite(far), far, 1.0)
+            sheet.colour[front.box] *= (1 - 0.52 * np.exp(-(far / 0.0022) ** 2) - 0.26 * np.exp(-((far - 0.0085) / 0.0013) ** 2))[..., None].astype(np.float32)
+            sheet.bump[front.box] -= (0.0006 * np.exp(-((far - 0.0085) / 0.0014) ** 2)).astype(np.float32)
     if how.get("zips"):
         def toothed(part, line):
             far, along = far_from(line, part, 0.02)
