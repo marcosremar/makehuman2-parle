@@ -46,6 +46,7 @@ STEPS = (
     ("limits", ("toon_limits.repaired",)),                                # nothing a person's joints cannot do
     ("steps", ("toon_steps.repaired",)),                                  # feet that stand, legs beside each other
     ("seat", ("toon_seat.repaired",)),                                    # who sits, sits on one seat (and is seated before the feet are set: `in_order`)
+    ("stand", ("toon_stand.repaired",)),                                  # who stands does it with knees nearly straight, the hips over the feet (the arms after it: they ride on the trunk)
     ("arms", ("toon_arms.repaired", "toon_free.freed")),                  # arms free of the body, for the whole movement
     ("windows", ("toon_windows.repaired", "toon_windows.solved")),        # and exactly, where a hand is still in something
     ("limits", ("toon_limits.kept",)),                                    # once more: what the others did stays possible too
