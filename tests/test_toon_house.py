@@ -82,7 +82,7 @@ def test_slices_fall_one_after_the_other_and_lie_on_the_board():
     c = made("parleChop"); top = H.KITCHEN + H.BOARD; when = []
     for k in [k for k in c["props"] if k.startswith("slice")]:
         q, R = track(c, k); moved = np.linalg.norm(q - q[0], axis=1); when.append(int((moved > .004).argmax())); p = np.concatenate([np.array(x["points"]) for x in c["props"][k]["pieces"]]) @ R[-1].T + q[-1]; assert -.002 < p[:, 1].min() - top < .02, (k, p[:, 1].min() - top)
-    assert len(when) == 7 and (np.diff(when) > 5).all(), when
+    assert len(when) == 6 and (np.diff(when) > 5).all(), when
 
 
 def test_both_hands_stay_on_the_broom_and_the_broom_on_the_floor():
