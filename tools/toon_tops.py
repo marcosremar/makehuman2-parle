@@ -635,6 +635,19 @@ def to_the_figure(cloth, m, how, legs, look, own, theirs):
         back = np.clip(need - far(after), 0, np.maximum(far(before) - far(after), 0))
         after = after + back[:, None] * unit((after - body.origin) * (1, 1, 0))
     cloth.at[some] = after
+    if not how.get("ribbed"):
+        cloth.at[some] += waved(cloth, m, some)
+
+
+def waved(cloth, m, some, high=0.075):
+    """How far each of `some` places of a top goes with the wave of its hem: the edge of cloth that hangs is no ring, it goes out and hangs lower where a fold runs into it and lies on between. Broad ones, no two
+    alike, flat beside the hips, where the outline is."""
+    at = cloth.at[some]
+    turn, chance = m.body.angle(at), np.random.default_rng(int(round(1e4 * (m.hem + np.ptp(at[:, 0])))))
+    wave = sum(share * np.sin(many * turn + chance.uniform(0, 2 * np.pi)) for many, share in ((3, 0.45), (5, 0.45), (8, 0.25)))
+    fades = 1 - eased((at[:, 2] - m.hem) / high)
+    out = 0.0050 * np.maximum(wave, 0) * (1 - 0.75 * np.sin(turn) ** 2)
+    return (fades * out)[:, None] * unit((at - m.body.origin) * (1, 1, 0)) - (fades * 0.0045 * wave)[:, None] * UP
 
 
 def on_the_seat(cloth, m, how, legs, look):
@@ -2065,7 +2078,7 @@ def tee(look, how):
     m.inside = measured(cloth, m)
     banded(cloth, m, how)
     if getattr(look, "whole", False):
-        hem_rolls(cloth, how, ("front", "back"), 0.0022, cloth.normals("front", "back", "left", "right"))
+        hem_rolls(cloth, how, ("front", "back"), 0.0016, cloth.normals("front", "back", "left", "right"))
     hem, above = (np.concatenate([m.front[row], m.back[row, 1:]]) for row in (0, 1))
     turned_in(cloth, "hem", hem, above, how["thick"], how["folded"])
     for name in ("left", "right"):
@@ -2383,7 +2396,12 @@ def draped(places, there, lines):
 
 def crease_lines(cloth, rows):
     """The creases of a table as lines on the cloth: (line, high, wide, way)."""
-    return [(bent(on(cloth, name, np.asarray(shares, float)), 6), high, wide, np.asarray(way, float)) for name, shares, high, wide, way in rows]
+    # (Drawn on the grid of the piece, so it lies on the cloth all the way: put down on the nearest place of it afterwards, one jumped over a dent of a coat and left a scar there.)
+    return [(on(cloth, name, bent(np.asarray(shares, float), 12)), high, wide, np.asarray(way, float)) for name, shares, high, wide, way in rows]
+
+
+# How much of the light its paint says a cloth throws back (see there).
+COTTON = np.float32((0.925, 0.920, 0.905))
 
 
 def softly_folded(sheet, cloth, m):
@@ -2394,16 +2412,16 @@ def softly_folded(sheet, cloth, m):
     for name in ("front", "back", "left", "right"):
         rows = [row for row in m.soft if row[0] == name]
         if rows and name in cloth.pieces:
-            triangles = cloth.triangles(*(("front", "back") if name in ("front", "back") else (name,)))
-            around = SimpleNamespace(points=cloth.at, triangles=triangles)
             # (One that begins past the edge of the cloth, in a deeper armhole than most, has no place there and is left out.)
-            lines = [(laid_on(around, even_steps(line, 48), 0.0), *rest) for line, *rest in crease_lines(cloth, rows) if np.isfinite(line).all()]
+            lines = [(line, *rest) for line, *rest in crease_lines(cloth, rows) if np.isfinite(line).all()]
             fold += draped(sheet.places, sheet.there & where_lie(sheet, cloth, ("front", "back") if name in ("front", "back") else (name,)), lines)
     fold = larger(fold)
     sheet.bump += fold
     sheet.relief *= MESH_SHADE
     # (A shade between folds of cloth has light from the cloth beside it, warm: grey ones were smears on a white tee.)
     sheet.colour *= 1 - np.clip(-fold / 0.0030, 0, 1)[..., None] * np.float32((0.20, 0.24, 0.27)) + 0.03 * np.clip(fold / 0.0050, 0, 1)[..., None]
+    # And nothing is as light as the paint of it says: white cotton throws back nine tenths. With all of it whatever looks up to the light was one white without shape, and a tee was wet porcelain.
+    sheet.colour *= COTTON
     if getattr(m, "gleam", 0):
         gleaming(sheet, cloth, m)
 

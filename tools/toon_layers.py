@@ -326,8 +326,9 @@ def pockets_on(cloth, m, how, normals):
             across, down = np.array([-1.0, -0.96, -0.5, 0.0, 0.5, 0.96, 1.0]) * half, np.array([-deep, -deep + 0.0016, -0.5 * deep, -0.0016, 0.0])
             flat = np.stack(np.broadcast_arrays(uv[2, middle, 0] + side * 0.215 * broad + across[None], how["folded"] + over + down[:, None] - 0.10 * side * across[None]), axis=-1)
             high = np.zeros((5, 7))
-            high[1:-1, 1:-1] = 0.0050
-            high[1, 1:-1] = 0.0072
+            # (Two layers of cloth that lie flat, a shade farther off at the lower edge: twice as high they were cushions.)
+            high[1:-1, 1:-1] = 0.0026
+            high[1, 1:-1] = 0.0036
             sewn_on(cloth, name, "front", flat, high, normals)
             m.flaps.append(flat)
     if how.get("breast"):
