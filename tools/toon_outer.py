@@ -18,6 +18,7 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import toon_jackets  # noqa: E402
+import toon_slack  # noqa: E402
 import toon_layers  # noqa: E402
 import toon_legs  # noqa: E402
 from toon_prints import on_the_breast, sewn_on, upon  # noqa: E402
@@ -36,7 +37,7 @@ SHORT = {
     "bomber": dict(fabric="twill", over=0.0045, thick=0.0060, folded=0.016, ribbed=0.046, drawn_in=(0.0060, 0.0065), rib=0.0056, closes="studs", neck="high", seen=0.036, band=0.026, band_up=-0.004, inside=0.25, soft=0.9, slim=0.0220, close=0.0090,
                    band_profile=toon_layers.COLLAR, welts=(0.62, 0.26, 0.110, 0.34)),
     "denim_jacket": dict(fabric="poplin", over=0.0035, thick=0.0062, folded=0.014, cuff=0.044, fuller=0.0050, closes="buttons", neck="high", seen=0.030, band=0.020, band_up=-0.006, inside=0.25, soft=0.7, slim=0.0200, close=0.0085, further=-0.004,
-                         waisted=0.038, chest=(0.47, 0.70, 0.046, 0.088, 0.034), leaf_of=(0.040, 0.050)),
+                         waisted=0.038, square=0.0210, pads=(0.0050, 0.0080), head=0.0024, chest=(0.47, 0.70, 0.046, 0.088, 0.034), leaf_of=(0.042, 0.074)),
 }
 
 
@@ -117,7 +118,9 @@ def leaf_on(cloth, m, how, outside):
     line = np.stack([np.interp(ask, turn[order], crest[order, axis], period=2 * np.pi) for axis in range(3)], axis=1)
     front = np.minimum(ask, 2 * np.pi - ask)
     behind, ahead = how["leaf_of"]
-    wide = behind + (ahead - behind) * (1 - eased((front - begins) / np.radians(60)))
+    wide = behind + (ahead - behind) * (1 - eased((front - begins) / np.radians(75)))
+    # Its ends are cut aslant, from the neck out to the points: cut straight down it was a band with no points at all.
+    aslant = 0.55 * (1 - eased((front - begins) / np.radians(65)))[:, None] * np.sign(np.pi - ask)[:, None] * np.array([1.0, 0, 0])
     way = unit((line - middle) * (1, 1, 0))
     # The point in front looks down and a little aside.
     drop = eased((front - begins) / np.radians(50))[:, None]
@@ -125,7 +128,7 @@ def leaf_on(cloth, m, how, outside):
     share = np.linspace(1, 0, 7)
     for row, s in enumerate(share):
         far = (s * wide)[:, None]
-        at = line + 0.0022 * way + far * (way * (0.42 + 0.22 * drop) - np.array([0, 0, 1.0]) * (0.86 - 0.10 * drop)) + (0.0030 * np.sin(np.pi * min(s * 1.2, 1)) * np.array([0, 0, 1.0]))
+        at = line + 0.0022 * way + far * (way * (0.42 + 0.22 * drop) - np.array([0, 0, 1.0]) * (0.86 - 0.10 * drop) + aslant) + (0.0030 * np.sin(np.pi * min(s * 1.2, 1)) * np.array([0, 0, 1.0]))
         # Down to the jacket it lies on, and never in it. (As one cloth: each place lifted by itself, the collar was all lumps on a sloping shoulder. And more than once: over full
         # shoulders the points in front came out of the first time still half in the jacket.)
         for turn_ in range(5):
@@ -274,7 +277,17 @@ def shut(look, how):
     over_all_skin(cloth, m, look)
     toon_layers.off_the_body(cloth, m, how["over"])
     off_the_bust(cloth, m, how)
+    if how.get("square"):
+        # Stiff cloth keeps the shoulders it is cut with: laid on round and sloping ones, collar, shoulder and sleeve were all one bell.
+        toon_jackets.padded(cloth, look, how["pads"])
+        # The more they slope the more is built on them: half of it on the level ones, which were puffed up by all of it.
+        ring, end = cloth.at[m.neck], cloth.at[m.left][cloth.at[m.left][:, 2].argmax()]
+        beside = ring[ring[:, 0].argmax()]
+        slope = (beside[2] - end[2]) / (end[0] - beside[0])
+        toon_jackets.set_in(cloth, m, look, {**how, "square": how["square"] * (0.5 + 0.5 * eased((slope - 0.45) / 0.35))})
     into_the_armholes(cloth, m)
+    if how.get("square"):
+        toon_jackets.headed(cloth, m, how)
     if how.get("ribbed"):
         toon_layers.drawn_by_ribs(cloth, m, how["ribbed"], *how["drawn_in"])
         toon_layers.snug(cloth, look, m, how)
@@ -997,7 +1010,7 @@ def rows_of(cloth, name, row):
 # The little creases at the seams of a quilted jacket: how far apart (metres), how far they run out at the most, how high they are, how much darker beside them.
 PUCKERS = SimpleNamespace(apart=0.0150, long=0.034, high=0.0019, shade=0.30, wide=(0.0024, 0.0046), lean=0.35)
 # And the gathers that come out from under the belt of a coat: farther apart, broader and three times as long.
-GATHERED = SimpleNamespace(apart=0.0260, long=0.105, high=0.0052, shade=0.34, wide=(0.0050, 0.0095), lean=0.16)
+GATHERED = SimpleNamespace(apart=0.0260, long=0.105, high=0.0052, shade=0.26, wide=(0.0044, 0.0085), lean=0.16)
 
 
 def puckered(sheet, part, lines, seed, like=PUCKERS):
@@ -1167,6 +1180,52 @@ def denim(sheet, cloth, m, how, ground, thread):
             seam_on(sheet, part, ring, 0.0014, 0.0028, thread, 0.0040, much)
 
 
+# The folds of the body of a coat: on each side of the front, from the button that closes it and from the armpit, and on each side of the back from the armpit. As (where it begins, places as
+# shares of the way from the middle to the side seam and metres above that beginning, how high (metres), how broad).
+STRAINED = {
+    "front": (("button", ((0.12, 0.004), (0.40, 0.030), (0.72, 0.082)), 0.0042, 0.0085), ("button", ((0.10, -0.006), (0.42, -0.002), (0.80, 0.014)), 0.0046, 0.0090), ("button", ((0.14, -0.020), (0.40, -0.046), (0.66, -0.092)), 0.0036, 0.0085),
+              ("pit", ((0.97, -0.004), (0.78, -0.034), (0.58, -0.046)), 0.0048, 0.0090), ("pit", ((0.98, -0.032), (0.84, -0.074), (0.66, -0.100)), 0.0038, 0.0085)),
+    "back": (("pit", ((0.97, 0.004), (0.62, -0.044), (0.22, -0.060)), 0.0048, 0.0100), ("pit", ((0.98, -0.046), (0.66, -0.098), (0.30, -0.118)), 0.0042, 0.0100)),
+}
+
+
+def strained(sheet, cloth, m, how, sharp=1.0):
+    """The body of a coat is pulled by its button and by the arms: folds run out from both, a soft back and a crease under it. Without them it was a smooth shell. `sharp`: leather creases narrow and hard."""
+    uv, low = cloth.pieces["front"].uv, how["low"]
+    middle = uv.shape[1] // 2
+    place = {number: spot for number, spot in zip(cloth.pieces["front"].grid.ravel(), uv.reshape(-1, 2))}
+    # (Without a button that is told, as where a belt closes it: at the height of the waist.)
+    closed = place.get(m.left_edge[m.first], uv[low // 2, middle])[1]
+    chance = np.random.default_rng(int(abs(closed) * 1e4) % 97)
+    # (Those from the button lie mostly on one side, and wool shows little of them: alike on both sides they were a star that somebody had drawn.)
+    more, much = chance.choice((1, -1)), 1.25 if sharp > 1 else 0.42
+    for name, folds in STRAINED.items():
+        part, line = sheet.part(name), rows_of(cloth, name, low)
+        # (The two sides of the front part in the middle, where there is no place of the map.)
+        half = cloth.pieces[name].uv.shape[1] // 2
+        x0 = np.nanmean(cloth.pieces[name].uv[low, half - 1:half + 2, 0])
+        high, deep = np.zeros((2, *part.u.shape), np.float32)
+        for side in (1, -1):
+            wide = np.abs(line[:, 0] - x0).max()
+            for begins, places, tall, broad in folds:
+                if begins == "button" and (how.get("belt") or sharp > 1 and places[-1][1] < -0.05):
+                    continue
+                up, size = (closed if begins == "button" else line[:, 1].mean()) + chance.uniform(-0.007, 0.007), chance.uniform(0.55, 1.0) / sharp ** 0.5
+                size *= 1.0 if begins == "pit" else much * (1.0 if side == more else 0.45)
+                broad = broad * chance.uniform(0.9, 1.35) / sharp
+                reach = chance.uniform(0.80, 1.05) if begins == "button" else 1.0
+                bend = chance.uniform(0.55, 1.35)
+                far, along = toon_slack.beside([(x0 + side * share * reach * wide, up + h * bend) for share, h in places], part.u, part.v)
+                near_ = np.abs(far) < 4 * broad
+                fades = eased((1 - along) / 0.5) * (0.4 + 0.6 * eased(along / 0.3))
+                high += np.where(near_, tall * size * toon_slack.ridge(far, broad, True) * fades, 0).astype(np.float32)
+                deep = np.maximum(deep, np.where(near_, size * toon_slack.crease(far, broad, along) * eased(along / 0.35), 0)).astype(np.float32)
+        light = np.clip(sheet.colour[part.box].mean(axis=2), 0, 1)
+        soft = high - blurred(high, max(int(round(0.020 / part.px)), 2))
+        sheet.colour[part.box] *= ((1 + np.clip(45 * soft * (1 - 0.5 * light), -0.22, 0.10)) * (1 - 0.30 * np.minimum(deep, 1) * (1 - 0.35 * light)))[..., None].astype(np.float32)
+        sheet.bump[part.box] += (high - 0.0022 * deep).astype(np.float32)
+
+
 def paint_long(sheet, cloth, m, how, colours):
     """A coat, by the painter of the jackets, in heavy wool or in gabardine; or in leather, that shines on its folds."""
     toon_jackets.paint_jacket(sheet, cloth, m, how, colours)
@@ -1199,6 +1258,7 @@ def paint_long(sheet, cloth, m, how, colours):
     front, back = sheet.part("front"), sheet.part("back")
     uv = cloth.pieces["front"].uv
     middle, low = uv.shape[1] // 2, how["low"]
+    strained(sheet, cloth, m, how, 1.5 if how.get("zips") else 1.0)
     if how.get("belt"):
         for number, (name, part) in enumerate((("front", front), ("back", back))):
             puckered(sheet, part, beside_the_belt(cloth, name), 40 + number, GATHERED)

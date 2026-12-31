@@ -64,6 +64,14 @@ def test_only_the_cities_that_say_so_have_it():
     assert cut("rafael", "barcelona_praia") == toon_sculpt.MUCH["shorts"] and {name for name, city in toon_cities.CITIES.items() if city.get("sculpted")} == {"paris", "barcelona", "lisbon", "newyork", "berlin", "rome"}
 
 
+def test_no_fold_runs_level_round_the_knee():
+    """There it was a ledge, as of one tube that stands on another: each comes down over the shin by a good part of its length, and never goes up again."""
+    for way in toon_sculpt.FOLDS["knee"]:
+        for line, *_ in way:
+            falls = -np.diff([up for _, up in line])
+            assert falls.min() > 0.08 and falls.sum() > 0.35, line
+
+
 def test_the_map_is_nowhere_folded_over_itself():
     # (Over broad thighs some rounds of the finer net lay lower on the map than those under them: dark wedges with teeth, in front under the fork.)
     for kind, sex, hung in [(kind, sex, hung) for kind, sex, (_, _, hung) in all_of_them()] + [(kind, sex, worn(kind, sex, toon_sculpt.MUCH[kind])[2]) for kind in SHORT for sex in ("male", "female")]:

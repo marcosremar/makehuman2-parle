@@ -173,6 +173,24 @@ def test_how_much_of_each_colour_lies_where():
         assert weave(np.zeros((2, 3)), np.ones((2, 3))).shape == (2, 3, len(colours))
 
 
+def test_dots_are_round_on_cloth_that_is_stretched():
+    """The same piece of a map lain on a body flat, and one and a half times as broad: there the dots are as many, as high as before and no broader."""
+    from types import SimpleNamespace
+    import toon_tops
+    size, step, spans = 256, 0.001, []
+    v, u = np.mgrid[size - 1:-1:-1, 0:size] * step
+    part = SimpleNamespace(name="front", box=(slice(None), slice(None)), u=u, v=v, px=step)
+    for broad in (1.0, 1.5):
+        half = np.stack([u[::2, ::2] * broad, 0 * u[::2, ::2], v[::2, ::2]], axis=-1).astype(np.float32)
+        colour = toon_tops.round_dots(SimpleNamespace(places=half), part, dict(cloth=(0, 0, 0), dot=(255, 255, 255)), dict(repeat=0.064))
+        inside = colour[size // 4:size // 4 * 3, size // 4:size // 4 * 3, 0] > 0.5
+        # The longest runs of a dot along the map and up it, on the body.
+        longest = lambda rows: max((len(part_) for row in rows for part_ in "".join("x" if one else " " for one in row).split()), default=0)
+        spans.append((longest(inside) * step * broad, longest(inside.T) * step))
+    for across, up in spans:
+        assert abs(across - 0.0218) < 0.0030 and abs(up - 0.0218) < 0.0030, spans
+
+
 if __name__ == "__main__":
     for name, test in list(globals().items()):
         if name.startswith("test_"):

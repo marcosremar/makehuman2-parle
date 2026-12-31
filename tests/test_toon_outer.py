@@ -216,6 +216,20 @@ def test_a_jacket_hangs_from_the_breast_and_does_not_follow_it_in():
     assert (after > before - 0.001).all()
 
 
+def test_a_denim_jacket_has_shoulders_and_a_collar_with_points():
+    for sex in SEXES:
+        look, made = worn("denim_jacket", sex)
+        cloth, m = made["top"].cloth, made["top"].cut
+        plain, bare = toon_outer.shut(look, {**made["top"].how, "square": 0})
+        ends = [at[ring][at[ring][:, 2].argmax()] for at, ring in ((cloth.at, m.left), (plain.at, bare.left))]
+        assert 0.008 < ends[0][2] - ends[1][2] < 0.035, (sex, ends)
+        leaf = cloth.at[cloth.pieces["leaf"].grid]
+        # From the fold (the last round) the front edge goes down and aside, on both sides alike.
+        for column, side in ((0, 1), (-1, -1)):
+            edge = leaf[0, column] - leaf[-1, column]
+            assert edge[2] < -0.025 and side * edge[0] > 0.012, (sex, edge)
+
+
 def test_the_straps_of_a_trench_coat_lie_on_it():
     """On each shoulder one with a button of its own on it, round each sleeve one with a buckle. (Two buttons named alike went as one, and hung in the air beside the neck.)"""
     for sex in SEXES:
@@ -264,6 +278,22 @@ def test_the_cloth_is_gathered_beside_the_belt():
         assert 0.5 * toon_outer.GATHERED.high < form.max() <= toon_outer.GATHERED.high + 1e-6
         off = np.abs(part.v[..., None] - [line[:, 1].mean() for line in lines]).min(axis=2)
         assert np.abs(form[off > 1.3 * toon_outer.GATHERED.long]).max(initial=0) == 0, "gone before the breast and the hem"
+
+
+def test_the_body_of_a_coat_is_pulled_by_the_arms_and_by_its_button():
+    """It was a smooth shell; and with folds alike on both sides of the button a star was drawn on it."""
+    for kind, sharp in (("overcoat", 1.0), ("leather", 1.5)):
+        look, hung = worn(kind, "male")
+        cloth, how, m = hung["top"].cloth, hung["top"].how, toon_outer.tailored(look, hung["top"].how)[1]
+        sheet = toon_clothes.laid_out(hung["top"], toon_clothes.inks(told(kind)), 512)
+        sheet.bump[:] = 0
+        toon_outer.strained(sheet, cloth, m, how, sharp)
+        for name in ("front", "back"):
+            form = sheet.bump[sheet.part(name).box]
+            assert np.isfinite(form).all() and 0.0015 < form.max() < 0.0070, (kind, name, form.max())
+        part = sheet.part("front")
+        left, right = (np.abs(sheet.bump[part.box][np.sign(part.u) == side]).sum() for side in (1, -1))
+        assert min(left, right) < 0.95 * max(left, right), (kind, left, right)
 
 
 def test_a_belt_never_cuts_into_who_wears_it():
