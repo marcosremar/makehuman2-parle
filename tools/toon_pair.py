@@ -172,15 +172,19 @@ def two_kisses(A, B):
         if max(v[0] for v in bodies(A, B, [one(x, r, hi) for x, r in zip(people, rise)], at, range(24, 80, 3), False).values()) < .8:
             break
         lean += .05  # chests and legs stay clear of each other: more from the hip joint, the hips less far in
-    for _ in range(5):  # between the two the faces pass each other without touching
-        if max(v[0] for v in bodies(A, B, [one(x, r, hi) for x, r in zip(people, rise)], at, range(42, 63, 2), True).values()) < 1:
+    best, first, start = None, hi, lean
+    for lean_, more, part_ in ((l, m, p) for l in (0, .08) for m in (0, .002, .004) for p in (.05, .065, .08, .10)):  # between the two the faces pass each other without touching: the hips go back for it, but not so far that chests meet or a knee sinks
+        lean, part = start + lean_, part_; now = [one(x, r, first + more) for x, r in zip(people, rise)]; deep = max(v[0] for v in bodies(A, B, now, at, range(26, 82)).values()) + 2 * max(0, max(legs(x, c)[0] for x, c in zip(people, now)) - 14)
+        if best is None or deep < best[0] - .05:
+            best = deep, lean, first + more, part
+        if deep < .5:
             break
-        part += .03
+    _, lean, hi, part = best
     bare = [one(x, r, hi) for x, r in zip(people, rise)]; clips = []
     for k, me in enumerate(people):
         you = people[1 - k]; keys = []; rows = np.flatnonzero(you.strong == "LeftArm")
         for t in (.62, 1.05, 1.40, 1.75, 2.05, 2.35, 2.62):  # the hand goes along with the arm it lies on
-            q = over(posed(you, bare[1 - k], int(t * FPS), rows), at); y = np.percentile(q[:, 1], 35); near = q[abs(q[:, 1] - y) < .025]; spot = np.array([near[:, 0].min(), y, near[:, 2].mean() - .01]); off = .07 if t in (.62, 2.62) else .004; keys.append((t, spot - [off, 0, off], [.12, .12, 1], [1, 0, -.12]))
+            q = over(posed(you, bare[1 - k], int(t * FPS), rows), at); y = np.percentile(q[:, 1], 35); near = q[abs(q[:, 1] - y) < .025]; spot = np.array([near[:, 0].min(), y, near[:, 2].mean() - .01]); off = .07 if t in (.62, 2.62) else .014 if t == 2.35 else .006; keys.append((t, spot - [off, 0, off], [.12, .12, 1], [1, 0, -.12]))
         clips.append(daily.two_kisses(me.body, tuple(hi), keys, lean, high, rise[k], part))
     return settled(A, B, clips, at), at
 
