@@ -138,6 +138,88 @@ def test_what_cannot_be_led_out_stays_as_it_was():
     assert new is clip and told["given_up"], told
 
 
+def hanging(down, ahead, seconds=2):
+    """Both arms hang, turned down by so many radians from where they rest, and sway a little."""
+    sway = lambda t: down - .04 * np.sin(np.pi * t)
+    return clip_of(seconds, LeftArm=lambda t: (ahead, 0, -sway(t)), RightArm=lambda t: (ahead, 0, sway(t)))
+
+
+def pear(low):
+    """The person in a shirt that is as wide as this (metres from the middle) about the hips."""
+    b = T.S.BODY
+    p, f = T.tube(1, .7, .88, 1.34)
+    p[:, [0, 2]] *= np.interp(p[:, 1], [.88, 1.0, 1.34], [low, low, .145])[:, None]
+    n, names = len(b.points), list(b.names)
+    bones = np.concatenate([b.shared, np.full((len(p), 1), names.index("Spine1"))])
+    points = np.concatenate([b.points, p])
+    return C.Worn(b, points, np.zeros_like(points), f + n, np.concatenate([b.part, np.array(["top"] * len(p), object)]), bones, np.ones((len(points), 1)), names)
+
+
+def opening(clip, side="Left"):
+    """How far (degrees, picture by picture) an upper arm hangs out to its side, and to the front."""
+    P, _ = places(clip)
+    way = P[:, OF[side + "ForeArm"]] - P[:, OF[side + "Arm"]]
+    return np.degrees(np.arctan2(way[:, 0] * (1 if side == "Left" else -1), -way[:, 1])), np.degrees(np.arctan2(way[:, 2], -way[:, 1]))
+
+
+def test_an_arm_that_hangs_comes_out_to_its_side_and_not_to_the_front():
+    """It was in the shirt from shoulder to hand: the nearest way out was before the belly, and both arms were held out like those of somebody who walks asleep."""
+    new, _ = F.freed(WORN, hanging(1.2, 0))
+    for side in C.SIDES:
+        out, ahead = opening(new, side)
+        assert abs(ahead).max() < 25 and -10 < out.min() and out.max() < 25, (side, out.round(), ahead.round())
+
+
+def test_an_arm_that_hangs_lies_on_the_side_of_a_broad_body():
+    """No farther from it than sleeve and flesh ask for: not like that of somebody who carries two buckets."""
+    worn = pear(.28)
+    new, _ = F.freed(worn, hanging(.7, -.2))
+    assert max(opening(new, side)[0].mean() for side in C.SIDES) < 14, [opening(new, side)[0].mean() for side in C.SIDES]
+    assert max([v[0] for side in C.measure(worn, new).values() for v in side.values()], default=0) < 8
+
+
+def test_what_hangs_is_told_from_what_does_something():
+    t = np.linspace(0, 2, 49)
+    hang = lambda clip: F.hanging(places(clip)[0], F.Arms(F.Cloud(WORN), *places(clip)).T, OF, "Left", t, False)
+    assert hang(hanging(.7, 0)).min() > .95 and hang(clip_of(2, LeftArm=lambda t: (0, 0, .3 + 0 * t))).max() < .05
+    both = hang(clip_of(2, LeftArm=lambda t: (0, 0, -.7 + np.clip(4 * (t - 1), 0, 1.2))))
+    assert both[:20].min() > .95 and both[-15:].max() < .05 and abs(np.diff(both)).max() < .35, both
+
+
+def test_only_the_arm_lies_on_the_body_and_no_hand():
+    cloud = F.Cloud(WORN)
+    for side in C.SIDES:
+        hand = np.char.startswith(WORN.strong[cloud.points[side]].astype(str), side + "Hand")
+        assert hand.any() and not cloud.gives[side][hand].any() and cloud.gives[side].max() <= max(F.GIVES[1]) and (cloud.fingers[side] == hand).all()
+
+
+def test_where_an_arm_lies_too_deep_less_is_allowed():
+    """The step looks at what came out with the ruler: there and then, and on that side alone, the arm is led out farther."""
+    clip, asked = hanging(.7, -.2), []
+    many, worn = len(clip["times"]), pear(.28)
+    worn.points = worn.body.points  # (as with who has the clothes among the points of the body)
+
+    def freed(worn, clip, told_all=False, gives=None, begin=None):
+        asked.append((gives, begin))
+        return dict(clip), dict(loop=False, deep=[[], []], moved={}, knots=len(asked), each=0, worst=0, q=0)
+
+    def lying(measure, clip):
+        deep = np.ones(many)
+        deep[10:14] = 12.0 if len(asked) == 1 else 5.0
+        return {"Left": deep, "Right": np.ones(many)}
+    import toon_windows
+    old = F.freed, toon_arms.lying, toon_windows.repaired
+    F.freed, toon_arms.lying, toon_windows.repaired, worn._ruler = freed, lying, lambda worn, clip, name, over: (clip, {}), object()
+    try:
+        _, told = toon_arms.repaired(worn, clip)
+    finally:
+        F.freed, toon_arms.lying, toon_windows.repaired = old
+    assert len(asked) == 2 and asked[0] == (None, None) and asked[1][1] == 1, asked
+    left, right = asked[1][0]["Left"], asked[1][0]["Right"]
+    assert (right == 1).all() and left[12] < .7 and left[-5:].min() > .97 and abs(np.diff(left)).max() < .1, left
+    assert told["lies"] == 5.0 and not {"knots", "each", "worst", "q"} & set(told)
+
+
 def test_the_curves_are_even_and_a_loop_closes():
     t = np.linspace(0, 1.5, 37)
     for loop in (False, True):
