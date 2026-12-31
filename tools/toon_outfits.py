@@ -40,7 +40,7 @@
       raincoat    of rubber, with a hood: `button`, `lining`
       whites      the jacket of a cook, with two rows of buttons: `button`
       scrubs      what nurses and doctors wear, with a V at the neck: as a tee
-                  any of these seven, a tee or a shirt may have an apron over them: its colour `apron`, and in `cut` apron=dict(long=how far down to the knee, 0..1)
+                  any of these seven, a tee or a shirt may have an apron over them: its colour `apron` (`shade`: the hollow beside its strings), and in `cut` apron=dict(long=how far down to the knee, 0..1)
       dress       tied at the neck, gathered at the waist, to the middle of the thigh: `cloth`
       swim        a woman's plain and sporty short top with broad straps, for the water (`toon_swim`): `cloth`; may be told: `edge` (the bindings and the band)
       jersey      a T-shirt with a ribbed band that lies round the base of the neck; `cut=dict(neck="high")` has it stand on the neck. Colours: `cloth`
