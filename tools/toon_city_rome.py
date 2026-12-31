@@ -10,16 +10,13 @@ from toon_wardrobe import MILK, STONE, apart_from, calm, darker, deep, jeans_for
 LINEN, SKY_, TERRACOTTA, OLIVE_LEAF, LEMON, POMPEII = (238, 230, 212), (168, 196, 220), (196, 98, 66), (124, 134, 88), (246, 212, 92), (164, 44, 40)
 
 
-def loafers(shoe): return dict(kind="loafers", colours=dict(shoe=shoe, rubber=darker(shoe, 0.35), sole=darker(shoe, 0.5), inside=lighter(shoe, 0.35)))
-
-
 def passeio(p):
     """Through the old town in the heat: he in a linen shirt and light trousers, she in a summer dress with a belt."""
     if p.her:
         cloth = one_of(p.who, "dress", dots(POMPEII, LINEN), LEMON, dots((34, 72, 110), LINEN), TERRACOTTA, (92, 128, 104))
         return wears(dict(dress(cloth), cut=dict(belted=True, longer=0.06, wider=0.15)), None, sandals((150, 96, 58)))
     ink = one_of(p.who, "shirt", SKY_, MILK, (222, 186, 160), stripes((MILK, 3), (SKY_, 2), repeat=0.018))
-    return wears(shirt(ink), trousers(one_of(p.who, "legs", (222, 208, 180), (180, 160, 128), (62, 78, 104))), loafers((128, 78, 46)))
+    return wears(shirt(ink), trousers(one_of(p.who, "legs", (222, 208, 180), (180, 160, 128), (62, 78, 104))), dress_shoes((128, 78, 46)))
 
 
 def noite(p):
@@ -35,22 +32,22 @@ def noite(p):
 def vespa(p):
     """On the scooter: a jacket of brown leather over a light polo neck, jeans, soft shoes."""
     return wears(long_over("leather", one_of(p.who, "skin", (118, 70, 42), (84, 50, 36), (146, 92, 54)), one_of(p.who, "polo", MILK, (226, 210, 180), (54, 70, 100))), jeans("blue" if not p.her else "light"),
-                 loafers((92, 54, 36)) if not p.her else sneakers(MILK, detail=(118, 70, 42)))
+                 dress_shoes((92, 54, 36)) if not p.her else sneakers(MILK, detail=(118, 70, 42)))
 
 
 def outono(p):
     """October along the river: a trench coat with its belt."""
     ink = one_of(p.who, "trench", (204, 176, 134), (204, 176, 134), (62, 72, 96), (140, 128, 98))
     return wears(long_over("trench", ink, MILK if light(ink) < 0.4 else one_of(p.who, "polo", (46, 52, 72), (128, 38, 40), MILK), buckle=(96, 62, 38), button=(88, 58, 38)),
-                 jeans("dark") if light(ink) > 0.4 else trousers(STONE), loafers((74, 44, 32)) if not p.her else heels((74, 44, 32)))
+                 jeans("dark") if light(ink) > 0.4 else trousers(STONE), dress_shoes((74, 44, 32)) if not p.her else heels((74, 44, 32)))
 
 
 def domingo(p):
-    """Sunday lunch with the family: a jumper in a warm colour, trousers of a light one; she a jumper and a skirt."""
-    ink = one_of(p.who, "jumper", TERRACOTTA, OLIVE_LEAF, (60, 92, 130), (150, 52, 56), LEMON)
-    if p.her:
-        return wears(layer("jumper", ink, trim=darker(ink, 0.12), cut=dict(close=0.0062)), trousers(LINEN if light(ink) < 0.7 else (66, 80, 110)), sneakers(MILK, detail=ink))
-    return wears(layer("jumper", ink, trim=darker(ink, 0.12)), trousers((214, 198, 168) if light(ink) < 0.7 else (66, 80, 110)), loafers((112, 68, 42)))
+    """Sunday lunch with the family: a knitted jumper with broad bands across the chest, trousers of a light colour."""
+    ink, second, third = one_of(p.who, "jumper", (TERRACOTTA, LINEN, (110, 52, 40)), (OLIVE_LEAF, LINEN, (66, 76, 50)), ((60, 92, 130), LINEN, (30, 46, 78)), ((150, 52, 56), LINEN, (84, 28, 36)), (LINEN, TERRACOTTA, OLIVE_LEAF))
+    top = layer("jumper", ink, trim=ink, bands=[(0.50, 0.60, second), (0.47, 0.485, third), (0.615, 0.63, third)], cut=dict(close=0.0062) if p.her else None)
+    legs = trousers((222, 206, 176) if light(ink) < 0.7 else (72, 86, 116))
+    return wears(top, legs, sneakers(MILK, detail=ink if light(ink) < 0.7 else TERRACOTTA) if p.her else dress_shoes((112, 68, 42)))
 
 
 CITY = dict(name="rome", called="Roma", looks={

@@ -3,7 +3,7 @@
 
     What people wear in New York, for `toon_cities`: the street in autumn, the snow, the office in Manhattan, Brooklyn on a Saturday, a night out.
 """
-from toon_people import BLACK, NAVY, WHITE, checks, dress, dress_shoes, heels, jeans, made, sneakers, suit, tee, trousers, wears
+from toon_people import BLACK, NAVY, WHITE, dots, dress, dress_shoes, heels, jeans, made, sneakers, suit, tee, trousers, wears
 from toon_wardrobe import CHARCOAL, MILK, STONE, apart_from, boots, calm, darker, deep, jeans_for, layer, light, lighter, one_of
 
 CAMEL, TAXI, OLIVE, RUST, FOREST = (184, 140, 92), (246, 190, 44), (92, 96, 62), (168, 78, 44), (36, 74, 58)
@@ -46,7 +46,7 @@ def brooklyn(p):
 def noite(p):
     """A night out: she in the little black dress or one as deep as wine, he in a dark suit without a tie."""
     if p.her:
-        ink = one_of(p.who, "night", (30, 28, 34), (104, 20, 40), (24, 62, 58), (34, 36, 84))
+        ink = one_of(p.who, "night", (30, 28, 34), (104, 20, 40), dots((30, 28, 34), (214, 176, 104), repeat=0.022), (34, 36, 84))
         return wears(dict(dress(ink), cut=dict(satin=0.32, belted=True, band=(0.034, 0.0066, 0.0), longer=0.04 if p.years < 50 else 0.14, wider=-0.40)), None, heels((214, 172, 96)))
     ink = one_of(p.who, "suit", (34, 36, 44), (32, 40, 66), (74, 26, 36))
     jacket, below = suit(ink, (40, 40, 46) if light(ink) > 0.15 else MILK)
