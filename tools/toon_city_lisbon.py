@@ -68,7 +68,7 @@ def pescador(p):
     if p.her:
         # The bright wide skirts of the fishing towns, with an apron over them.
         top = aproned(shirt((244, 240, 230)), deep(cloth, 0.26), 0.62, waist=p.her)
-        return wears(top, skirt(checked, longer=0.10, wider=0.95), flats((60, 44, 38)), worn=with_on(p, scarf=dict(cloth=pattern("dots", dict(cloth=OCHRE, dot=WHITE), repeat=0.03), small=True)))
+        return wears(top, skirt(checked, longer=0.10, wider=0.35), flats((60, 44, 38)), worn=with_on(p, scarf=dict(cloth=pattern("dots", dict(cloth=OCHRE, dot=WHITE), repeat=0.03), small=True)))
     on = dict(sash=dict(cloth=NIGHT, high=0.085, at=0.17, end=0.22))
     return wears(shirt(checked), trousers((62, 62, 70)), boots((52, 58, 60)), worn=with_on(p, **on, **({} if curly(p) else dict(flatcap=dict(cloth=(52, 56, 68))))))
 
@@ -115,11 +115,11 @@ def sardines(b, ink, second, third):
             b.line([(at(x), y - 0.022), (at(x + 0.035), y), (at(x), y + 0.022)], 0.012, mark)
 
 
-CITY = dict(name="lisbon", called="Lisboa", draped=1.5, looks={
+CITY = dict(name="lisbon", called="Lisboa", draped=1.5, simulated=1.0, looks={
     "azulejo": dict(of=azulejo, called="tiles", formal=1, out=True, warm=0), "eletrico": dict(of=eletrico, called="tram", formal=0, out=True, warm=0), "fado": dict(of=fado, called="night of song", formal=2, out=True, warm=1),
     "santos": dict(of=santos, called="june feast", formal=0, out=True, warm=0), "pescador": dict(of=pescador, called="harbour", formal=1, out=True, warm=1, trade=True),
     "inverno": dict(of=inverno, called="winter", formal=1, out=True, warm=2), "tasca": dict(of=tasca, called="tavern", formal=1, out=False, warm=0, trade=True)},
     prints={
-        "lisbon-eletrico": dict(lines=(("LISBOA", (232, 104, 60)),), font="narrow", wide=0.132, drawing="tram", ink=(40, 48, 66), body=TRAM, glass=(250, 246, 236), share=0.95, share_of_height=0.090),
-        "lisbon-sardinhas": dict(lines=(("SARDINHA", TILE_BLUE), ("no pão", (200, 60, 56), 0.62)), font="narrow", wide=0.136, drawing="sardines", ink=TILE_BLUE, second=(214, 84, 60), third=(40, 126, 112), share=0.96, share_of_height=0.108)},
+        "lisbon-eletrico": dict(lines=(("LISBOA", (232, 104, 60)),), font="narrow", wide=0.132, drawing="tram", ink=(40, 48, 66), body=TRAM, glass=(250, 246, 236), share=0.95, share_of_height=0.076),
+        "lisbon-sardinhas": dict(lines=(("SARDINHA", TILE_BLUE), ("no pão", (200, 60, 56), 0.62)), font="narrow", wide=0.136, drawing="sardines", ink=TILE_BLUE, second=(214, 84, 60), third=(40, 126, 112), share=0.96, share_of_height=0.089)},
     drawings={"tram": (0.98, tram), "sardines": (0.62, sardines)})

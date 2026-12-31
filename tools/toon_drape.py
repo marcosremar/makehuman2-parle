@@ -186,9 +186,9 @@ def lacking(at, foot, out, gap):
 def over(at, under, pairs, times=4, slope=0.0005):
     """Places that lie no nearer to what is worn below than they may: evened out, a sleeve had gone in at the elbow, and the arm showed. What lies about a place that is lifted is lifted with it, less and
     less, as cloth over a seam: lifted alone, places made dents."""
-    count, start = len(at), at
+    count = len(at)
     ends, others = np.concatenate([pairs[:, 0], pairs[:, 1]]), np.concatenate([pairs[:, 1], pairs[:, 0]])
-    number = np.maximum(np.bincount(ends, minlength=count), 1)
+    number, start = np.maximum(np.bincount(ends, minlength=count), 1), at
     for _ in range(times):
         foot, out, gap = under(at, False)
         # (What lacks more than a finger's breadth is no floor but something beside it: a coat was lifted right over its own sleeve.)
@@ -205,10 +205,9 @@ def over(at, under, pairs, times=4, slope=0.0005):
         for _ in range(4):
             even = np.stack([np.bincount(ends, ways[others, axis], count) for axis in range(3)], axis=1) / number[:, None]
             ways = 0.5 * (ways + even)
-        at = at + ways
-    # (Nor does it all together go farther than cloth may: in an armpit the nearest side changes, and each round lifted it again.)
-    way = at - start
-    return start + way * np.minimum(1, FARTHEST / np.maximum(np.linalg.norm(way, axis=1), 1e-9))[:, None]
+        off = at + ways - start
+        at = start + off * np.minimum(1, FARTHEST / np.maximum(np.linalg.norm(off, axis=1), 1e-9))[:, None]
+    return at
 
 
 def simulated(cloth, cut, how, follow, look, others, belt=None):

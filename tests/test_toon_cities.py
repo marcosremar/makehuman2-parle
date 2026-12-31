@@ -141,7 +141,7 @@ def test_a_shawl_lies_over_the_shoulders():
     neck = scarves.foot_of_the_neck(*body, np.array([0, 0, 1.42]), np.array([0, 0, 1.56]))
     made = scarves.shawl(neck, body, scarves.SHAWL)
     is_a_whole_cloth(made, scarves.TRIANGLES_MOST["shawl"])
-    cloth = made.points[:2 * 15 * 65]
+    cloth = made.points[:made.cloth]
     assert off(cloth, body).min() > -0.004
     front, back = cloth[(np.abs(cloth[:, 0]) < 0.05) & (cloth[:, 1] < 0)], cloth[(np.abs(cloth[:, 0]) < 0.05) & (cloth[:, 1] > 0)]
     assert back[:, 2].min() < cloth[np.abs(cloth[:, 0]) > 0.15][:, 2].min() - 0.08, "a point down the back"
@@ -154,9 +154,24 @@ def test_a_sash_lies_round_the_waist_also_over_a_belly():
             body = pillar(TRUNK, belly=belly)
             made = scarves.sash(np.array([0, -belly / 2, 1.0]), body, {**scarves.SASH, **told})
             is_a_whole_cloth(made, scarves.TRIANGLES_MOST["sash"])
-            # The rings of 11 points round the waist; the ends hang straight down before what goes in under a belly.
+            # The first turn of 11 points at each angle; the ends hang straight down before what goes in under a belly.
             away = off(made.points[:52 * 11], body)
             assert away.min() > -0.004 and away.max() < 0.045, (belly, told, away.min(), away.max())
+
+
+def test_no_button_is_half_under_a_sash():
+    """A button that would be cut by the edge of the cloth has it move up or down, till all of the button is under it or free."""
+    trunk = pillar(TRUNK)
+    for high in np.linspace(0.93, 1.07, 8):
+        turn = 2 * np.pi * np.arange(8) / 8
+        before = trunk[0][np.abs(trunk[0][:, 2] - high) < 0.01][:, 1].min()
+        button = np.concatenate([[[0, before - 0.003, high]], np.stack([0.006 * np.sin(turn), np.full(8, before - 0.002), high + 0.006 * np.cos(turn)], axis=1)])
+        many = len(trunk[0])
+        body = np.concatenate([trunk[0], button]), np.concatenate([trunk[1], [(many, many + 1 + k, many + 1 + (k + 1) % 8) for k in range(8)]])
+        assert len(scarves.little(*body, ((-0.03, before - 0.02, 0.8), (0.03, before + 0.05, 1.2)))) == 1
+        cloth = scarves.sash(np.array([0, 0, 1.0]), body, {**scarves.SASH, "end": 0}).points
+        cloth = cloth[(np.abs(cloth[:, 0]) < 0.02) & (cloth[:, 1] < 0)][:, 2]
+        assert min(abs(cloth.min() - high), abs(cloth.max() - high)) > 0.009, (high, cloth.min(), cloth.max())
 
 
 def test_one_place_too_far_out_makes_no_spike():

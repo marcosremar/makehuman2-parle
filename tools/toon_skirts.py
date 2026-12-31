@@ -294,6 +294,10 @@ def hung_on_both(cloth, look, stands):
     follow, edges = (1 - share) * hips + share * own, cloth.edges("front", "back")
     for _ in range(BETWEEN):
         follow = follow + 0.5 * share * (cloth.mean(follow, edges) - follow)
+    # (Right between the legs once more, and nowhere else: going over from one thigh to the other within two threads, the hem had a notch there. On the thighs themselves it would have them come through at a step.)
+    middle = share * np.exp(-(stands[:, :1] / 0.028) ** 2)
+    for _ in range(60):
+        follow = follow + 0.5 * middle * (cloth.mean(follow, edges) - follow)
     follow = strongest(follow)
     # The right side as the left.
     mirror = [look.bones.index(bone.replace("Left", "*").replace("Right", "Left").replace("*", "Right")) for bone in look.bones]
