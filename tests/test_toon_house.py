@@ -52,7 +52,7 @@ def test_three_knocks_and_away_from_the_door_between_them():
 
 def test_the_door_turns_round_its_hinge_with_the_hand_on_it():
     c = made("parleOpenFridge"); p, R = track(c, "door"); q, _ = track(c, "handle"); assert np.ptp(p, axis=0).max() < 1e-4 and np.ptp(np.linalg.norm(q - p, axis=1)) < 1e-3
-    turned = np.degrees(np.arctan2(R[:, 0, 2], R[:, 2, 2])); assert 38 < turned.max() < 60 and abs(turned[0]) + abs(turned[-1]) < .1 and np.diff(turned).max() < 4 and c["missed"]["hand on the handle"] < 2, (turned.max(), c["missed"])
+    turned = np.degrees(np.arctan2(R[:, 0, 2], R[:, 2, 2])); assert 70 < turned.max() < 90 and abs(turned[0]) + abs(turned[-1]) < .1 and np.diff(turned).max() < 5 and c["missed"]["hand on the handle"] < 2, (turned.max(), c["missed"])
 
 
 def test_the_drawer_comes_out_and_goes_in():
@@ -61,7 +61,7 @@ def test_the_drawer_comes_out_and_goes_in():
 
 
 def test_the_cloth_stays_on_the_counter_under_the_hand():
-    c = made("parleWipeTable"); p, R = track(c, "cloth"); assert np.ptp(p[:, 1]) < 1e-4 and np.ptp(p[:, 0]) > .15 and R[:, 1, 1].min() > .9999 and c["missed"]["hand on the cloth"] < 1.5, c["missed"]
+    c = made("parleWipeTable"); p, R = track(c, "cloth"); assert np.ptp(p[:, 1]) < 1e-4 and np.ptp(p[:, 0]) > .15 and np.ptp(p[:, 2]) > .10 and R[:, 1, 1].min() > .9999 and c["missed"]["hand on the cloth"] < 1.5, c["missed"]
 
 
 def test_the_spoon_goes_round_in_the_pot_and_not_through_it():
@@ -86,7 +86,7 @@ def test_slices_fall_one_after_the_other_and_lie_on_the_board():
 
 
 def test_both_hands_stay_on_the_broom_and_the_broom_on_the_floor():
-    c = made("parleSweep"); q, R = track(c, "broom"); assert max(c["missed"].values()) < 4 and -.001 < q[:, 1].min() < .001 and np.ptp(q[:, 0]) > .30, c["missed"]
+    c = made("parleSweep"); q, R = track(c, "broom"); assert max(c["missed"].values()) < 4 and -.001 < q[:, 1].min() < .001 and np.ptp(q[:, 0]) > .42, c["missed"]
     i = between(c, "loop", "round"); v = np.gradient(q[i, 0]); assert q[i, 1][v < -.004].mean() > q[i, 1][v > .004].mean() + .01  # it is lifted on its way back
 
 
@@ -167,6 +167,32 @@ def bowed(c):
 def test_who_has_opened_a_thing_looks_into_it():
     for name, least in (("parleOpenFridge", 7), ("parleOpenDrawer", 3)):
         c = made(name); x = bowed(c)[between(c, "open", "close")]; assert np.ptp(x) > least, (name, np.ptp(x))
+
+
+def test_the_palm_is_over_the_knife_and_the_elbow_low():
+    c = made("parleChop"); p, F = c["at"]["Right"]; assert F[:, 1, 1].max() < -.25, F[:, 1, 1].max()  # the palm looks down
+    S, E = place(c, "RightArm"), place(c, "RightForeArm"); assert (E[:, 1] < S[:, 1] - .05).all() and wrist(c, "Right") < 40, (S - E)[:, 1].min()
+
+
+def lowest(c, side, i):
+    import toon_grip as grip
+    p, F = c["at"][side]; return float((grip.skin(M.BODY, side).posed(c["shape"][side][i]) @ F[i].T + p[i])[:, 1].min())
+
+
+def test_the_hand_that_leans_on_something_is_really_on_it():
+    for name, top, a, z in (("parleOpenDrawer", H.LOW + .105, "pull", "shut"), ("parleStirPot", H.KITCHEN, "loop", "round"), ("parleWipeTable", S.TOP, "loop", "round")):
+        c = made(name); c["at"]["Left"] = S.hand_at(M.BODY, c, "Left"); i = between(c, a, z); far = [lowest(c, "Left", k) - top for k in range(i.start, i.stop, 8)]; assert max(map(abs, far)) < .008, (name, far)
+        F = c["at"]["Left"][1][i]; assert np.degrees(np.arccos(-F[:, 1, 1])).max() < 35, (name, np.degrees(np.arccos(-F[:, 1, 1])).max())  # the palm, not its edge or the ends of its fingers
+
+
+def test_hips_and_knees_go_down_to_the_drawer():
+    c = made("parleOpenDrawer"); hips = np.array(c["hips"]); assert hips[0, 1] - hips[between(c, "touch", "shut"), 1].max() > .025
+
+
+def test_who_sweeps_steps_with_the_strokes():
+    c = made("parleSweep"); i = between(c, "loop", "round")
+    for s in H.SIDES:
+        q = place(c, s + "Foot")[:, [0, 2]]; assert np.linalg.norm(q - q[0], axis=1).max() > .10 and np.linalg.norm(q[i.start] - q[i.stop - 1]) < .002, s
 
 
 def test_the_trunk_works_along():
