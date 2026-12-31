@@ -132,6 +132,10 @@ def inks(garment):
     own = garment["colours"]
     darker = lambda cloth: tuple((0.80 + 0.14 * (sum(cloth) / 765) ** 2) * part for part in cloth)
     colours = {"button": darker(own["cloth"]), "under": WHITE, **own}
+    # (The thread a button is sewn on with, darker than that or, on a dark one, paler; the metal of a zip.)
+    horn = colours["button"]
+    colours["button thread"] = tuple(0.42 * part for part in horn) if sum(horn) > 210 else tuple(70 + 0.8 * part for part in horn)
+    colours["zip metal"] = own.get("zip") or (206, 208, 214)
     if "under" in garment:
         inner = garment["under"]["colours"]
         colours.update({"under": inner["cloth"], "under button": inner.get("button", darker(inner["cloth"])), "under collar": toon_jackets.collar_of(garment["under"])})

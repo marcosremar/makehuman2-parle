@@ -1814,22 +1814,47 @@ def collar_on(cloth, m, how, outside, lift=None):
     cloth.like.append((folded.ravel(), np.broadcast_to(np.stack([ring, inside], axis=1), folded.shape + (2,)).reshape(-1, 2), np.stack([1 - part, part], axis=-1).reshape(-1, 2)))
 
 
-def button_at(cloth, name, start, outside, wide, lift, plain="button", sides=10):
-    """A button on the place of a surface nearest to `start`, `lift` metres off it: a small round plate, a little domed."""
-    turn = np.linspace(0, 2 * np.pi, sides + 1)
+def plate_at(cloth, name, start, outside, outline, rings, lift, plain, tilt=0.0):
+    """A small hard thing on the place of a surface nearest to `start`, `lift` metres off it: an `outline` (n x 2, metres, once round to the left as seen from outside) drawn together by
+    `rings`, (share of the outline, metres off its ground) from its foot to its middle. `tilt`: how much its lower end stands off (metres a metre)."""
     triangle, shares, place = near(np.asarray(start, float)[None], outside)
     normal = unit((shares[:, :, None] * outside.normals[outside.triangles[triangle]]).sum(axis=1))[0]
     place = place[0] + lift * normal
     right = unit(np.array([1.0, 0, 0]) - normal[0] * normal)
     up = np.cross(normal, right)
-    rings = [(1.0, 0.0002), (1.0, 0.0016), (0.80, 0.0024), (0.0, 0.0022)]
-    grid = cloth.piece(name, np.full((len(rings), sides), -1))
+    grid = cloth.piece(name, np.full((len(rings), len(outline)), -1))
     grid = np.concatenate([grid, grid[:, :1]], axis=1)
     cloth.pieces[name].grid = grid
+    outline = np.concatenate([outline, outline[:1]])
     for row, (share, high) in enumerate(rings):
-        cloth.at[grid[row]] = place + high * normal + share * wide * (np.cos(turn)[:, None] * right + np.sin(turn)[:, None] * up)
+        flat = share * (outline - outline[:-1].mean(axis=0)) + outline[:-1].mean(axis=0)
+        cloth.at[grid[row]] = place + (high - tilt * flat[:, 1:]) * normal + flat[:, :1] * right + flat[:, 1:] * up
     cloth.hidden.add(name)
     cloth.plain[name] = plain
+
+
+def button_at(cloth, name, start, outside, wide, lift, plain="button", sides=10, sewn=None):
+    """A button on the place of a surface nearest to `start`, `lift` metres off it: a rim all round a dish, and in that the two threads it is `sewn` on with. (A press stud and a button of metal
+    have none; nor have those too small to see it.)"""
+    turn = np.linspace(0, 2 * np.pi, sides + 1)[:-1]
+    ring = np.stack([np.cos(turn), np.sin(turn)], axis=1)
+    sewn = wide > 0.0078 and plain == "button" if sewn is None else sewn
+    rim = 0.30 * wide
+    # (A shirt has many of the small ones, and nobody sees a dish in them.)
+    rings = [(1.0, 0.0002), (1.0, 0.65 * rim), (0.78, rim), (0.64, 0.50 * rim), (0.0, 0.46 * rim)] if sewn else [(1.0, 0.0002), (1.0, 0.55 * rim), (0.74, 1.05 * rim), (0.0, 1.16 * rim)]
+    plate_at(cloth, name, start, outside, ring * wide, rings, lift, plain)
+    if sewn:
+        for word, aside in (("one", -0.17), ("two", 0.17)):
+            bar = np.array([(-0.30, -0.055), (0.30, -0.055), (0.30, 0.055), (-0.30, 0.055)]) + (0.0, aside)
+            plate_at(cloth, f"{name} thread {word}", start, outside, bar * wide, [(1.0, 0.44 * rim), (0.0, 0.84 * rim)], lift, "button thread")
+
+
+def slider_at(cloth, start, outside, lift):
+    """What a zip is drawn up by: the slider over the teeth, and its pull, that hangs down from it."""
+    body = np.array([(-0.0044, -0.0070), (0.0044, -0.0070), (0.0062, 0.0035), (0.0046, 0.0072), (-0.0046, 0.0072), (-0.0062, 0.0035)]) * 1.45
+    plate_at(cloth, "zip slider", start, outside, body, [(1.0, 0.0), (1.0, 0.0026), (0.78, 0.0038), (0.0, 0.0040)], lift, "zip metal")
+    pull = np.array([(-0.0030, -0.0270), (0.0030, -0.0270), (0.0042, -0.0235), (0.0026, -0.0030), (-0.0026, -0.0030), (-0.0042, -0.0235)]) * 1.45
+    plate_at(cloth, "zip pull", start, outside, pull, [(1.0, 0.0030), (1.0, 0.0048), (0.70, 0.0056), (0.0, 0.0056)], lift, "zip metal", tilt=0.05)
 
 
 def buttons_on(cloth, m, how, outside):
