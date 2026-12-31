@@ -64,7 +64,7 @@ def act(b, end, arms, look, hips=((0, (0, 0, 0)),), weight=((0, 0),), lifted=Non
     give = {s: np.zeros(n) for s in SIDES}; best, pace = None, 1.0
     for turn in range(rounds + 8):
         if turn >= rounds:  # an arm that does nothing hangs as far off, and one that does something has its elbow as far out, as the trunk asks for that comes to it
-            meets = [a.lies for a in arms.values() if isinstance(a.lies, Claps)]; deep = {s: sunk(b, c, s, bool(meets)) for s in SIDES} if getattr(b, "worn", None) else {}; cost = max([3 * d[2] + d[3] for d in deep.values()] or [0]) + max([2 * m.off for m in meets if deep] or [0])
+            meets = [a.lies for a in arms.values() if isinstance(a.lies, Claps)][:1]; [m.now(b, c, "Right") for m in meets]; deep = {s: sunk(b, c, s, bool(meets)) for s in SIDES} if getattr(b, "worn", None) else {}; cost = max([3 * d[2] + d[3] for d in deep.values()] or [0]) + max([2 * m.off for m in meets if deep] or [0])
             if best is None or cost < best[0]:
                 best = cost, c, give, deep
             else:
@@ -365,6 +365,8 @@ class Claps:
 
     def now(self, b, c, s, again=True):
         """What the hands were still apart (or too near) at each beat is made good: told by where they are, and once they are there, for the last millimetres, by their very skins."""
+        if c is not None and c is self.c:  # looked at already
+            return self
         if c is not None and self.c is not None and s == "Right" and len(c["times"]) > 9:  # once the hands have been brought together
             chest = c["world"][CHEST] @ b.world[b.of[CHEST]].T; way = chest @ self.axis; at = {h: hand_at(b, c, h) for h in SIDES}; off = {h: at[h][0] - chest @ self.hold[h][1] for h in SIDES}; apart = ((off["Left"] - off["Right"]) * way).sum(1); near = [range(int(round(x * FPS)) - 2, int(round(x * FPS)) + 3) for x in self.beats]
             left = np.array([apart[list(r)].min() for r in near]) - self.touch + self.trim; self.more += left; self.left = (1000 * left).round(1).tolist()
@@ -377,7 +379,7 @@ class Claps:
                         d = np.concatenate([worn.shells[h]["other arm"].deep(pts, pts[worn.arm[h]].astype(float), signed=True)[0] for x in (i - 1, i, i + 1) for pts in [worn.all_posed(*pose, x, {})] for h in ("Right", "Left")]); skins = -float(d[d != 0].max()) if d.any() else .02
                     else:
                         (p, n), (q, _) = ((y[0] @ at[h][1][i].T + at[h][0][i], y[1] @ at[h][1][i].T) for h in ("Right", "Left") for y in [grip.skin(b, h).posed(np.asarray(c["shape"][h][i]), True)]); skins = float(skin_far(p, n)(q).min())
-                    self.off = max(self.off, abs(skins - .0003)); self.trim[j] += np.clip(skins - .0003, -.008, .008)
+                    self.off = max(self.off, abs(skins - .0003)); go = np.clip(skins - .0003, -.008, .008); self.trim[j] += go; self.more[j] += go
         self.c = c; return self
 
     def put(self, b, s, t, chest, O):
