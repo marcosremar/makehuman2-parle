@@ -646,8 +646,8 @@ def waved(cloth, m, some, high=0.075):
     turn, chance = m.body.angle(at), np.random.default_rng(int(round(1e4 * (m.hem + np.ptp(at[:, 0])))))
     wave = sum(share * np.sin(many * turn + chance.uniform(0, 2 * np.pi)) for many, share in ((3, 0.45), (5, 0.45), (8, 0.25)))
     fades = 1 - eased((at[:, 2] - m.hem) / high)
-    out = 0.0050 * np.maximum(wave, 0) * (1 - 0.75 * np.sin(turn) ** 2)
-    return (fades * out)[:, None] * unit((at - m.body.origin) * (1, 1, 0)) - (fades * 0.0045 * wave)[:, None] * UP
+    out = 0.0050 * np.maximum(wave, 0) * np.cos(turn) ** 2
+    return (fades * out)[:, None] * unit((at - m.body.origin) * (1, 1, 0)) - (fades * 0.0036 * np.maximum(wave, 0))[:, None] * UP
 
 
 def on_the_seat(cloth, m, how, legs, look):
@@ -2292,9 +2292,10 @@ def pulls(cloth, m, look, coat=0.0):
             down = -sag * chance.uniform(0.6, 1.3)
             points = [(1 - t) ** 2 * first_ + 2 * t * (1 - t) * (0.5 * (first_ + out) + (0, down)) + t ** 2 * out for t in (0.0, 0.33, 0.67, 1.0)]
             line = [share(name, x, max(z, hem + 0.002)) for x, z in points]
-            if form and number == 0:
-                mesh.append((name, line, 2.2 * form, 0.0210, "pulled", "alone"))
             falls = abs(out[1] - start[1]) > 1.2 * abs(out[0] - start[0]) * 0.5 * value(side, 0.5 * (out[1] + start[1]))
+            if form and number == 0:
+                # (It has died out before the crease has: down to the hem it bore the cloth off the hips.)
+                mesh.append((name, line[:3] if falls else line, 1.6 * form, 0.0210, "pulled", "alone"))
             way = (OVER if start[0] + out[0] > 0 else BACK) if falls else DOWN
             map_.append((name, line, 3.3 * high * share_, 1.75 * wide * (1.0, 0.85, 0.75, 0.65)[number], way))
 
@@ -2311,7 +2312,7 @@ def pulls(cloth, m, look, coat=0.0):
         # And the waist gathers a few over the hip of the first.
         fan("front", (one * 0.97, waist - 0.004), [(one * u(0.04, 0.18), waist - 0.036), (one * 0.36, waist - 0.074), (one * 0.52, waist + 0.016)], 0.0024 * hips, 0.0080, 0.010, 0.0036 * hips)
     else:
-        fan("front", (one * 0.97, pit - 0.020), [(one * u(0.06, 0.18), pit - 0.070), (one * 0.36, pit - 0.120), (one * 0.46, pit - 0.012)], 0.0026, 0.0085, 0.008, 0.0044)
+        fan("front", (one * 0.97, pit - 0.020), [(one * u(0.06, 0.18), pit - 0.070), (one * 0.36, pit - 0.120), (one * 0.46, pit - 0.012)], 0.0026, 0.0085, 0.008, 0.0034)
         if not coat:
             fan("front", (-one * 0.97, pit - 0.030), [(-one * 0.58, pit - 0.120), (-one * 0.62, pit - 0.070)], 0.0018, 0.0075, 0.004)
         if stout > 0.3:
@@ -2323,9 +2324,9 @@ def pulls(cloth, m, look, coat=0.0):
             rest = hem + 0.42 * (waist - hem)
             fan("front", (-one * 0.97, rest), [(-one * u(0.04, 0.18), rest + 0.034), (-one * 0.38, rest + 0.074), (-one * 0.48, rest - 0.012)], 0.0025 * max(hips, 0.7), 0.0085, 0.012, 0.0042 * hips)
     # Behind the small of the back holds it, from the one side nearly across, over the seat; higher up on the other side the shoulder blade.
-    fan("back", (one * 0.97, waist + 0.016), [(-one * u(0.10, 0.30), waist - 0.020), (one * u(0.10, 0.24), waist - 0.046), (one * 0.44, waist + 0.006), (one * 0.52, waist - 0.066)], 0.0028 * max(hollow, 0.85), 0.0090, 0.018, 0.0050 * hollow)
+    fan("back", (one * 0.97, waist + 0.016), [(-one * u(0.10, 0.30), waist - 0.020), (one * u(0.10, 0.24), waist - 0.046), (one * 0.44, waist + 0.006), (one * 0.52, waist - 0.066)], 0.0028 * max(hollow, 0.85), 0.0090, 0.018, 0.0060 * hollow)
     fan("back", (-one * 0.97, waist - 0.022), [(-one * u(0.18, 0.30), waist - 0.072), (-one * 0.54, waist - 0.022)], 0.0021 * max(hollow, 0.8), 0.0080, 0.010, 0.0030 * hollow)
-    fan("back", (-one * 0.97, pit - 0.014), [(-one * u(0.10, 0.24), pit - 0.078), (-one * 0.40, pit - 0.126), (-one * 0.46, pit - 0.016)], 0.0025, 0.0085, 0.006, 0.0042)
+    fan("back", (-one * 0.97, pit - 0.014), [(-one * u(0.10, 0.24), pit - 0.078), (-one * 0.40, pit - 0.126), (-one * 0.46, pit - 0.016)], 0.0025, 0.0085, 0.006, 0.0050)
     if coat:
         # Held by a stud as well, the cloth goes from there to the armpit, and lower down to the other side.
         fan("front", (-one * 0.12, pit - u(0.075, 0.110)), [(-one * 0.86, pit - 0.028), (-one * 0.60, pit - 0.066), (-one * 0.46, pit - 0.120)], 0.0028 * coat, 0.0085, 0.010, 0.0050 * coat)
