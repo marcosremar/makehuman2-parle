@@ -100,11 +100,11 @@ ROUNDS = 16
 
 
 def settled(A, B, clips, gap, rounds=2, most=5, good=1.2, gain=None):
-    """Leads the arms of both out of the other and of themselves, in turns, by `toon_clear`. What the arms do to clear oneself may bring them into the other again, so the end is looked at, and what is not good goes round again; the best is kept. `gain`: a round that makes it better by less than this (mm) is the last."""
+    """Leads the arms of both out of the other and of themselves, in turns, by `toon_clear`. What the arms do to clear oneself may bring them into the other again, so the end is looked at, and what is not good goes round again; the best is kept. `gain`: a round that makes it better by less than this (mm) is the last, and an arm that was clear before is left alone (`untouched`)."""
     clips = list(clips); begun = list(clips); best = None
     for r in range(most):
         for i, (me, you) in enumerate(((A, B), (B, A))):
-            m = len(clips[i]["times"]); new, told = clear.clear(me, clips[i], loop=False, others=sure_.person(you, clips[1 - i], gap, PI, m), rounds=ROUNDS); clips[i] = {**clips[i], **new}
+            m = len(clips[i]["times"]); new, told = clear.clear(me, clips[i], loop=False, others=sure_.person(you, clips[1 - i], gap, PI, m), rounds=ROUNDS); clips[i] = {**clips[i], **(untouched(me, clips[i], new, told) if gain is not None else new)}
         if r < rounds - 1:
             continue
         clips = [windows.solved(x, c)[0] for x, c in zip((A, B), clips)]; clips = [hung(x, c, o) for x, c, o in zip((A, B), clips, begun)]; told = sure(A, B, clips, gap); worst = max([v[0] for k in "AB" for side in told[k]["hands"].values() for v in side.values()], default=0)
@@ -114,6 +114,14 @@ def settled(A, B, clips, gap, rounds=2, most=5, good=1.2, gain=None):
         if worst <= good or stuck:
             break
     return best[1]
+
+
+def untouched(worn, was, new, told):
+    """`toon_clear` leads both arms at once: one that was clear and is not any more, only because the other had to be led away, stays as it was."""
+    back = [s for s in SIDES if not told["before"][s] and told["after"][s]]
+    if not back:
+        return new
+    b = worn.body; own = clear.laid_out(b, was)[1]; return {**new, "turns": {**new["turns"], **{n: windows.written(own[:, b.of[n]]) for n in new["turns"] if n in b.of and any(n.startswith(s) and ("Arm" in n or "Hand" in n) for s in back)}}}
 
 
 def hung(worn, clip, begun, ease=6):
@@ -181,13 +189,20 @@ def two_kisses(A, B):
         if deep < .8:
             break
     _, lean, hi, part = best
-    bare = [one(x, r, hi) for x, r in zip(people, rise)]; clips = []
-    for k, me in enumerate(people):
-        you = people[1 - k]; keys = []; rows = np.flatnonzero(you.strong == "LeftArm")
-        for t in (.62, 1.05, 1.40, 1.75, 2.05, 2.35, 2.62):  # the hand goes along with the arm it lies on
-            q = over(posed(you, bare[1 - k], int(t * FPS), rows), at); y = np.percentile(q[:, 1], 35); near = q[abs(q[:, 1] - y) < .025]; spot = np.array([near[:, 0].min(), y, near[:, 2].mean() - .01]); off = .07 if t in (.62, 2.62) else .014 if t == 2.35 else .006; keys.append((t, spot - [off, 0, off], [.12, .12, 1], [1, 0, -.12]))
-        clips.append(daily.two_kisses(me.body, tuple(hi), keys, lean, high, rise[k], part))
-    return settled(A, B, clips, at), at
+    bare = [one(x, r, hi) for x, r in zip(people, rise)]; best = None
+    for room in (0, .006):  # the hand is laid on the arm; if it does not come out of it there, a little farther off
+        clips = []
+        for k, me in enumerate(people):
+            you = people[1 - k]; keys = []; rows = np.flatnonzero(you.strong == "LeftArm")
+            for t in (.62, 1.05, 1.40, 1.75, 2.05, 2.35, 2.62):  # the hand goes along with the arm it lies on
+                q = over(posed(you, bare[1 - k], int(t * FPS), rows), at); y = np.percentile(q[:, 1], 35); near = q[abs(q[:, 1] - y) < .025]; spot = np.array([near[:, 0].min(), y, near[:, 2].mean() - .01]); off = room + (.07 if t in (.62, 2.62) else .014 if t == 2.35 else .006); keys.append((t, spot - [off, 0, off], [.12, .12, 1], [1, 0, -.12]))
+            clips.append(daily.two_kisses(me.body, tuple(hi), keys, lean, high, rise[k], part))
+        clips = settled(A, B, clips, at); told = sure(A, B, clips, at); worst = max([v[0] for k in "AB" for side in told[k]["hands"].values() for v in side.values()], default=0)
+        if best is None or worst < best[0]:
+            best = worst, clips
+        if worst <= 1.6:
+            break
+    return best[1], at
 
 
 HUG = (0, .66)  # how far apart they stand before they step in
@@ -235,10 +250,10 @@ def hug(A, B):
         c = body(me, ahead, {"Right": Hand(right, shape("over"), elbow=(1.0, lift_, .1), bulge=0), "Left": Hand(left, shape("flat"), elbow=(1.0, -.5, 0), bulge=0)}); c["marks"] = T; return c
 
     def into_other(k, c, other, frames):
-        """How deep (mm) each arm is in the other: while it lies there, and on its way."""
+        """How deep (mm) each arm is in the other, or (that counts less: it is easier led out) in what I wear myself: while it lies there, and on its way."""
         me, you = people[k], people[1 - k]; _, own, hips = clear.laid_out(me.body, c); K = clear.walk(me.body, own, hips); them = sure_.person(you, other, HUG, PI, len(own)); told = {}
         for s in SIDES:
-            deep = {n: max([1000 * float(v.max(initial=0)) for name, _, v, _ in rows if name.startswith("the other ")] or [0]) for n, rows in clear.looked(me, *K, s, frames, them, thin=2).items()}; told[s] = max([v for n, v in deep.items() if i <= n <= j] or [0]), max([v for n, v in deep.items() if not i <= n <= j] or [0])
+            deep = {n: max([(1 if name.startswith("the other ") else .4) * 1000 * float(v.max(initial=0)) for name, _, v, _ in rows if not name.startswith("the other's")] or [0]) for n, rows in clear.looked(me, *K, s, frames, them, thin=2).items()}; told[s] = max([v for n, v in deep.items() if i <= n <= j] or [0]), max([v for n, v in deep.items() if not i <= n <= j] or [0])
         return told
     row = [{side: [] for side in SIDES} for _ in people]
     for k in range(2):  # short arms do not come round a broad back, nor over a high shoulder down to the shoulder blade: each hand lies where this arm gets to without going through the other
@@ -276,7 +291,7 @@ def hug(A, B):
         for k in range(2):
             for s in SIDES:
                 into_ = max([v[0] for what, v in t["AB"[k]]["hands"][s].items() if what.startswith("the other")], default=0)
-                if into_ > 1.2 and row[k][s]:
+                if into_ > 1.6 and row[k][s]:
                     places[k][s] = row[k][s].pop(0)[1]; lift[k][s] = 0.0; moved = True
                 elif off[k][s] > 4:
                     lift[k][s] -= .001 * (off[k][s] - 4)
