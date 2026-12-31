@@ -73,6 +73,13 @@ def worn_as(kind, cut, coat):
 
 # ---- the short ones
 
+def ironed(cloth, look):
+    """What the clothes step does to the sides of every top at its very end (`toon_clothes.off_the_arms`), done now: later it would take the quilts and the fall of a long coat out again."""
+    import toon_clothes
+    toon_clothes.evened_up(cloth.at, [cloth.pieces[name].grid for name in ("front", "back")], -np.inf, look.pit)
+    cloth.evened = True
+
+
 def quilted(cloth, m, how):
     """Every so many rows of the grid a seam all round, and between two of them the cloth full of down: farthest out half-way."""
     rows, high = how["quilts"]
@@ -203,6 +210,7 @@ def shut(look, how):
         toon_layers.drawn_by_ribs(cloth, m, how["ribbed"], *how["drawn_in"])
         toon_layers.snug(cloth, look, m, how)
     if how.get("quilts"):
+        ironed(cloth, look)
         quilted(cloth, m, how)
         cloth.full = 0.045
         for name in ("left", "right"):
@@ -253,6 +261,8 @@ def tailored(look, how):
     over = dot(gap, normal)
     inside = np.linalg.norm(gap - over[:, None] * normal, axis=1) < 0.002
     cloth.at[some] -= np.where(inside, np.clip(over + 0.005, 0, 0.02), 0)[:, None] * normal
+    if how.get("under_hips", 0) > 0.1:
+        ironed(cloth, look)
     if how.get("belt"):
         belted(cloth, m, how, outside)
         m.lit.update({"belt": 0.45, "belt end": 0.45, "buckle": 0.6})
@@ -351,13 +361,23 @@ def belt_drawn(cloth, look, follow, trunk):
     held = (heights > low - 0.004) & (heights < high + 0.004)
     # One round for the whole belt: what is spanned over the coat there, drawn in a little.
     line = softened(spanned(np.median(coat[held], axis=0)[None]), 10.0, even=False)[0] - 0.0030
-    near_it = np.exp(-0.5 * (np.maximum(np.maximum(low - heights, heights - high), 0) / 0.020) ** 2)[:, None]
     # From under it the cloth comes out in gathers, no two alike, that die away.
-    away = np.maximum(np.maximum(low - heights, heights - high), 0)[:, None]
+    # (Held a little beyond its edges too: the rows of the grid lie farther apart than that, and between two of them the coat over the seat stood out before the belt.)
+    away = np.maximum(np.maximum(low - 0.013 - heights, heights - high - 0.013), 0)[:, None]
+    near_it = np.exp(-0.5 * (away / 0.020) ** 2)
     pleats = 0.5 * np.cos(17 * ANGLES + 0.6) + 0.3 * np.cos(11 * ANGLES + 2.1) + 0.2 * np.cos(29 * ANGLES)
     plain = eased((np.abs(ANGLES) - 0.16) / 0.25)
     gathered = 0.0075 * (away / 0.022) * np.exp(1 - away / 0.022) * (pleats * plain)[None]
-    move = Rounds(middle, axes, heights, near_it * (line[None] - coat) + gathered)
+    to = coat + near_it * (line[None] - coat) + gathered
+    # From the belt down it goes out evenly, not at once like a bell.
+    to = np.where((heights < low)[:, None], np.minimum(to, line[None] + 0.004 + 0.62 * np.maximum(low - heights, 0)[:, None]), to)
+    below = getattr(look, "worn_below", None)
+    if below:
+        # Never nearer than what is worn under it: the waistband of the jeans came through behind.
+        under = filled(rounds(SimpleNamespace(points=standing(below.points, below.weights, look), triangles=below.triangles), middle, axes, heights))
+        reach = heights < standing(below.points, below.weights, look)[:, 2].max() + 0.004
+        to = np.where(reach[:, None], np.maximum(to, spread(under, np.maximum, 1) + 0.0060), to)
+    move = Rounds(middle, axes, heights, to - coat)
     much = lambda points: move.far(points[:, 2], move.angle(points)) * (points[:, 2] > heights[0]) * (points[:, 2] < heights[-1])
     out = lambda points: unit((points - middle) * (1, 1, 0))
     worn = np.unique(np.concatenate([cloth.pieces[name].grid.ravel() for name in ("belt", "buckle", "belt end", "belt end edge")]))
@@ -434,10 +454,9 @@ def beside_the_arms(cloth, m, look, follow, gap=0.0040, air=0.0100, under=0.0170
         for row in range(levels - 2, -1, -1):
             over[row] = np.maximum(over[row], over[row + 1] - 0.0006)
         if "belt" in cloth.pieces:
-            # Under a belt the coat stands out over the hips, and a hand beside it dented that like a can: it gives way a little, and evenly from the belt down.
-            over = np.minimum(over, 0.010)
-            for row in range(1, levels):
-                over[row] = np.maximum(over[row], over[row - 1] - 0.0010)
+            # Under a belt the coat stands out over the hips, and a hand beside it dented that like a can: from there down it keeps its fall.
+            belt = stood[np.unique(cloth.pieces["belt"].grid), 2].min()
+            over = over * eased((low + step * np.arange(levels) - belt) / 0.03)[:, None]
         off = np.linalg.norm(places[:, None] - (stood[hole] * (side, 1, 1))[None], axis=2).min(axis=1)
         aside = eased((places[:, 0] - 0.35 * look.joints["LeftArm"][0]) / (0.45 * look.joints["LeftArm"][0]))
         pushed[mine] = -side * between(over, (places[:, 2] - low) / step - 0.5, (places[:, 1] - begins) / step - 0.5) * eased((off - 0.015) / 0.09) * aside

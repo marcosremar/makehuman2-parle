@@ -25,7 +25,7 @@ def noite(p):
     if p.her:
         ink = one_of(p.who, "night", POMPEII, (28, 82, 66), (40, 34, 40), (120, 36, 78))
         gown, straw = dress(ink), (214, 178, 116)
-        return wears(dict(gown, colours={**gown["colours"], "band": straw}, cut=dict(belted=True, sleeved=True, band=(0.034, 0.0066, 0.0), buckle=(236, 208, 150), round=(0.0200, 0.0560, 1.5, 0.0112), sleeve_long=0.42, longer=0.10, wider=-0.25)), None, heels((206, 160, 88)), worn=with_on(p, hoops=None, studs=dict(colour=straw)))
+        return wears(dict(gown, colours={**gown["colours"], "band": straw}, cut=dict(round=(0.0200, 0.0560, 1.5, 0.0112), sleeve_long=0.42, belted=True, sleeved=True, band=(0.034, 0.0066, 0.0), buckle=(236, 208, 150), longer=0.10, wider=-0.25)), None, heels((206, 160, 88)), worn=with_on(p, hoops=None, studs=dict(colour=straw)))
     ink = one_of(p.who, "suit", (178, 160, 130), (70, 96, 138), (112, 118, 104), (52, 60, 86))
     jacket, below = suit(ink, MILK)
     return wears(jacket, below, dress_shoes((118, 70, 42)))

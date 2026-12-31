@@ -51,7 +51,7 @@ def noite(p):
     if p.her:
         ink = one_of(p.who, "night", (30, 28, 34), (104, 20, 40), (24, 74, 62), (34, 36, 84))
         gown, gold = dress(ink), (206, 168, 98)
-        return wears(dict(gown, colours={**gown["colours"], "band": gold}, cut=dict(belted=True, sleeved=True, band=(0.034, 0.0066, 0.0), buckle=(236, 204, 130), round=(0.0230, 0.0620, 1.7, 0.0112), sleeve_long=0.30, longer=0.04 if p.years < 50 else 0.14, wider=-0.40)), None, heels((214, 172, 96)), worn=with_on(p, hoops=None, studs=dict(colour=gold)))
+        return wears(dict(gown, colours={**gown["colours"], "band": gold}, cut=dict(round=(0.0230, 0.0620, 1.7, 0.0112), sleeve_long=0.30, belted=True, sleeved=True, band=(0.034, 0.0066, 0.0), buckle=(236, 204, 130), longer=0.04 if p.years < 50 else 0.14, wider=-0.40)), None, heels((214, 172, 96)), worn=with_on(p, hoops=None, studs=dict(colour=gold)))
     ink = one_of(p.who, "suit", (34, 36, 44), (32, 40, 66), (74, 26, 36))
     jacket, below = with_a_tie(suit(ink, MILK), one_of(p.who, "tie", (26, 26, 32), (108, 26, 42)))
     return wears(jacket, below, dress_shoes((30, 26, 26)))

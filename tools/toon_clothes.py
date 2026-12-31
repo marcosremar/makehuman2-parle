@@ -324,6 +324,10 @@ def goings(look, cuts):
     kind = GARMENTS["top"][OUTFITS[look.name]["top"]["kind"]] if "top" in ways else None
     # (A long coat asks what it hangs over: `toon_outer.beside_the_arms`.)
     look.worn_below = SimpleNamespace(points=cuts["bottom"][0].at, triangles=cuts["bottom"][0].triangles(), weights=ways["bottom"]) if "bottom" in ways else None
+    if getattr(cuts["top"][0] if "top" in cuts else None, "evened", False):
+        # What is formed on who stands has to know how it will go then: a share of the forearms, taken away only later, had moved its sides by two centimetres.
+        cloth = cuts["top"][0]
+        ways["top"] = armless(ways["top"], cloth.at, np.unique(cloth.triangles("front", "back")), look)
     if hasattr(kind, "goes"):
         # A dress says by itself how its skirt goes with the legs.
         ways["top"] = kind.goes(*cuts["top"][:2], look, ways["top"])
@@ -942,6 +946,29 @@ def hang(obj, bones, old, new, least=1e-4):
     return np.bincount(points, minlength=len(old)) > 0
 
 
+def evened_up(at, grids, belt, pit):
+    """The sides of a trunk without the step the elbows left in them."""
+    for grid in grids:
+        # (What is tucked in under a belt stays as it was tucked in.)
+        rows = [row for row in range(len(grid)) if (grid[row] >= 0).all() and belt < at[grid[row], 2].mean() < pit - 0.02]
+        if len(rows) < 3:
+            continue
+        for column in [*range(8), *range(grid.shape[1] - 8, grid.shape[1])]:
+            thread, share = grid[rows, column], 1.0 - min(column, grid.shape[1] - 1 - column) / 8
+            for _ in range(24):
+                at[thread[1:-1], :2] += share * 0.5 * ((at[thread[:-2], :2] + at[thread[2:], :2]) / 2 - at[thread[1:-1], :2])
+
+
+def armless(follow, at, trunk, look):
+    """The weights of a trunk without those of the arms, from the armpit down over a hand's breadth."""
+    arms = np.array([bone.startswith(("LeftArm", "RightArm", "LeftForeArm", "RightForeArm", "LeftHand", "RightHand", "LeftElbow", "RightElbow", "LeftWrist", "RightWrist")) for bone in look.bones])
+    follow, much = follow.copy(), np.zeros(len(follow))
+    much[trunk] = eased((look.pit - 0.02 - at[trunk, 2]) / 0.07)
+    follow[:, arms] *= (1 - much)[:, None]
+    total = follow.sum(axis=1, keepdims=True)
+    return np.where(total > 1e-3, follow / np.maximum(total, 1e-3), follow)
+
+
 def off_the_arms(look, made):
     """The trunk of a top goes with no forearm. As a body is made its elbows are near the waist, and the cloth there took a share of them: with the arms down it stood out in a notch at each side."""
     part = made.get("top")
@@ -956,15 +983,9 @@ def off_the_arms(look, made):
     at, below = part.cloth.at, made.get("bottom")
     belted = below is not None and below.how.get("belted") and "band" in below.cloth.pieces
     belt = below.cloth.at[np.unique(below.cloth.pieces["band"].grid), 2].max() + 0.015 if belted else -np.inf
-    for grid in grids if "strap" not in part.cloth.pieces else ():
-        # (What is tucked in under a belt stays as it was tucked in.)
-        rows = [row for row in range(len(grid)) if (grid[row] >= 0).all() and belt < at[grid[row], 2].mean() < look.pit - 0.02]
-        if len(rows) < 3:
-            continue
-        for column in [*range(8), *range(grid.shape[1] - 8, grid.shape[1])]:
-            thread, share = grid[rows, column], 1.0 - min(column, grid.shape[1] - 1 - column) / 8
-            for _ in range(24):
-                at[thread[1:-1], :2] += share * 0.5 * ((at[thread[:-2], :2] + at[thread[2:], :2]) / 2 - at[thread[1:-1], :2])
+    # (`evened`: a coat or a quilted jacket did that before it got its form at the sides, which was ironed out here.)
+    if "strap" not in part.cloth.pieces and not getattr(part.cloth, "evened", False):
+        evened_up(at, grids, belt, look.pit)
     # From the armpit down over a hand's breadth.
     much = np.zeros(len(follow))
     much[trunk] = eased((look.pit - 0.02 - part.cloth.at[trunk, 2]) / 0.07)
