@@ -438,7 +438,7 @@ def thanks(b):
 
 FOLDED = ((1.42, 1.62, .95), (1.44, 1.65, .98), (1.44, 1.62, .98), (1.42, 1.55, .95))
 UPRIGHT = (.03, .06, .03)
-IN, OUT = ((-.05, .70, .95), (.45, .55)), ((1.0, .30, -.05), (.0, .02))  # the thumb over the folded fingers or across the palm, and out
+IN, OVER, OUT = ((-.05, .70, .95), (.45, .55)), ((-.60, .80, .42), (.5, .5)), ((1.0, .30, -.05), (.0, .02))  # the thumb over the folded fingers or across the palm, close over fingers that stay folded, and out
 
 
 def shown(many):
@@ -553,11 +553,11 @@ def come_here(b):
 
 def call_waiter(b):
     """At the bar: a hand goes up with one finger, the eyes look for the waiter from one side to the other, find them, the finger beats twice, and the hand comes down."""
-    end = 4.6; up = ([.58, .16, .80], [.02, .98, .16], [.15, -.05, 1.0], (-.06, 0)); one = shown(1)
+    end = 4.6; up = ([.58, .16, .80], [.02, .98, .16], [.15, -.05, 1.0], (-.06, 0)); near = shown(1); one = (*near[:4], *OVER, near[6])
 
     def sway(t):
         a = soft((t - 2.25) / .15) * (1 - soft((t - 3.15) / .25)); f = lambda t: np.sin(2 * np.pi * 1.9 * (t - 2.25)); return .16 * a * f(t), .24 * a * f(t - .07)
-    arm = Arm([(0, HANGS), (.30, HANGS), (.66, *past(b, .10)), (1.12, *up), (2.2, [.57, .20, .80], *up[1:]), (3.2, *up), (3.62, *past(b, .15)), (4.2, HANGS), (end, HANGS)], [(0, "loose"), (.6, "loose"), (.98, one), (3.2, one), (3.65, SOFT), (4.1, "loose"), (end, "loose")], sway)
+    arm = Arm([(0, HANGS), (.30, HANGS), (.66, *past(b, .10)), (1.12, *up), (2.2, [.57, .20, .80], *up[1:]), (3.2, *up), (3.62, *past(b, .15)), (4.2, HANGS), (end, HANGS)], [(0, "loose"), (.6, "loose"), (.92, near), (1.12, one), (3.2, one), (3.34, near), (3.70, SOFT), (4.1, "loose"), (end, "loose")], sway)
     return act(b, end, {"Right": arm}, [(0, (0, 0, 0)), (.40, (.42, -.05, 0)), (1.05, (.50, -.07, 0)), (1.75, (-.40, -.07, 0)), (2.15, (-.34, -.05, -.04)), (2.55, (-.34, .05, -.05)), (2.9, (-.34, -.04, -.05)), (3.5, (-.10, .02, 0)), (4.1, (0, 0, 0)), (end, (0, 0, 0))], twist=[(0, 0), (1.05, .12), (1.8, -.05), (3.0, -.05), (3.9, 0), (end, 0)], bend=[(0, 0), (1.1, -.03), (3.0, -.02), (3.9, 0), (end, 0)], weight=[(0, 0), (1.1, .6), (1.9, .2), (3.0, .2), (4.0, 0), (end, 0)], seed=229)
 
 
