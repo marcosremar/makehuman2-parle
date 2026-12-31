@@ -78,8 +78,9 @@ def meets(name):
     if name == "parleFistBump":
         hand = [np.flatnonzero(np.char.startswith(w.strong.astype(str), "RightHand")) for w in (A, B)]
         i = int(round(1.16 * pair.FPS)); p, q = pair.posed(A, clips[0], i, hand[0]), pair.over(pair.posed(B, clips[1], i, hand[1]), at); assert np.linalg.norm((p.mean(0) - q.mean(0))[:2]) < .035
-    off = -.05 if name == "parleHug" else .05  # who is hugged has the hands behind the back: farther away they are pressed into them, nearer the hands lie on nothing
-    far = meeting(A, B, clips, (at[0], at[1] + off), name); assert any(v > most for v, most in far.values()), (name, "5 cm off is not noticed", far)
+    # Farther away, but for two: who is hugged has the hands behind the back and would be pressed into them, so nearer; cheeks slide along each other, so to the side, away from one of the two kisses.
+    aside, back = {"parleHug": (0, -.05), "parleTwoKisses": (.05, 0)}.get(name, (0, .05))
+    far = meeting(A, B, clips, (at[0] + aside, at[1] + back), name); assert any(v > most for v, most in far.values()), (name, "5 cm off is not noticed", far)
 
 
 def test_the_fists_meet(): meets("parleFistBump")
