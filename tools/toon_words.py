@@ -500,7 +500,7 @@ JEANS = ((0, 5, 12), (0.25, 6, 7), (0.50, 8, 0), (0.70, 13, -4), (0.88, 18, -7),
 CUTS = {
     # In with the waist, a hand's breadth of air there, and out over the hips in a bell that is at its widest a hand over the hem; behind straight down from the shoulder blades. The hem lies in a bow,
     # lower in the middle than at the sides; short sleeves a little full, to the middle of the upper arm.
-    "female": {"tee": dict(swing=((0.036, 0.012, 0.026), 0.012, -0.035, 0.012), taken=0.60, lower=-0.028, drape=0.003, waves=6.0, ease=0.010, hang=(0.85, 0.35, 1.0), off_legs=(0.0015, 0.0015, 0.0), tail=(0.014, 2),
+    "female": {"tee": dict(swing=((0.036, 0.012, 0.026), 0.012, -0.035, 0.012), taken=0.60, lower=-0.028, drape=0.003, waves=6.0, ease=0.007, hang=(0.85, 0.35, 1.0), off_legs=(0.0015, 0.0015, 0.0), tail=(0.014, 2),
                            sleeve_long=0.52, puff=0.0015, folded=0.015),
                "denim_shorts": dict(over_knee=0.124, rise=0.036), "jeans": dict(loose=JEANS, folds="few"),
                # The neck of the blouse is wide, turned over once and ends at half of the bare neck; the collar of the blazer stands round it before it falls.
@@ -512,7 +512,7 @@ CUTS = {
                "shorts": dict(over_knee=0.114, ease=(0.0260, 0.0090), room=0.017, flare=0.014, plumb=0.92, tails=0.028)},
     "male": {"suit": dict(hem_at=None, under_hips=0.028, pads=(-0.001, -0.012), close=0.0062, slim=0.0110, over=0.0060, arm_out=-0.001, stand=(0.023, 0.034), leaf=(0.034, 0.004), leaf_side=(0.004, 60.0, 120.0), stands_from=(98.0, 48.0), collar_from=8.0, slant=0.0, point_to=30.0, off=(0.0050, 0.0030), flush=1.0, collar_columns=34, band=0.012, band_up=-0.010, rise=0.011, leans=-0.10, wider=0.017, closes=0.75, buttons=((0.71, 0.001), (0.38, 0.001)), gap=((0.75, -0.008), (0.36, -0.008), (0.0, 0.010)), elbows=0.55, fall=0.50),
              # In with the waist like a woman's, with less of a bell under it: the hem is as wide as the chest between the arms.
-             "tee": dict(box=None, fall=0.0, swing=((0.030, 0.036, 0.050), 0.0, -0.040, 0.012), taken=0.60, hang=(0.60, 0.0, 1.0), tail=(0.010, 2), lower=0.003),
+             "tee": dict(box=None, fall=0.0, ease=0.0105, swing=((0.030, 0.036, 0.050), 0.0, -0.040, 0.012), taken=0.60, hang=(0.60, 0.0, 1.0), tail=(0.010, 2), lower=0.003),
              # They sit on the hips, a hand under the navel, and go down to the middle of the thigh, near it at the hem, with no gap at the fork.
              "shorts": dict(upper=-0.040, apart=-0.0050, over_knee=0.120, ease=(0.0110, 0.0110), room=0.018, hangs=0.6, plumb=0.86),
              # The collar lies open on the shirt with a V of skin between its points, and the hem hangs straight.

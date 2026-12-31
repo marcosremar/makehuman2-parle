@@ -341,6 +341,8 @@ UNDER, CLEAR, BEHIND, POCKET, ASIDE = 0.0915, {"front": 0.018, "back": 0.008}, 0
 HIGHER = {"queijo-coalho": -0.028}
 # How much of the trunk under the arms a print takes at the most.
 MOST = 0.84
+# Behind, less: with the arms down their sleeves come round to the back, and a line of words as wide as in front began and ended under them.
+MOST_BEHIND = 0.70
 
 
 def along_the_cloth(cloth, name, height, broad):
@@ -386,6 +388,6 @@ def on_the_trunk(sheet, cloth, m, side, name):
     line = cloth.at[getattr(m, side)[getattr(m, side) >= 0]]
     middle, neck = middle_height(cloth, m, side, name)
     trunk = np.ptp(line[np.abs(line[:, 2] - middle) < 0.025, 0])
-    broad = min(WIDE.get(name, ANY) * tall, MOST * trunk)
+    broad = min(WIDE.get(name, ANY) * tall, (MOST if side == "front" else MOST_BEHIND) * trunk)
     height = min(middle, neck - CLEAR[side] * tall - broad * points.shape[0] / points.shape[1] / 2)
     lay_print(sheet, cloth, m.stood, side, points, height, along_the_cloth(cloth, side, middle, broad), broad)
