@@ -34,7 +34,7 @@ def shirt(cloth, **cut):
 
 def aproned(garment, colour, long=0.80, waist=False, **more):
     """The apron of a café, tied round the hips over the shirt, whose hem goes in under its band, or round the `waist`, which it draws in; it falls in folds, has a pocket sewn on and is tied in front (`toon_apron`)."""
-    told = dict(long=long, up=0.020 if not waist else 0.004, half=88.0, band=0.030, pinch=0.014, pleats=1.0, folds=0.0200, bow=0.045, round=0.10, pocket=(0.080, 0.108, 0.088), **more)
+    told = dict(long=long, up=0.020 if not waist else 0.004, half=104.0, band=0.030, pinch=0.014, pleats=1.0, folds=0.0200, bow=0.045, round=0.10, pocket=(0.080, 0.108, 0.088), **more)
     close = dict(docked=0.108, waist=0.03, swing=None, hang=(0.30, 0.0, 0.20), drape=0.0, tail=(0.0, 2)) if waist else dict(docked=0.018, tail=(0.045, 2))
     return {**garment, "colours": {**garment["colours"], "apron": colour, "cord": tuple(int(ink + 0.07 * (255 - ink)) for ink in colour), "shade": tuple(int(0.45 * ink) for ink in colour)}, "cut": {**garment.get("cut", {}), **close, "apron": told}}
 
