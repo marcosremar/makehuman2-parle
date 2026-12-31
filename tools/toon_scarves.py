@@ -204,7 +204,8 @@ def neck_round(neck, chest, style):
     lean = 0.42
     levels = np.linspace(-0.016 if small else -0.026, high - (0.016 if small else 0.026), 11)
     axis = (neck.head - neck.foot) / (neck.head[2] - neck.foot[2])
-    ways = unit(np.stack([np.sin(turn), -np.cos(turn), -lean * np.cos(turn)], axis=1))
+    # (Behind only a little: on a broad neck it stood up there like the brim of a hat, far off the nape.)
+    ways = unit(np.stack([np.sin(turn), -np.cos(turn), -np.where(np.cos(turn) > 0, lean, 0.30 * lean) * np.cos(turn)], axis=1))
     far = []
     for level in levels:
         middle = neck.base + axis * level
