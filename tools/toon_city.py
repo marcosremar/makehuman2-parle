@@ -59,7 +59,7 @@ def dress(cloth):
 def tucked(top, below, band=None):
     """A top put into a skirt: the skirt begins in the waist with its band, of the colour `band`, over the top, which lies close there."""
     below = {**below, "colours": {**below["colours"], "button": BRASS, **({"band": band} if band else {})}}
-    close = dict(docked=0.102, swing=None, hang=(0.30, 0.0, 0.20), waist=0.03, drape=0.0, tail=None, off_legs=None, under_hips=0.0)
+    close = dict(docked=0.110, swing=None, hang=(0.30, 0.0, 0.20), waist=0.03, drape=0.0, tail=None, off_legs=None, under_hips=0.0)
     return {**top, "whole": True, "cut": {**top.get("cut", {}), **close}}, {**below, "whole": True, "cut": {**below.get("cut", {}), "belted": True, "band": (0.036, 0.0060, 0.0)}}
 
 
