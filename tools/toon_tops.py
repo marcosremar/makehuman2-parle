@@ -2327,7 +2327,8 @@ def pulls(cloth, m, look, coat=0.0):
     small = min(waist, hem + 0.68 * (pit - hem))
     # Behind the small of the back holds it, from the one side nearly across, over the seat; higher up on the other side the shoulder blade.
     fan("back", (one * 0.97, small + 0.016), [(-one * u(0.10, 0.30), small - 0.020), (one * u(0.10, 0.24), small - 0.046), (one * 0.44, small + 0.006), (one * 0.52, small - 0.066)], 0.0028 * max(hollow, 0.85), 0.0090, 0.018, 0.0060 * hollow)
-    fan("back", (-one * 0.97, small - 0.022), [(-one * u(0.18, 0.30), small - 0.072), (-one * 0.54, small - 0.022)], 0.0021 * max(hollow, 0.8), 0.0080, 0.010, 0.0018 * hollow)
+    # (These are creases alone: a swelling in the mesh so near over the hips, however low, bore the hem off them.)
+    fan("back", (-one * 0.97, small - 0.022), [(-one * u(0.18, 0.30), small - 0.072), (-one * 0.54, small - 0.022)], 0.0021 * max(hollow, 0.8), 0.0080, 0.010)
     fan("back", (-one * 0.97, pit - 0.014), [(-one * u(0.10, 0.24), pit - 0.078), (-one * 0.40, pit - 0.126), (-one * 0.46, pit - 0.016)], 0.0025, 0.0085, 0.006, 0.0050)
     if coat:
         # Held by a stud as well, the cloth goes from there to the armpit, and lower down to the other side.
