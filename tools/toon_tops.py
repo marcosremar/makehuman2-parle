@@ -867,6 +867,9 @@ def on_the_lap(cloth, m, how, follow, legs, theirs, look):
     # (As somebody sits the front of the trousers came out through the cloth in a jagged patch, above a hem that lay behind it. Under a belly the same drew the hem down between the thighs in a tongue.)
     if hidden < 1:
         own = strongest(hidden * own + (1 - hidden) * clear_in_a_step(cloth, some, own, legs, theirs, look, gap=0.012, step=(78, 78), even=2))
+    if hidden > 0:
+        # (Half way down the front of the shorts comes up under a belly and stood out before it in a patch; there the cloth has to clear them only that far, or it is the tongue again.)
+        own = strongest((1 - hidden) * own + hidden * clear_in_a_step(cloth, some, own, legs, theirs, look, gap=0.008, step=(45, 45), even=2))
     own = clear_in_a_step(cloth, some, own, legs, theirs, look)
     # And the edge that is folded in goes as the cloth over it.
     rest = np.setdiff1d(cloth.pieces["hem"].grid[cloth.pieces["hem"].grid >= 0], np.concatenate([m.front.ravel(), m.back.ravel()]))
