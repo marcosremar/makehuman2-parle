@@ -360,7 +360,7 @@ def goings(look, cuts):
     if "bottom" in ways and getattr(look, "whole", False) and getattr(cuts["bottom"][1], "of_body", False) and not cuts["bottom"][1].short:
         ways["bottom"] = toon_legs.off_the_foot(ways["bottom"], cuts["bottom"][1], look.bones)
     kind = GARMENTS["top"][OUTFITS[look.name]["top"]["kind"]] if "top" in ways else None
-    if getattr(cuts["top"][0] if "top" in cuts else None, "evened", False):
+    if getattr(cuts["top"][0] if "top" in cuts else None, "evened", False) is True or (hangs(look, cuts) and hasattr(cuts["bottom"][1], "left") and toon_tops.falls_soft(*cuts["top"][1:])):
         # What is formed on who stands has to know how it will go then: a share of the forearms, taken away only later, had moved its sides by two centimetres.
         cloth = cuts["top"][0]
         ways["top"] = armless(ways["top"], cloth.at, np.unique(cloth.triangles("front", "back")), look)
@@ -950,8 +950,8 @@ def off_the_arms(look, made):
     at, below = part.cloth.at, made.get("bottom")
     belted = below is not None and below.how.get("belted") and "band" in below.cloth.pieces
     belt = below.cloth.at[np.unique(below.cloth.pieces["band"].grid), 2].max() + 0.015 if belted else -np.inf
-    # (`evened`: a coat or a quilted jacket did that before it got its form at the sides, which was ironed out here.)
-    if "strap" not in part.cloth.pieces and not getattr(part.cloth, "evened", False):
+    # (`evened` is True: every cloth has a method of that name, and asked for that alone no top at all was evened out. A coat or a quilted jacket did that before it got its form at the sides, which was ironed out here; so does a tee.)
+    if "strap" not in part.cloth.pieces and getattr(part.cloth, "evened", False) is not True and not (hangs(look, {word: (one.cloth, one.cut, one.how) for word, one in made.items() if word in ("top", "bottom")}) and hasattr(below.cut, "left") and toon_tops.falls_soft(part.cut, part.how)):
         evened_up(at, grids, belt, look.pit)
     # From the armpit down over a hand's breadth.
     much = np.zeros(len(follow))
