@@ -1629,6 +1629,12 @@ def collar_on(cloth, m, how, outside, lift=None):
     # more: as the arms come down from how the body is drawn, the sides of the neck go out there by some 4 mm.
     short = np.max([missing(m.skin, frame(base + share * stand, inner, share), how["clear"] + (0.0035 * share if m.whole else 0))[0] for share in (0.25, 0.5, 0.75, 1.0)], axis=0)
     inner = inner + no_less(np.concatenate([short, np.zeros(8)]))[:len(short)]
+    if how.get("even"):
+        # In one line round behind, over the rolls of a thick neck, whose hollows it followed in dents: first out as far as the farthest beside each place, then evened.
+        wall = np.max([np.pad(inner, 3, mode="edge")[k:k + len(inner)] for k in range(7)], axis=0)
+        for _ in range(12):
+            wall[1:-1] = (wall[:-2] + 2 * wall[1:-1] + wall[2:]) / 4
+        inner = inner + (np.maximum(wall, inner) - inner) * eased(behind / 0.35)
     # The outer edge of the leaf: from the seam at the neck out over the shirt, a step at a time. At the points it goes down the chest.
     heading = front - (start - np.radians(how["point_to"] + more * side)) * ahead
     heading = np.where(turn > np.pi, -heading, heading)
@@ -1653,6 +1659,11 @@ def collar_on(cloth, m, how, outside, lift=None):
         line = path[-1].copy()
         for _ in range(4):
             line[1:-1] = (line[:-2] + 2 * line[1:-1] + line[2:]) / 4
+        if how.get("even"):
+            # (Under the roll of a thick neck the way down the back stopped short in the middle, in a nick.)
+            much = eased((behind[1:-1] - 0.6) / 0.3)[:, None]
+            for _ in range(60):
+                line[1:-1] += much * ((line[:-2] + 2 * line[1:-1] + line[2:]) / 4 - line[1:-1])
         path[-1] = laid_on(outside, line, 0.0)
     edge = laid_on(outside, path[-1], how["thick"] + 0.0012)
     roll = frame(base + stand, inner + 0.0030, 1.0)
