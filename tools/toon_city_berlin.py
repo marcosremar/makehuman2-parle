@@ -42,9 +42,10 @@ def inverno(p):
 
 
 def parque(p):
-    """The old airfield in July: a T-shirt with the tower on it, short trousers."""
+    """The old airfield in July: a T-shirt with the tower on it, its neck and sleeves edged in the dark colour of the bermudas."""
     ink = one_of(p.who, "tee", MILK, (170, 186, 150), MUSTARD, (176, 200, 196))
-    return wears(tee(ink, front="berlin-turm"), shorts(one_of(p.who, "legs", (84, 88, 66), (70, 76, 92)) if light(ink) > 0.3 else (150, 140, 118)), sneakers(MILK, detail=ink if light(ink) < 0.8 else SOOT))
+    dark = one_of(p.who, "legs", (62, 66, 50), (48, 52, 66))
+    return wears(tee(ink, trim=dark, front="berlin-turm"), shorts(dark) if p.her else made("bermudas", dark, {}), sneakers(dark, detail=MILK))
 
 
 def turm(b, ink, ball):
