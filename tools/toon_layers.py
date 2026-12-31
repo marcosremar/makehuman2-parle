@@ -96,7 +96,9 @@ def gathered(cloth, m, how, legs, look):
     """The ribs of the hem close round the hips, over what is worn on them, and the cloth over them falls down on them as a soft roll. Comes after the hem lies as it stays (`toon_clothes.hung_on`)."""
     deep, high = how["ribbed"], 0.110
     # (Behind with more air: the seat goes out as the legs come together, and stood out through the ribs in four places on who is stout.)
-    air = how["thick"] + 0.0025 + 0.0075 * np.maximum(-np.cos(ANGLES), 0) ** 0.7
+    air = how["thick"] + 0.0015 + 0.0075 * np.maximum(-np.cos(ANGLES), 0) ** 0.7
+    # (And over the fly: its end came through them.)
+    air = air + 0.0060 * np.exp(-0.5 * (np.angle(np.exp(1j * ANGLES)) / 0.16) ** 2)
     some, up, _ = drawn_near(cloth, m, legs, look, air, lambda up, _: 1 - eased((up - deep) / high), deep + high)
     # The ribs are one band, as wide at its lower edge as at its seam: row by row they followed what is under them, in over the fork and out over the pockets, and had a step at each side and a pinch behind.
     way = (cloth.at[some] - m.body.origin) * (1, 1, 0)
@@ -106,7 +108,7 @@ def gathered(cloth, m, how, legs, look):
     band = softened(np.where(band > 0, band, np.nan)[None] if (band > 0).all() else filled(np.where(band > 0, band, np.nan)[None]), 12.0, even=False)[0]
     much = 1 - eased((up - deep - 0.002) / 0.030)
     # (By no more than this, or it would stand out from the trousers at the fork and cut into the thighs at the sides.)
-    wide = wide + much * np.clip(np.interp(turn, ANGLES, band, period=2 * np.pi) - wide, -0.005, 0.004)
+    wide = wide + much * np.clip(np.interp(turn, ANGLES, band, period=2 * np.pi) - wide, -0.009, 0.002)
     roll = how["drawn_in"][1] * np.exp(-0.5 * ((up - deep - 0.020) / 0.014) ** 2)
     cloth.at[some, :2] = m.body.origin[:2] + ((wide + roll)[:, None] * unit(way))[:, :2]
     if getattr(look, "whole", False):
