@@ -244,6 +244,7 @@ def layered(look, how):
     # Thick cloth lies in the same creases, broader ones.
     m.soft = [(name, line, thick * high, thick * wide, way) for name, line, high, wide, way in (LONG_CREASES + [row for row in SOFT_FOLDS[look.sex] if row[0] in ("front", "back")] if how.get("long") else SOFT_FOLDS[look.sex])
               if not (how.get("ribbed") and line[0][1] == 0.0)]
+    m.folds = m.folds + toon_tops.draped(how)
     pressed(cloth, m.folds, m.neck)
     taken_in(cloth, m)
     off_arm(cloth, m, how)

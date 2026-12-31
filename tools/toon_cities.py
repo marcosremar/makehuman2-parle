@@ -42,11 +42,24 @@ FONTS = {"hand": ("Lobster Two:bold", "Kaushan Script", "FreeSerif:bold:italic")
          "heavy": ("Montserrat:black", "Inter Display:black", "DejaVu Sans:bold"), "serif": ("Quattrocento:bold", "Caladea:bold", "DejaVu Serif:bold"), "sign": ("League Spartan:semibold", "Inter:medium", "DejaVu Sans")}
 
 
+# What falls in folds.
+DRAPES = ("tee", "long_tee", "shirt", "jumper", "dress", "skirt", "suit", "blazer", "coat")
+
+
 def look_of(who, look):
     """What somebody of the table wears for a look of a city (`paris_cafe`)."""
     if who not in toon_wardrobe.PEOPLE_BY_NAME or look not in SITUATIONS:
         raise KeyError(f"{who}, {look}: one of {', '.join(toon_wardrobe.PEOPLE_BY_NAME)}, and one of {', '.join(SITUATIONS)}")
-    return SITUATIONS[look]["of"](toon_wardrobe.about(who))
+    told = SITUATIONS[look]["of"](toon_wardrobe.about(who))
+    much = CITIES[look.split("_")[0]].get("draped")
+    return draped(told, much) if much else told
+
+
+def draped(look, much):
+    """A look whose cloth falls in large folds (the word `draped` of a cut): of a city that says so."""
+    outfit = {word: {**one, "cut": {**one.get("cut", {}), "draped": much}, "firm": {**one.get("firm", {}), "draped": much}} if word in ("top", "bottom") and one["kind"] in DRAPES else one
+              for word, one in look["outfit"].items()}
+    return {**look, "outfit": outfit}
 
 
 def objections(look, word):

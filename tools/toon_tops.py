@@ -1917,7 +1917,7 @@ def tee(look, how):
     set_sleeves(cloth, m, look, how)
     settled(cloth, m, look, how)
     lay_top(cloth, m, level_for(how))
-    m.folds = (TEE_FOLDS if getattr(look, "whole", False) else JERSEY_FOLDS)[look.sex] + (GATHERS if how.get("puff") else []) + (HIP_FOLDS if how.get("folds") == "hips" else [])
+    m.folds = (TEE_FOLDS if getattr(look, "whole", False) else JERSEY_FOLDS)[look.sex] + (GATHERS if how.get("puff") else []) + (HIP_FOLDS if how.get("folds") == "hips" else []) + draped(how)
     if getattr(look, "whole", False):
         m.soft = SOFT_FOLDS[look.sex]
     pressed(cloth, m.folds, m.neck)
@@ -1982,7 +1982,7 @@ def shirt(look, how):
     edge, beside = open_edge(m.front, how)
     m.folds = [row for row in SHIRT_FOLDS if row[0] in ("front", "back")] + ELBOW_FOLDS if how.get("long") else SHIRT_FOLDS
     # `soft`: by how much less deep than on the shirt of the cast of before.
-    m.folds = [(name, line, high * (how.get("soft", 1.0) if name in ("front", "back") else 1.0), *rest) for name, line, high, *rest in m.folds]
+    m.folds = [(name, line, high * (how.get("soft", 1.0) if name in ("front", "back") else 1.0), *rest) for name, line, high, *rest in m.folds] + draped(how)
     pressed(cloth, m.folds, np.concatenate([m.neck, edge]))
     sunk(cloth, m)
     m.bend = swayed(cloth, m, how)
@@ -2383,6 +2383,31 @@ SHIRT_FOLDS = [
 HIP_FOLDS = [
     ("front", [(0.900, 0.000), (0.865, 0.200), (0.790, 0.390), (0.700, 0.520)], 0.0060, 0.0230, OVER), ("front", [(0.120, 0.000), (0.150, 0.170), (0.230, 0.330), (0.330, 0.430)], 0.0050, 0.0230, (1.0, 0.0, -0.35)),
 ]
+# The large ones, for a garment whose cut says `draped` (how much of them, 1 for all): each a clear shape one sees from across the street, from where something holds the cloth. From the armpits over to the
+# chest, from the sides down over the hips, where the cloth sinks together, up from the hem in a flute; on a sleeve from under the arm and, on a long one, inside the elbow. No side is like the other.
+DRAPED = [
+    ("front", [(0.955, 0.600), (0.860, 0.520), (0.720, 0.410)], 0.0085, 0.0135, DOWN), ("front", [(0.045, 0.600), (0.150, 0.500), (0.310, 0.430)], 0.0075, 0.0135, DOWN),
+    ("front", [(0.990, 0.310), (0.860, 0.205), (0.660, 0.175)], 0.0095, 0.0150, DOWN), ("front", [(0.010, 0.250), (0.160, 0.140), (0.360, 0.120)], 0.0085, 0.0150, DOWN),
+    ("front", [(0.800, 0.000), (0.790, 0.130), (0.745, 0.290)], 0.0085, 0.0180, OVER), ("front", [(0.235, 0.000), (0.250, 0.110), (0.300, 0.240)], 0.0080, 0.0180, BACK),
+    ("back", [(0.045, 0.600), (0.180, 0.490), (0.380, 0.420)], 0.0090, 0.0145, DOWN), ("back", [(0.955, 0.600), (0.840, 0.510), (0.680, 0.460)], 0.0080, 0.0140, DOWN),
+    ("back", [(0.010, 0.330), (0.190, 0.240), (0.430, 0.230)], 0.0095, 0.0150, DOWN), ("back", [(0.990, 0.270), (0.830, 0.180), (0.620, 0.160)], 0.0090, 0.0150, DOWN),
+    ("back", [(0.260, 0.000), (0.270, 0.130), (0.320, 0.270)], 0.0080, 0.0180, BACK), ("back", [(0.760, 0.000), (0.745, 0.110), (0.700, 0.230)], 0.0080, 0.0180, OVER),
+]
+DRAPED_SLEEVES = [("left", [(0.050, 0.900), (0.220, 0.700), (0.420, 0.600)], 0.0060, 0.0110, DOWN), ("right", [(0.950, 0.900), (0.780, 0.680), (0.590, 0.600)], 0.0060, 0.0110, DOWN)]
+DRAPED_LONG = [
+    ("left", [(0.050, 0.940), (0.200, 0.850), (0.400, 0.810)], 0.0070, 0.0115, DOWN), ("right", [(0.950, 0.940), (0.800, 0.860), (0.610, 0.800)], 0.0070, 0.0115, DOWN),
+    ("left", [(0.040, 0.590), (0.220, 0.545), (0.430, 0.570)], 0.0085, 0.0115, DOWN), ("right", [(0.960, 0.590), (0.780, 0.540), (0.560, 0.560)], 0.0085, 0.0115, DOWN),
+    ("left", [(0.040, 0.470), (0.200, 0.440), (0.380, 0.445)], 0.0070, 0.0105, DOWN), ("right", [(0.960, 0.460), (0.800, 0.430), (0.620, 0.445)], 0.0070, 0.0105, DOWN),
+]
+
+
+def draped(how, sleeves=True):
+    """The large folds a cut asks for, rows of a table of folds."""
+    much = how.get("draped") or 0.0
+    table = DRAPED + ((DRAPED_LONG if how.get("long") else DRAPED_SLEEVES) if sleeves else [])
+    return [(name, line, much * high, *rest) for name, line, high, *rest in table] if much else []
+
+
 # Those of the shirts of the old cast.
 JERSEY_FOLDS = {"male": SHIRT_FOLDS, "female": [
     ("front", [(0.955, 0.60), (0.870, 0.53), (0.800, 0.41)], 0.0090, 0.0105, "pulled"), ("front", [(0.735, 0.50), (0.700, 0.34), (0.710, 0.12)], 0.0080, 0.0140, "pulled"),

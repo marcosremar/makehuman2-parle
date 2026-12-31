@@ -73,6 +73,10 @@ TUCKED = 0.028
 IN_THE_OPENING = 0.35
 
 # Few and soft: what a jacket shows from the front falls from the arms and goes round the button that holds it.
+DRAPED = [
+    ("front", [(0.930, 0.560), (0.840, 0.330), (0.800, 0.000)], 0.0100, 0.0240, OVER), ("front", [(0.060, 0.540), (0.160, 0.300), (0.190, 0.000)], 0.0090, 0.0240, BACK),
+    ("back", [(0.070, 0.580), (0.200, 0.340), (0.240, 0.000)], 0.0105, 0.0250, BACK), ("back", [(0.930, 0.560), (0.810, 0.330), (0.770, 0.000)], 0.0095, 0.0250, OVER),
+]
 JACKET_FOLDS = [
     ("front", [(0.950, 0.600), (0.860, 0.420), (0.800, 0.200)], 0.0040, 0.0260, OVER), ("front", [(0.060, 0.580), (0.150, 0.400), (0.200, 0.180)], 0.0040, 0.0260, DOWN),
     ("back", [(0.060, 0.600), (0.180, 0.420), (0.250, 0.180)], 0.0046, 0.0280, BACK), ("back", [(0.945, 0.560), (0.840, 0.380), (0.780, 0.150)], 0.0040, 0.0270, BACK),
@@ -662,6 +666,11 @@ def jacket(look, how):
     # `elbows`: how much deeper and broader than on everybody the folds of the sleeves are.
     much = max(how.get("elbows", 1.0), 0.8)
     folds_ = JACKET_FOLDS + [(name, line, high * much, wide * much ** 0.5, *words) for name, line, high, wide, *words in SLEEVE_FOLDS]
+    if how.get("draped"):
+        # (Cloth of a coat is thick: it falls from the arm to the hem in one broad fold a side, and breaks at the elbow.)
+        deep = how["draped"]
+        folds_ = [(name, line, high * (1 + 0.7 * deep), *rest) if name in ("left", "right") else (name, line, high, *rest) for name, line, high, *rest in folds_]
+        folds_ += [(name, line, high * deep, *rest) for name, line, high, *rest in DRAPED]
     pressed(cloth, folds_, np.concatenate([m.neck, m.left, m.right]))
     sunk(cloth, m)
     m.lines = fold_lines(cloth, folds_)

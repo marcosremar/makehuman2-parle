@@ -116,7 +116,7 @@ def test_a_mistake_is_told():
     assert wrong("claudia", plain) == [] and "nothing asks for the colour `trim`" in said(lambda o: o["top"]["colours"].update(trim=(1, 2, 3)))
     signed = {"top": dict(kind="camp_shirt", pattern="plain", colours=dict(cloth=(1, 2, 3), button=(1, 2, 3), under=(1, 2, 3), sign=(1, 2, 3)))}
     assert wrong("guia", signed) == ["guia, top: the colour `mark` is missing"]
-    # Two mistakes are told at once.
+    # Two mistakes are told at once. (There are boots by now, so the second is no longer that.)
     assert said(lambda o: (o["top"].update(pattern="dots"), o["shoes"].update(kind="clogs"))).count("|") == 1
 
 
