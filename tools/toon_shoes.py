@@ -14,7 +14,7 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from toon_tailor import (  # noqa: E402
-    ANGLES, UP, Cloth, Rounds, Sheet, axes_of, bent, cover, dot, eased, even_steps, evened_weights, far_from, filled, laid_on, mesh_of, mixed, near, normals_of, off_skin,
+    ANGLES, UP, Cloth, Rounds, Sheet, axes_of, bent, cover, dot, eased, even_steps, evened_weights, far_from, filled, laid_on, mesh_of, mixed, mottled, near, normals_of, off_skin,
     open_sky, ridge, rolled, rounds, samples, shaded, softened, spanned, spread, stitched, unit)
 
 # ---- the measures
@@ -66,9 +66,9 @@ SHOES = {
     # A heavy boot for the street and the snow, up to the calf. The trousers hang over it, and nobody looks in beside the leg, so it needs no lining (`lined`).
     "boots": dict(margin=0.0058, lift=0.062, sole=0.104, toe=0.116, nose=0.26, columns=30, rows=8, round=0.64, open=(0.40, 0.022), low=0.28, front=0.435, sides=0.400, behind=0.420, ramp=0.55, gap=0.0086, pad=0.5, lined=False, bare=True,
                   apron=False,
-                  spring=(0.0110, 0.0050), ball=0.55, back=0.36, last=0.75, rim=(0.0, 0.0), edge=(0.0030, 0.0040), tread=(0.82, 0.74), sock=0.40, knit=(10, 4), arch=(0.27, 0.45, 0.0120),
+                  spring=(0.0110, 0.0012), ball=0.55, back=0.36, last=0.75, rim=(0.0, 0.0), edge=(0.0030, 0.0040), tread=(0.82, 0.74), sock=0.40, knit=(10, 4), arch=(0.27, 0.45, 0.0120),
                   # Its laces: from which height to which (lengths of the shoe), how far apart their holes are at both ends (half, metres), how many, how broad.
-                  lacing=(0.335, 0.800), holes=(0.0125, 0.0150), laces=6, lace=0.0040, shaft=0.0060, tone=(0.80, 0.94)),
+                  lacing=(0.335, 1.100), holes=(0.0125, 0.0150), laces=7, lace=0.0040, shaft=0.0060, tone=(0.80, 0.94)),
     # A rubber boot: a round foot on a thick sole, and a shaft (its "sock") up to the calf that stands off the leg by `shaft`.
     # Its foot goes up over the ankle and the shaft goes on out of it as wide as that is there: cut low like a shoe it was a slipper over a stocking. `tall`: how far up it goes, of the way from the
     # ankle to the knee, in so many `rounds`; `bead`: how far its rim stands out and how high that is. Trousers go into it (`into_a_boot`). Nobody looks in beside the leg, so it needs no
@@ -1438,7 +1438,7 @@ def paint_boot(sheet, cloth, m, places, there, tint, px=0.0010):
         below = np.maximum(m.eyes[0, 0] - 0.012 - at[..., 2], 0)
         strip = np.where(here & (ahead > 0), np.hypot(np.maximum(np.abs(beside_) - wide, 0), below) - 0.0085, 1.0)
         overlaid(sheet, part, strip, here, shoe, at[..., 2] + 0.5 * np.abs(beside_), px, thread=thread, high=0.0012)
-        slit = np.where(here & (ahead > 0) & (at[..., 2] > m.eyes[0, 0] - 0.006), np.abs(beside_) - (wide - 0.0052), 1.0)
+        slit = np.where(here & (ahead > 0) & (at[..., 2] > m.eyes[0, 0] - 0.001), np.abs(beside_) - (wide - 0.0052), 1.0)
         sheet.colour[part.box] = mixed(sheet.colour[part.box], 0.66 * shoe, cover(slit, px))
         sheet.colour[part.box] = mixed(sheet.colour[part.box], 0.28 * shoe, 0.9 * cover(np.abs(slit + 0.0006) - 0.0008, px))
         sheet.bump[part.box] += (-0.0016 * cover(slit, 2 * px)).astype(np.float32)
@@ -1446,6 +1446,12 @@ def paint_boot(sheet, cloth, m, places, there, tint, px=0.0010):
             eye = np.where(here & (ahead > 0), np.hypot(at[..., 2] - up, np.abs(beside_) - half - 0.0012), 1.0)
             sheet.colour[part.box] = mixed(sheet.colour[part.box], 0.62 * METAL, cover(eye - 0.0026, px))
             sheet.colour[part.box] = mixed(sheet.colour[part.box], np.float32((0.05, 0.05, 0.05)), cover(eye - 0.0014, px))
+        # Leather that is worn: cloudy, with a fine grain, rubbed pale over the toes and darker towards the sole at the sides and behind.
+        size = a.shape
+        cloudy = 0.075 * mottled(size, 5, (26, 26)) + 0.030 * mottled(size, 6, (5, 5))
+        rubbed = 0.13 * eased((a - 0.80) / 0.14) - 0.13 * np.exp(-np.maximum(h - m.high, 0) / 0.016) * (1 - eased((a - 0.80) / 0.10))
+        sheet.colour[part.box] *= np.clip(1 + np.where(here, cloudy + rubbed, 0), 0.6, 1.3)[..., None].astype(np.float32)
+        sheet.bump[part.box] += np.where(here, 0.00013 * mottled(size, 7, (1.6, 1.6)), 0).astype(np.float32)
         # Where the wall stands on the welt it is dark.
         sheet.colour[part.box] *= (1 - 0.50 * np.where(here, np.exp(-np.maximum(h - m.high, 0) / 0.0024), 0))[..., None].astype(np.float32)
     sheet.colour[sheet.part("lip").box] = 0.86 * shoe
@@ -1778,7 +1784,7 @@ KINDS = {
     # What an outfit does not name of these is in the colour of the shoe, darker by so much.
     "dress_shoes": SimpleNamespace(how=SHOES["dress_shoes"], cut=laced_shoe, paint=paint_laced, colours=("shoe",), darker=dict(rubber=0.62, sole=0.46, inside=0.70, sock=0.80), rough=0.42, shine=0.0,
                                    in_leg=("sole", "upper", "lip", "sock")),
-    "boots": SimpleNamespace(how=SHOES["boots"], cut=boot, paint=paint_boot, colours=("shoe",), darker=dict(rubber=0.72, sole=0.42, inside=0.70), rough=0.42, shine=0.25, in_leg=("sole", "upper", "lip", "sock", *(f"lace {number}" for number in range(2 * SHOES["boots"]["laces"] - 1)))),
+    "boots": SimpleNamespace(how=SHOES["boots"], cut=boot, paint=paint_boot, colours=("shoe",), darker=dict(rubber=0.72, sole=0.42, inside=0.70), rough=0.52, shine=0.15, in_leg=("sole", "upper", "lip", "sock", *(f"lace {number}" for number in range(2 * SHOES["boots"]["laces"] - 1)))),
     "wellingtons": SimpleNamespace(how=SHOES["wellingtons"], cut=wellington, paint=paint_wellington, colours=("shoe",), darker=dict(inside=0.70), rough=0.50, shine=0.25, in_leg=("sole", "upper", "lip", "sock")),
     "heels": SimpleNamespace(how=SHOES["heels"], cut=pump, paint=paint_pump, colours=("shoe",), darker=dict(sole=0.50, inside=0.62), rough=0.50, shine=0.0, in_leg=()),
     "flipflops": SimpleNamespace(how=SHOES["flipflops"], cut=flipflop, paint=paint_flipflop, colours=("shoe", "insole", "strap"), rough=0.55, shine=0.0, in_leg=()),
