@@ -744,7 +744,52 @@ def on_the_lap(cloth, m, how, follow, legs, theirs, look):
     rest *= ((1 - now) / np.maximum(rest.sum(axis=1), 1e-9))[:, None]
     rest[:, bones.index("LeftUpLeg")], rest[:, bones.index("RightUpLeg")] = now * share, now * (1 - share)
     own[some] = strongest(rest)
+    own = clear_in_a_step(cloth, some, own, legs, theirs, look)
+    # And the edge that is folded in goes as the cloth over it.
+    rest = np.setdiff1d(cloth.pieces["hem"].grid[cloth.pieces["hem"].grid >= 0], np.concatenate([m.front.ravel(), m.back.ravel()]))
+    faces = cloth.triangles("front", "back")
+    triangle, shares, _ = near(cloth.at[rest], SimpleNamespace(points=cloth.at, triangles=faces))
+    own[rest] = strongest((shares[:, :, None] * own[faces[triangle]]).sum(axis=1))
     return own
+
+
+def in_a_step(points, follow, look, left, right):
+    """Places of the clothes with one thigh ahead and the other behind (the turns of both, degrees)."""
+    bones, out, taken = list(look.bones), np.zeros(points.shape), np.zeros(len(points))
+    for side, turn in (("Left", left), ("Right", right)):
+        share = follow[:, [bone.startswith(side) and "Leg" in bone or bone.startswith(side + "Foot") or bone.startswith(side + "Toe") for bone in bones]].sum(axis=1)
+        c, s = np.cos(np.radians(turn)), np.sin(np.radians(turn))
+        hip = look.joints[side + "UpLeg"]
+        out += share[:, None] * (hip + (points - hip) @ np.array([[1, 0, 0], [0, c, s], [0, -s, c]]).T)
+        taken += share
+    return out + (1 - taken)[:, None] * points
+
+
+def clear_in_a_step(cloth, some, follow, legs, theirs, look, gap=0.005, step=(30, -20), rounds_=7):
+    """The weights of a top so that the trousers do not come out through it as somebody walks: where they would, it goes as they do under it, and what is beside that a part of it."""
+    faces = legs.triangles()
+    faces = faces[np.isfinite(legs.at[faces]).all(axis=(1, 2))]
+    worn = SimpleNamespace(points=legs.at, triangles=faces)
+    triangle, shares, place = near(cloth.at[some], worn)
+    beside_ = np.linalg.norm(cloth.at[some] - place, axis=1) < 0.060
+    under = (shares[:, :, None] * theirs[faces[triangle]]).sum(axis=1)
+    much, edges, out = np.zeros((len(cloth.at), 1)), cloth.edges(), follow.copy()
+    for _ in range(rounds_):
+        found = np.zeros(len(some))
+        for turns in (step, step[::-1]):
+            there = SimpleNamespace(points=in_a_step(legs.at, theirs, look, *turns), triangles=faces)
+            there.normals = normals_of(there.points, faces)
+            at = in_a_step(cloth.at[some], out[some], look, *turns)
+            triangle, shares, place = near(at, there)
+            over = dot(at - place, unit((shares[:, :, None] * there.normals[faces[triangle]]).sum(axis=1)))
+            found = np.maximum(found, ((over < gap) & (over > -0.05) & (np.linalg.norm(at - place, axis=1) < 0.05) & beside_) * np.clip((gap - over) / 0.010, 0.3, 1))
+        if not found.any():
+            break
+        much[some, 0] = np.minimum(1, much[some, 0] + 0.6 * found)
+        for _ in range(2):
+            much[some] = np.maximum(much[some], 0.8 * cloth.mean(much, edges)[some])
+        out[some] = strongest((1 - much[some]) * follow[some] + much[some] * under)
+    return out
 
 
 def with_the_arm(cloth, how, follow, stiff=0.024):
