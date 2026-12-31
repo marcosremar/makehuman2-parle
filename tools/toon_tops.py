@@ -834,7 +834,8 @@ def on_the_lap(cloth, m, how, follow, legs, theirs, look):
     across = np.linspace(0, 1.3 * abs(hip[0]), 14)
     lap = np.array([seated[np.abs(np.abs(seated[:, 0]) - x) < 0.02, 2].max(initial=-np.inf) for x in across])
     lap = np.maximum.accumulate(lap[::-1])[::-1]
-    lap = np.interp(np.abs(at[:, 0]), across, lap) - hip[2] - UNDER_A_THIGH
+    # (Between the thighs deeper: there one looks in between them, and over a hem that spans from one to the other a strip of the belly was seen above the trousers.)
+    lap = np.interp(np.abs(at[:, 0]), across, lap) - hip[2] - UNDER_A_THIGH - 0.022 * (1 - eased(np.abs(at[:, 0]) / abs(hip[0])))
     far, up = hip[1] - at[:, 1], at[:, 2] - hip[2]
     # What hangs over the hem comes down on it in soft folds: a quarter of its height is left.
     aim = lap + 0.25 * np.maximum(up - (m.hem - hip[2]), 0)
