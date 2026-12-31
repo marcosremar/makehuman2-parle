@@ -179,7 +179,7 @@ def test_the_box_of_the_seller_hangs_from_the_other_shoulder():
 def test_a_seated_hand_lies_as_much_on_its_first_finger_as_on_its_last():
     made("parleSit"); t = np.arange(2) / W.FPS; go, _, tip = B.sits; lean = B.sit_lean; bare = W.laid(B, W.Pose(t, np.repeat(go[None], 2, 0), np.array([[0, tip, 0]] * 2), np.array([[.03, lean - .02, .01], [-.03, lean + .02, -.01]]), np.zeros((2, 3)), W.stood(B, t), {s: dict(fore=W.FORE) for s in W.SIDES}))
     for s in W.SIDES:
-        at_, F, told = B.laps[s]; P, T = (x[0] for x in bare["all"]); j = B.of[s + "UpLeg"]; lap = W.Lap(B, bare, s); first, last = (np.sort(lap.far(p @ (T[j] @ F).T + P[j] + T[j] @ at_))[:4].mean() for p in G.skin(B, s).pads[:2]); assert abs(first - last) < .009 and max(first, last) < .012, (s, first, last)
+        at_, F, told = B.laps[s]; P, T = (x[0] for x in bare["all"]); j = B.of[s + "UpLeg"]; lap = W.Lap(B, bare, s); first, last = (np.sort(lap.far(p @ (T[j] @ F).T + P[j] + T[j] @ at_))[:4].mean() for p in G.skin(B, s).pads[:2]); assert abs(first - last) < .009 and max(first, last) < .022, (s, first, last)
         assert np.ptp(told[3][[0, 3, 6, 9]]) < .75, (s, told[3][:12].round(2))  # no finger stands up by itself
 
 

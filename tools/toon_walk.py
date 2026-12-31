@@ -589,7 +589,7 @@ def let_down(b, side, lap, spot, f):
     if not hasattr(s, "lies"):  # the skin of a hand lies rolled round its bones, in the right one otherwise than in the left: `level` turns it so that the knuckles lie flat
         p = s.posed(grip.flat(SHAPES["push"])); d = p[s.of("Index1")].mean(0) - p[s.of("Pinky1")].mean(0); s.level = about(ASIDE, np.array([np.arctan2(d[1], abs(d[2])) * np.sign(d[2])]))[0]
         s.lies = s.posed(grip.flat(SHAPES["push"]))[(s.of("") & (s.points[:, 0] > .35 * b.knuckle)) | s.of("Index1") | s.of("Middle1") | s.of("Ring1") | s.of("Pinky1")]
-        p = s.posed(grip.flat(SHAPES["push"])); s.pads = [p[s.of(x + "1")] for x in ("Index", "Pinky", "Middle")] + [p[s.of("") & (s.points[:, 0] > .15 * b.knuckle) & (s.points[:, 0] < .5 * b.knuckle)]]; s.ball = p[s.of("") | s.of("Thumb1") | s.of("Thumb2")]
+        p = s.posed(grip.flat(SHAPES["push"])); s.pads = [p[s.of(x + "1")] for x in ("Index", "Pinky", "Middle")] + [p[s.of("") & (s.points[:, 0] > .15 * b.knuckle) & (s.points[:, 0] < .5 * b.knuckle)]]; s.ball = [(p[s.of("")], .0020), (p[s.of("Thumb1") | s.of("Thumb2")], .0036)]
     F = frame(f - (f @ n) * n, -n) @ s.level; at = np.array([spot[0], high + .05, spot[1]]) - F[:, 0] * .75 * b.knuckle; went = np.zeros(2)
     for k in range(14):  # down till the palm lies on it, and rolled till it does so under the first finger as under the last, tipped till it does so at the heel
         own = s.lies @ F.T; d = np.sort(lap.far(own + at)); at = at - n * (d[:max(4, len(d) // 25)].mean() + .0004) * .85
@@ -597,7 +597,7 @@ def let_down(b, side, lap, spot, f):
             q = [x @ F.T + at for x in s.pads]; off = [float(np.sort(lap.far(x))[:4].mean()) for x in q]; mid = at + F[:, 0] * .75 * b.knuckle
             for j, (one, other, most) in enumerate(((0, 1, .7), (2, 3, .35))):
                 d = q[one].mean(0) - q[other].mean(0); long = np.linalg.norm(d); go = np.clip(went[j] + .6 * np.arctan2(off[one] - off[other], long), -most, most) - went[j]; went[j] += go; R = Rotation.from_rotvec(unit(np.cross(d, -n)) * go).as_matrix(); F = R @ F; at = mid + R @ (at - mid)
-    rest = np.sort(lap.far(s.ball @ F.T + at)); at = at + n * max(0.0, -rest[:4].mean() - .0012)  # the heel and the ball of the thumb press the cloth in, no more
+    at = at + n * max(0.0, *(-float(lap.far(x @ F.T + at).min()) - most for x, most in s.ball))  # the heel and the ball of the thumb press the cloth in, no more
     return at, F, float(np.percentile(lap.far(s.lies @ F.T + at), 40))
 
 
@@ -643,7 +643,7 @@ def lean_of(b):
                 lap = Lap(b, bare, s); d = unit((lap.e - lap.a) * [1, 0, 1]); out = np.array([d[2], 0, -d[0]]) * k; S = P[0, b.of[s + "Arm"]]; best = []
 
                 def tried(at, F, shape, high):
-                    pole = (np.cos(high), np.sin(high), -.6); c = laid(b, replace(q, arms={s: dict(fore=FORE, place=np.repeat(at[None], 2, 0), turn=F, pole=pole, on=np.ones(2))}, shape={s: shape})); A, B = c["all"]; hit = clear.looked(w, A, B, s, [0], (), {}, thin=3).values(); deep = max([float(r[2].max()) for x in hit for r in x], default=0.0); H, E = (A[0, b.of[s + n]] for n in ("Hand", "ForeArm")); bend = float(np.degrees(np.linalg.norm(grip.bend_of(F[None], unit(H - E)[None])[0]))); return 2000 * max(0, deep - .0010) + (max(0, bend - 30) / 8) ** 2 + .8 * (high + .7), deep, bend, pole
+                    pole = (np.cos(high), np.sin(high), -.6); c = laid(b, replace(q, arms={s: dict(fore=FORE, place=np.repeat(at[None], 2, 0), turn=F, pole=pole, on=np.ones(2))}, shape={s: shape})); A, B = c["all"]; hit = clear.looked(w, A, B, s, [0], (), {}, thin=3).values(); deep = max([float(r[2].max()) for x in hit for r in x], default=0.0); H, E = (A[0, b.of[s + n]] for n in ("Hand", "ForeArm")); bend = float(np.degrees(np.linalg.norm(grip.bend_of(F[None], unit(H - E)[None])[0]))); return 2000 * max(0, deep - .0010) + 9000 * min(.004, max(0, deep - .0027)) + (max(0, bend - 30) / 8) ** 2 + .8 * (high + .7), deep, bend, pole
                 for share, aside, turn_in in [(x, y, z) for x in (.42, .50, .58, .66, .74, .82, .90) for y in (-.01, .015, .04, .065, .09, .115, .14) for z in (.1, .5, 1.0)]:
                     m = lap.a + (lap.e - lap.a) * share + out * aside; f = unit(d - out * turn_in)
                     if np.linalg.norm(m - .75 * b.knuckle * f + [0, .13, 0] - S) > b.reach:
@@ -654,8 +654,10 @@ def lean_of(b):
                     own = 12 * max(0, .85 + h[1][1, 1]) + 300 * max(0, h[2]) + 6 * abs(share - .62) + 18 * abs(aside - .01) + 1.5 * abs(turn_in - .20); got, high = min((tried(h[0], h[1], "push", x), x) for x in (-.7, 0.0, .5)); best.append((own + got[0], own, high, (share, aside, turn_in), h))
                 full = []
                 for _, own, high, where, h in sorted(best, key=lambda x: x[0])[:3]:
-                    for up in (0, .002, .004, .007):  # no deeper in the cloth than need be
+                    for up in (0, .002, .004, .007, .010):  # no deeper in the cloth than need be
                         up = h[0] + [0, up, 0]; v, off = spread_on(b, s, lap, up, h[1]); got = tried(up, h[1], v, high); full.append((own + got[0] + 300 * float(off.mean()) + 150 * float(off.max()), up, h[1], v, *got[1:], where, off))
+                        if got[1] < .0014:
+                            break
                 if not full:
                     break
                 best = min(full, key=lambda x: x[0]); T = W[0, b.of[s + "UpLeg"]]; two[s] = T.T @ (best[1] - P[0, b.of[s + "UpLeg"]]), T.T @ best[2], best
