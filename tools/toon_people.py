@@ -835,11 +835,13 @@ def person(name):
 
 def in_words(who, look):
     """The entry of `parle-<who>-<look>`: the words of the table that are the owner's own ideas, and for the figure the sliders that `describe` makes of WORDS."""
-    # (What is worn beside the three looks of the table is made by the wardrobe, which reads this table itself.)
     import toon_new
+
+    toon_new.known(who)                                   # one of the new people is laid into the tables here
+    # (What is worn beside the three looks of the table is made by the wardrobe, which reads this table itself.)
     import toon_wardrobe
 
-    if not toon_new.known(who) or look not in (*LOOKS, *toon_wardrobe.MORE_LOOKS):
+    if who not in WORDS or look not in (*LOOKS, *toon_wardrobe.MORE_LOOKS):
         raise KeyError(f"parle-{who}-{look}: a person told in words is one of {', '.join(WORDS)}, with -{', -'.join((*LOOKS, *toon_wardrobe.MORE_LOOKS))} after it")
     plain = lambda told: {word: plain(value) for word, value in told.items() if word not in BY_FIGURE} if isinstance(told, dict) else told
     one, (years, form) = PEOPLE["rio-" + who], WORDS[who]
