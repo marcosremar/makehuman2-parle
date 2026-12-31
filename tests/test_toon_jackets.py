@@ -198,7 +198,7 @@ def test_a_shirt_is_light_in_the_opening():
 
 
 def test_the_buttons_of_the_shirt_have_a_shade_with_no_tie_over_them():
-    _, top = worn("suit")
+    _, top = worn("suit", tie=False)
     sheet, cloth = top.sheet, top.cloth
     assert "tie" not in cloth.pieces
     part, buttons = sheet.part("bib"), [name for name in cloth.pieces if name.startswith("button shirt")]
