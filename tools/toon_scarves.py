@@ -472,7 +472,8 @@ def wound(neck, chest, trunk, style):
         sheet_of(mesh, name, outer, inner)
         shades[name] = fold
         if style["fringe"] is not False:
-            strands(mesh, name, (outer[-1] + inner[-1]) / 2, 0.042, 26, 0.0027)
+            # (As thick as this, or the cloth behind shows between them all the way and the fringe looks sunk in it.)
+            strands(mesh, name, (outer[-1] + inner[-1]) / 2, 0.042, 26, 0.0038)
     made = mesh.made()
     made.shades, made.kind = shades, "scarf"
     made.found = f"{100 * sum(lines):.0f} cm in two turns, {1000 * (solid.told(mesh.points[1])[2].max() - solid.told(mesh.points[0])[2].min()):.0f} mm high"
