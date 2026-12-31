@@ -163,6 +163,26 @@ def test_the_upper_side_of_a_long_coat_lies_before_the_under_one_down_to_the_hem
             assert np.allclose(part.follow[lip[1, on_it]], part.follow[lip[3, on_it]], atol=1e-6), (sex, kind)
 
 
+def test_the_hem_of_a_long_coat_has_no_spike_behind_and_no_lip_all_round():
+    for sex in SEXES:
+        for kind in LONG:
+            look, hung = worn(kind, sex)
+            part, cloth = hung["top"], hung["top"].cloth
+            stood = toon_tailor.standing(cloth.at, part.follow, look)
+            front, back = cloth.pieces["front"].grid, cloth.pieces["back"].grid
+            level = np.median(stood[back[0], 2])
+            if "vent" in cloth.pieces:
+                flap = np.unique(cloth.triangles("vent"))
+                assert stood[flap, 2].min() > level - 0.004, (kind, sex, "the flap over the slit hangs out under the hem", stood[flap, 2].min() - level)
+            # Seen from the side, the lowest hand of it goes on as the hand above does.
+            for name, grid, sign in (("front", front, -1), ("back", back, 1)):
+                rows = [grid[row][grid[row] >= 0] for row in (0, 1, 2, 4)]
+                far = np.array([(sign * stood[row, 1])[np.abs(stood[row, 0]) < 0.09].max() for row in rows])
+                high = np.array([np.median(stood[row, 2]) for row in rows])
+                slope = lambda one, two: (far[one] - far[two]) / (high[two] - high[one])
+                assert slope(0, 1) < slope(1, 3) + 0.20, (kind, sex, name, "it goes out in a lip", slope(0, 1), slope(1, 3))
+
+
 def test_the_straps_of_a_trench_coat_lie_on_it():
     """On each shoulder one with a button of its own on it, round each sleeve one with a buckle. (Two buttons named alike went as one, and hung in the air beside the neck.)"""
     for sex in SEXES:

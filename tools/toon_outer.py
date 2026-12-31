@@ -469,6 +469,11 @@ def laid_over(cloth, m, stood, cut, follow):
         stood[ring[0, place]] = stood[at] - (lip + 0.0050) * up - 0.012 * out
 
 
+def turned(at, middle):
+    """Which way each place lies from the middle, seen from above: 0 in front, more to the wearer's left."""
+    return np.arctan2(at[:, 0] - middle[0], middle[1] - at[:, 1])
+
+
 def hangs_long(cloth, m, look, follow, still=(), rises=(0.050, 0.170)):
     """The weights of a long coat, and its cut once more by them. Under the hips it goes with both thighs, from the one to the other evenly round the body. It is cut on legs that are apart, and as they come together
     its hem came in with them, so that it bulged at the hips: as one stands it now falls straight from there, and is carried back from that to the rest. (`still`: pieces that do not hang from it but lie on who wears it, as what is worn under an open one; `rises`: how far over the joints of the hips it begins to go with the thighs, and over how much it comes to go with them alone.)"""
@@ -502,6 +507,12 @@ def hangs_long(cloth, m, look, follow, still=(), rises=(0.050, 0.170)):
         top = max(top, float(stood[np.unique(belt[belt >= 0]), 2].min()) - 0.030)
     heights = np.arange(stood[places, 2].min() - 0.01, top + 0.05, 0.01)
     far = softened(filled(rounds(SimpleNamespace(points=stood, triangles=faces), middle, axes_of(UP), heights)), 9.0, 2.0)
+    # (Right at the hem by the places of the hem: a round so low goes through no more than half of the cloth, and what was guessed for the rest sent the front of a stout man's coat out in a lip.)
+    rim = stood[np.unique(np.concatenate([m.front[0], m.back[0]]))]
+    order, whole = np.argsort(turned(rim, middle)), int(np.searchsorted(heights, rim[:, 2].max() + 0.01))
+    around = np.interp(ANGLES, turned(rim, middle)[order], np.linalg.norm((rim - middle)[order, :2], axis=1), period=2 * np.pi)
+    share = np.clip((heights[whole] - heights[:whole]) / (heights[whole] - np.median(rim[:, 2])), 0, 1)[:, None]
+    far[:whole] = (1 - share) * far[whole] + share * around
     want, first = far.copy(), int(np.searchsorted(heights, top))
     for row in range(first - 1, -1, -1):
         want[row] = np.maximum(far[row], want[row + 1] + 0.030 * (heights[row + 1] - heights[row]))
@@ -526,6 +537,9 @@ def hangs_long(cloth, m, look, follow, still=(), rises=(0.050, 0.170)):
     lack[places] = np.maximum(flat.far(stood[places, 2], angle) - np.linalg.norm(out, axis=1), 0) * eased((0.75 - np.abs(angle)) / 0.35) * eased((top - stood[places, 2]) / 0.05)
     # Its hem is level there as well: with the thighs it had come up in the middle.
     ring = np.unique(np.concatenate([m.front[0], m.back[0]]))
+    if "vent" in cloth.pieces:
+        # (But for the corner under the slit behind, that is lifted: made level with the rest it took the flap over it down with it, a spike under the hem.)
+        ring = np.setdiff1d(ring, cloth.pieces["back"].grid[0, cloth.pieces["back"].grid.shape[1] // 2])
     level = np.median(stood[ring, 2])
     deep = eased((top - stood[:, 2]) / max(top - level, 0.05))
     turn = np.arctan2(stood[ring, 0], middle[1] - stood[ring, 1])
