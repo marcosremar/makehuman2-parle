@@ -117,9 +117,18 @@ def skirt(look, how, top=None, shoe=None):
     cloth.at = at_rest(m.stands, m.follow, look)
     ring, above = (np.concatenate([front[row], back[row, 1:]]) for row in (0, 1))
     turned_in(cloth, "hem", ring, above, how["thick"], how["folded"])
-    lined(cloth, m, fork)
+    lined(cloth, m, fork, every=1 if between(FOLDS, how.get("wider")) > 0.004 else 2)
     m.follow = np.concatenate([m.follow, np.zeros((len(cloth.at) - len(m.follow), m.follow.shape[1]))])
+    # (Laid flat as it hangs on who stands. As it lies at rest, its cloth is pushed together between the legs, and the squares of a check were drawn out into wedges there.)
+    rest, cloth.at = cloth.at, cloth.at.copy()
+    cloth.at[:len(m.stands)] = m.stands
     flattened(cloth, ("front", "back"), {"front": UP, "back": UP}, ring, {"front": across // 2, "back": across // 2})
+    # (And as wide in every row as the cloth is there: threads that hang straight have no room in the walls of the folds, and one white thread was drawn out there to a wedge as wide as a finger.)
+    for name in ("front", "back"):
+        grid, uv = cloth.pieces[name].grid, cloth.pieces[name].uv
+        along = np.concatenate([np.zeros((len(grid), 1)), np.cumsum(np.linalg.norm(np.diff(cloth.at[grid], axis=1), axis=2), axis=1)], axis=1)
+        uv[..., 0] = np.sign(uv[0, -1, 0] - uv[0, 0, 0]) * (along - along[:, across // 2][:, None])
+    cloth.at = rest
     m.open, m.hem_low = [ring], cloth.at[ring, 2].min()
     if how.get("band"):
         m.trunk = trunk_of(look, body, waist, how["band"][0])
@@ -207,17 +216,18 @@ def at_rest(places, follow, look):
     return out
 
 
-def lined(cloth, m, fork, off=0.0042):
-    """The inside, from the hem up to the fork: every second thread of the cloth, a little farther in and seen from within."""
+def lined(cloth, m, fork, off=0.0042, every=2):
+    """The inside, from the hem up to the fork: every second thread of the cloth (in deep folds each: over one of those a longer step cut through the cloth and showed as a
+    white wedge at the hem), a little farther in and seen from within."""
     rows = [row for row in range(0, len(m.front), 2) if cloth.at[m.front[row, 0], 2] < fork + 0.03]
     normals = cloth.normals("front", "back")
     for name in ("front", "back"):
-        wall = cloth.pieces[name].grid[rows][:, ::-2]
+        wall = cloth.pieces[name].grid[rows][:, ::-every]
         grid = cloth.piece(f"{name} inside", np.full(wall.shape, -1))
         cloth.at[grid] = cloth.at[wall] - off * normals[wall] + (np.arange(len(rows)) == 0)[:, None, None] * 0.0030 * UP
         cloth.hidden.add(f"{name} inside")
         cloth.plain[f"{name} inside"] = "cloth"
-    m.inside = {name: (cloth.pieces[f"{name} inside"].grid, cloth.pieces[name].grid[rows][:, ::-2]) for name in ("front", "back")}
+    m.inside = {name: (cloth.pieces[f"{name} inside"].grid, cloth.pieces[name].grid[rows][:, ::-every]) for name in ("front", "back")}
 
 
 def given(look, m, how):

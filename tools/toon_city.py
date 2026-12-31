@@ -7,6 +7,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import toon_people  # noqa: E402
 from toon_people import PEOPLE, pattern, sneakers  # noqa: E402
 from toon_wardrobe import kept  # noqa: E402
 
@@ -24,10 +25,27 @@ def with_on(p, **things):
     return {word: how for word, how in worn.items() if how is not None}
 
 
-def aproned(garment, colour, long=0.80):
-    """The apron of a café, tied round the hips over the shirt: it goes nearly round, so that no tail of the shirt hangs out beside it, and has a pocket sewn on."""
-    told = dict(long=long, half=116.0, folds=0.0062, many=6, round=0.10, pocket=(0.085, 0.115, 0.055))
-    return {**garment, "colours": {**garment["colours"], "apron": colour}, "cut": {**garment.get("cut", {}), "apron": told}}
+def shirt(cloth, **cut):
+    """A shirt of the city: its collar is turned down all round, close to the neck, where that of Rio stands open behind. (`firm`: words of its cut that hold on everybody.)"""
+    neat = dict(stand=(0.017, 0.017), leaf=(0.048, 0.034), leaf_to=0.90, uneven=(0.0, 0.0), slant=8.0, even=True, off=(0.0060, 0.0045))
+    garment = toon_people.shirt(cloth)
+    return {**garment, "cut": {**garment.get("cut", {}), **neat, **cut}, "firm": {**neat, **cut}}
+
+
+def aproned(garment, colour, long=0.80, waist=False):
+    """The apron of a café, tied round the hips over the shirt, whose hem goes in under its band, or round the `waist`, which it draws in; it falls in a few folds and has a pocket sewn on."""
+    told = dict(long=long, half=96.0, band=0.026, tucked=True, folds=0.0075, many=5, round=0.08, pocket=(0.085, 0.115, 0.055))
+    if waist:
+        told.update(up=0.135, half=88.0, folds=0.0095)
+    close = dict(waist=0.03, swing=None, hang=(0.30, 0.0, 0.20), drape=0.0) if waist else {}
+    return {**garment, "colours": {**garment["colours"], "apron": colour}, "cut": {**garment.get("cut", {}), **close, "apron": told}}
+
+
+def tucked(top, below, band=None):
+    """A top put into a skirt: the skirt begins in the waist with its band, of the colour `band`, over the top, which lies close there."""
+    below = {**below, "colours": {**below["colours"], **({"band": band} if band else {})}}
+    close = dict(swing=None, hang=(0.30, 0.0, 0.20), waist=0.03, drape=0.0, tail=None, off_legs=None, under_hips=0.0)
+    return {**top, "whole": True, "cut": {**top.get("cut", {}), **close}}, {**below, "whole": True, "cut": {**below.get("cut", {}), "belted": True, "band": (0.036, 0.0060, 0.0)}}
 
 
 def curly(p):

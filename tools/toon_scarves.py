@@ -33,7 +33,7 @@ from toon_jewels import Surface, held_by  # noqa: E402
 from toon_worn import first_hit  # noqa: E402
 
 NAMES = {"scarf": "Acc_Cachecol", "sash": "Acc_Faixa", "shawl": "Acc_Xale"}
-TRIANGLES_MOST = {"scarf": 2800, "sash": 2100, "shawl": 5400}
+TRIANGLES_MOST = {"scarf": 2800, "sash": 2100, "shawl": 6300}
 SCARF = dict(long=0.55, thick=1.0, fringe=None, tucked=False, small=False)
 SASH = dict(high=0.085, at=0.30, end=0.26, side=1, buckle=None)
 SHAWL = dict(long=0.24, back=0.20, front=0.15, fringe=None)
@@ -313,9 +313,8 @@ def scarf(neck, chest, trunk, style):
     return made
 
 
-def fringed(mesh, upper, under, long, name):
+def fringed(mesh, upper, under, long, name, count=9):
     """Little tassels along the end of a cloth."""
-    count = 9
     places = np.linspace(0.04, 0.96, count) * (len(upper) - 1)
     take = lambda line, at: line[int(min(at, len(line) - 1.001))] * (1 - at % 1 if at < len(line) - 1 else 0) + line[int(min(at, len(line) - 1.001)) + 1] * (at % 1 if at < len(line) - 1 else 1)
     wide = np.linalg.norm(upper[-1] - upper[0]) / count
@@ -360,7 +359,7 @@ def shawl(neck, body, style):
         step = np.interp(share * long, gone_, row)
         r, z = np.interp(step, row, line), np.interp(step, row, levels)
         wave = np.cos(2 * np.pi * (11 * at + 0.35 * np.sin(5 * at))) * smooth_step(share, 0.15, 1.0)
-        r = r + 0.0075 * (1 + wave)  * smooth_step(share, 0.05, 0.6)
+        r = r + 0.0050 * (1 + wave)  * smooth_step(share, 0.05, 0.6)
         grid[:, column] = np.stack([top[0] + r * np.sin(angles), top[1] - r * np.cos(angles), top[2] + z], axis=1)
         fold[:, column] = 0.55 + 0.45 * wave
     way = unit(np.cross(np.gradient(grid, axis=1), np.gradient(grid, axis=0)))
@@ -370,7 +369,7 @@ def shawl(neck, body, style):
     mesh.sheet("cloth", upper, grid, gone(grid[:, many // 2]), gone(grid[rows // 2]))
     for piece in range(8):
         some = slice(piece * 8, piece * 8 + 9)
-        fringed(mesh, upper[-1, some], grid[-1, some], 0.050, f"low {piece}")
+        fringed(mesh, upper[-1, some], grid[-1, some], 0.062, f"low {piece}", 13)
     made = mesh.made()
     made.shades, made.kind = {"cloth": fold}, "shawl"
     made.found = f"{100 * np.ptp(grid[..., 0]):.0f} cm wide, {100 * np.ptp(grid[..., 2]):.0f} cm high"
@@ -398,7 +397,7 @@ def sash(waist, body, style):
     for column, angle in enumerate(turn):
         z = np.interp(share, np.linspace(0, 1, 7), heights) + (0 if belt else 0.006 * np.sin(angle * style["side"] + 0.8))
         lobes = 3.0 * share + 0.35 * np.sin(angle) + 0.2 * np.sin(2 * angle + 1)
-        fold = np.ones(9) if belt else 0.55 + 0.45 * np.abs(np.sin(np.pi * lobes)) ** 0.7
+        fold = np.ones(9) if belt else 0.30 + 0.70 * np.abs(np.sin(np.pi * lobes)) ** 0.6
         out = (0.0050 if belt else 0.0115) * np.clip(1 - (2 * share - 1) ** (8 if belt else 4), 0, 1) ** 0.5 * fold
         base = np.interp(share, np.linspace(0, 1, 7), far[:, column])
         place = lambda r, up: waist + ways[column] * r + np.array([0, 0, up])

@@ -859,9 +859,10 @@ def in_words(who, look):
     # (A dress of the wardrobe stays one; that of the three looks is a T-shirt and shorts.)
     said["outfit"] = toon_words.home_of(said["outfit"], years) if look in LOOKS else toon_words.home_dress(said["outfit"], sleeved=who in SLEEVED)
     for word, garment in said["outfit"].items():
+        firm = garment.pop("firm", {})
         if garment.pop("swim", None) or garment.pop("whole", None):
             continue
-        cut = {**OURS.get(garment["kind"], {}), **toon_words.cut_of(one["sex"], garment["kind"], form), **by_hand.get(word, {}), **(garment.get("cut", {}) if garment["kind"] == "shorts" else {})}
+        cut = {**OURS.get(garment["kind"], {}), **toon_words.cut_of(one["sex"], garment["kind"], form), **by_hand.get(word, {}), **(garment.get("cut", {}) if garment["kind"] == "shorts" else {}), **firm}
         said["outfit"] = {**said["outfit"], word: {**garment, "cut": {**garment.get("cut", {}), **cut}}} if cut else said["outfit"]
     line = (said.get("scalp") or {}).get("line")
     if line not in ("soft", "straight"):

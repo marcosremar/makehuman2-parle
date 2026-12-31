@@ -11,8 +11,8 @@
       bairro     the lanes of the old town: a T-shirt with the flower of the pavement, denim
       vermute    who pours the vermouth: a striped shirt and a long apron
 """
-from toon_city import aproned, curly, flats, loafers, rope_soles, unlike, with_on
-from toon_people import WHITE, denim_shorts, dots, dress, dress_shoes, heels, jeans, pattern, sandals, shirt, shorts, slides, sneakers, stripes, suit, tee, trousers, wears
+from toon_city import aproned, curly, flats, loafers, rope_soles, shirt, tucked, unlike, with_on
+from toon_people import WHITE, denim_shorts, dots, dress, dress_shoes, heels, jeans, pattern, sandals, shorts, slides, sneakers, stripes, suit, tee, trousers, wears
 from toon_wardrobe import MILK, apart_from, deep, lighter, one_of, skirt
 
 TERRACOTTA, SEA, OCHRE, SAGE, SUNSET, LINEN, SANDY, NIGHT = (200, 96, 62), (32, 112, 152), (228, 170, 62), (122, 150, 120), (232, 124, 84), (240, 232, 214), (208, 186, 150), (34, 42, 66)
@@ -32,7 +32,7 @@ def passeio(p):
         # A sun hat, or a neckerchief for whom it would press the hair.
         band = apart_from(ink, OCHRE, TERRACOTTA)
         over = dict(scarf=dict(cloth=dots(band, MILK), small=True)) if curly(p) else dict(hat=dict(shape="straw", colour=(230, 200, 142), band=ink))
-        return wears(tee(stripes((MILK, 4), (lighter(ink, 0.15), 1), repeat=0.030, level=True), trim=MILK), skirt(ink, longer=0.45, wider=0.75), flats((150, 104, 66)), worn=with_on(p, **over))
+        return wears(*tucked(tee(stripes((MILK, 4), (lighter(ink, 0.15), 1), repeat=0.030, level=True), trim=MILK), skirt(ink, longer=0.45, wider=0.75)), flats((150, 104, 66)), worn=with_on(p, **over))
     ink = one_of(p.who, "linen", (152, 190, 208), LINEN, SAGE, (236, 190, 160))
     return wears(shirt(ink), trousers(apart_from(ink, SANDY, (92, 110, 134))), rope_soles(one_of(p.who, "shoe", NIGHT, (150, 60, 50), (92, 110, 134))))
 
@@ -73,14 +73,14 @@ def bairro(p):
     ink = one_of(p.who, "tee", (92, 104, 116), TERRACOTTA, NIGHT, (52, 120, 112))
     if p.her:
         floor = pattern("panot", dict(cloth=lighter(ink, 0.80), ink=ink), repeat=0.090)
-        return wears(tee(MILK, trim=ink, front="barcelona-flor"), skirt(floor, longer=0.05, wider=0.20), rope_soles(ink))
+        return wears(*tucked(tee(MILK, trim=ink, front="barcelona-flor"), skirt(floor, longer=0.05, wider=0.20), band=ink), rope_soles(ink))
     return wears(tee(ink, front="barcelona-bairro"), one_of(p.who, "below", jeans("light"), jeans("dark")) if ink != NIGHT else jeans("light"), sneakers(MILK, detail=ink))
 
 
 def vermute(p):
     ink = one_of(p.who, "apron", (120, 34, 44), (38, 66, 58), (52, 58, 76))
     cloth = stripes((MILK, 3), (lighter(ink, 0.25), 1), repeat=0.030)
-    top = aproned(shirt(cloth), ink, 0.90)
+    top = aproned(shirt(cloth), ink, 0.90, waist=p.her)
     return wears(top, trousers((40, 42, 50)), loafers((40, 34, 34)) if p.her else dress_shoes((40, 34, 34)))
 
 

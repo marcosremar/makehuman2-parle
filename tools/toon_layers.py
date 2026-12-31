@@ -348,7 +348,8 @@ def tied_over(cloth, m, how, hung, legs, follow, look):
     trunk = SimpleNamespace(points=standing(cloth.at, hung, look), triangles=cloth.triangles("front", "back"))
     below = SimpleNamespace(points=standing(legs.at, follow, look), triangles=legs.triangles("left", "right") if "left" in legs.pieces else legs.triangles())
     knee, hip = (standing(look.joints[word][None], np.eye(len(bones))[[bones.index(word)]], look)[0] for word in ("LeftLeg", "LeftUpLeg"))
-    top = max(m.hem + 0.050, hip[2] + 0.020)
+    # (`tucked`: its band lies on the hem of the shirt, which looks put into the trousers then.)
+    top = max(m.hem + (told.get("up", 0.008) if told.get("tucked") else 0.050), hip[2] + 0.020)
     low, wide = top - told.get("long", 0.80) * (top - knee[2]), told.get("band", 0.030)
     heights = np.arange(low - 0.016, top + 0.060, 0.008)
     origin, axes = m.body.origin, m.body.axes
@@ -363,7 +364,7 @@ def tied_over(cloth, m, how, hung, legs, follow, look):
     around = Rounds(origin, axes, heights, far)
     half = np.radians(told.get("half", 74.0))
     # One that goes round the hips has as many threads to the hand, and lies a little farther off the tail of the shirt under it.
-    columns, clear = 2 * int(round(26 * max(half / np.radians(74.0), 1.0) / 2)), 0.0062 + (0.0034 if told.get("half", 74.0) > 90 else 0.0)
+    columns, clear = 2 * int(round(26 * max(half / np.radians(74.0), 1.0) / 2)), 0.0062 + (0.0026 if "up" in told else 0.0012 if told.get("tucked") else 0.0)
     rows = np.concatenate([[low, low + 0.012], np.linspace(low + 0.05, top - 0.004, 12)])
     turn = np.linspace(-half, half, columns + 1)
     down = np.clip((top - rows) / (top - low), 0, 1)[:, None]

@@ -336,6 +336,15 @@ def goings(look, cuts):
                 at, own = cuts["bottom"][0].at, ways["bottom"]
                 above = eased((at[:, 2] - fork_of(look)) / 0.05)[:, None]
                 ways["bottom"] = strongest((1 - above) * own + above * on_both_legs(at, own, look.bones, hip))
+    if "top" in ways and "bottom" in cuts and cuts["bottom"][2].get("belted") and "band" in cuts["bottom"][0].pieces:
+        # What is tucked in under a belt goes as the belt: with its own weights a corner of it came out over that at the side, as the arms came down.
+        cloth, low = cuts["top"][0], cuts["bottom"][0]
+        band = SimpleNamespace(points=low.at, triangles=low.triangles("band"))
+        some = np.flatnonzero(np.isfinite(cloth.at).all(axis=1) & (cloth.at[:, 2] < low.at[np.unique(low.pieces["band"].grid), 2].max() + 0.040))
+        if len(some):
+            triangle, shares, _ = near(cloth.at[some], band)
+            much = (1 - eased((cloth.at[some, 2] - low.at[np.unique(low.pieces["band"].grid), 2].max()) / 0.040))[:, None]
+            ways["top"][some] = strongest((1 - much) * ways["top"][some] + much * (shares[:, :, None] * ways["bottom"][band.triangles[triangle]]).sum(axis=1))
     return ways
 
 
@@ -847,9 +856,14 @@ def off_the_arms(look, made):
     arms = np.array([bone.startswith(("LeftArm", "RightArm", "LeftForeArm", "RightForeArm", "LeftHand", "RightHand", "LeftElbow", "RightElbow", "LeftWrist", "RightWrist")) for bone in look.bones])
     follow = part.follow = np.array(part.follow, float)
     # The elbow left its mark in the form as well, a step in the line of the waist: up the sides each thread is evened out from hem to armpit. (Not of a dress, which is cut to a waist: that was ironed out.)
-    at = part.cloth.at
+    at, below = part.cloth.at, made.get("bottom")
+    belted = below is not None and below.how.get("belted") and "band" in below.cloth.pieces
+    belt = below.cloth.at[np.unique(below.cloth.pieces["band"].grid), 2].max() + 0.015 if belted else -np.inf
     for grid in grids if "strap" not in part.cloth.pieces else ():
-        rows = [row for row in range(len(grid)) if (grid[row] >= 0).all() and at[grid[row], 2].mean() < look.pit - 0.02]
+        # (What is tucked in under a belt stays as it was tucked in.)
+        rows = [row for row in range(len(grid)) if (grid[row] >= 0).all() and belt < at[grid[row], 2].mean() < look.pit - 0.02]
+        if len(rows) < 3:
+            continue
         for column in [*range(8), *range(grid.shape[1] - 8, grid.shape[1])]:
             thread, share = grid[rows, column], 1.0 - min(column, grid.shape[1] - 1 - column) / 8
             for _ in range(24):
