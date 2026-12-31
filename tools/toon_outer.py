@@ -385,7 +385,7 @@ def belt_drawn(cloth, look, follow, trunk):
     places = stood[np.unique(belt)]
     low, high = places[:, 2].min(), places[:, 2].max()
     middle, axes = np.array([0.0, float(np.median(places[:, 1])), 0.0]), axes_of(UP)
-    heights = np.arange(low - 0.10, high + 0.10, 0.006)
+    heights = np.arange(low - 0.24, high + 0.10, 0.006)
     coat = filled(rounds(SimpleNamespace(points=stood, triangles=cloth.triangles("front", "back")), middle, axes, heights))
     held = (heights > low - 0.004) & (heights < high + 0.004)
     # One round for the whole belt: what is spanned over the coat there, drawn in a little.
@@ -399,7 +399,12 @@ def belt_drawn(cloth, look, follow, trunk):
     gathered = 0.0075 * (away / 0.022) * np.exp(1 - away / 0.022) * (pleats * plain)[None]
     to = coat + near_it * (line[None] - coat) + gathered
     # From the belt down it goes out evenly, not at once like a bell.
-    to = np.where((heights < low)[:, None], np.minimum(to, line[None] + 0.004 + 0.62 * np.maximum(low - heights, 0)[:, None]), to)
+    # (The lesser of the two, rounded where they meet: there it had a corner all round, like a hoop under the cloth.)
+    slope = line[None] + 0.004 + 0.36 * np.maximum(low - heights, 0)[:, None]
+    round_off = 0.016
+    lesser = 0.5 * (to + slope - np.sqrt((to - slope) ** 2 + round_off ** 2))
+    fades = eased((low - 0.012 - heights) / 0.03)[:, None]
+    to = np.where((heights < low)[:, None], (1 - fades) * np.minimum(to, slope) + fades * lesser, to)
     below = getattr(look, "worn_below", None)
     if below:
         # Never nearer than what is worn under it: the waistband of the jeans came through behind.
