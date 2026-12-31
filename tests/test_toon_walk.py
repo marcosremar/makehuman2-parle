@@ -55,9 +55,9 @@ def test_a_foot_that_carries_goes_with_the_floor():
         c = made(name); t = np.array(c["times"]); g = c["told"]
         for s, late in (("Left", 0), ("Right", .5)):
             ball = at(c, s + "ToeBase"); share = (t / t[-1] - late) % 1; on = (share > .12) & (share < .46); go = np.diff(ball, axis=0) * W.FPS; both = on[1:] & on[:-1]
-            assert np.abs(go[both] - [0, 0, -c["speed"]]).max() < .05, (name, s, go[both]); low = sole(c, s); assert low.min() > -.003 and np.abs(low[on]).max() < .004, (name, s, low)
+            assert np.abs(go[both] - np.negative(c["speed"])).max() < .05, (name, s, go[both]); low = sole(c, s); assert low.min() > -.003 and np.abs(low[on]).max() < .004, (name, s, low)
             swing = (share > .72) & (share < .9); assert low[swing].min() > .008, (name, low[swing])
-        assert abs(g["stride"] - c["speed"] * t[-1]) < 1e-3
+        assert abs(g["stride"] - c["speed"][2] * t[-1]) < 1e-3
 
 
 def test_a_walk_has_no_seam_no_jolt_and_two_equal_legs():
@@ -104,18 +104,25 @@ def test_all_begin_where_the_other_movements_stand():
 def test_the_seat_is_met_and_kept():
     down, sit, up = (made(n) for n in ("parleSitDown", "parleSit", "parleStandUp"))
     for c in (down, sit, up):
-        gap = W.under(B, c, c["front"]); on = c["sit"] > .99; assert on.any() and np.abs(gap[on] + W.PRESSED).max() < .003, gap[on]; assert gap[c["sit"] < .01].min(initial=1) > -.001
+        gap, met = W.under(B, c, c["front"]), W.under(B, c, c["front"], True); on = c["sit"] > .99; back = on & (np.array(c["times"]) > c["times"][-1] - .3 if c is down else np.array(c["times"]) < .3 if c is up else on); assert on.any() and gap[on].max() < -.004 and gap[on].min() > -W.PLANK, gap[on]; assert np.abs(met[back] + W.PRESSED).max() < .004, met[back]  # the buttocks themselves, not the thighs at the edge
+        assert gap[c["sit"] < .01].min(initial=1) > -.001
         assert max(np.ptp(at(c, s + "Foot"), axis=0).max() for s in W.SIDES) < .001 and np.allclose(c["props"]["seat"]["track"], sit["props"]["seat"]["track"])
     assert np.linalg.norm(down["all"][0][-1] - sit["all"][0][0], axis=1).max() < .012 and np.linalg.norm(up["all"][0][0] - sit["all"][0][0], axis=1).max() < .012; assert np.linalg.norm(up["all"][0][-1] - down["all"][0][0], axis=1).max() < .012
     lean = at(down, "Neck")[:, 2] - at(down, "Hips")[:, 2]; met = np.flatnonzero(down["sit"] > .5)[0]; assert lean[:met].max() > lean[0] + .2 and lean[-1] < lean[:met].max() - .15  # ahead first, up again on the seat
+
+
+def test_who_sits_is_upright_far_back_on_the_buttocks_and_alive():
+    c = made("parleSit"); P, T = c["all"]; tip = lambda bone: np.degrees(np.arcsin((T[:, B.of[bone]] @ B.world[B.of[bone]].T)[:, 1, 2] * -1)); assert tip("Spine2").mean() < 14 and tip("Hips").max() < 0, (tip("Spine2").mean(), tip("Hips").max())  # the pelvis rolls back, the chest stands
+    behind = at(c, "LeftUpLeg")[:, 2] - c["front"]; assert (behind < -.05).all() and np.ptp(at(c, "Neck")[:, 0]) > .03 and np.ptp(at(c, "RightHand")[:, 1]) > .025 and np.ptp(tip("Spine2")) > 2; look = T[:, B.of["Head"]] @ B.world[B.of["Head"]].T @ [0, 0, 1.0]; assert np.degrees(np.ptp(np.arctan2(look[:, 0], look[:, 2]))) > 25
 
 
 def test_the_hands_lie_on_the_thighs_with_every_finger():
     c = made("parleSit")
     for s in W.SIDES:
         at_, F, told = B.laps[s]; off = told[8]; assert np.sort(off[:4])[2] < .007 and off[:4].max() < .015, (s, off.round(4))  # the four fingers
+        still = np.array(c["times"]) < (4.5 if s == "Right" else 99)
         palm = (c["all"][1][0][B.of[s + "Hand"]] @ B.world[B.of[s + "Hand"]].T @ B.hand[s] @ G.skin(B, s).level.T)[:, 1]; assert palm[1] < -.45, (s, palm)  # down, not to the side
-        assert told[5] < 65 and np.ptp(np.einsum("tji,tj->ti", c["all"][1][:, B.of[s + "UpLeg"]], at(c, s + "Hand") - at(c, s + "UpLeg")), axis=0).max() < .002  # and they stay there
+        assert told[5] < 65 and np.ptp(np.einsum("tji,tj->ti", c["all"][1][:, B.of[s + "UpLeg"]], at(c, s + "Hand") - at(c, s + "UpLeg"))[still], axis=0).max() < .002  # and they stay there; the right one lifts once
     up = made("parleStandUp"); left = np.flatnonzero(up["sit"] < .5)[0]
     for s in W.SIDES:
         own = np.einsum("tji,tj->ti", up["all"][1][:, B.of[s + "UpLeg"]], at(up, s + "Hand") - at(up, s + "UpLeg")); assert np.linalg.norm(own[:left] - own[0], axis=1).max() < .02, s  # they push till the seat is left
@@ -126,7 +133,7 @@ def elbow(clip, side):
 
 
 def test_who_is_in_a_hurry_leans_steps_out_and_bends_the_arms():
-    walk, fast = made("parleWalk"), made("parleHurry"); ahead = lambda c: float((at(c, "Neck") - at(c, "Hips"))[:, 2].mean()); assert ahead(fast) > ahead(walk) + .05 and fast["told"]["stride"] > 1.25 * walk["told"]["stride"] and fast["speed"] > 1.5 * walk["speed"]
+    walk, fast = made("parleWalk"), made("parleHurry"); ahead = lambda c: float((at(c, "Neck") - at(c, "Hips"))[:, 2].mean()); assert ahead(fast) > ahead(walk) + .09 and fast["told"]["stride"] > 1.25 * walk["told"]["stride"] and fast["speed"][2] > 1.5 * walk["speed"][2]
     for s in W.SIDES:
         assert elbow(fast, s).min() > 40 and elbow(fast, s).max() < 100, (s, elbow(fast, s).round())
         for c in (walk, fast):
@@ -140,15 +147,33 @@ def test_a_small_step_lifts_the_foot_little_and_the_trunk_goes_along():
             own = np.einsum("tji,tj->ti", T[:, B.of["Spine2"]], at(c, s + "Hand") - at(c, s + "Arm")); assert np.linalg.norm(own - own[0], axis=1).max() > .025 and np.linalg.norm(own[-1] - own[0]) < .02, (name, s)  # the arms answer, and hang at the end
 
 
+def test_a_step_aside_is_short_both_arms_answer_and_a_step_back_is_looked_at():
+    for name in ("parleStepLeft", "parleStepRight"):
+        c = made(name); assert .10 < abs(c["went"][0]) < .20; wide = at(c, "LeftFoot")[:, 0] - at(c, "RightFoot")[:, 0]; assert wide.max() < wide[0] + .20
+        for s in W.SIDES:
+            own = np.einsum("tji,tj->ti", c["all"][1][:, B.of["Spine2"]], at(c, s + "Hand") - at(c, s + "Arm")); far = np.linalg.norm(own - own[0], axis=1).max(); assert .025 < far < .14, (name, s, far)
+    c = made("parleStepBack"); look = c["all"][1][:, B.of["Head"]] @ B.world[B.of["Head"]].T @ [0, 0, 1.0]; yaw = np.degrees(np.arctan2(look[:, 0], look[:, 2])); foot = at(c, "RightFoot")[:, 2]; assert np.abs(yaw).max() > 35 and np.abs(yaw).argmax() < np.flatnonzero(foot < foot[0] - .5 * abs(c["went"][1]))[0] + 4 and abs(yaw[-1]) < 3  # the eyes before the foot is down
+
+
+def test_the_speed_is_a_way_as_who_mends_steps_reads_it():
+    from toon_steps import repaired
+    for name in WALKS + ("parleWalkBeach",):
+        v = made(name)["speed"]; assert len(v) == 3 and v[0] == v[1] == 0 and .5 < v[2] < 3, (name, v)
+    c = made("parleWalk"); done, _ = repaired(WORN, {k: c[k] for k in W.KEPT if k in c}, "parleWalk"); assert np.linalg.norm(np.array(done["speed"]) - c["speed"]) < .12, done["speed"]
+
+
 def test_the_bag_hangs_in_the_hand_and_clear_of_the_legs():
     c = made("parleWalkCarry"); q = np.array(c["props"]["bag"]["track"]); P, T = c["all"]; own = np.einsum("tji,tj->ti", T[:, B.of["RightHand"]], q[:, :3] - P[:, B.of["RightHand"]]); assert np.linalg.norm(own - own[0], axis=1).max() < .001 and c["told"]["bag in legs"] < 1 and c["told"]["bag over the floor"] > .05
-    assert np.degrees(Rotation.from_quat(q[:, 3:]).magnitude()).max() < 8
+    assert np.degrees(np.arccos(Rotation.from_quat(q[:, 3:]).apply([0, 1.0, 0])[:, 1])).max() < 8  # upright, but for resting on the thigh
+    assert elbow(c, "Right").max() < 22 and c["told"]["out"] < .20, (elbow(c, "Right").max(), c["told"]["out"]); lean = at(c, "Neck")[:, 0] - at(c, "Hips")[:, 0]; assert lean.mean() > .02, lean.mean()  # a long arm near the hip, the trunk to the other side
 
 
 def test_the_box_of_the_seller_hangs_from_the_other_shoulder():
     c = made("parleWalkBeach"); way = np.array(c["props"]["strap"]["cords"][0]); assert way.shape[0] == len(c["times"]) and np.linalg.norm(way[0] - way[-1], axis=1).max() < .01 and (way[:, :, 0].min(1) < 0).all()
     palm = (c["all"][1][:, B.of["LeftHand"]] @ B.world[B.of["LeftHand"]].T @ B.hand["Left"] @ G.skin(B, "Left").level.T)[:, :, 1]; assert palm[:, 1].max() < -.97  # the whole palm lies on the lid
     top = np.array([w[w[:, 1].argmax()] for w in way]); assert (np.linalg.norm(top - at(c, "RightArm"), axis=1) < .16).all() and np.linalg.norm(np.diff(way, axis=0), axis=2).max() < .05
+    lid = np.array(c["props"]["box"]["track"]); own = [Rotation.from_quat(lid[:, 3:]).inv().apply(way[:, i] - lid[:, :3]) for i in (0, -1)]; assert max(np.ptp(o, axis=0).max() for o in own) < .002  # both ends held by the box
+    turn = Rotation.from_quat(lid[:, 3:]); assert np.degrees(turn.magnitude()).max() > 4 and np.ptp(lid[:, 1]) > .02  # which swings and bounces
 
 
 if __name__ == "__main__":
