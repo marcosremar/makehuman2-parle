@@ -29,7 +29,7 @@ EVERY_HAIR = {"style", "colour", "tip", "tip_from", "streaks", "streak_colours"}
 WORN = {"glasses": {"shape", "colour", "lens", "up"}, "hat": {"shape", "colour", "band"}, "cap": {"colour", "button"}, "hoops": {"size", "colour"}, "studs": {"colour"}}
 # For each kind of garment the colours it has besides those of its cloth, and the other words.
 TOPS = {"tee": ({"trim", "sleeves"}, {"bands", "front", "back"}), "shirt": ({"collar", "placket", "cuffs", "button"}, {"bands", "pocket", "back"}),
-        "suit": (set(), {"under", "pocket"}), "blazer": (set(), {"under", "pocket"}), "blouse": (set(), set()), "dress": (set(), set()), "swim": ({"edge"}, set())}
+        "suit": ({"button", "tie", "tie_stripe", "square"}, {"under", "pocket"}), "blazer": ({"button"}, {"under", "pocket"}), "blouse": (set(), set()), "dress": (set(), set()), "swim": ({"edge"}, set())}
 BOTTOMS = {"shorts": ({"side", "waistband", "hem", "cord"}, set()), "trousers": ({"side", "button"}, {"bands"}), "suit_trousers": (set(), set()),
            "denim_shorts": (set(), set()), "jeans": (set(), set()), "swim": ({"edge"}, set())}
 SHOES = {**dict.fromkeys(("slides", "sandals", "flipflops"), {"strap", "shoe", "insole"}), "sneakers": {"shoe", "detail", "sole"}, "heels": {"shoe"}, "dress_shoes": {"shoe"}}

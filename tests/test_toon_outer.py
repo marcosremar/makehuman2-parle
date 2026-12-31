@@ -1,0 +1,123 @@
+"""What is worn over the rest when it is cold (`tools/toon_outer.py`) and the knitted cap (`tools/toon_beanie.py`), on the made-up person of `toon_dressed.py`: run with
+`python tests/test_toon_outer.py` (numpy only; about a minute)."""
+import functools
+import sys
+from pathlib import Path
+
+import numpy as np
+
+sys.path[:0] = [str(Path(__file__).resolve().parent), str(Path(__file__).resolve().parent.parent / "tools")]
+import toon_beanie  # noqa: E402
+import toon_clothes  # noqa: E402
+import toon_outer  # noqa: E402
+import toon_outfits  # noqa: E402
+import toon_tailor  # noqa: E402
+import toon_worn  # noqa: E402
+from test_toon_worn import head  # noqa: E402
+from toon_dressed import person, run_all  # noqa: E402
+
+COLOURS = dict(cloth=(60, 120, 200), trim=(230, 60, 50), rib_stripe=(240, 240, 240), sleeves=(230, 230, 220), zip=(200, 200, 60), button=(20, 20, 20), lining=(250, 160, 40), thread=(230, 190, 90), buckle=(120, 90, 60))
+LEGS = dict(kind="trousers", pattern="plain", colours=dict(cloth=(190, 170, 130)))
+SEXES, LONG = ("female", "male"), ("overcoat", "trench")
+
+
+@functools.lru_cache(maxsize=None)
+def worn(kind, sex):
+    """Somebody whole in one of these over trousers, hung as the clothes step hangs it: (the person, {"top", "bottom"})."""
+    look = person(sex, whole=True)
+    look.collar, look.name = toon_clothes.collar_of(look) if getattr(toon_clothes.GARMENTS["top"][kind], "sewn", False) else toon_clothes.neckline_of(look), "nobody"
+    toon_outfits.OUTFITS["nobody"] = {"top": told(kind), "bottom": LEGS}
+    return look, toon_clothes.hung_on(look)
+
+
+def told(kind):
+    about = toon_outer.KINDS[kind]
+    under = dict(under=dict(kind="blouse", pattern="plain", colours=dict(cloth=(90, 30, 40)))) if kind in toon_outer.LONG else {}
+    return dict(kind=kind, pattern="plain", colours={word: COLOURS[word] for word in {*about.colours, *(word for word in toon_outer.MAY if word in COLOURS)}}, **under)
+
+
+def test_each_of_them_can_be_cut_and_painted():
+    for sex in SEXES:
+        for kind in toon_outer.KINDS:
+            look, hung = worn(kind, sex)
+            part, cloth = hung["top"], hung["top"].cloth
+            used = np.unique(cloth.triangles())
+            assert np.isfinite(cloth.at[used]).all() and len(cloth.triangles()) < 11000, (kind, sex, len(cloth.triangles()))
+            assert np.allclose(part.follow[used].sum(axis=1), 1, atol=1e-5) and ((part.follow[used] > 1e-6).sum(axis=1) <= 4).all(), (kind, sex, "four weights to a place")
+            sheet = toon_clothes.laid_out(part, toon_clothes.inks(told(kind)), 256)
+            toon_clothes.painted(hung, "top", told(kind), sheet, toon_clothes.inks(told(kind)))
+            assert np.isfinite(sheet.colour).all() and np.isfinite(sheet.bump).all(), (kind, sex)
+
+
+def test_long_coats_end_between_the_hips_and_the_shins_and_the_others_on_the_hips():
+    for sex in SEXES:
+        look, _ = worn("trench", sex)
+        hip, knee = look.joints["LeftUpLeg"][2], look.joints["LeftLeg"][2]
+        for kind in toon_outer.KINDS:
+            cloth = worn(kind, sex)[1]["top"].cloth
+            low = cloth.at[np.unique(cloth.triangles("front", "back")), 2].min()
+            share = (hip - low) / (hip - knee)
+            assert 0.55 < share < 1.6 if kind in LONG else share < 0.45, (kind, sex, share)
+
+
+def test_a_long_coat_falls_level_and_does_not_come_in_at_the_hem():
+    """Cut on legs that stand apart, its hem came in with them when they came together."""
+    for sex in SEXES:
+        for kind in LONG:
+            look, hung = worn(kind, sex)
+            part = hung["top"]
+            stood = toon_tailor.standing(part.cloth.at, part.follow, look)
+            back = part.cloth.pieces["back"].grid
+            hem = stood[back[0], 2]
+            assert np.ptp(hem) < 0.030, (kind, sex, np.ptp(hem))
+            wide = lambda height: np.ptp(stood[np.unique(back)][np.abs(stood[np.unique(back), 2] - height) < 0.025, 0])
+            assert wide(hem.mean() + 0.02) > 0.90 * wide(look.joints["LeftUpLeg"][2]), (kind, sex, "as wide at the hem as at the hips")
+
+
+def test_the_sides_give_way_to_the_arms_and_the_front_stays():
+    """`beside_the_arms` moves the cloth beside an arm that hangs, never the middle of the front, where the buttons are."""
+    for sex in SEXES:
+        for kind in ("puffer", "overcoat"):
+            look, hung = worn(kind, sex)
+            part = hung["top"]
+            cloth = part.cloth
+            before = cloth.at.copy()
+            toon_outer.beside_the_arms(cloth, part.cut, look, part.follow)
+            moved = np.linalg.norm(cloth.at - before, axis=1)
+            cloth.at, front = before, cloth.pieces["front"].grid
+            middle = np.unique(front[front >= 0])
+            middle = middle[np.abs(before[middle, 0]) < 0.02]
+            assert len(middle) and moved[middle].max() < 0.004, (kind, sex, moved[middle].max())
+            assert np.nanmax(moved) < 0.10, (kind, sex, "no spikes", np.nanmax(moved))
+
+
+def test_a_jacket_of_leather_closes_aslant_to_the_right():
+    """Its left side goes over the right one, both edges beside the middle on the wearer's right, farther out above than at the hem; and no stud is off the leather."""
+    for sex in SEXES:
+        _, hung = worn("leather", sex)
+        cloth, cut = hung["top"].cloth, hung["top"].cut
+        left, right = (cloth.at[edge[2:cut.first - 1]] for edge in (cut.left_edge, cut.right_edge))
+        over = right[:, 0] - left[:, 0]
+        assert (left[:, 0] < -0.015).all() and left[-1, 0] < left[0, 0] - 0.005, (sex, left[:, 0])
+        assert (over > 0.002).all() and (left[:, 1] < right[:, 1]).all(), (sex, over, "the left one lies over the right")
+        leather = cloth.at[np.unique(cloth.triangles("lapel", "front"))]
+        for name in [name for name in cloth.pieces if name.startswith(("button", "pull"))]:
+            some = np.unique(cloth.triangles(name))
+            assert np.linalg.norm(cloth.at[some].mean(axis=0) - leather, axis=1).min() < 0.020, (sex, name)
+
+
+def test_the_knitted_cap_covers_the_crown_and_touches_no_brow():
+    for times in (1.0, 1.15):
+        face = head(times)
+        made = toon_beanie.knitted(face, dict(cloth=(150, 40, 40), stripe=(240, 240, 240), pom=(240, 240, 240)))
+        points = np.asarray(made.points)
+        assert np.isfinite(points).all() and made.triangles <= toon_beanie.TRIANGLES_MOST, made.triangles
+        told = (points - face.middle) / face.apart
+        assert told[:, 2].max() > face.points[:, 2].max(), "over the crown"
+        assert told[told[:, 1] < 0, 2].min() > face.brows[:, 2].mean() - 0.06, "off the brows"
+        colour = toon_beanie.painted(made, dict(cloth=(150, 40, 40)), size=128)[0]
+        assert np.isfinite(colour).all()
+
+
+if __name__ == "__main__":
+    run_all(globals(), "toon_outer")

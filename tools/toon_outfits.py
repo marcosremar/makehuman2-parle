@@ -24,23 +24,39 @@
         stripes     as broad as each other: `stripe`
         checks      broad bands up and across, a thin line between: `stripe`, `line`
         dots        round ones in rows: `dot`
+        confetti    spots of three sizes strewn about: `dot`, `fleck`
         leopard     open rings round a heart: `spot`, `heart`
+        houndstooth small checks whose corners break into teeth: `stripe`
+        herringbone rows of slanting threads, one this way and the next that: `stripe`
+        plaid       a tartan of three colours over the cloth: `stripe`, `other`, `line`
+        stitched    small signs sewn in rows, every other one moved on by half a step: `first`, `second`
+        azulejo     the painted tiles of Lisbon: `ink`, `wash`
+        trencadis   broken tiles, as on the benches of Barcelona: `first`, `second`, `third`, `fourth`
+        panot       the flower on the paving stones of Barcelona: `ink`
 
     `top` (modules `toon_tops`, `toon_jackets`, `toon_dresses`)
       tee         a T-shirt of the people of Rio. Colours: `cloth`; may be told: `trim` (neck band and ends of the sleeves), `sleeves`
       shirt       theirs with buttons, open at the neck, the sleeves turned up: `cloth`, `button`; may be told: `collar`, `placket`, `cuffs`, `yoke`
-      suit        a man's jacket with two buttons over a shirt: `cloth`; may be told: `button`, `tie` (with it he wears one), `tie_stripe` (across it)
-      blazer      a woman's open one over a high neck: as a suit
-      coat        a long one over a high neck, for men and women: as a suit
-      jumper      knitted, ribs at the hem and the cuffs
-      hoodie      the same with a hood that lies on the shoulders and a pocket for both hands: `cloth`, `cord`
-      long_tee    a T-shirt with long sleeves
-      track_top   a high collar and a zip down the front
-      raincoat    with a hood and press studs under a flap, wide over what is worn below
-      whites      the jacket of a cook, with two rows of buttons
-      scrubs      the tunic of a nurse, short sleeves and a pocket on the breast
-                  these seven (`toon_layers`) as a tee: `cloth`; may be told: `side` two stripes down the sleeves, `zip`, `button`, `lining` of a hood, `cord`
-                  any of these and a tee or a shirt may have an apron over them: its colour `apron`, and in `cut` apron=dict(long=how far down to the knee, 0..1)
+      suit        a man's jacket with two buttons over a shirt: `cloth`; may be told: `button`, `tie`, `tie_stripe` across that, and `square`, silk in the breast pocket
+      blazer      a woman's open one over a blouse with a small V: as a suit
+      coat        a long one over a low polo neck, for men and women: as a suit
+      jumper      a knitted one with ribbed ends (this and the next six are of `toon_layers`): as a tee
+      hoodie      with a hood and a pouch: as a tee, and `lining` of the hood, `cord`
+      long_tee    a T-shirt with long sleeves: as a tee
+      track_top   of a track suit, zipped up: `side` two stripes down the sleeves, `zip`
+      raincoat    of rubber, with a hood: `button`, `lining`
+      whites      the jacket of a cook, with two rows of buttons: `button`
+      scrubs      what nurses and doctors wear, with a V at the neck: as a tee
+                  any of these seven, a tee or a shirt may have an apron over them: its colour `apron` (`shade`: the hollow beside its strings), and in `cut` apron=dict(long=how far down to the knee, 0..1);
+                  `gathers` and `folds` (metres), a `bow` before, `stripes` (colour, how far apart, how wide)
+      puffer      a quilted jacket with a zip and a collar that stands: `cloth`; may be told: `zip`, `lining`, `trim`; `cut=dict(band=0.034)` ends it in a band
+      bomber      with ribs at the neck, the cuffs and the hem: `cloth`, `trim` (the ribs); may be told: `sleeves`, `rib_stripe` (two stripes in the ribs), `button`, `zip`;
+                  `cut=dict(closes="zip")` closes it with that and not with press studs, `patch=dict(...)` sews a print on the breast
+      denim_jacket  a turned-down collar, two pockets with flaps on the breast, sewn twice: `cloth`; may be told: `thread`, `button`, `lining`
+      overcoat    of wool, to the knee, one row of buttons over a polo neck: `cloth`; may be told: `button`
+      trench      of gabardine, two rows of buttons, a belt with its buckle: `cloth`, `buckle`; may be told: `button`
+      leather     a short jacket with lapels, open, with slanting zips: `cloth`; may be told: `zip`
+                  these six are in `toon_outer`; the sides give way to the arms that hang beside them
       dress       tied at the neck, gathered at the waist, to the middle of the thigh: `cloth`
       swim        a woman's plain and sporty short top with broad straps, for the water (`toon_swim`): `cloth`; may be told: `edge` (the bindings and the band)
       jersey      a T-shirt with a ribbed band that lies round the base of the neck; `cut=dict(neck="high")` has it stand on the neck. Colours: `cloth`

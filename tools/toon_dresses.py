@@ -15,29 +15,31 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from toon_tailor import (  # noqa: E402
-    FLIP, UP, Cloth, Rounds, axes_of, bent, cover, creased, eased, even_steps, filled, laid_on, larger, met_from_the_front, near, off_skin, over_skin, rolled, rounds, seam_on, softened,
+    FLIP, UP, Cloth, Rounds, axes_of, bent, cover, creased, eased, even_steps, filled, laid_on, larger, met_from_the_front, mixed, near, off_skin, over_skin, rolled, rounds, seam_on, softened,
     spanned, stands_at, strongest, turned_in, unit)
 from toon_tops import ALL_OVER, all_round, hanging, lay_top, measured, neck_rounds, pressed, said, weave_on, without_arms  # noqa: E402
 
 # The measures: `across`, `low` and `high` the threads round half of the trunk, the rows up to under the arms and those from there to the knot; `hem_at` and `knot_at` the heights of the
 # hem and of the knot at the neck, `waist_in` between which the waist is looked for (shares of the height of the body); `under_arm` how far under the armpit the edge lies (metres).
+# `knot_up`: how high the knot is at the least, a share of the way from under the arms to the throat.
 # `edge` is the way of the upper edge on one side, from the knot down to under the arm: (aside, a share of half the chest; down, a share of the way). `air` is how far the cloth lies off
 # the skin, `loose` how much of the way from the chest to the waist it falls straight, in front, at the sides and behind. `knots` are half as wide, deep and high as each is (metres);
 # `flare` how far the skirt goes out on its way down from the hips, metres a metre (at rest the thighs are apart, and as they close it comes in by half of that), `waves` how many
 # soft folds it falls in and how far they stand out at the hem.
 # `bands`: half as wide as each of the two over the chest is at the bust and at the knot, and how thick (metres).
-# `strap` how wide it is half beside the knot and round the neck, how thick, and how far up the neck it lies over the seam of a collar, at the sides and behind.
+# `strap` how wide it is half beside the knot and round the neck, how thick, and how high it lies against the seam of a collar, at the sides and behind: under it, over the collar bones and round the root of the neck.
+# (Up the neck it filled that from the chest to the jaw, as did the knot before the throat, and she had no neck.)
 DRESSES = {
     "dress": {
-        "female": dict(across=32, low=22, high=9, hem_at=0.408, knot_at=0.773, waist_in=(0.590, 0.648), under_arm=0.016, air=0.0040, thick=0.0032, folded=0.018, loose=(0.25, 0.0, 0.15),
-                       edge=((0.10, 0.0), (0.34, 0.27), (0.60, 0.55), (0.84, 0.82)), knots=((0.0200, 0.0130, 0.0170), (0.0230, 0.0120, 0.0205)), strap=(0.0110, 0.0135, 0.0085, 0.010, 0.020), bands=(0.0270, 0.0130, 0.0075),
+        "female": dict(across=32, low=22, high=9, hem_at=0.408, knot_at=0.740, knot_up=0.60, waist_in=(0.590, 0.648), under_arm=0.016, air=0.0040, thick=0.0032, folded=0.018, loose=(0.25, 0.0, 0.15),
+                       edge=((0.07, 0.0), (0.40, 0.18), (0.66, 0.45), (0.86, 0.76)), knots=((0.0175, 0.0125, 0.0150), (0.0230, 0.0120, 0.0205)), strap=(0.0080, 0.0088, 0.0058, -0.034, -0.040), bands=(0.0250, 0.0085, 0.0070),
                        skirt_air=0.006, flare=0.0, waves=(9, 0.0030)),
     },
 }
 # The folds, as `toon_tops.pressed` wants them, on the grid of the front (columns to the right, rows from the hem up to the knot): from the knot at the neck down over the chest; like rays from the one under the
 # waist up to the bust and out to the hips. "pulled": tight where the knot holds them, wide and flat farther on.
 GATHERS = [
-    *(("front", [(u, 0.985), (u, 0.880), (u, 0.760)], 0.0056, 0.0052, "pulled") for u in (0.560, 0.640, 0.730)),
+    *(("front", [(u, 0.985), (u, 0.880), (u, 0.760)], 0.0044, 0.0052, "pulled") for u in (0.560, 0.640, 0.730)),
     ("front", [(0.532, 0.447), (0.555, 0.540), (0.570, 0.650)], 0.0078, 0.0062, "pulled"), ("front", [(0.543, 0.446), (0.630, 0.535), (0.665, 0.640)], 0.0081, 0.0064, "pulled"),
     ("front", [(0.551, 0.442), (0.700, 0.510), (0.770, 0.610)], 0.0076, 0.0066, "pulled"), ("front", [(0.552, 0.437), (0.740, 0.475), (0.890, 0.540)], 0.0076, 0.0070, "pulled"),
     ("front", [(0.552, 0.428), (0.740, 0.405), (0.930, 0.390)], 0.0087, 0.0076, "pulled"), ("front", [(0.548, 0.423), (0.690, 0.370), (0.850, 0.325)], 0.0081, 0.0080, "pulled"),
@@ -48,6 +50,13 @@ GATHERS = [
 UNDER_WAIST = 0.022
 # As high up the front as these have the waist.
 WAIST = 0.432
+# A bodice that ends at the waist has no knot there: it falls from the chest into the waistband in soft pleats, that part a little towards the bust.
+PLEATS = [
+    *(("front", [(u, 0.985), (u, 0.880), (u, 0.760)], 0.0042, 0.0052, "pulled") for u in (0.560, 0.640, 0.730)),
+    *(("front", [(u, 0.0), (0.5 + 1.16 * (u - 0.5), 0.26), (0.5 + 1.26 * (u - 0.5), 0.46)], 0.0056, 0.0062, "pulled") for u in (0.545, 0.625, 0.705)),
+    *(("back", [(u, 0.0), (0.5 + 1.10 * (u - 0.5), 0.30), (0.5 + 1.14 * (u - 0.5), 0.55)], 0.0046, 0.0070, "pulled") for u in (0.570, 0.680)),
+]
+FINE_PLEATS = [("front", [(u, 0.0), (0.5 + 1.14 * (u - 0.5), 0.20), (0.5 + 1.22 * (u - 0.5), 0.38)], 0.0030, 0.0034, "pulled") for u in (0.583, 0.665, 0.745)]
 # Between them, finer ones that only the map has.
 FINE = [
     *(("front", [(u, 0.449), (u, 0.560), (u, 0.690)], 0.0036, 0.0030, "pulled") for u in (0.565, 0.625, 0.687, 0.755, 0.828, 0.900)),
@@ -145,11 +154,15 @@ def shell(look, how):
         for row in range(low + 1):
             cloth.at[grid[row]] = even_steps(body.at(hem + (edge - hem) * row / low, np.linspace(first, first + np.pi, 200)), across + 1)
     skin = without_arms(look, SHOULDER)
-    knot = met_from_the_front(skin, np.zeros(1), np.array([stands_at(look, how["knot_at"])]))[0]
+    # Before the throat, and not only so high up the body: on who has long legs and a high chest that was right over the bust, no cloth was left between the two and the chest lay bare.
+    throat = min(look.collar, key=lambda place: place[1])[2]
+    high_up = max(stands_at(look, how["knot_at"]), edge + how["knot_up"] * (throat - edge))
+    knot = met_from_the_front(skin, np.zeros(1), np.array([high_up]))[0]
     line = even_steps(edge_of(look, how, cloth.at[front[low, -1]], knot), high + 1)[::-1]
     top = np.stack([np.linspace(-line[-1][0], line[-1][0], across + 1), np.zeros(across + 1), np.full(across + 1, line[-1][2])], axis=1)
     top = off_skin(skin, met_from_the_front(skin, top[:, 0], top[:, 2]), 0.0030)
-    top[0], top[-1] = line[-1] * FLIP, line[-1]
+    # (Its corners as the rest of it lies: put on the end of the edge line they lay lower and farther in than the next thread, and the cloth there was turned over.)
+    top = (top + top[::-1] * FLIP) / 2
     cloth.at[front[-1]] = top
     for row, lies in zip(front[low + 1:-1], over_the_chest(skin, line[1:-1], how["air"])):
         cloth.at[row] = even_steps(lies, across + 1)
@@ -170,7 +183,9 @@ def shell(look, how):
 def strapped(cloth, m, look, how):
     """The strap: from the knot up both sides of the neck and round behind it, a flat soft roll that lies on the skin; its two edges end in that."""
     beside, wide, thick, side, behind = how["strap"]
-    ring = [m.collar.at(height, np.radians(turn), 0.0) for turn, height in ((38, -0.012), (62, -0.004), (90, side), (135, 0.6 * (side + behind)), (180, behind))]
+    # (The rounds of the neck end where the shoulders begin: farther down and out from there it is the skin itself that tells where it lies.)
+    root = m.collar.heights[0]
+    ring = [m.collar.at(root, np.radians(turn), aside) + (height - root) * UP for turn, height, aside in ((62, side - 0.004, 0.016), (90, side, 0.018), (135, 0.5 * (side + behind), 0.010), (180, behind, 0.0))]
     half = np.array([m.knot + (0.006, 0, 0.004), *ring])
     line = laid_on(look.skin, bent(np.concatenate([half, half[-2::-1] * FLIP]), 14), 0.0)
     line = even_steps(line, 45)
@@ -194,32 +209,80 @@ def strapped(cloth, m, look, how):
 
 
 def banded(cloth, m, look, how):
-    """The two broad bands: each along an edge of the front, over it, from the bust, where it comes out of the cloth, up to the knot at the neck. They end in the cloth or on the skin beside it."""
+    """The two broad bands, and the binding they go over into: each comes out from under the knot at the neck, lies over the edge of the front all the way down to under the arm, narrower and narrower, and goes on
+    from there as the binding of the edge behind, to the middle of the back, where the two meet. (They ended on the bust: a sash cut off in the middle of nowhere, and beside the armpit the bare edge stood off.)"""
     wide, narrow, thick = how["bands"]
-    low, front = how["low"], m.front
-    triangles = cloth.triangles("front")
-    under = SimpleNamespace(points=np.concatenate([cloth.at, m.skin.points]), triangles=np.concatenate([triangles, without_arms(look, SHOULDER).triangles + len(cloth.at)]))
-    # Seen from in front it goes in one slanting line from beside the armpit to the throat.
-    share, side = np.linspace(0, 1, 24), cloth.at[front[low, -1]]
-    start = np.array([0.80 * side[0], side[2] - 0.010])
-    x, z = (start[:, None] + (np.array([0.004, m.knot[2]]) - start)[:, None] * share)
-    line = even_steps(met_from_the_front(under, x, z), 19)
-    share = np.linspace(0, 1, len(line))
-    half = wide + (narrow - wide) * share ** 0.8
+    low, front, back = how["low"], m.front, m.back
+    # The skin of both sides, on each of them: it is not quite the same left and right, and came through the band of one side.
+    skin = without_arms(look, SHOULDER)
+    triangles = np.concatenate([cloth.triangles("front", "back"), skin.triangles + len(cloth.at), skin.triangles[:, ::-1] + len(cloth.at) + len(skin.points)])
+    under = SimpleNamespace(points=np.concatenate([cloth.at, skin.points, skin.points * FLIP]), triangles=triangles)
+    bare = SimpleNamespace(points=np.concatenate([skin.points, skin.points * FLIP]), triangles=np.concatenate([skin.triangles, skin.triangles[:, ::-1] + len(skin.points)]))
+    own = SimpleNamespace(points=cloth.at.copy(), triangles=cloth.triangles("front", "back"))
+    half = back.shape[1] // 2
+    behind, before = back[low, half:0:-1], front[low:, -1]
+    line = np.concatenate([cloth.at[behind], cloth.at[before]])
+    inner = np.concatenate([cloth.at[back[low - 2, half:0:-1]], np.where((np.arange(len(before)) < 3)[:, None], cloth.at[front[np.maximum(low - 3 + np.arange(len(before)), 0), -4]], cloth.at[front[low:, -5]])])
+    way = np.linalg.norm(np.diff(line, axis=0), axis=1)
+    along = np.append(0.0, np.cumsum(way))
+    turn = along[len(behind)]
+    # Closer together in front, where it is broad and bends.
+    steps = np.concatenate([np.linspace(0, turn, 9)[:-1], np.linspace(turn, along[-1] - 0.001, 21)])
+    at = lambda values: np.stack([np.interp(steps, along, values[:, axis]) for axis in range(3)], axis=1)
+    line, inner = at(line), at(inner)
+    for _ in range(3):
+        line[1:-1] = (line[:-2] + 2 * line[1:-1] + line[2:]) / 4
     way = unit(np.gradient(line, axis=0))
-    normal = unit(laid_on(under, line, 0.01) - laid_on(under, line, 0.0))
-    for _ in range(6):
-        normal[1:-1] = unit(normal[:-2] + 2 * normal[1:-1] + normal[2:])
-    aside = unit(np.cross(normal, way))
-    # It comes out of the cloth over the first fifth of its way, narrower there.
-    comes = eased(share / 0.22)
-    profile = ((-1.00, -0.0030), (-0.95, 0.40), (-0.55, 0.92), (0.0, 1.0), (0.55, 0.92), (0.95, 0.40), (1.00, -0.0030))
+    way[0] = unit(way[0] * (1, 0, 0))
+    normal = unit(laid_on(own, inner, 0.01) - laid_on(own, inner, 0.0))
+    aside = inner - line
+    for some in (normal, aside):
+        for _ in range(4):
+            some[1:-1] = (some[:-2] + 2 * some[1:-1] + some[2:]) / 4
+    share = (steps - turn) / (along[-1] - turn)
+    # (Right at the knot the threads of the front are drawn together to a point, and say nothing of which way it goes in.)
+    aside[share > 0.88] = aside[np.flatnonzero(share <= 0.88)[-1]]
+    # Behind it is level, and lies on the cloth as this does.
+    aside[share < 0] = -UP
+    normal = unit(normal)
+    normal[share < 0] = unit(normal[share < 0] * (1, 1, 0))
+    aside = unit(aside - (aside * way).sum(axis=1)[:, None] * way)
+    # How broad it is: a finger behind, broadest over the bust, and drawn together at the knot.
+    broad = np.interp(share, (-1.0, 0.0, 0.18, 0.45, 0.72, 1.0), (0.0055, 0.0068, 0.0125, 0.92 * wide, 0.80 * wide, narrow))
+    high = np.interp(share, (-1.0, 0.0, 0.30, 1.0), (0.0026, 0.0028, 0.80 * thick, thick))
+    # (Its sides go straight down into the cloth: where they went in aslant, the line in which the two nets met was ragged.)
+    profile = ((-1.00, -1), (-0.98, 0.45), (-0.58, 0.94), (0.0, 0.86), (0.58, 0.94), (0.960, 0.62), (0.975, -1))
     grid = cloth.piece("band left", np.full((len(profile), len(line)), -1))
-    for row, (across, high) in enumerate(profile):
-        out = line + (across * half * (0.70 + 0.30 * comes))[:, None] * aside
-        there = laid_on(under, out + 0.02 * normal, 0.0)
-        lift = np.full(len(line), high) if row in (0, len(profile) - 1) else (0.0010 + high * thick) * comes - 0.0025 * (1 - comes)
-        cloth.at[grid[row]] = there + lift[:, None] * normal
+    for row, (across, up) in enumerate(profile):
+        # (Its outer edge lies over the edge of the cloth, on the skin.)
+        out = line + ((1 + across) * broad - np.interp(share, (-0.15, 0.0, 0.08, 0.85, 1.0), (0.0058, 0.0070, 0.0090, 0.0090, 0.0050)))[:, None] * aside
+        # In the middle the two come to each other, and neither goes over to the other side.
+        out[:, 0] = np.maximum(out[:, 0], np.where(share > 0, 0.0008 + 0.0004 * (6 - row), 0.0))
+        there = np.where((share < 0)[:, None], laid_on(own, out + 0.015 * normal, 0.0), laid_on(under, out + 0.015 * normal, 0.0))
+        cloth.at[grid[row]] = there + (np.where(up > 0, 0.0012 + up * high, -0.0060))[:, None] * normal
+    for _ in range(4):
+        some = cloth.at[grid[1:-1]]
+        some[:, 1:-1] = (some[:, :-2] + 2 * some[:, 1:-1] + some[:, 2:]) / 4
+        cloth.at[grid[1:-1]] = some
+    # (Off the cloth and off the skin, each asked by itself: under cloth that stands off the skin what is nearest is the skin, and there the band lay inside of the dress. And all across at once, by what the place of it
+    # needs that lies deepest and the ones beside it: pushed out point by point its lower edge went over every fold by itself, as if torn.)
+    for _ in range(2):
+        for surface, gap in ((own, 0.0036), (under, 0.0018)):
+            some = cloth.at[grid[1:-1]].reshape(-1, 3)
+            out = unit(laid_on(surface, some, 0.01) - laid_on(surface, some, 0.0))
+            far = ((some - near(some, surface)[2]) * out).sum(axis=1)
+            # (What is far from the cloth lies beside its edge.)
+            need = (np.maximum(gap - far, 0) * (far > -0.016)).reshape(len(grid) - 2, -1).max(axis=0)
+            wide_ = np.pad(need, 1, mode="edge")
+            wide_ = np.maximum(np.maximum(wide_[:-2], wide_[2:]), need)
+            wide_ = np.maximum(np.convolve(np.pad(wide_, 1, mode="edge"), (0.25, 0.5, 0.25), mode="valid"), need)
+            cloth.at[grid[1:-1]] += (wide_[:, None] * normal)[None]
+    cloth.at[grid[-1]] = laid_on(own, cloth.at[grid[-2]], -0.0050)
+    # Its outer side goes down to the skin: from beside one looked between the two and through the dress.
+    outer = cloth.at[grid[1]]
+    lies = laid_on(bare, outer, -0.0025)
+    cloth.at[grid[0]] = np.where((np.linalg.norm(lies - outer, axis=1) < 0.030)[:, None], lies, cloth.at[grid[0]])
+    cloth.at[grid[:, 0], 0] = 0.0
     other = cloth.piece("band right", np.full(grid.shape, -1))
     cloth.at[other] = cloth.at[grid[::-1]] * FLIP
     cloth.pair(grid, other[::-1])
@@ -256,6 +319,9 @@ def dress(look, how):
     front, back, low = m.front, m.back, how["low"]
     row = int(np.abs(cloth.at[front[:, front.shape[1] // 2], 2] - m.waist_at + UNDER_WAIST).argmin())
     m.folds, m.fine, m.waist_row = (*(round_the_waist(table, row / (len(front) - 1)) for table in (GATHERS, FINE)), row)
+    m.bodice = m.hem > look.joints["LeftUpLeg"][2] - 0.03
+    if m.bodice:
+        m.folds, m.fine = PLEATS, FINE_PLEATS + [row for row in FINE if row[1][0][1] > 0.9]
     # Down to the hem and at the edge under the arms the cloth lies still.
     pressed(cloth, m.folds, np.concatenate([front[0], back[0], back[-1]]), 0.02)
     skin, chest = without_arms(look), np.unique(np.concatenate([front[:, 1:-1].ravel(), back.ravel()]))
@@ -278,6 +344,19 @@ def dress(look, how):
         cloth.mirrored()
     cloth.evened(bust, 6, edges)
     cloth.mirrored()
+    # In the fold before the armpit the skin looks sideways, and does not go in under the cloth (`toon_tailor.tucked`): there the cloth goes out over it, all but its edge.
+    edge = np.concatenate([front[low:, 0], back[low], front[low:, -1]])
+    bones = [any(word in bone for word in ("Hips", "UpLeg", "Spine")) for bone in look.bones]
+    fold = look.skin.points[(look.skin.weights[:, bones].sum(axis=1) > 0.4) & (look.skin.points[:, 2] > cloth.at[back[low]][:, 2].min() - 0.05) & (look.skin.points[:, 2] < m.knot[2]) & (look.skin.points[:, 1] < cloth.at[edge[0]][1] + 0.10)]
+    fold = fold[np.linalg.norm(fold[:, None] - cloth.at[edge][None], axis=2).min(axis=1) > 0.014]
+    beside, free = np.isin(np.arange(len(cloth.at)), chest) & ~np.isin(np.arange(len(cloth.at)), edge), np.zeros(len(cloth.at))
+    free[front[low - 5:-1, 2:-2]] = 1
+    for _ in range(4):
+        over_skin(cloth, fold, free * beside, 0.0025, "front")
+        cloth.mirrored()
+        cloth.evened(0.5 * free * beside * (np.abs(cloth.at[:, 0]) > 0.55 * np.abs(cloth.at[edge][:, 0]).max()), 2, edges, volume=False)
+    over_skin(cloth, fold, free * beside, 0.0015, "front")
+    cloth.mirrored()
     m.inside = measured(cloth, m)
     hem, above = (np.concatenate([front[row], back[row, 1:]]) for row in (0, 1))
     turned_in(cloth, "hem", hem, above, how["thick"], how["folded"])
@@ -292,19 +371,24 @@ def dress(look, how):
     banded(cloth, m, look, how)
     knotted(cloth, "knot neck", m.knot + 0.0050 * unit(out), unit(out), neck)
     place = cloth.at[front[row, front.shape[1] // 2]] * (0, 1, 1)
-    knotted(cloth, "knot waist", place + (0, 0.0025, 0), np.array([0.0, -1.0, 0.0]), waist)
-    m.knots = {"knot neck": front[-1, front.shape[1] // 2], "knot waist": front[row, front.shape[1] // 2]}
+    m.knots = {"knot neck": front[-1, front.shape[1] // 2]}
+    if not m.bodice and not how.get("sewn_waist"):
+        # (Over a belt the end of the knot looked like a button left there.)
+        knotted(cloth, "knot waist", place + (0, 0.0025, 0), np.array([0.0, -1.0, 0.0]), waist)
+        m.knots["knot waist"] = front[row, front.shape[1] // 2]
+    # Under both of them lies a soft shade, that tells them from the cloth they are of.
+    m.over, m.shade_over = [cloth.at[cloth.pieces[name].grid[row]] for name in ("band left", "band right") for row in (1, -2)], (0.17, 0.010)
     m.open = [ring, front[0]]
     # Under the knot it is dark; that is no shade for the cloth beside it, whose faces go on up to there.
     m.rims = [(front[-2], front[-3]), (front[-1], front[-2])]
     # How high its skirt is, which is drawn level at the hem on who stands (`toon_tops.level_hem`). And in the hollow under a knot one sees cloth, not a hole.
     m.skirt = look.joints["LeftUpLeg"][2] - m.hem
-    m.lit = {"front": 0.35, "knot neck": 0.4, "knot waist": 0.4}
+    m.lit = {"front": 0.35, **dict.fromkeys(m.knots, 0.4)}
     # The skin it hides: of the trunk and the hips, well inside of its edges.
     at, trunk = look.skin.points, [any(word in bone for word in ("Hips", "UpLeg", "Spine")) for bone in look.bones]
     m.gives = (look.skin.weights[:, trunk].sum(axis=1) > 0.6) & (at[:, 2] > m.hem + 0.03) & (at[:, 2] < m.hole[0][2] - 0.02)
     # And what of the bust is under the front over that, a finger inside of its edge.
-    bust = np.flatnonzero((look.skin.weights[:, trunk].sum(axis=1) > 0.6) & (at[:, 2] >= m.hole[0][2] - 0.03) & (at[:, 2] < m.knot[2]) & (at[:, 1] < m.knot[1] + 0.06))
+    bust = np.flatnonzero((look.skin.weights[:, trunk].sum(axis=1) > 0.4) & (at[:, 2] >= m.hole[0][2] - 0.03) & (at[:, 2] < m.knot[2]) & (at[:, 1] < m.knot[1] + 0.06) & (np.abs(at[:, 0]) < np.abs(m.hole[0][0])))
     sheet = SimpleNamespace(points=cloth.at, triangles=cloth.triangles("front"))
     away = np.linalg.norm(near(at[bust], sheet)[2] - at[bust], axis=1)
     rim = np.linalg.norm(at[bust][:, None] - cloth.at[ring][None], axis=2).min(axis=1)
@@ -337,6 +421,14 @@ def goes(cloth, m, look, follow):
         some = np.unique(cloth.pieces[name].grid)
         triangle, shares, _ = near(cloth.at[some], under)
         follow[some] = (shares[:, :, None] * follow[under.triangles[triangle]]).sum(axis=1)
+    # The strap goes over the collar bone, where the skin begins to go with the shoulder from one place to the next: all of its width goes one way, and that changes softly along it, or with an arm up it had a kink there.
+    grid = cloth.pieces["strap"].grid
+    way = follow[grid].mean(axis=0)
+    for _ in range(30):
+        way[1:-1] = (way[:-2] + 2 * way[1:-1] + way[2:]) / 4
+    # (Four bones hold a place. Lessened all by what the fifth has, one goes out as the next comes in; the fifth left out alone was a step.)
+    way = np.maximum(way - np.sort(way, axis=1)[:, -5:-4], 0)
+    follow[grid] = way / way.sum(axis=1, keepdims=True)
     for name, place in m.knots.items():
         follow[cloth.pieces[name].grid] = follow[place]
     return strongest(follow)
@@ -350,15 +442,29 @@ BANDS = ("strap", "band left", "band right")
 
 def paint_dress(sheet, cloth, m, how, colours):
     """Its cloth, plain or with a pattern all over it, with the folds the knots pull; the line where its two sides meet in front."""
-    ground, = said(colours, "cloth")
+    trim, = said(colours, "trim")
     creased(sheet, cloth, m.folds, 0.55, 0.20)
     creased(sheet, cloth, m.fine, 0.8, 0.28)
-    for name in ("front", "back", *BANDS, "knot neck", "knot waist"):
+    for name in ("front", "back", *BANDS, *m.knots):
         part = sheet.part(name)
-        sheet.colour[part.box] = weave_on(sheet, cloth, m, part, (how["pattern"], colours, how))
+        sheet.colour[part.box] = trim if trim is not None and name not in ("front", "back") else weave_on(sheet, cloth, m, part, (how["pattern"], colours, how))
     part, uv = sheet.part("front"), cloth.pieces["front"].uv
-    middle, row = uv.shape[1] // 2, m.waist_row
-    seam_on(sheet, part, uv[row:, middle], 0.0008, 0.0020, colour_deep=0.10)
+    if trim is not None:
+        # The edge under a band is of its cloth too: what one sees of that from beside, where the chest falls away under it, is the band and no thread of the dress.
+        rows = uv[how["low"]:]
+        beside = np.full(part.u.shape, 1.0)
+        for side in (0, -1):
+            for u, v in bent(rows[:, side], 8):
+                beside = np.minimum(beside, np.hypot(part.u - u, part.v - v))
+        sheet.colour[part.box] = mixed(sheet.colour[part.box], trim, cover(np.minimum(beside - 0.0095, rows[-1, 0, 1] - 0.0105 - part.v), part.px))
+        if how.get("sewn_waist") and None in sheet.plain:
+            # (And so is what is folded in there. Of a dress in one piece the hem has the same colour from within.)
+            x, y = sheet.plain[None]
+            sheet.colour[y - 5:y + 20, x - 5:x + 20] = trim
+    middle, row, low_ = uv.shape[1] // 2, m.waist_row, how["low"]
+    if not how.get("sewn_waist"):
+        # (Drawn from the neck to the belt of one for a party it cut its pattern in two.)
+        seam_on(sheet, part, uv[0 if m.bodice else row:, middle], 0.0008, 0.0020, colour_deep=0.10)
     for name in ("front", "back"):
         part, uv = sheet.part(name), cloth.pieces[name].uv
         for column in (0, -1):
@@ -367,6 +473,21 @@ def paint_dress(sheet, cloth, m, how, colours):
         line = np.abs(part.v - uv[0, :, 1].min() - how["folded"] + 0.002)
         sheet.bump[part.box] -= (0.0005 * np.exp(-0.5 * (line / 0.0014) ** 2)).astype(np.float32)
         sheet.colour[part.box] *= (1 - 0.10 * np.exp(-0.5 * (line / 0.0012) ** 2))[..., None].astype(np.float32)
+    if how.get("sewn_waist"):
+        # It is cut to the figure: in front a seam from the band over the bust down to the belt on either side, behind a dart on either side of a zip.
+        shade = dict(deep=0.0013, wide=0.0024, colour_deep=0.34)
+        for name, top, places in (("front", low_ + 4, (0.270, 0.235, 0.300)), ("back", low_ - 5, (0.300, 0.290, 0.310))):
+            part, uv = sheet.part(name), cloth.pieces[name].uv
+            wide = uv.shape[1] - 1
+            rows = np.arange(top + 1)
+            for side in (1, -1):
+                at_ = wide * (0.5 + side * (np.interp(rows / top, (0, 0.62, 1), places) - 0.5))
+                seam_on(sheet, part, np.array([[np.interp(column, np.arange(wide + 1), uv[one, :, axis]) for axis in (0, 1)] for one, column in zip(rows, at_)]), **shade)
+        part, uv = sheet.part("back"), cloth.pieces["back"].uv
+        line = uv[:low_ + 1, uv.shape[1] // 2]
+        seam_on(sheet, part, line, **shade)
+        for off in (-0.0050, 0.0050):
+            seam_on(sheet, part, line + (off, 0), 0.0004, 0.0012, colour_deep=0.16)
     # The strap and the knots are wound cloth: a few soft ridges that run along them, a little turned.
     for name in BANDS:
         part = sheet.part(name)
@@ -376,14 +497,14 @@ def paint_dress(sheet, cloth, m, how, colours):
     part, grid = sheet.part("front"), cloth.pieces["front"].uv
     top, wide = m.waist_row, grid.shape[1] - 1
     at = lambda row, column: grid[int(round(row * top)), int(round(column * wide))]
-    for ends in ((0.80, 0.97), (0.20, 0.03)):
+    for ends in ((0.80, 0.97), (0.20, 0.03)) if not m.bodice else ():
         seam_on(sheet, part, bent([at(0.80, ends[0]), at(0.70, 0.55 * ends[0] + 0.45 * ends[1]), at(0.56, ends[1])], 8), 0.0016, 0.0026, colour_deep=0.16)
-    for name in ("knot neck", "knot waist"):
+    for name in m.knots:
         part = sheet.part(name)
         sheet.bump[part.box] += (0.0010 * np.cos(2 * np.pi * (part.v + 0.45 * part.u) / 0.0125)).astype(np.float32)
 
 
 KINDS = {
     "dress": SimpleNamespace(how=DRESSES["dress"], cut=dress, goes=goes, sewn=True, colours=("cloth",), patterns={
-        name: SimpleNamespace(paint=paint_dress, colours=names, rough=0.90, hollow=0.14, back=0.4) for name, names in ALL_OVER.items()}),
+        name: SimpleNamespace(paint=paint_dress, colours=names, may=("trim",), rough=0.92, hollow=0.14, back=0.4) for name, names in ALL_OVER.items()}),
 }

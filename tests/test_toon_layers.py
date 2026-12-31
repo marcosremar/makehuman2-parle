@@ -92,6 +92,18 @@ def test_a_top_falls_on_the_seat_and_not_past_it():
         assert 0.002 < off[behind].min() and off[behind].max() < 0.036, (sex, off[behind].min(), off[behind].max())
 
 
+def test_the_hem_of_a_tee_rests_on_the_hips_of_who_stands():
+    """Beside the hips it lies on the trousers, and it follows the waist over them: it was the end of a cone, with a corner that floated off each hip."""
+    for sex in ("female", "male"):
+        look, hung = worn("tee", sex)
+        top, legs = hung["top"], hung["bottom"]
+        at, below = stands(look, top), stands(look, legs)
+        hem = np.median(at[top.cloth.pieces["front"].grid[0]][:, 2])
+        side = np.abs(np.abs(toon_tailor.ANGLES) - np.pi / 2) < np.radians(20)
+        off = round_at(look, at, top.cloth.triangles("front", "back"), hem + 0.012) - round_at(look, below, legs.cloth.triangles("left", "right"), hem + 0.012)
+        assert 0.001 < off[side].min() and off[side].max() < 0.016, (sex, off[side].min(), off[side].max())
+
+
 def test_the_hem_stays_folded_in():
     """The edge that is turned in lies inside of the cloth all round after that was drawn on the seat: it came out through it as a ragged light line."""
     for sex in ("female", "male"):
