@@ -10,7 +10,7 @@ since then}).
 Laying a clip copies the turn of each bone. The hand is then right as seen from the shoulder, and only from there: with another neck, another head and other shoulders the one that drank stops at the
 chin, and two that held one thing are apart. So it is looked where the hand was on the skeleton the clip was made for, in measures of that body, and it is brought to the same place of this one:
 
-    the mouth      in the axes of the head, for what the hand holds (`HELD`)
+    the mouth      in the axes of the head: the grip, between the tips of thumb and forefinger, for there is the rim of what is drunk from. The palm stays beside and below it, and the nose is free
     the chest      its height between shoulders and hips, how far aside in shoulders, how far off the front of the body; only for a palm that looks at it
     other hand     between two palms that look at each other: they hold one thing
 
@@ -19,7 +19,7 @@ fault: one recording has the hand a finger's breadth from the mouth of a small p
 the distance of who touches or holds (`HOLDS`); what is farther than the second did not, and stays exactly as it was laid; between the two one goes over into the other. All of it goes by the place of the
 hand alone, which moves evenly, and so does what is put right (`eased`).
 
-The arm is solved by its two bones, and the hand keeps the very turn it had in the world, and with it the way the palm looks. On a chest that slopes otherwise it tips along with it, so that it lies
+The arm is solved by its two bones, and the hand keeps the very turn it had in the world, and with it the way the palm looks, but for what a round cup allows (`ROLLS`). On a chest that slopes otherwise it tips along with it, so that it lies
 there as flat as it did. The elbow stays on the side where it was as long as the wrist can do that. Where it cannot (`WRIST`) the elbow is lifted or lowered, as people do, and what is still too much
 is taken from the turn of the hand, not from its place: left to `toon_limits`, which holds the wrist and not the palm, a cup went 8 cm away from the mouth.
 
@@ -35,12 +35,15 @@ TURNS = tuple(name for name in NEEDED if name != "HeadTop_End" and "Hand" not in
 UP, AHEAD = np.array((0.0, 1.0, 0.0)), np.array((0.0, 0.0, 1.0))
 
 # ---- when a hand meets something, in hands: (from here on it does, from there on it does not)
-NEAR = {"mouth": (1.9, 3.0), "chest": (0.72, 1.15), "thigh": (1.1, 1.9), "hands": (2.1, 3.1)}
-# How far the middle of the palm is then from what it meets, in hands: from the lips and from the other palm with a thing between them, from the chest with its own thickness. Of what was more than
+NEAR = {"mouth": (1.6, 2.7), "chest": (0.72, 1.15), "thigh": (1.1, 1.9), "hands": (2.1, 3.1)}
+# How far the hand is then from what it meets, in hands: the grip from the lips (a rim is there), the middle of the palm from the other palm with a thing between them and from the chest with its own thickness. Of what was more than
 # that a small share (`LOOSE`) is left, so that a hand that moves there still moves.
-HOLDS = {"mouth": 0.62, "chest": 0.34, "hands": 0.78}
+HOLDS = {"mouth": 0.35, "chest": 0.34, "hands": 0.78}
 LOOSE = 0.15
-HELD = 0.15                     # so far out of the palm, in hands, is what goes to the mouth: the rim of a cup is by the thumb, not in the middle of the fist
+GRIP = (0.3, 0.45)              # where a hand grips when nothing is known of its fingers: from the root of the forefinger so far back to the wrist, and out of the palm (hands)
+BELOW = 0.15                    # the grip is so far (hands) under the line on which the lips meet, for the lower lip carries the rim
+BESIDE, ROLLS = 5.0, 45.0       # degrees: a hand does not hold a cup from above. It is rolled round the cup, which is round, till the back of the hand is so far below level, but never farther than the second
+BOUND = 0.6                     # seconds: a hand that is on the chest so soon before or after is bound for it, and not for the mouth it passes
 TIPS = 40.0                     # degrees: no hand tips farther than this with the chest
 # How far a palm must look towards other palm or thigh (the cosine), and to the chest, which a hand with a cup passes with its side: (not at all, wholly).
 LOOKS, LAID = (0.2, 0.5), (0.55, 0.8)
@@ -53,8 +56,8 @@ LIFTED = (-0.95, -0.75)
 # A thigh to rest a hand on lies (how much of it goes up or down: all, nothing), and the hand is on top of it (nothing, all).
 LIES, ON_TOP = (0.55, 0.80), (0.2, 0.6)
 MIDDLE = 0.9                    # where the middle of the palm is on the way from the wrist to the root of the middle finger
-# How far a wrist bends since the rest: (nothing is touched up to here, no farther than this), degrees; a little inside of what `toon_limits` lets pass.
-WRIST = {"down": (60, 70), "up": (55, 65), "thumb": (16, 22), "little": (28, 35)}
+# How far a wrist bends (nothing is touched up to here, no farther than this), degrees as `toon_limits` tells them; far enough inside of what it lets pass that `toon_free` leaves the hand where it is.
+WRIST = {"down": (42, 55), "up": (42, 55), "thumb": (16, 22), "little": (28, 35)}
 SWINGS, EACH = np.radians(np.arange(-50, 51, 5)), 20.0   # how far the elbow may swing about the line from the shoulder to the hand (degrees), and what a radian of it costs
 DEEP = 1000.0                   # and an elbow in the body costs ten degrees a centimetre
 ROUNDS = 6                      # hand and arm are found in turn, so many times
@@ -208,12 +211,22 @@ class Posed:
     def middle(self, side):
         return MIDDLE * (self.rest[side + "HandMiddle1"] - self.rest[side + "Hand"])
 
-    def held(self, side):
-        """What of the hand goes to the mouth: what it holds, by the thumb."""
-        return self.grip(side) + HELD * self.of.hand * self.looks(side)
-
     def looks(self, side):
         return turned(self.since[side + "Hand"], self.of.palm[side])
+
+    def between(self, side):
+        """The grip: the middle between the tips of thumb and forefinger."""
+        tips = []
+        for finger in ("Thumb", "Index"):
+            last, at = side + "Hand", self.at[side + "Hand"]
+            for name in (f"{side}Hand{finger}{number}" for number in (1, 2, 3, 4)):
+                if name in self.rest and last in self.since:
+                    last, at = name, at + turned(self.since[last], self.rest[name] - self.rest[last])
+            if last[-1] not in "34":
+                fore, back = self.rest[side + "HandIndex1"] - self.rest[side + "Hand"], self.rest[side + "HandMiddle1"] - self.rest[side + "Hand"]
+                return self.at[side + "Hand"] + turned(self.since[side + "Hand"], fore - GRIP[0] * back) + GRIP[1] * self.of.hand * self.looks(side)
+            tips.append(at)
+        return (tips[0] + tips[1]) / 2
 
 
 def distance(far, what):
@@ -221,25 +234,32 @@ def distance(far, what):
     return HOLDS[what] + LOOSE * np.maximum(far - HOLDS[what], 0)
 
 
-# ---- what a hand meets: each gives how much it does (0 to 1) and where the palm belongs then
+# ---- what a hand meets: each gives how much it does (0 to 1), how far the hand has to go for it, and how it turns with it (`way_of`)
 
 def at_mouth(their, our, side):
     turn, mine = their.since["Head"], our.since["Head"]
-    there = seen(turn, their.held(side) - their.at["Head"]) - (their.of.mouth - their.rest["Head"])
-    unitless = there / their.of.hand
-    far = np.linalg.norm(unitless, axis=1)
-    # Before the face: as far from the lips as a hand is that holds something to them, on the side it came from. Beside it or behind (a hand on the ear, in the hair) the same place of the head.
+    there = seen(turn, their.between(side) - their.at["Head"]) - (their.of.mouth - their.rest["Head"])
+    hands = there / their.of.hand
+    far = np.linalg.norm(hands, axis=1)
+    # Before the face: the grip at the lips, on the side it came from. Beside it or behind (a hand on the ear, in the hair) the same place of the head.
     hold = distance(far, "mouth")
-    flat = unitless[:, :2] * (hold / np.maximum(far, hold))[:, None]
-    ahead = np.sqrt(np.maximum(hold ** 2 - (flat ** 2).sum(axis=1), 0.3 ** 2))
-    before = rising(unitless[:, 2], -0.8, -0.2)[:, None]
-    place = before * np.column_stack([flat, ahead]) * our.of.hand + (1 - before) * there * our.of.head / their.of.head
-    much = (1 - rising(far, *NEAR["mouth"])) * rising(-(seen(turn, their.looks(side)) * unit(there)).sum(axis=1), *GREETS)
-    return much, our.at["Head"] + turned(mine, our.of.mouth - our.rest["Head"] + place) - (our.held(side) - our.grip(side))
+    flat = hands[:, :2] * (hold / np.maximum(far, hold))[:, None]
+    ahead = np.sqrt(np.maximum(hold ** 2 - (flat ** 2).sum(axis=1), 0.2 ** 2))
+    before = rising(hands[:, 2], -0.8, -0.2)[:, None]
+    place = before * np.column_stack([flat[:, 0], flat[:, 1] - BELOW, ahead]) * our.of.hand + (1 - before) * there * our.of.head / their.of.head
+    # The palm looks along the thing it holds from beside: what looks down on it is rolled round it (round the way out of the face).
+    looks = seen(turn, their.looks(side))
+    beside, down = np.hypot(looks[:, 0], looks[:, 1]), -looks[:, 1]
+    above = np.degrees(np.arctan2(down, np.maximum(-SIDES[side] * looks[:, 0], 0.15)))
+    roll = np.radians(np.clip(above + BESIDE, 0, ROLLS)) * rising(beside, 0.3, 0.6) * before[:, 0]
+    # (Told from the middle of the palm: from a grip that is at the lips there is no way to them.)
+    palm = seen(turn, their.grip(side) - their.at["Head"]) - (their.of.mouth - their.rest["Head"])
+    much = (1 - rising(far, *NEAR["mouth"])) * rising(-(looks * unit(palm)).sum(axis=1), *GREETS)
+    go = our.at["Head"] + turned(mine, our.of.mouth - our.rest["Head"] + place) - our.between(side)
+    return much, go, turned(mine, AHEAD) * (-SIDES[side] * roll)[:, None]
 
 
 def at_chest(their, our, side):
-    """The third is how the hand tips with the chest."""
     turn, mine = their.since["Spine2"], our.since["Spine2"]
     of, to = their.of, our.of
     there = seen(turn, their.grip(side) - their.at["Spine2"]) + their.rest["Spine2"] - of.shoulder
@@ -249,7 +269,7 @@ def at_chest(their, our, side):
     gap = (there[:, 2] - of.surface(across, high)) * out[:, 2] / of.hand
     much = (1 - rising(gap, *NEAR["chest"])) * rising(-(seen(turn, their.looks(side)) * out).sum(axis=1), *LAID) * rising(high, *CHEST[:2]) * (1 - rising(high, *CHEST[2:])) * (1 - rising(np.abs(across), 0.9, 1.2))
     place = to.shoulder + np.column_stack([across * to.aside, high * to.tall, to.surface(across, high)]) + out_ * (distance(gap, "chest") * to.hand)[:, None]
-    return much, our.at["Spine2"] + turned(mine, place - our.rest["Spine2"]), way_of(mine @ least(out, out_) @ np.swapaxes(turn, 1, 2))
+    return much, our.at["Spine2"] + turned(mine, place - our.rest["Spine2"]) - our.grip(side), way_of(mine @ least(out, out_) @ np.swapaxes(turn, 1, 2))
 
 
 def on_a_thigh(their, side):
@@ -296,6 +316,13 @@ def eased(rows, step, round_):
     return np.stack([np.convolve(long[:, axis], share / share.sum(), "valid") for axis in range(rows.shape[1])], axis=1)
 
 
+def bound(much, step, round_):
+    """How much a hand comes to the chest within `BOUND` seconds, or comes from there."""
+    far = min(int(round(BOUND / step)), len(much) - 1)
+    long = np.concatenate([much[-far - 1:-1], much, much[1:far + 1]] if round_ and far else [np.full(far, much[0]), much, np.full(far, much[-1])])
+    return eased(rising(np.lib.stride_tricks.sliding_window_view(long, 2 * far + 1).max(axis=1), 0.5, 0.9)[:, None], step, round_)[:, 0]
+
+
 def solved(our, side, go, swing=0.0):
     """The turns of upper arm and forearm that take the wrist `go` (n x 3) farther. The elbow turns along with the way from the shoulder to the wrist, and `swing` (radians) about it."""
     arm, fore, hand = (our.at[side + word] for word in ("Arm", "ForeArm", "Hand"))
@@ -320,15 +347,22 @@ def solved(our, side, go, swing=0.0):
 
 
 def bent(our, side, fore, hand):
-    """How a wrist is bent: [(towards the palm, towards the thumb)], degrees since the rest, and the axes of the hand there (columns: fingers, palm, thumb)."""
-    ahead = our.rest[side + "HandMiddle1"] - our.rest[side + "Hand"]
-    fingers = unit(ahead)
-    palm = our.of.palm[side] - (our.of.palm[side] @ fingers) * fingers
-    thumb = np.cross(fingers, unit(palm))
+    """How a wrist is bent, as `toon_limits` tells it: [(towards the palm, towards the thumb)], degrees from a hand that goes straight on from the forearm, and the axes they are told in (n x 3 x 3; columns:
+    the forearm, palm, thumb). It bends from a forearm that has turned already, so the axes turn along with the twist."""
+    along, on = unit(our.rest[side + "HandMiddle1"] - our.rest[side + "Hand"]), unit(our.rest[side + "Hand"] - our.rest[side + "ForeArm"])
+    palm = our.of.palm[side] - (our.of.palm[side] @ on) * on
+    thumb = np.cross(on, unit(palm))
     thumb = thumb * np.sign(thumb @ (our.rest[side + "HandIndex1"] - our.rest[side + "HandPinky1"]))
-    axes = np.column_stack([fingers, unit(palm), thumb])
-    way = turned(np.swapaxes(fore, 1, 2) @ hand, fingers) @ axes
-    return np.degrees(np.column_stack([np.arctan2(way[:, 1], way[:, 0]), np.arcsin(np.clip(way[:, 2], -1, 1))])), axes
+    turns = np.swapaxes(fore, 1, 2) @ hand
+    straight = turns @ least(along[None], on[None])[0].T
+    # The part of a turn that goes round an axis, of the quaternion that tells it.
+    round_ = np.stack([straight[:, 2, 1] - straight[:, 1, 2], straight[:, 0, 2] - straight[:, 2, 0], straight[:, 1, 0] - straight[:, 0, 1]], axis=1) @ on
+    twist = 2 * np.arctan2(round_, 1 + np.trace(straight, axis1=1, axis2=2))
+    axes = turn_of(twist[:, None] * on) @ np.column_stack([on, unit(palm), thumb])
+    ahead, one, two = seen(axes, turned(turns, along)).T
+    flat = np.hypot(one, two)
+    far = np.degrees(np.arctan2(flat, ahead)) / np.maximum(flat, 1e-9)
+    return np.column_stack([one * far, two * far]), axes
 
 
 def in_range(now, was, much):
@@ -355,9 +389,10 @@ def within(our, side, upper):
     return np.maximum(our.of.surface(across, high) + 0.4 * our.of.hand - there[:, 2], 0) * (1 - rising(np.abs(across), 0.75, 1.05)) * (1 - rising(high, 0, 0.2))
 
 
-def arm_of(our, side, palm, tip):
-    """Upper arm, forearm and hand (their turns) with the middle of the palm `palm` (n x 3) farther and the hand tipped by `tip`, as far as a wrist can."""
-    fore, was, middle = our.since[side + "ForeArm"], our.since[side + "Hand"], our.middle(side)
+def arm_of(our, side, palm, tip, point):
+    """Upper arm, forearm and hand (their turns) with a `point` of the hand (n x 3) `palm` (n x 3) farther and the hand tipped by `tip`, as far as a wrist can."""
+    fore, was = our.since[side + "ForeArm"], our.since[side + "Hand"]
+    middle = seen(was, point - our.at[side + "Hand"])
     laid = bent(our, side, fore, was)[0]
     wanted, much = tip @ was, rising(np.linalg.norm(palm, axis=1), 0, 0.04)
     # The swing of the elbow that spares the wrist: the mean of all of them, those that spare it most counting by far the most, so that it never jumps from one to another.
@@ -369,13 +404,14 @@ def arm_of(our, side, palm, tip):
         cost.append((np.abs(now - in_range(now, laid, much)) ** 2).sum(axis=1) + (EACH * swing) ** 2 + (DEEP * within(our, side, upper)) ** 2)
     share = np.exp(-(np.array(cost) - np.min(cost, axis=0)) / 30.0)
     swing = (share * SWINGS[:, None]).sum(axis=0) / share.sum(axis=0) * much
-    hand = wanted
+    hand, along = wanted, unit(our.rest[side + "HandMiddle1"] - our.rest[side + "Hand"])
     for _ in range(ROUNDS):
         first, second = solved(our, side, palm - turned(hand, middle) + turned(was, middle), swing)
         now, axes = bent(our, side, second, wanted)
-        down, aside = np.radians(in_range(now, laid, much)).T
-        way = np.column_stack([np.cos(aside) * np.cos(down), np.cos(aside) * np.sin(down), np.sin(aside)]) @ axes.T
-        hand = least(turned(wanted, axes[:, 0]), turned(second, way)) @ wanted
+        kept = np.radians(in_range(now, laid, much))
+        far = np.linalg.norm(kept, axis=1)
+        way = turned(axes, np.column_stack([np.cos(far), kept * np.sinc(far / np.pi)[:, None]]))
+        hand = least(turned(wanted, along), turned(second, way)) @ wanted
     return first, second, hand
 
 
@@ -385,14 +421,16 @@ def reached(theirs, ours, marks=None, step=1 / 24, their_marks=None):
         return {}
     their, our = Posed(theirs, their_marks), Posed(ours, marks)
     was = {side: our.grip(side) for side in SIDES}
-    go, tips, held, rests = {}, {}, {}, 0.0
+    round_ = max(np.linalg.norm(their.grip(side)[0] - their.grip(side)[-1]) for side in SIDES) < 0.5 * their.of.hand
+    go, tips, points, held, rests = {}, {}, {}, {}, 0.0
     for side in SIDES:
-        chest, at, tip = at_chest(their, our, side)
-        tips[side] = tip * (chest * np.minimum(1, np.radians(TIPS) / np.maximum(np.linalg.norm(tip, axis=1), 1e-9)))[:, None]
-        lips, by = at_mouth(their, our, side)
-        # (With the head bowed a hand on the chest is near the mouth as well: what it lies on is what it meets.)
-        lips = lips * (1 - chest)
-        go[side] = chest[:, None] * (at - was[side]) + lips[:, None] * (by - was[side])
+        chest, down, tip = at_chest(their, our, side)
+        lips, up, roll = at_mouth(their, our, side)
+        # (With the head bowed a hand on the chest is near the mouth as well, and on its way there nearer still: what it goes to is what it meets.)
+        lips = lips * (1 - bound(chest, step, round_)) * (1 - chest)
+        tips[side] = tip * (chest * np.minimum(1, np.radians(TIPS) / np.maximum(np.linalg.norm(tip, axis=1), 1e-9)))[:, None] + lips[:, None] * roll
+        go[side] = chest[:, None] * down + lips[:, None] * up
+        points[side] = was[side] + eased(lips[:, None], step, round_) * (our.between(side) - was[side])
         rests = np.maximum(rests, on_a_thigh(their, side))
         held[side] = np.clip(chest + lips, 0, 1)
     both, way = of_two(their, our)
@@ -401,24 +439,25 @@ def reached(theirs, ours, marks=None, step=1 / 24, their_marks=None):
     free = {side: 1.05 - held[side] for side in SIDES}
     for side, sign in SIDES.items():
         go[side] = go[side] + sign * more * (free[side] / (free["Left"] + free["Right"]))[:, None]
-    ends = max(np.linalg.norm(their.grip(side)[0] - their.grip(side)[-1]) for side in SIDES) < 0.5 * their.of.hand
     out = {}
     for side in SIDES:
         if np.abs(go[side]).max() < SAME:
             continue
-        tip = turn_of(eased(tips[side], step, ends))
-        out[side + "Arm"], out[side + "ForeArm"], hand = arm_of(our, side, eased(go[side], step, ends), tip)
+        tip = turn_of(eased(tips[side], step, round_))
+        out[side + "Arm"], out[side + "ForeArm"], hand = arm_of(our, side, eased(go[side], step, round_), tip, points[side])
         tip = hand @ np.swapaxes(our.since[side + "Hand"], 1, 2)
         out |= {bone: tip @ turns for bone, turns in our.since.items() if bone.startswith(side + "Hand")}
     return out
 
 
 def relation(one, marks=None):
-    """For who measures: {side: {"mouth", "chest", "hands": metres in every picture}} of a body, from the middle of the palm to the lips, to the front of the chest, to the other palm."""
+    """For who measures: {side: {"mouth", "chest", "hands": metres in every picture}} of a body, from the middle of the palm to the lips, to the front of the chest, to the other palm; "grip": from the grip to the lips,
+    and "above": how much higher than the lips the palm is, in the axes of the head."""
     body, out = Posed(one, marks), {}
     for side, other in zip(SIDES, tuple(SIDES)[::-1]):
         there = seen(body.since["Spine2"], body.grip(side) - body.at["Spine2"]) + body.rest["Spine2"] - body.of.shoulder
-        out[side] = {"mouth": np.linalg.norm(seen(body.since["Head"], body.grip(side) - body.at["Head"]) - body.of.mouth + body.rest["Head"], axis=1),
+        palm, grip = (seen(body.since["Head"], point - body.at["Head"]) - body.of.mouth + body.rest["Head"] for point in (body.grip(side), body.between(side)))
+        out[side] = {"mouth": np.linalg.norm(palm, axis=1), "grip": np.linalg.norm(grip, axis=1), "above": palm[:, 1],
                      "chest": there[:, 2] - body.of.surface(there[:, 0] / body.of.aside, there[:, 1] / body.of.tall), "height": there[:, 1] / body.of.tall,
                      "hands": np.linalg.norm(body.grip(side) - body.grip(other), axis=1)}
     return out

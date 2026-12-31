@@ -28,6 +28,9 @@ def skeleton(arm=0.28, fore=0.24, wide=0.16, neck=0.14, head=0.18, chest=0.20):
     out |= {"Neck": (0, high + 0.05, -0.02), "Head": (0, high + 0.05 + neck / 2, 0), "HeadTop_End": (0, high + 0.05 + neck / 2 + head, 0)}
     for side, way in SIDES.items():
         wrist = wide + arm + fore
+        # A hand about a glass: the tips of thumb and forefinger are before the palm.
+        out |= {f"{side}Hand{finger}{number}": (way * (wrist + along * number), high - 0.017 * number, ahead) for finger, along, ahead in (("Thumb", 0.028, 0.05), ("Index", 0.040, 0.025)) for number in (2, 3)}
+        out |= {side + "HandThumb1": (way * (wrist + 0.028), high - 0.017, 0.05)}
         out |= {side + "Shoulder": (way * 0.03, high, 0), side + "Arm": (way * wide, high, 0), side + "ForeArm": (way * (wide + arm), high, 0), side + "Hand": (way * wrist, high, 0),
                 side + "HandMiddle1": (way * (wrist + 0.09), high, 0), side + "HandIndex1": (way * (wrist + 0.09), high, 0.025), side + "HandPinky1": (way * (wrist + 0.08), high, -0.025),
                 side + "UpLeg": (way * 0.09, 0.93, 0), side + "Leg": (way * 0.09, 0.50, 0), side + "Foot": (way * 0.09, 0.08, 0)}
@@ -62,8 +65,8 @@ def posed(rest, places, looks, sitting=False, many=MANY):
         since[side + "Arm"], since[side + "ForeArm"] = reach.least(out, elbow), reach.least(out, line - elbow)
         was = np.column_stack([(way, 0, 0), (0, -1, 0), np.cross((way, 0, 0), (0, -1, 0))])
         now = np.stack([fingers, reach.unit(look), np.cross(fingers, reach.unit(look))], axis=2)
-        for bone in ("Hand", "HandMiddle1", "HandIndex1", "HandPinky1"):
-            since[side + bone] = now @ was.T
+        for bone in (name for name in rest if name.startswith(side + "Hand")):
+            since[bone] = now @ was.T
         if sitting:
             since[side + "UpLeg"] = np.broadcast_to(reach.turn_of(np.array([(-np.pi / 2, 0, 0)])), (many, 3, 3))
     return SimpleNamespace(rest=rest, since=since)
@@ -86,9 +89,14 @@ def laid(theirs, rest=OTHER):
     return copied, SimpleNamespace(rest=rest, since={**copied.since, **changed}), changed
 
 
-def drinks(rest=MADE_FOR):
-    lips = reach.Measures(rest).mouth
-    return posed(rest, {"Right": there_and_back(HANGS["Right"], lips + (-0.04, -0.01, 0.07)), "Left": HANGS["Left"]}, {"Right": (0.9, 0.0, 0.3), "Left": INWARDS["Left"]})
+def drinks(rest=MADE_FOR, looks=(0.9, 0.0, 0.3)):
+    """The grip comes to the lips, a finger's breadth before them, and goes again."""
+    rim = reach.Measures(rest).mouth + (0, -0.01, 0.03)
+    place = rim + (-0.04, -0.01, 0.04)
+    for _ in range(8):
+        theirs = posed(rest, {"Right": there_and_back(HANGS["Right"], place), "Left": HANGS["Left"]}, {"Right": looks, "Left": INWARDS["Left"]})
+        place = place + rim - rest["Hips"] - reach.Posed(theirs).between("Right")[MIDDLE]
+    return theirs
 
 
 def even(theirs, right, much=2.6):
@@ -101,10 +109,33 @@ def even(theirs, right, much=2.6):
 def test_the_hand_that_drinks_comes_to_the_mouth():
     theirs = drinks()
     copied, right, _ = laid(theirs)
-    was, now, lips = (reach.relation(one)["Right"]["mouth"][MIDDLE] for one in (copied, right, theirs))
+    was, now, lips = (reach.relation(one)["Right"]["grip"][MIDDLE] for one in (copied, right, theirs))
     assert was > lips + 0.025, "the bodies are too alike to tell anything"
-    assert now < 0.10 and abs(now - lips) < 0.03, (lips, was, now)
+    assert now < 0.05 and abs(now - lips) < 0.02, (lips, was, now)
     even(theirs, right)
+
+
+def test_the_palm_of_who_drinks_stays_below_the_nose():
+    """What is gripped is at the lips, not the palm: one that held the cup from above comes beside it."""
+    theirs = drinks(looks=(0.7, -0.7, 0.1))
+    copied, right, _ = laid(theirs)
+    had, now = (reach.relation(one)["Right"] for one in (theirs, right))
+    assert had["above"][MIDDLE] > 0.02, "the hand was not above it"
+    assert now["above"][MIDDLE] < 0.0 and now["grip"][MIDDLE] < 0.06, (had["above"][MIDDLE], now["above"][MIDDLE], now["grip"][MIDDLE])
+    even(theirs, right)
+
+
+def test_a_hand_on_its_way_to_the_chest_is_not_claimed_by_the_mouth():
+    of = reach.Measures(MADE_FOR)
+    chest = np.array((-0.02, of.shoulder[1] - 0.08 * of.tall, of.surface(np.array([-0.1]), np.array([-0.08]))[0] + 0.03))
+    chin = of.mouth + (-0.03, -0.06, 0.10)
+    share = reach.rising(np.arange(MANY), 0, 16)[:, None], reach.rising(np.arange(MANY), 16, 30)[:, None]
+    way = HANGS["Right"] + share[0] * (chin - HANGS["Right"]) + share[1] * (chest - chin)
+    theirs = posed(MADE_FOR, {"Right": way, "Left": HANGS["Left"]}, {"Right": (0.1, -0.3, -1.0), "Left": INWARDS["Left"]})
+    copied, right, _ = laid(theirs)
+    assert reach.at_mouth(reach.Posed(theirs), reach.Posed(copied), "Right")[0][12:20].max() > 0.5, "the hand does not pass the mouth"
+    was, now = (reach.relation(one)["Right"]["mouth"][8:24].min() for one in (copied, right))
+    assert now > was - 0.01, (was, now)
 
 
 def test_a_hand_that_only_hangs_or_stands_in_the_air_stays_as_it_was():
@@ -181,6 +212,16 @@ def test_the_wrist_is_not_bent_farther_than_a_wrist_bends():
     for above, below in (("Arm", "ForeArm"), ("ForeArm", "Hand")):
         assert np.allclose(np.linalg.norm(now["Right" + below] - now["Right" + above], axis=1), np.linalg.norm(OTHER["Right" + below] - OTHER["Right" + above]), atol=1e-9)
     assert now["RightForeArm"][MIDDLE, 0] < now["RightHand"][MIDDLE, 0]
+
+
+def test_a_wrist_is_told_as_it_bends_after_the_forearm_has_turned():
+    one = posed(OTHER, HANGS, INWARDS)
+    of, still = reach.Posed(one), np.broadcast_to(np.eye(3), (3, 3, 3))
+    turn = lambda axis, degrees: reach.turn_of(np.radians(degrees) * np.array([axis] * 3, float))
+    # (The right arm goes to -x, the palm looks down: a turn about z lifts or lowers the hand.)
+    for twist in (0, 60, -70):
+        now = reach.bent(of, "Right", still, turn((-1, 0, 0), twist) @ turn((0, 0, 1), 40))[0]
+        assert np.allclose(now, (40, 0), atol=0.01), (twist, now)
 
 
 def test_on_the_same_body_little_changes_and_without_places_nothing():
