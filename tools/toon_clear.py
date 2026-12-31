@@ -27,7 +27,7 @@ from toon_moves import Body, unit  # noqa: E402
 
 RATE, TOLERANCE = 30, .002
 SIDES = ("Left", "Right")
-HELPERS = ("WristHelper", "ElbowHelper")
+HELPERS = (("Shoulder", "Arm", "ShoulderHelper"), ("Arm", "ForeArm", "ElbowHelper"), ("ForeArm", "Hand", "WristHelper"))  # upper bone, lower bone, helper: that turns half as far as the lower one (`parle_limbs`)
 SOLID = ("counter", "door", "wall", "seat", "machine", "table", "shelf", "scale")  # the things of a movement that a hand must not go into
 
 
@@ -167,7 +167,7 @@ class Worn:
     """A person with what they wear: the bones, the skin that hangs on them, the arms that are looked at and the surfaces they must stay out of."""
 
     def __init__(self, body, points, normals, triangles, part, bones, weights, names):
-        self.body = body; self.points = points; self.order = np.array([body.of.get(n, 0) for n in names])[bones]; self.weights = weights / np.maximum(weights.sum(1, keepdims=True), 1e-9); strong = np.array(names, object)[bones[np.arange(len(points)), weights.argmax(1)]]
+        self.body = body; self.points = points; self.normals, self.triangles, self.part = normals, triangles, part; self.order = np.array([body.of.get(n, 0) for n in names])[bones]; self.weights = weights / np.maximum(weights.sum(1, keepdims=True), 1e-9); strong = np.array(names, object)[bones[np.arange(len(points)), weights.argmax(1)]]
         self.chain = {s: [n for n in body.names if n.startswith(s) and any(w in n for w in ("Shoulder", "Arm", "Hand", "Elbow", "Wrist"))] for s in SIDES}; self.low = {s: [n for n in self.chain[s] if any(w in n for w in ("ForeArm", "Hand", "Wrist", "Elbow"))] for s in SIDES}
         solid = np.isin(part, ("skin", "top", "bottom", "shoes", "worn")); cloth = np.isin(part, ("top", "bottom", "worn")); skin = np.flatnonzero(part == "skin"); face = np.cross(points[triangles[:, 1]] - points[triangles[:, 0]], points[triangles[:, 2]] - points[triangles[:, 0]]); face /= np.maximum(np.linalg.norm(face, axis=1, keepdims=True), 1e-15)
         face *= np.where(np.einsum("ij,ij->i", face, normals[triangles].mean(1)) < 0, -1, 1)[:, None] if (np.einsum("ij,ij->i", face, normals[triangles].mean(1)) < 0).mean() > .5 else 1
@@ -253,6 +253,15 @@ def walk(body, own, hips):
     for i, j in enumerate(body.parent):
         W[:, i] = own[:, i] if j < 0 else W[:, j] @ own[:, i]; P[:, i] = hips if j < 0 else P[:, j] + W[:, j] @ body.local[i]
     return P, W
+
+
+def helped(body, own):
+    """Each bone's own turns with the helpers of shoulder, elbow and wrist where the bones beside them want them."""
+    own = own.copy(); of, w = body.of, body.world
+    for a, b, h in ((s + a, s + b, s + h) for s in SIDES for a, b, h in HELPERS):
+        if all(n in of and body.parent[of[n]] == of.get(a) for n in (b, h)):
+            own[:, of[h]] = w[of[a]].T @ Rotation.from_rotvec(Rotation.from_matrix(w[of[a]] @ own[:, of[b]] @ w[of[b]].T).as_rotvec() / 2).as_matrix() @ w[of[h]]
+    return own
 
 
 def least(a, b):
@@ -372,7 +381,7 @@ def clear(worn, clip, loop=None, others=(), rounds=24):
         if best[0] < 1e-3:
             break
     q = B @ best[1]; P, W = pose(q); found = {s: looked(worn, P, W, s, every_, things, near=NEAR, room=room) for s in SIDES}; new = {**clip, "times": np.round(t, 4).tolist(), "hips": np.round(hips, 5).tolist(), "turns": {}}
-    for n in set(clip["turns"]) | {s + b for s in SIDES for b in ("Arm", "ForeArm", "Hand")}:
+    for n in set(clip["turns"]) | {s + b for s in SIDES for b in ("Arm", "ForeArm", "Hand") + tuple(h for *_, h in HELPERS)}:
         if n in of:
             i, j = of[n], body.parent[of[n]]; o = W[:, i] if j < 0 else np.swapaxes(W[:, j], 1, 2) @ W[:, i]; v = Rotation.from_matrix(o).as_quat(); f = np.where((v[1:] * v[:-1]).sum(1) < 0, -1.0, 1.0); new["turns"][n] = np.round(v * np.concatenate([[1.0], np.cumprod(f)])[:, None], 5).tolist()
     going = {s: P[:, of[s + "Hand"]] - P0[:, of[s + "Hand"]] for s in SIDES}; new = carried(new, going, m, (P0, W0, P, W, of)); told = {"before": before, "after": {s: summed(found[s], t) for s in SIDES}, "moved": round(1000 * max(float(np.linalg.norm(v, axis=1).max()) for v in going.values()), 1)}
@@ -696,6 +705,9 @@ def moved(body, P0, W0, push, roll, spin=None, cap=None):
             if k < 0:
                 continue
             R = turn.get(k); old, new = go[k]; W[:, i] = W0[:, i] if R is None else R @ W0[:, i]; P[:, i] = new + ((P0[:, i] - old) if R is None else np.einsum("tij,tj->ti", R, P0[:, i] - old))
+        for x, y, z in ((s + x, s + y, s + z) for x, y, z in HELPERS):
+            if x in of and z in of:
+                A, L, w = W[:, of[x]] @ body.world[of[x]].T, W[:, of[y]] @ body.world[of[y]].T, body.world[of[z]]; W[:, of[z]] = A @ Rotation.from_rotvec(Rotation.from_matrix(np.swapaxes(A, 1, 2) @ L).as_rotvec() / 2).as_matrix() @ w
     return P, W
 
 

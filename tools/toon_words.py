@@ -17,6 +17,7 @@
       more.*     a slider of the face, added;                eye     size, opening, slant (up at the outer corner, down at the inner), gap, of the eyes;  brow   how much higher
       lips       a factor on how tall the lips are drawn (and how full they are; `cushion` a factor on that alone);    leg, arm, body, trunk...   see `figure_of`
 """
+import copy
 import functools
 import re
 import sys
@@ -505,6 +506,7 @@ CUTS = {
                # The neck of the blouse is wide, turned over once and ends at half of the bare neck; the collar of the blazer stands round it before it falls.
                # From under the arms its sides are nearly one straight line, out to the hem, which lies over the fork of the legs.
                "blazer": dict(lower=-0.024, polo=(0.52, -0.046), rise=0.027, leans=-0.06, wider=0.014, swing=((0.020, 0.018, 0.012), 0.075, -0.020, 0.012), taken=0.60, cone=0.65, hang=(0.60, 0.0, 0.35), fall=0.0),
+               "coat": dict(lower=0.0, polo=(0.52, -0.046), rise=0.027, leans=-0.06, wider=0.014, swing=((0.024, 0.022, 0.018), 0.075, -0.020, 0.012), taken=0.45, cone=0.75, hang=(0.60, 0.0, 0.35), fall=0.0),
                "suit_trousers": dict(loose=SLACKS), "trousers": dict(loose=SLACKS),
                # Wide and light, a hand longer, standing off the thigh; a small bow.
                "shorts": dict(over_knee=0.114, ease=(0.0260, 0.0090), room=0.017, flare=0.014, plumb=0.92, tails=0.028)},
@@ -517,6 +519,7 @@ CUTS = {
              # Round the neck like a cone that widens softly into the shoulder, high behind and at the sides; its front edges upright beside the throat, the points short and down; a slim V.
              "shirt": dict(lower=-0.008, stand=(0.034, 0.052), to_jaw=0.90, leaf=(0.036, 0.012), leaf_to=0.55, open_from=30.0, slant=4.0, point_to=10.0, flush=0.9, uneven=(0.0, 0.0), off=(0.0050, 0.0040), collar_columns=34,
                            under_chin=0.070, open=0.095, drape=0.0, box=(0.90, 0.94, 0.94), falls=(0.018, 0.002, 0.35), long=0.26, soft=0.35, yoke_wide=0.124, yoke_under=0.010),
+             "coat": dict(polo=(0.52, -0.040), rise=0.018, leans=-0.08, wider=0.017, swing=((0.026, 0.026, 0.024), 0.0, -0.030, 0.012), taken=0.35, cone=0.60, hang=(0.60, 0.0, 0.60), fall=0.0, pads=(-0.001, -0.010)),
              "suit_trousers": dict(loose=OF_A_SUIT), "trousers": dict(loose=STRAIGHT), "jeans": dict(loose=STRAIGHT)}}
 # Over a great belly a tee hangs from it and is drawn in under it.
 OVER_A_BELLY = {"shirt": dict(falls=(0.016, -0.006, 0.25), soft=0.22), "tee": dict(lower=0.045, swing=None, box=(0.80, 0.80, 0.80), fall=0.30, waist=0.020, drawn=0.0, falls=(0.012, 0.004, 0.9)), "shorts": dict(over_knee=0.095, ease=(0.0120, 0.0080), room=0.016, hangs=0.40, tails=0.030)}
@@ -525,6 +528,25 @@ OVER_A_BELLY = {"shirt": dict(falls=(0.016, -0.006, 0.25), soft=0.22), "tee": di
 # What a woman wears on the beach is a kind nobody cuts yet: a close top with short sleeves and short shorts in its cloth and with its edges, sporty and plain.
 SWIM = {"top": ("tee", "trim", dict(swing=(-0.044, 0.045, -0.004, 0.012), lower=-0.070, ease=0.005, sleeve_long=0.36, band=0.012, folded=0.014, thick=0.0034)),
         "bottom": ("shorts", "waistband", dict(upper=0.045, over_knee=0.150, room=0.017, ease=(0.0080, 0.0050), flare=0.004, tails=0.0))}
+
+
+# A dress that is no wear for home (`toon_wardrobe`) is two garments of one cloth: a bodice that ends at the waist and over it a wide skirt to the knee (`toon_skirts`), that has a lining and lies over the thighs of who sits.
+# The bodice is the one tied at the neck (`tied`), or one with short sleeves.
+HOME_DRESS = {"tied": ("dress", dict(hem_at=0.555, low=12)),
+              "sleeved": ("tee", dict(swing=(-0.044, 0.045, -0.004, 0.012), lower=-0.085, ease=0.009, sleeve_long=0.50, band=0.012, folded=0.014, thick=0.0034))}
+HOME_SKIRT = dict(longer=0.0, wider=0.45)
+
+
+def home_dress(outfit, sleeved=False):
+    """An outfit with its dress told as those two garments."""
+    top = outfit.get("top") or {}
+    if top.get("kind") != "dress" or outfit.get("bottom"):
+        return outfit
+    kind, cut = HOME_DRESS["sleeved" if sleeved else "tied"]
+    # (How long and how wide the skirt is may be told of the dress: one for a party is longer and has less cloth, or more.)
+    told = {word: top["cut"][word] for word in ("longer", "wider", "belted", "band") if word in top.get("cut", {})}
+    top = {**top, "cut": {word: value for word, value in top.get("cut", {}).items() if word not in told}}
+    return {**outfit, "top": {**top, "kind": kind, "cut": {**top.get("cut", {}), **cut}, "whole": True}, "bottom": {**copy.deepcopy(top), "kind": "skirt", "cut": {**top["cut"], **HOME_SKIRT, **told}, "whole": True}}
 
 
 def swim_of(outfit):
@@ -566,6 +588,10 @@ def belly_of(line):
 
 def cut_of(sex, kind, line=""):
     """The cut of a kind of garment for somebody of these words."""
+    if kind in ("jumper", "hoodie", "long_tee", "track_top", "raincoat", "whites", "scrubs"):
+        # They hang on everybody as their T-shirts do.
+        import toon_layers
+        return toon_layers.worn_as(kind, cut_of(sex, "tee", line))
     cut = dict(CUTS[sex].get(kind, {}))
     if kind == "tee" and sex == "female":
         # Over a large bust it goes in as near to the waist as on the others.

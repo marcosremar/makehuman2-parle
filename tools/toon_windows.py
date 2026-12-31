@@ -68,7 +68,7 @@ def solved(worn, clip):
     if m < 3:  # one that stands still, as a movement of a few pictures all alike
         long = {**clip, "times": (np.arange(9) / clear.RATE).tolist(), "hips": [clip["hips"][0]] * 9, "turns": {n: [q[0]] * 9 for n, q in clip["turns"].items()}}; got, told = solved(worn, long)
         return clip if got is long else {**clip, "turns": {n: [q[4]] * len(clip["times"]) for n, q in got["turns"].items()}, "hips": [got["hips"][4]] * len(clip["times"])}, told
-    loop = bool(m > 9 and np.linalg.norm((P[0] - P[0, 0]) - (P[-1] - P[-1, 0]), axis=1).max() < .02); arms = [of[s + n] for s in clear.SIDES for n in ARM]; names = {n for n in clip["turns"] if n in of} | {s + n for s in clear.SIDES for n in ARM}
+    loop = bool(m > 9 and np.linalg.norm((P[0] - P[0, 0]) - (P[-1] - P[-1, 0]), axis=1).max() < .02); arms = [of[s + n] for s in clear.SIDES for n in ARM]; names = {n for n in clip["turns"] if n in of} | {s + n for s in clear.SIDES for n in ARM + tuple(h for *_, h in clear.HELPERS) if s + n in of}
     roll = quiet(deep) if loop and max(deep[:EASE + 3].max(), deep[-EASE - 3:].max()) > FINE else 0; turned = lambda x, k: np.concatenate([np.roll(x[:-1], -k, axis=0), x[k:k + 1]]) if k else x; own_, hips_, deep = (turned(x, roll) for x in (own, hips, deep))
     new = own_.copy(); P_ = clear.walk(b, own_, hips_)[0]; tries = {}; now, seen = deep.copy(), np.zeros(m, bool); told = []; todo = [(w, EASE) for w in windows(deep, EASE + 2)]; count = 0
     for _ in range(2):
@@ -77,6 +77,7 @@ def solved(worn, clip):
             got, r = clear.clear(worn, part, loop=loop if whole else False); free = clear.laid_out(b, got)[1]; up = np.clip(np.arange(n) / room, 0, 1); up = up ** 3 * (10 - 15 * up + 6 * up ** 2); u = (up if a else 1) * (up[::-1] if z < m - 1 else np.ones(n)); go = max(float(np.linalg.norm((lambda p: p[:, of[s + "Hand"]] - p[:, 0])(clear.walk(b, free, hips_[cut])[0]) - P_[cut][:, of[s + "Hand"]] + P_[cut][:, 0], axis=1)[deep[cut] > 1.5 * FINE].max(initial=0)) for s in clear.SIDES); u = np.minimum(u, share(deep, a, z, go, loop, tries.get((a, z), 1))); new[cut] = own_[cut]
             for i in arms:
                 old = own_[cut, i]; new[cut, i] = Rotation.from_rotvec(Rotation.from_matrix(free[:, i] @ np.swapaxes(old, 1, 2)).as_rotvec() * u[:, None]).as_matrix() @ old
+            new[cut] = clear.helped(b, new[cut])
             P1, W1 = clear.walk(b, new, hips_); now[a:z + 1] = hits(worn, P1, W1, range(a, z + 1), (), 1)[a:z + 1]; seen[a:z + 1] = True; left = 1000 * float(now[a:z + 1].max()); again = left > 1.5 and (tries.get((a, z), 1) < 9 if whole else room == EASE); told.append({"from": a, "to": z, "mm": round(left, 1), "again": again, **{k: r[k] for k in ("moved", "jerk_added", "gap", "apart", "slid", "off") if k in r}})
             if again:
                 to = (max(0, a - 15), min(m - 1, z + 15)); tries[to] = 9 if whole else 2; todo.insert(0, (to, 2 * EASE))  # at the last one and the same change for the whole of it
@@ -91,6 +92,14 @@ def solved(worn, clip):
     new, own_, hips_ = (turned(x, (m - 1 - roll) % (m - 1)) if roll else x for x in (new, own_, hips_)); P1, W1 = clear.walk(b, new, hips_); go = [P1[:, of[s + "Hand"]] - P[:, of[s + "Hand"]] for s in clear.SIDES]; most = lambda p: round(float(max(np.degrees(clear.bend(p, of, s)).max() for s in clear.SIDES)), 1)
     return {**clip, "times": np.round(t, 4).tolist(), "hips": np.round(hips_, 5).tolist(), "turns": {**clip["turns"], **{x: written(new[:, of[x]]) for x in names}}}, {
         "before": round(was, 1), "after": round(1000 * float(after.max()), 1), "bad_pictures": int((after > .0015).sum()), "moved": round(1000 * max(float(np.linalg.norm(g, axis=1).max()) for g in go), 1), "jerk_added": round(max(float(np.linalg.norm(np.diff(g, 2, axis=0), axis=1).max(initial=0)) for g in go) * clear.RATE ** 2, 1), "wrist_most": [most(P), most(P1)], "windows": count, "solved_s": round(sum(w["to"] - w["from"] + 1 for w in told) / clear.RATE, 1), "each": told}
+
+
+def repaired(worn, clip, name="", over=.010):
+    """The step after `toon_arms.repaired`: only a movement that still has an arm deeper than `over` in something is worth a minute."""
+    t, own, hips = clear.laid_out(worn.body, clip); P, W = clear.walk(worn.body, own, hips); deep = float(hits(worn, P, W, range(len(t)), clear.around(clip, len(t), t), 2).max(initial=0))
+    if deep <= over:
+        return clip, {"deep": round(1000 * deep, 1)}
+    new, told = solved(worn, clip); return (new, told) if told["after"] < 1000 * deep - 1 else (clip, {"deep": round(1000 * deep, 1), "kept": told["after"]})
 
 
 def main(argv):

@@ -31,6 +31,9 @@
       shirt       theirs with buttons, open at the neck, the sleeves turned up: `cloth`, `button`; may be told: `collar`, `placket`, `cuffs`, `yoke`
       suit        a man's jacket with two buttons over a shirt: `cloth`; may be told: `button`
       blazer      a woman's open one over a high neck: as a suit
+      coat        a long one over a high neck, for men and women: as a suit
+      jumper, hoodie, long_tee, track_top, raincoat, whites, scrubs   (`toon_layers`) as a tee; `side` two stripes down the sleeves, `zip`, `button`, `lining` of a hood, `cord`
+                  any of these and a tee or a shirt may have an apron over them: its colour `apron`, and in `cut` apron=dict(long=how far down to the knee, 0..1)
       dress       tied at the neck, gathered at the waist, to the middle of the thigh: `cloth`
       swim        a woman's plain and sporty short top with broad straps, for the water (`toon_swim`): `cloth`; may be told: `edge` (the bindings and the band)
       jersey      a T-shirt with a ribbed band that lies round the base of the neck; `cut=dict(neck="high")` has it stand on the neck. Colours: `cloth`
@@ -63,6 +66,7 @@
         chino       plain, with pockets behind that button: `horn` (the button)
         leaves      as chino, printed all over with leaves: `horn`, `leaf` (whole ones), `frond` (feathered ones under them)
       trousers    long ones cut out of the body: `cloth`, and as slacks; plain ones may name `side` (a stripe down the leg) and `button`
+                  and with a pattern of `toon_patterns` all over, as pyjamas and cooks have them
       suit_trousers  pressed, what goes with a suit or a blazer: `cloth`
       jeans       as slacks, close to the leg
       denim_shorts  as slacks, over the knee
@@ -76,6 +80,7 @@
       plimsolls   low, with laces: `shoe`, `rubber`, `sole` (what treads), `tab` (at the heel), `line` (round the sole), `sock`, `lace`
       sandals     a thick sole and two broad straps laid over each other: `strap`, `shoe`, `insole`
       slides      the same with one broad strap
+      boots       of rubber, up to the calf: `shoe`
       sneakers    padded, with laces that cross; a woman's on a high sole: `shoe`, `detail`, `sole`
       dress_shoes  a man's to a suit, and heels, a woman's: `shoe`, all else in darker shades of it
       heels       with a pin of a heel: `shoe`

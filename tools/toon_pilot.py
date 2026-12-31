@@ -62,6 +62,7 @@ import parle_clips  # noqa: E402
 import parle_close_normals  # noqa: E402
 import parle_mouth  # noqa: E402
 import parle_polish  # noqa: E402
+import parle_rig  # noqa: E402
 import parle_style  # noqa: E402
 import toon_glb  # noqa: E402
 import toon_run  # noqa: E402
@@ -96,6 +97,9 @@ LONG, FACE, HEAD, KEPT_EACH, KEPT_RIO = "body", "smile", "skin", 2, 200e6
 # How this file itself opens a scene, moves what is in it and lays it down: one more for every change here after which a kept scene would come out otherwise. Its text does
 # not count (`written_so`): with it, every line that was added at the end of the chain, an option or a way to export, made all the bodies once more, of up to half an hour each.
 LAID = 1
+# Where somebody only stands (`Scene.arms_beside`): how far forearms and hands keep off the body and what is worn on it (metres), how often the arms are opened and looked at again, at which
+# shares of a clip, and how squarely a point has to lie behind a face to be inside: beside the rim of a hem it is not.
+ARMS_OFF_M, ARMS_ROUNDS, ARMS_AT, ARMS_SQUARE = 0.003, 5, (0.0, 0.25, 0.5, 0.75), 0.7
 # On every mesh of a kept scene: whether it has the shape it came with (0), another one (1), or was made by a step (2).
 MARK, CHANGED, MADE = "toon_changed", 1, 2
 # What a head does not go by, though its steps reach it by an `import`: the table of all the people (what it says of this one counts by itself) and what is worn.
@@ -683,6 +687,51 @@ class Scene:
         mesh.normals_split_custom_set(toon_glb.sided_normals(corners, place.ravel()[point]).tolist())
         mesh.update()
 
+    def arms_beside(self):
+        """Where somebody only stands the arms hang beside what is worn: a clip has them at one angle for everybody, and a broad person in a wide tee had the forearms in it, 34 mm
+        deep. All of these clips open by the same, or an arm would swing when the game goes from one to the other, and by no more than the fork opens those of its cast; whose arms
+        are free keeps them as they are. Movements are led out one by one, by `toon_clear`."""
+        standing, wide = [action for action in self.actions() if parle_clips.clip_name(action) in parle_rig.STANDING], 0.0
+        body, arm = parle_clips.arm_parts(self.rig, False)
+        for _ in range(ARMS_ROUNDS if standing and body and arm else 0):
+            more = min(self.arms_in(standing, body), parle_rig.ARM_OPENING_MOST - wide)
+            if more < 0.002:
+                break
+            parle_clips.open_arms(self.rig, standing, more)
+            wide += more
+        self.rest()
+        if wide:
+            self.say(f"arms: {np.degrees(wide):.1f} degrees farther out where they only hang")
+        return wide
+
+    def arms_in(self, clips, body):
+        """How much farther out the arms would have to hang (radians) for the skin of forearms and hands to be beside everything of `body` (`parle_clips.arm_parts`) in these clips."""
+        joints, need = self.joints(), 0.0
+        low = min(joints[side + "Leg"][2] for side in ("Left", "Right"))
+        heights = {obj.name: self.points(obj)[:, 2] for obj, _ in body}
+        body = [(obj, {face for face in faces if (heights[obj.name][list(obj.data.polygons[face].vertices)] > low).all()}) for obj, faces in body]
+        body = [(obj, faces) for obj, faces in body if faces]
+        names, follows = [group.name for group in self.body.vertex_groups], {"Left": [], "Right": []}
+        for vertex in self.body.data.vertices:
+            share = {side: sum(entry.weight for entry in vertex.groups if names[entry.group].startswith((side + "ForeArm", side + "Hand", side + "ElbowHelper", side + "WristHelper"))) for side in follows}
+            for side in follows:
+                if share[side] > 0.5:
+                    follows[side].append(vertex.index)
+        for _ in parle_clips.clip_poses(self.rig, clips, ARMS_AT):
+            trees, graph = parle_clips.posed_trees(body), bpy.context.evaluated_depsgraph_get()
+            shown = self.body.evaluated_get(graph)
+            mesh = shown.to_mesh()
+            for side, points in follows.items():
+                shoulder = (self.rig.matrix_world @ self.rig.pose.bones[side + "Arm"].head).z
+                for point in (shown.matrix_world @ mesh.vertices[index].co for index in points):
+                    for tree in trees:
+                        where, normal, _, far = tree.find_nearest(point)
+                        out = (point - where).dot(normal)
+                        if far < parle_rig.INSIDE_MOST_M and out < -ARMS_SQUARE * far and shoulder - point.z > 0.05:
+                            need = max(need, (ARMS_OFF_M - out) / (shoulder - point.z))
+            shown.to_mesh_clear()
+        return need
+
     def alive(self, objs):
         """Those of the objects Blender still has: a join takes the others away, and to touch one of them is an error."""
         there = set(bpy.data.objects)
@@ -923,6 +972,7 @@ def main(words):
     ran = chain(scene, asked.steps)
     if ran:
         scene.finish()
+        scene.arms_beside()
     if asked.blend:
         bpy.ops.wm.save_as_mainfile(filepath=asked.blend)
     good = True

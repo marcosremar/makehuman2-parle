@@ -531,6 +531,64 @@ def over_the_legs(cloth, m, how, legs, slope=0.06):
     cloth.at[some] += Rounds(body.origin, body.axes, heights, more).far(body.height(places), body.angle(places))[:, None] * unit(out)
 
 
+# Behind, what hangs over trousers stands off the seat by so much at the hem (metres), at the most, and comes back to its own line so far up.
+OFF_SEAT, UP_TO = 0.016, 0.210
+
+
+def drawn_near(cloth, m, legs, look, off, much, high):
+    """What hangs on the trunk drawn in, where it stands off more than `off` metres from what is under it, body and trousers: by `much`(up, angle) of the way (0..1) at each place so many metres `up` from the
+    hem, and none of it from `high` metres on. (The places it moved, how far up each lies, and their angles.)"""
+    body = m.body
+    heights = np.arange(m.hem - 0.024, m.hem + high + 0.02, 0.006)
+    ring = lambda surface, *names: rounds(SimpleNamespace(points=surface.at, triangles=surface.triangles(*names)), body.origin, body.axes, heights)
+    own, on = filled(ring(cloth, "front", "back")), [filled(rounds(without_arms(look), body.origin, body.axes, heights))]
+    on += [ring(legs)] if legs is not None else []
+    on = softened(spanned(filled(np.fmax.reduce(on))), 9.0, 1.5) + off
+    some = of_the_trunk(cloth)
+    some = some[cloth.at[some, 2] < heights[-1]]
+    places = cloth.at[some]
+    turn, tall = body.angle(places), body.height(places)
+    rim = np.concatenate([m.front[0], m.back[0, 1:-1]])
+    rim = rim[np.argsort(body.angle(cloth.at[rim]))]
+    up = tall - np.interp(turn, body.angle(cloth.at[rim]), cloth.at[rim, 2], period=2 * np.pi)
+    wide, near_ = Rounds(body.origin, body.axes, heights, own).far(tall, turn), Rounds(body.origin, body.axes, heights, on).far(tall, turn)
+    cloth.at[some] += (much(up, turn) * np.minimum(near_ - wide, 0))[:, None] * unit((places - body.origin) * (1, 1, 0))
+    return some, up, turn
+
+
+def on_the_seat(cloth, m, how, legs, look):
+    """The back of a top falls on the seat and hangs from there: led on in the straight line from the shoulder blades it stood off at the hem by a hand's breadth, a tent from the side, and a stiff tail behind
+    who sits."""
+    behind = lambda turn: eased((np.abs(turn) - np.radians(75)) / np.radians(55))
+    drawn_near(cloth, m, legs, look, how["thick"] + OFF_SEAT, lambda up, turn: 0.85 * behind(turn) * (1 - eased((up - 0.02) / (UP_TO - 0.02))), UP_TO)
+
+
+def room_for_the_hips(cloth, m, how, look, trousers=0.0085):
+    """A top that ends on the hips is as wide there as the trousers it hangs over need (`trousers`, metres off the skin). Where it was not, they were pressed in under its hem and came out below it at both
+    sides like ears."""
+    body = without_arms(look)
+    hips = SimpleNamespace(at=body.points + trousers * body.normals, triangles=lambda: body.triangles)
+    over_the_legs(cloth, m, how, hips)
+    m.inside = measured(cloth, m)
+
+
+def folded_again(cloth, m, thick):
+    """The hem of a top turned in anew after the cloth was drawn on the hips and the seat: the edge inside is as far up as it was, but along the cloth that lies over it now. Led straight up from the hem it
+    came out through a seat that goes in and out there, as a ragged light line."""
+    grid = cloth.pieces["hem"].grid
+    at, normal = cloth.at, cloth.normals("front", "back")
+    column = {place: (piece, number) for piece in (m.back, m.front) for number, place in enumerate(piece[0])}
+    for number, place in enumerate(grid[3]):
+        piece, beside = column[place]
+        line = piece[:min(12, len(piece)), beside]
+        line = line[line >= 0]
+        far = np.concatenate([[0.0], np.cumsum(np.linalg.norm(np.diff(at[line], axis=0), axis=1))])
+        deep = min(np.linalg.norm(at[grid[0, number]] - at[grid[1, number]]), 0.95 * far[-1])
+        up = np.array([np.interp(deep, far, at[line, axis]) for axis in range(3)])
+        out = unit(np.array([np.interp(deep, far, normal[line, axis]) for axis in range(3)]))
+        at[grid[0, number]] = up - (thick + 0.0006) * out
+
+
 def of_the_trunk(cloth):
     """The places of a top but for its sleeves and what stands round the neck."""
     return np.unique(np.concatenate([piece.grid[piece.grid >= 0] for name, piece in cloth.pieces.items() if name.split(" ")[0] not in ("left", "right", "band", "collar", "bib")]))

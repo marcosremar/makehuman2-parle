@@ -1349,10 +1349,12 @@ def of_rio(told, cm):
         found.append(style)
     if "hat" in told:
         one = told["hat"]
-        brim, plait, under = {"boater": (4.2, 0.12, 1.0), "straw": (6.4, 0.27, 0.74)}[one["shape"]]
+        brim, plait, under = {"boater": (4.2, 0.12, 1.0), "straw": (6.4, 0.27, 0.74), "toque": (0.25, 0.0, 1.0)}[one["shape"]]
+        # The cap of a cook is a hat all the same: hardly a brim, a band as high as a hand is broad, and more than twice as tall.
+        tall = {"ribbon": (0.42, 0.016), "roughness": 0.95, "shine": 0.0} if one["shape"] == "toque" else {}
         # On the pictures of the owner straw is nearly plain, and a twelfth nearer to white than told.
         light = tuple(tone + (1 - tone) / 12 for tone in part(one["colour"]))
-        found.append({**BOATER, "tall": BOATER["tall"] * one.get("tall", 1.0), "brim": (brim * one.get("wide", 1.0) * cm, 0.0, 0.05 if one.get("low") else 0.0, 0.036),
+        found.append({**BOATER, **tall, "tall": BOATER["tall"] * one.get("tall", 1.0) * (2.0 if tall else 1.0), "brim": (brim * one.get("wide", 1.0) * cm, 0.0, 0.05 if one.get("low") else 0.0, 0.036),
                       # (`low`: its band right on the edge of the hair, and room in it for the hair.)
                       **({"edge": ((0, "brow", 0.25),), "back": 7.0, "room": 0.065, "upright": (5.0, 5.0), "round": 4.6} if one.get("low") else {}),
                       # (`slim`: straight walls close to the head, for who has no hair under it.)

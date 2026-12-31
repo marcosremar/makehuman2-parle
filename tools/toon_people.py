@@ -63,6 +63,7 @@
       slides         one broad crossed strap; sandals the same for a woman. flipflops: `strap`, the side of the sole in its colour, `insole`
       sneakers       `shoe`, `sole`, `detail`: the tongue on a woman's, the laces on a man's
       heels, dress_shoes
+    (What people wear beside these three looks, for a party, in the rain or in bed, is made by `toon_wardrobe` out of who they are, with kinds of its own.)
 
     Patterns: plain; foliage and slivers (`leaf`, `other`, `third`), chintz (`flower`, `other`, `third`, with leaves), promenade (the waves of the pavement of
     Copacabana: `wave`), tiedye, stripes, checks (`stripe`, and a `line` in the middle of the ground), dots, leopard. `cut` has what they are drawn by: `repeat`
@@ -761,7 +762,6 @@ WORDS = {
 }
 # How their clothes are cut on our own figures, where that is not as the kind has it (`toon_tops.TOPS`, `toon_legs.LEGS`): by person, look and garment.
 CUTS = {
-    "larissa": {"trabalho": {"bottom": dict(over_knee=0.150, rise=0.100)}},
     "rafael": {"trabalho": {"top": dict(closes=0.75, buttons=((0.71, 0.001), (0.38, 0.001)), gap=((0.75, -0.008), (0.36, -0.008), (0.0, 0.010)), elbows=1.25)}},
     **{name: {"trabalho": {"bottom": dict(bow="over", tails=0.040)}} for name in ("yasmin", "thais")},
     "tiao": {"trabalho": {"top": dict(round=(0.0075, 0.0420, 1.8, 0.0110), falls=(0.006, 0.014, 1.0), tail=(0.014, 2)), "bottom": dict(over_knee=0.112)}},
@@ -809,6 +809,8 @@ OWN = {"larissa": {"scalp": dict(line="tight", colour=(50, 32, 24)), "hair": dic
        "edson": {"scalp": dict(line="bow"), "hair": dict(colour=(60, 40, 28), tip=(156, 108, 60), **{**SHORT_CURLS, "crest": 0.34})}, "tiao": {"arms_out": 8.0}}
 # What of somebody's figure is told by hand and not by the words (`toon_words.figure_of`). Her head goes down less between her shoulders: they stood square beside it, and the collar far under the chin.
 FIGURE = {"katia": dict(sink=0.28)}
+# Whose dress has short sleeves; that of the others is tied at the neck.
+SLEEVED = ("marta", "rosa", "jaqueline")
 START = {"female": "mulher", "male": "homem"}
 # What the table above says of somebody because of the file or the measures they were made by, and of a garment because of one figure: the cut decides that now.
 BY_MEASURE, BY_FIGURE = {"build", "base", "old", "looks"}, {"hem_at", "under_hips", "longer"}
@@ -833,20 +835,25 @@ def person(name):
 
 def in_words(who, look):
     """The entry of `parle-<who>-<look>`: the words of the table that are the owner's own ideas, and for the figure the sliders that `describe` makes of WORDS."""
-    if who not in WORDS or look not in LOOKS:
-        raise KeyError(f"parle-{who}-{look}: a person told in words is one of {', '.join(WORDS)}, with -{', -'.join(LOOKS)} after it")
+    # (What is worn beside the three looks of the table is made by the wardrobe, which reads this table itself.)
+    import toon_wardrobe
+
+    if who not in WORDS or look not in (*LOOKS, *toon_wardrobe.MORE_LOOKS):
+        raise KeyError(f"parle-{who}-{look}: a person told in words is one of {', '.join(WORDS)}, with -{', -'.join((*LOOKS, *toon_wardrobe.MORE_LOOKS))} after it")
     plain = lambda told: {word: plain(value) for word, value in told.items() if word not in BY_FIGURE} if isinstance(told, dict) else told
     one, (years, form) = PEOPLE["rio-" + who], WORDS[who]
-    said = plain({word: value for word, value in {**one, **one["looks"][look]}.items() if word not in BY_MEASURE})
-    if years < 18 and "top" not in said["outfit"]:
+    said = plain({word: value for word, value in {**one, **toon_wardrobe.look_of(who, look)}.items() if word not in BY_MEASURE})
+    if years < 18 and look in LOOKS and "top" not in said["outfit"]:
         # Who is no grown-up keeps the T-shirt of home on, on the beach too.
         said["outfit"] = {"top": plain(one["looks"]["casa"]["outfit"]["top"]), **said["outfit"]}
     import toon_words
 
     of_all, by_hand = toon_words.worn_by(one["sex"], form), CUTS.get(who, {}).get(look, {})
-    said["outfit"] = toon_words.home_of(toon_words.swim_of(said["outfit"]), years)
+    said["outfit"] = toon_words.swim_of(said["outfit"])
+    # (A dress of the wardrobe stays one; that of the three looks is a T-shirt and shorts.)
+    said["outfit"] = toon_words.home_of(said["outfit"], years) if look in LOOKS else toon_words.home_dress(said["outfit"], sleeved=who in SLEEVED)
     for word, garment in said["outfit"].items():
-        if garment.pop("swim", None):
+        if garment.pop("swim", None) or garment.pop("whole", None):
             continue
         cut = {**OURS.get(garment["kind"], {}), **toon_words.cut_of(one["sex"], garment["kind"], form), **by_hand.get(word, {}), **(garment.get("cut", {}) if garment["kind"] == "shorts" else {})}
         said["outfit"] = {**said["outfit"], word: {**garment, "cut": {**garment.get("cut", {}), **cut}}} if cut else said["outfit"]

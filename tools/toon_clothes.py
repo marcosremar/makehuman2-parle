@@ -23,9 +23,11 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import toon_dresses  # noqa: E402
 import toon_jackets  # noqa: E402
+import toon_layers  # noqa: E402
 import toon_legs  # noqa: E402
 import toon_neck  # noqa: E402
 import toon_shoes  # noqa: E402
+import toon_skirts  # noqa: E402
 import toon_tops  # noqa: E402
 import toon_prints  # noqa: E402
 import toon_tailor  # noqa: E402
@@ -43,7 +45,7 @@ except ModuleNotFoundError:
     toon_swim = SimpleNamespace(TOPS={}, BOTTOMS={})
 
 # Where the words of an outfit are looked up.
-GARMENTS = {"top": {**toon_tops.KINDS, **toon_jackets.KINDS, **toon_dresses.KINDS, **toon_swim.TOPS}, "bottom": {**toon_legs.KINDS, **toon_swim.BOTTOMS}, "shoes": toon_shoes.KINDS}
+GARMENTS = {"top": {**toon_tops.KINDS, **toon_jackets.KINDS, **toon_layers.KINDS, **toon_dresses.KINDS, **toon_swim.TOPS}, "bottom": {**toon_legs.KINDS, **toon_skirts.KINDS, **toon_swim.BOTTOMS}, "shoes": toon_shoes.KINDS}
 
 
 # What an outfit tells of a garment beside its pattern, its colours and its cut.
@@ -57,11 +59,16 @@ CALM = 0.70
 OUR_FOLDS = 1.9, 1.35
 # The T-shirt under an open shirt nobody told the colour of.
 WHITE = (244, 243, 240)
+# How rough satin is: a garment whose cut says `satin`, how much it shines, has it instead of the roughness of its pattern.
+SATIN = 0.42
+# How far (metres) what is on the legs goes up at the least under a top that hangs over it. Of three centimetres as one stands nothing was left behind on who sits or squats: one saw a strip of the back.
+# And never less far up than so much over the joints of the hips, where trousers end that are worn by themselves: about there who sits bends.
+UNDER_TOP, OVER_HIPS = 0.062, 0.080
 
 
 def shine_of(word, garment):
     """The shine of a garment of an outfit: what its kind says, or what its sort has."""
-    return getattr(GARMENTS[word][garment["kind"]], "shine", SHINE[word])
+    return garment.get("cut", {}).get("satin", getattr(GARMENTS[word][garment["kind"]], "shine", SHINE[word]))
 
 
 # ---- the clothes of a person
@@ -78,14 +85,19 @@ def cut_all(look):
             # What stays on the legs as it was has no skin above its edge: the top has to come down over it.
             how["covers"] = max(open_rings(look.bottom), key=lambda ring: ring[:, 2].mean())[:, 2].min() - 0.015
         cloth, over = kind.cut(look, how)
+        over.goes_over = getattr(look, "whole", False) and "thick" in how
+        over.belly = bool(how.get("paunch"))
+        if over.goes_over and "bottom" in outfit and outfit["bottom"]["kind"] in toon_legs.KINDS and not hasattr(over, "lapel"):
+            toon_tops.room_for_the_hips(cloth, over, how, look)
         made["top"] = cloth, over, how
     if "bottom" in outfit:
         kind = GARMENTS["bottom"][outfit["bottom"]["kind"]]
         how = measures(kind, outfit["bottom"])
-        if over and getattr(look, "whole", False) and "waist_in" in how:
+        if over and getattr(look, "whole", False) and "waist_in" in how and not how.get("belted"):
             # A long shirt ends near the fork, and there is no hip to cut trousers on so low: under it they go up farther.
-            how["waist_in"] = max(how["waist_in"], fork_of(look) + 0.080 - over.hem)
-        if over and not {"over", "over_knee"} & set(how):
+            # (What lies on the skin, as swimwear, says itself where it ends.)
+            how["waist_in"] = max(how["waist_in"], *((UNDER_TOP, look.joints["LeftUpLeg"][2] + OVER_HIPS - over.hem) if how["waist_in"] > 0 else ()), fork_of(look) + 0.080 - over.hem)
+        if over and not {"over", "over_knee", "belted"} & set(how):
             # (What is cut from the body itself goes up under the top by its own measures.)
             look.bottom = toon_legs.raised(look, over, over.hem + how["waist_in"])
         made["bottom"] = (*kind.cut(look, how, over, toon_shoes.in_a_leg(look, outfit.get("shoes"))), how)
@@ -93,12 +105,14 @@ def cut_all(look):
         cut.whole = getattr(look, "whole", False)
     if hangs(look, made):
         toon_tops.over_the_legs(*made["top"], made["bottom"][0])
+    elif "bottom" in made and made["bottom"][2].get("belted"):
+        toon_skirts.tucked_in(*made["top"][:2], *made["bottom"][:2])
     return made
 
 
 def hangs(look, made):
     """Whether a top of cloth hangs over what is on the legs of a person with whole skin. (Swimwear lies on the skin, and has neither a thickness of its own nor a hem.)"""
-    return {"top", "bottom"} <= set(made) and getattr(look, "whole", False) and "thick" in made["top"][2]
+    return {"top", "bottom"} <= set(made) and getattr(look, "whole", False) and "thick" in made["top"][2] and not made["bottom"][2].get("belted")
 
 
 def fork_of(look):
@@ -126,7 +140,7 @@ def cut_and_painted(look, size=SIZE):
         colours = inks(outfit[word])
         sheet = laid_out(part, colours, size)
         pattern = painted(hung, word, outfit[word], sheet, colours)
-        made[word] = SimpleNamespace(cloth=part.cloth, sheet=sheet, cut=part.cut, how=part.how, rough=pattern.rough, follow=toon_prints.riding(part.cloth, part.follow))
+        made[word] = SimpleNamespace(cloth=part.cloth, sheet=sheet, cut=part.cut, how=part.how, rough=SATIN if part.how.get("satin") else pattern.rough, follow=toon_prints.riding(part.cloth, part.follow))
     return made
 
 
@@ -135,13 +149,23 @@ def hung_on(look):
     place (0..1)}. Nothing here asks what colour or which pattern a garment has, or how large its map is."""
     cuts, hung = cut_all(look), {}
     ways = goings(look, cuts)
+    if "bottom" in cuts and getattr(look, "whole", False) and not getattr(cuts["bottom"][1], "short", True):
+        toon_legs.shut_below(*cuts["bottom"][:2], standing(cuts["bottom"][0].at, ways["bottom"], look))
     if hangs(look, cuts) and not hasattr(cuts["top"][1], "lapel"):
         # (A jacket is cut round at its corners.)
         toon_tops.level_hem(*cuts["top"][:2], standing(cuts["top"][0].at, ways["top"], look), cuts["top"][2].get("tail", (0.0, 2)), bell=bool(cuts["top"][2].get("swing")))
+        if hasattr(cuts["bottom"][1], "left"):
+            toon_tops.on_the_seat(*cuts["top"], cuts["bottom"][0], look)
         toon_tops.over_the_legs(*cuts["top"], cuts["bottom"][0])
         if cuts["bottom"][2].get("bow") == "over":
             own, beside = toon_legs.tied_over(cuts["bottom"][0], cuts["top"][0])
             ways["bottom"][own] = ways["top"][beside]
+    if "top" in cuts and cuts["top"][2].get("ribbed"):
+        toon_layers.gathered(*cuts["top"], cuts["bottom"][0] if "bottom" in cuts else None, look)
+    if hangs(look, cuts) and "hem" in cuts["top"][0].pieces and not hasattr(cuts["top"][1], "lapel"):
+        toon_tops.folded_again(*cuts["top"][:2], cuts["top"][2]["thick"])
+    if "top" in cuts and "bottom" in cuts and cuts["top"][2].get("apron"):
+        ways["top"] = toon_layers.tied_over(*cuts["top"], ways["top"], cuts["bottom"][0], ways["bottom"], look)
     if "top" in cuts and getattr(cuts["top"][1], "skirt", None):
         # A dress is level at its hem as well.
         toon_tops.level_hem(*cuts["top"][:2], standing(cuts["top"][0].at, ways["top"], look), high=cuts["top"][1].skirt, mean=True)
@@ -184,6 +208,8 @@ def painted(hung, word, garment, sheet, colours, how=None):
     # (A painter adds the edges it knows of to those of the cut, and may be called again.)
     part.cut.over = list(part.over)
     pattern.paint(sheet, part.cloth, part.cut, how or part.how, colours)
+    if "apron" in part.cloth.pieces:
+        toon_layers.paint_apron(sheet, part.cloth, part.how, colours)
     in_the_light(hung, word, garment, sheet, pattern)
     edged(hung, word, sheet)
     return pattern
@@ -254,6 +280,8 @@ def taken_apart(hung, word, garment, size=SIZE, like=None):
         sheet = laid_out(part, mine, size, like)
         like, sheet.lines, part.cut.over = sheet, np.zeros((size, size), np.float32), list(part.over)
         pattern.paint(sheet, part.cloth, part.cut, how, mine)
+        if "apron" in part.cloth.pieces:
+            toon_layers.paint_apron(sheet, part.cloth, how, mine)
         if start < 0:
             rest, lines, first = sheet.colour, sheet.lines, sheet
             sheet.colour = np.ones((size, size, 3), np.float32)
@@ -283,6 +311,10 @@ def goings(look, cuts):
     """The weights of the clothes, {"top", "bottom": places x bones}. The hem of a top goes as the trousers it hangs over: there is no skin under either, and what each took from its
     old garment let the waistband come out at the back as soon as the hips tipped."""
     ways = {word: follows(cloth, look, word) for word, (cloth, _, _) in cuts.items()}
+    below = GARMENTS["bottom"][OUTFITS[look.name]["bottom"]["kind"]] if "bottom" in ways else None
+    if hasattr(below, "goes"):
+        # A skirt is drawn on who stands by weights of its own; with others it was not what had been drawn, and lay in a fold in the middle of the front.
+        ways["bottom"] = below.goes(*cuts["bottom"][:2], look, ways["bottom"])
     kind = GARMENTS["top"][OUTFITS[look.name]["top"]["kind"]] if "top" in ways else None
     if hasattr(kind, "goes"):
         # A dress says by itself how its skirt goes with the legs.
@@ -297,7 +329,7 @@ def goings(look, cuts):
         if getattr(look, "whole", False):
             hip = look.joints["LeftUpLeg"][0]
             ways["top"] = strongest(on_both_legs(cloth.at, ways["top"], look.bones, hip))
-            if "bottom" in ways:
+            if "bottom" in ways and not hasattr(below, "goes"):
                 # So does the seat it hangs over, or that came out under the hem in the middle of the back; at the fork each leg is by itself.
                 at, own = cuts["bottom"][0].at, ways["bottom"]
                 above = eased((at[:, 2] - fork_of(look)) / 0.05)[:, None]
@@ -449,6 +481,49 @@ def as_the_cloth(look, made, step, reach=(0.015, 0.040), most=0.035):
     out = out + eased(head / 0.10) * (old - out)
     moved = np.abs(out - old).max(axis=1) > 1e-6
     out[moved] = strongest(out[moved])
+    return out
+
+
+def to_the_joints(look, made, step, ways, much=0.50, aside=0.020, mixed=(0.45, 0.60), alone=0.04, reach=(0.015, 0.040), near_=(0.060, 0.090), up=(-0.010, 0.030), down=(0.020, 0.050)):
+    """The steps with the skin under the armholes of a top drawn in out of the way of its folds. Skin that goes with arm and trunk at once (`ways`, of `as_the_cloth`) is thrown into a
+    deep fold before the armpit as the arm comes up, together with the cloth over it: 8 mm under the sheet it lay beside the fold, or its large faces stretched right across it, in sight. So
+    what goes mostly with the arm (from `mixed`[0] to [1], though not what goes with the arm but for `alone` or less) goes `much` of the way to the joint of the arm, which stays when the arm
+    turns: nearer to it the fold is the same one, only smaller, and lies inside that of the cloth. What goes mostly with the trunk may not, halfway to the joint it would come out where the fold
+    is: it goes `aside` metres towards the middle of the body, off the side the arm comes down on, and none that is `down` under the armhole. Nothing nearer than `reach` to an open edge,
+    farther than `near_` from a seam, or `up` over the joint."""
+    top = made.get("top")
+    if top is None or not hasattr(top.cut, "loose"):
+        return step
+    skin, cloth, cut, step = look.skin, top.cloth, top.cut, step.copy()
+    away = lambda places, line: np.sqrt(((places[:, None] - line[None]) ** 2).sum(axis=-1)).min(axis=1)
+    left = skin.points[:, :1] > 0
+    joints = np.where(left, look.joints["LeftArm"], look.joints["RightArm"])
+    covered = (np.linalg.norm(step, axis=1) > 1e-4) | (np.abs(ways - skin.weights).max(axis=1) > 1e-6)
+    some = np.flatnonzero(covered & (np.linalg.norm(skin.points - joints, axis=1) < 0.25))
+    if not len(some):
+        return step
+    arm = ways[some][:, [any(word in bone for word in ("Arm", "Hand", "Elbow", "Wrist", "ShoulderHelper")) for bone in look.bones]].sum(axis=1)
+    ring, way = cloth.at[np.concatenate([cut.left, cut.right])], joints[some] - skin.points[some] - step[some]
+    mostly = eased((arm - mixed[0]) / (mixed[1] - mixed[0]))
+    share = eased((up[1] + way[:, 2]) / (up[1] - up[0]))
+    triangle, _, _ = near(skin.points[some] + step[some], SimpleNamespace(points=cloth.at, triangles=cloth.triangles("front", "back", "left", "right")))
+    share *= eased((inside_of(cloth, cut, triangle, skin.points[some]) - reach[0]) / (reach[1] - reach[0]))
+    share *= eased((near_[1] - away(skin.points[some], ring)) / (near_[1] - near_[0]))
+    step[some] += (share * mostly * eased((1 - arm) / alone) * much)[:, None] * way
+    share *= eased((down[1] - (ring[:, 2].min() - skin.points[some, 2])) / (down[1] - down[0]))
+    step[some, 0] += share * (1 - mostly) * np.where(left[some, 0], -aside, aside)
+    return step
+
+
+def inside_of(cloth, cut, triangle, places):
+    """How far places are from the open edges of what they lie under, given the `triangle` of front, back and sleeves over each: neckline and hem under the trunk, the end of the sleeve under a
+    sleeve. The side of the breast is a finger's breadth from the end of a sleeve and yet never in sight, as the arm in it is."""
+    # (`triangles` tells one half of all the squares after the other.)
+    sleeve = triangle % len(cloth.quads("front", "back", "left", "right")) >= len(cloth.quads("front", "back"))
+    ends = np.concatenate([cloth.pieces[name].grid[0] for name in ("left", "right")])
+    out = np.zeros(len(places))
+    for some, edge in ((sleeve, ends), (~sleeve, np.concatenate([cut.neck, cut.front[0], cut.back[0]]))):
+        out[some] = np.concatenate([np.sqrt(((part[:, None] - cloth.at[edge][None]) ** 2).sum(axis=-1)).min(axis=1) for part in np.array_split(places[some], some.sum() // 500 + 1)])
     return out
 
 
@@ -759,42 +834,6 @@ def hang(obj, bones, old, new, least=1e-4):
     return np.bincount(points, minlength=len(old)) > 0
 
 
-def calm_chest(points, triangles, weights, bones, joints, times=14):
-    """The weights of a bare chest: what lies before the arms, from the breastbone to the fold of the armpit, goes with the trunk and hardly with the shoulder and the arm. (Under a shirt nobody saw it, but on
-    who has none on, each arm that hung down drew a deep hollow into the chest over it.)"""
-    # (Where the map has a seam the skin has a point twice: both stay the same one, or the seam opens.)
-    _, first, one = np.unique(np.round(points, 5), axis=0, return_index=True, return_inverse=True)
-    one = one.ravel()
-    points, triangles = points[first], one[triangles]
-    new, trunk = np.array(weights, float)[first], [number for number, bone in enumerate(bones) if "Spine" in bone]
-    keep = np.ones(len(points))
-    for side, sign in (("Left", 1), ("Right", -1)):
-        arm = np.asarray(joints[f"{side}Arm"])
-        # From the breastbone (0) to the joint of the arm (1), over the front only, and not up on the collar bone.
-        out, before = sign * points[:, 0] / abs(arm[0]), (arm[1] - 0.015 - points[:, 1]) / 0.035
-        least = 0.12 + 0.88 * eased((out - 0.62) / 0.42)
-        much = eased(before) * eased((arm[2] + 0.035 - points[:, 2]) / 0.05) * (out > -0.2) * (out < 1.1)
-        keep = np.minimum(keep, 1 - much * (1 - least))
-    limbs = [number for number, bone in enumerate(bones) if any(word in bone for word in ("Shoulder", "Arm"))]
-    freed = (new[:, limbs] * (1 - keep)[:, None]).sum(axis=1)
-    new[:, limbs] *= keep[:, None]
-    share = new[:, trunk] + 1e-6
-    new[:, trunk] += freed[:, None] * share / share.sum(axis=1, keepdims=True)
-    # Softly into what is beside it.
-    near_ = np.unique(np.sort(np.concatenate([triangles[:, [0, 1]], triangles[:, [1, 2]], triangles[:, [2, 0]]]), axis=1), axis=0)
-    near_ = np.concatenate([near_, near_[:, ::-1]])
-    count, soft = np.maximum(np.bincount(near_[:, 0], minlength=len(points)), 1)[:, None], np.zeros(len(points))
-    soft[freed > 0.005] = 1
-    for _ in range(4):
-        soft = np.maximum(soft, 0.8 * np.bincount(near_[:, 0], soft[near_[:, 1]], len(points)) / count[:, 0])
-    for _ in range(times):
-        total = np.zeros(new.shape)
-        np.add.at(total, near_[:, 0], new[near_[:, 1]])
-        new += 0.5 * soft[:, None] * (total / count - new)
-    new = (new / np.maximum(new.sum(axis=1, keepdims=True), 1e-9))[one]
-    return np.where((np.abs(new - weights) > 1e-4).any(axis=1)[:, None], new, weights)
-
-
 def off_the_arms(look, made):
     """The trunk of a top goes with no forearm. As a body is made its elbows are near the waist, and the cloth there took a share of them: with the arms down it stood out in a notch at each side."""
     part = made.get("top")
@@ -910,8 +949,8 @@ def apply(scene):
         scene.say(f"notches in the torn edge of the skin closed with {len(look.mend)} triangles")
     # (A torn skin has none under the clothes.)
     ways = as_the_cloth(look, made, step) if getattr(look, "whole", False) else None
-    if ways is not None and scene.name.startswith("parle-") and "top" not in outfit:
-        ways = calm_chest(look.skin.points, look.skin.triangles, ways, look.bones, look.joints)
+    if ways is not None:
+        step = to_the_joints(look, made, step, ways)
     scene.move(scene.body, step + look.eased)
     if ways is not None:
         scene.hung = SimpleNamespace(bones=list(look.bones), weights=np.array(look.skin.weights, float), changed=hang(scene.body, look.bones, look.skin.weights, ways))

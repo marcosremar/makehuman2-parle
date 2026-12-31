@@ -4,7 +4,8 @@
       python tools/toon_arms.py <with clips.glb> --settings <arms.json> female|male
 
 The clips were made on a slim figure. On a broad one a forearm that hangs goes into the T-shirt, and a hand that lies on the thigh into the thigh. For each clip and each side the smallest
-turn of the whole arm at the shoulder is looked for, out to the side and to the front, that leaves the arm outside: one and the same for the whole clip, so that nothing in it jerks.
+turn of the whole arm at the shoulder is looked for, out to the side and to the front, that leaves the arm outside: one and the same for the whole clip, so that nothing in it jerks. Where no
+one turn does it in a gesture (the hands meet for a moment and hang for the rest of it) the turn goes slowly from one to another in time (`over_time`).
 A hand must stay out of the face too: our heads are larger than the one the clips were made on, and with a telephone or a glass the fingers went into the cheek.
 The clips of the file get it, and beside the file `<result>.arms.json` tells it, with what the game wants for walking and standing (`locomotion`, radians: its `armAbductionRad`).
 
@@ -24,13 +25,16 @@ sys.path[:0] = [str(Path(__file__).resolve().parent), str(Path(__file__).resolve
 import toon_game  # noqa: E402
 import toon_glb  # noqa: E402
 
-# The turns that are tried (degrees): out to the side, and to the front.
-OUT, AHEAD = np.arange(0, 27, 2.0), np.array((0.0, 4.0, 8.0, 12.0))
+# The turns that are tried (degrees): out to the side, and to the front. Far to the front only what no turn to the side brings out: a hand on the chest or the belly of somebody stout.
+OUT, AHEAD = np.arange(0, 27, 2.0), np.array((0.0, 4.0, 8.0, 12.0, 18.0, 24.0, 30.0, 36.0))
 # So deep an arm may lie on what it touches (metres), and in who stands: no hand may be seen going into cloth.
 TOUCHES = STANDS = 0.003
 # What a degree costs against a millimetre too deep.
 A_DEGREE = 0.8
 MOMENTS = 13
+# Where the turn changes in time: so many moments a second are looked at, and this is what a degree more or less from one to the next costs (times the degrees once more), against a millimetre too deep.
+# A turn that is there only while it is needed may be larger: a degree of it costs less.
+A_SECOND, A_CHANGE, A_DEGREE_THERE = 4, 0.05, 0.4
 WALKS = ("idle", "walk", "maleWalk")
 # The clips for which the game has one turn a body and not one a clip.
 TOGETHER = re.compile(r"[wW]alk|^turn|Turn180|jogging|running|^stairs|^idle(Breathing|Female|WeightShift)?$|^sit(ting)?(Idle|Chair|Look|Impatient|Bench)")
@@ -41,7 +45,11 @@ NOT_OF = {"male": re.compile(r"^(walk|startWalk|stopWalk|walkF.*|turn180|idleFem
 # Hands that come so near to each other in a clip (metres from wrist to wrist) are meant to meet: there the arms go out by no more than so many degrees, or the clap is one in the air.
 # And a hand that goes to the head (a telephone, a cup, a yawn) leaves the ear for the mouth when its arm goes out by more than the third.
 MEET, MEETING = 0.17, 4.0
+# (Of who runs they only pass each other.)
+PASS = re.compile(r"^(jogging|running)$")
 HEAD_NEAR, AT_HEAD = 0.30, 14.0
+# Nor may such a hand go farther to the front than this.
+AT_HEAD_AHEAD = 12.0
 TRUNK, ARM = ("Hips", "Spine", "UpLeg", "Leg"), ("ForeArm", "Hand")
 # In the axes of Blender (the face to -y): what turns the left arm out, and what brings either to the front.
 SIDE, FRONT = np.array((0.0, -1.0, 0.0)), np.array((-1.0, 0.0, 0.0))
@@ -85,6 +93,11 @@ def faces_out(figure, some):
 
 def depths(figure, clip, some=700):
     """{side: how deep (metres) the arm lies in the body, or the hand in the face, at the worst of some moments of the clip, for each of OUT and AHEAD}."""
+    return {side: deep.max(axis=0) for side, deep in depths_at(figure, clip, np.linspace(0, 1, MOMENTS), some).items()}
+
+
+def depths_at(figure, clip, moments, some=700):
+    """The same for each of the `moments` (shares of the clip): {side: moments x OUT x AHEAD}."""
     from scipy.spatial import cKDTree
 
     whole, names = figure.whole, list(figure.bones.names)
@@ -103,8 +116,8 @@ def depths(figure, clip, some=700):
         hand = np.flatnonzero(shares(figure, ("Hand",), side) > 0.5)
         hands[side] = hand[::max(len(hand) // some, 1)]
     length = figure.clip(clip).length
-    worst = {side: np.zeros((len(OUT), len(AHEAD))) for side in arms}
-    for share in np.linspace(0, 1, MOMENTS):
+    worst = {side: np.zeros((len(moments), len(OUT), len(AHEAD))) for side in arms}
+    for moment, share in enumerate(moments):
         bones = figure.pose(clip, share * length)
         points = figure.posed(bones)
         walls = []
@@ -129,42 +142,138 @@ def depths(figure, clip, some=700):
                 gap = wall[near[found]] - tried.reshape(-1, 3)[found]
                 along = (gap * ways[near[found]]).sum(axis=1)
                 deep[found] = np.where(along > 0.5 * far[found], along, 0.0)
-                worst[side] = np.maximum(worst[side], np.percentile(deep.reshape(len(OUT), len(AHEAD), -1), 98, axis=2))
+                worst[side][moment] = np.maximum(worst[side][moment], np.percentile(deep.reshape(len(OUT), len(AHEAD), -1), 98, axis=2))
     return worst
 
 
 def most_out(figure, clip):
     """How far (degrees) the arms may go out in the clip before it says something else: hardly where the hands come together, a little where one is at the head."""
-    names, places = list(figure.bones.names), figure.bones.places
+    return float(most_at(figure, clip, np.linspace(0, 1, 25)).min())
+
+
+def most_at(figure, clip, moments):
+    """The same for each of the `moments` (shares of the clip)."""
+    names, places, out = list(figure.bones.names), figure.bones.places, []
     left, right, head = (names.index(name) for name in ("LeftHand", "RightHand", "Head"))
-    apart = to_head = 9.0
-    for share in np.linspace(0, 1, 25):
+    for share in moments:
         bones = figure.pose(clip, share * figure.clip(clip).length)
         one, two, skull = (bones[bone][:3, :3] @ places[names[bone]] + bones[bone][:3, 3] for bone in (left, right, head))
-        apart = min(apart, float(np.linalg.norm(one - two)))
-        to_head = min(to_head, *(float(np.linalg.norm(hand - skull)) for hand in (one, two)))
-    return MEETING if apart < MEET else AT_HEAD if to_head < HEAD_NEAR else 90.0
+        near = min(float(np.linalg.norm(hand - skull)) for hand in (one, two))
+        out.append(MEETING if np.linalg.norm(one - two) < MEET and not PASS.search(clip) else AT_HEAD if near < HEAD_NEAR else 90.0)
+    return np.array(out)
+
+
+def priced(worst, most=90.0, degree=A_DEGREE):
+    """What each turn costs that goes no farther out than `most` degrees; the others are barred."""
+    barred = (OUT[:, None] > most) | (most == AT_HEAD) & (AHEAD > AT_HEAD_AHEAD)
+    return np.where(barred, np.inf, costs(worst, degree))
 
 
 def chosen(worst, most=90.0):
     """The turn that costs least and goes no farther out than `most` degrees: (out, ahead, how deep it was, how deep it is)."""
-    far = np.hypot(*np.meshgrid(OUT, AHEAD, indexing="ij"))
-    cost = np.where(OUT[:, None] > most, np.inf, 1000 * np.maximum(worst - TOUCHES, 0) + A_DEGREE * far)
+    cost = priced(worst, most)
     out, ahead = np.unravel_index(cost.argmin(), cost.shape)
     return float(OUT[out]), float(AHEAD[ahead]), float(worst[0, 0]), float(worst[out, ahead])
 
 
+def cheapest(cost, loop=False, pinned=None):
+    """The way through the turns (moments x (out, ahead), degrees) that costs least with what the changes cost; at the moments of `pinned` ({moment: number of the turn}) it is where that says.
+    Of a `loop` the end is the beginning."""
+    many, turns = len(cost), np.stack(np.meshgrid(OUT, AHEAD, indexing="ij"), axis=-1).reshape(-1, 2)
+    cost = cost.reshape(many, -1).copy()
+    for moment, number in (pinned or {}).items():
+        cost[moment] = np.where(np.arange(len(turns)) == number, 0.0, np.inf)
+    change = A_CHANGE * ((turns[:, None] - turns[None]) ** 2).sum(axis=-1)
+    # (Three times round, and the middle one is taken: there the end knows of the beginning.)
+    round_ = np.concatenate([cost[:-1]] * 3 + [cost[-1:]]) if loop else cost
+    best, back = round_[0], []
+    for one in round_[1:]:
+        whole = best[:, None] + change
+        back.append(whole.argmin(axis=0))
+        best = whole.min(axis=0) + one
+    way = [int(best.argmin())]
+    for one in reversed(back):
+        way.append(int(one[way[-1]]))
+    way = np.array(way[::-1])
+    if loop:
+        way = way[many - 1:2 * many - 1]
+        way[-1] = way[0]
+    return way, turns[way]
+
+
+def over_time(figure, clip):
+    """{side: (moments in seconds, out, ahead, how deep it was, how deep it is)}: the turns of both arms where they change in time. While the hands meet both arms turn alike."""
+    length = figure.clip(clip).length
+    moments = np.linspace(0, 1, max(int(np.ceil(length * A_SECOND)) + 1, 5))
+    deep, most = depths_at(figure, clip, moments, 250), most_at(figure, clip, moments)
+    first, last = (figure.pose(clip, share * length)[:, :3, :3] for share in (0, 1))
+    loop = bool(np.abs(first - last).max() < 0.05)
+    # Shortly before and after a moment the hands are still near each other.
+    meets = most == MEETING
+    if loop:
+        meets[0] = meets[-1] = meets[0] or meets[-1]
+    price = lambda table: np.stack([priced(one, limit, A_DEGREE_THERE) for one, limit in zip(table, np.where(meets, MEETING, most))])
+    both, _ = cheapest(price(np.maximum(*deep.values())), loop)
+    out = {}
+    for side, table in deep.items():
+        way, turns = cheapest(price(table), loop, {moment: both[moment] for moment in np.flatnonzero(meets)})
+        now = table.reshape(len(moments), -1)[np.arange(len(moments)), way]
+        out[side] = moments * length, turns[:, 0], turns[:, 1], float(table[:, 0, 0].max()), float(now.max())
+    return out
+
+
+def eased(times, values, wanted, soft=0.10):
+    """Numbers told at some `times`, at others: with no corners, `soft` seconds wide."""
+    fine = np.arange(-0.5, times[-1] + 0.5, 0.02)
+    whole = np.interp(np.clip(fine, times[0], times[-1]), times, values)
+    kernel = np.exp(-0.5 * (np.arange(-15, 16) * 0.02 / soft) ** 2)
+    return np.interp(wanted, fine, np.convolve(np.pad(whole, 15, mode="edge"), kernel / kernel.sum(), mode="valid"))
+
+
+def turned_over(doc, binary, clip, bone, above, by, length):
+    """`turned` with a turn that changes: `by` gives the turn (3 x 3, as the body rests) at a time in seconds. A bone that lay still gets keys of its own."""
+    entry = next(item for item in doc["animations"] if item["name"] == clip)
+    for channel in entry["channels"]:
+        if channel["target"]["path"] != "rotation" or doc["nodes"][channel["target"]["node"]]["name"].split(":")[-1] != bone:
+            continue
+        sampler = entry["samplers"][channel["sampler"]]
+        times, keys = (toon_glb.accessor(doc, binary, sampler[word]).astype(float) for word in ("input", "output"))
+        times = times.ravel()
+        wanted = np.linspace(0, length, max(int(round(length * 30)) + 1, 2)) if len(times) < length * 15 else times
+        keys = keys * np.concatenate([[1.0], np.cumprod(np.where((keys[1:] * keys[:-1]).sum(axis=1) < 0, -1.0, 1.0))])[:, None]
+        keys = np.stack([np.interp(wanted, times, keys[:, number]) for number in range(4)], axis=1)
+        keys /= np.linalg.norm(keys, axis=1, keepdims=True)
+        x, y, z, w = np.array([quaternion(above.T @ by(at) @ above) for at in wanted]).T
+        keys = times_before((x, y, z, w), keys)
+        for word, values, kind in (("input", wanted, "SCALAR"), ("output", keys, "VEC4")):
+            values = np.ascontiguousarray(values, np.float32)
+            binary.extend(b"\0" * (-len(binary) % 4))
+            doc["bufferViews"].append({"buffer": 0, "byteOffset": len(binary), "byteLength": values.nbytes})
+            binary.extend(values.tobytes())
+            entry_ = {"bufferView": len(doc["bufferViews"]) - 1, "componentType": 5126, "count": len(values), "type": kind}
+            if word == "input":
+                entry_ |= {"min": [float(values.min())], "max": [float(values.max())]}
+            doc["accessors"].append(entry_)
+            sampler[word] = len(doc["accessors"]) - 1
+
+
+def times_before(turn_, keys):
+    """The turns `keys` (n x 4: x, y, z, w) with another one before them."""
+    x, y, z, w = turn_
+    a, b, c, d = keys.T
+    return np.stack([w * a + x * d + y * c - z * b, w * b - x * c + y * d + z * a, w * c + x * b - y * a + z * d, w * d - x * a - y * b - z * c], axis=1)
+
+
 def turned(doc, binary, clip, bone, above, by):
     """The turns of a bone in a clip with one more turn before them: `by` (3 x 3) as the body rests, `above` how the parent of the bone lies there."""
-    x, y, z, w = quaternion(above.T @ by @ above)
+    one = quaternion(above.T @ by @ above)
     entry = next(item for item in doc["animations"] if item["name"] == clip)
     for channel in entry["channels"]:
         if channel["target"]["path"] != "rotation" or doc["nodes"][channel["target"]["node"]]["name"].split(":")[-1] != bone:
             continue
         sampler = entry["samplers"][channel["sampler"]]
         keys = toon_glb.accessor(doc, binary, sampler["output"]).astype(float)
-        a, b, c, d = keys.T
-        keys = np.stack([w * a + x * d + y * c - z * b, w * b - x * c + y * d + z * a, w * c + x * b - y * a + z * d, w * d - x * a - y * b - z * c], axis=1).astype(np.float32)
+        keys = times_before(one, keys).astype(np.float32)
         # (Two clips may share one row of numbers: this one gets its own.)
         doc["accessors"].append(dict(doc["accessors"][sampler["output"]]))
         sampler["output"] = len(doc["accessors"]) - 1
@@ -185,16 +294,33 @@ def fitted(path, result):
     doc, binary = toon_glb.read(path)
     binary, told, lying = bytearray(binary), {}, figure.bones.lying[:, :3, :3]
     for clip in figure.clips:
-        rows, most = {}, most_out(figure, clip)
-        for side, worst in depths(figure, clip).items():
-            out, ahead, was, now = chosen(worst, most)
+        rows, most, deep = {}, most_out(figure, clip), depths(figure, clip)
+        # Hands that meet go the same way, or they would clap past each other: one turn for both, by the deeper of the two.
+        both = chosen(np.maximum(*deep.values()), most)[:2] if most == MEETING else None
+        one = {side: chosen(worst, most) for side, worst in deep.items()}
+        if both:
+            at = np.flatnonzero(OUT == both[0])[0], np.flatnonzero(AHEAD == both[1])[0]
+            one = {side: (*both, float(worst[0, 0]), float(worst[at])) for side, worst in deep.items()}
+        ways = {}
+        # (Of walking and standing clips one goes over into another, and an arm that opens in one of them alone would swing.)
+        if max(row[3] for row in one.values()) > TOUCHES and not TOGETHER.search(clip) and figure.clip(clip).length > 0.5:
+            ways = over_time(figure, clip)
+            if max(way[4] for way in ways.values()) >= max(row[3] for row in one.values()):
+                ways = {}
+        for side in deep:
+            arm = figure.bones.names.index(f"{side}Arm")
+            above = lying[figure.bones.parent[arm]]
+            above, back = above / np.linalg.norm(above, axis=0), TO_BLENDER[:3, :3]
+            as_is = lambda out, ahead, side=side: back.T @ swing(1 if side == "Left" else -1, out, ahead) @ back
+            if ways:
+                times, outs, aheads, was, now = ways[side]
+                rows[side.lower()] = dict(out=float(outs.max()), ahead=float(aheads.max()), was_mm=round(1000 * was, 1), now_mm=round(1000 * now, 1), changes=True)
+                turned_over(doc, binary, clip, f"{side}Arm", above, lambda at: as_is(eased(times, outs, at), eased(times, aheads, at)), figure.clip(clip).length)
+                continue
+            out, ahead, was, now = one[side]
             rows[side.lower()] = dict(out=out, ahead=ahead, was_mm=round(1000 * was, 1), now_mm=round(1000 * now, 1))
             if out or ahead:
-                arm = figure.bones.names.index(f"{side}Arm")
-                above = lying[figure.bones.parent[arm]]
-                above = above / np.linalg.norm(above, axis=0)
-                back = TO_BLENDER[:3, :3]
-                turned(doc, binary, clip, f"{side}Arm", above, back.T @ swing(1 if side == "Left" else -1, out, ahead) @ back)
+                turned(doc, binary, clip, f"{side}Arm", above, as_is(out, ahead))
         told[clip] = rows
     walks = [row["out"] for clip in WALKS if clip in told for row in told[clip].values()]
     about = dict(locomotion=round(float(np.radians(max(walks, default=0.0))), 3), clips=told)
@@ -203,9 +329,9 @@ def fitted(path, result):
     return about
 
 
-def costs(worst):
+def costs(worst, degree=A_DEGREE):
     """What each turn costs (`chosen`), as a table."""
-    return 1000 * np.maximum(worst - TOUCHES, 0) + A_DEGREE * np.hypot(*np.meshgrid(OUT, AHEAD, indexing="ij"))
+    return 1000 * np.maximum(worst - TOUCHES, 0) + degree * np.hypot(*np.meshgrid(OUT, AHEAD, indexing="ij"))
 
 
 def tables(figure, clips=None):
@@ -234,6 +360,16 @@ def settings(told, sex):
         if mine != usual:
             own[clip] = mine
     return dict(armAbductionRad=round(float(np.radians(walking)), 3), shoulderRelax=0, gestureAbduction=dict(**usual, byClip=own))
+
+
+def repaired(worn, clip, name=""):
+    """The step of `toon_motion`: both arms out of clothes, body and each other over the whole movement (`toon_free`), and what is still in something afterwards exactly (`toon_windows`)."""
+    import toon_free
+    import toon_windows
+
+    new, told = toon_free.freed(worn, clip)
+    exact, rest = toon_windows.repaired(worn, new, name)
+    return exact, told | {"windows": rest}
 
 
 def main(words):
