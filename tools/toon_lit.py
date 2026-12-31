@@ -28,7 +28,7 @@ SHADE = {"Body": (0.62, (0.80, 1.0, 1.08)), "Acc_Hair": (0.70, (1.0, 1.0, 1.0)),
 MOVES = 0.0015, 0.0060
 # The player leaves a relief out whose normals lean less than KEPT (their mean over all of the map; AIM leaves a little to spare). Half of a map and more is empty, and that counted too: the folds
 # of a shirt were gone for the bare field beside them. So the empty part, FAR points of the map and more from any cloth, leans as much as it takes, up to LEANS; nobody sees it.
-KEPT, AIM, LEANS, FAR = 0.09, 0.10, 0.45, 12
+KEPT, AIM, LEANS, FAR = 0.09, 0.10, 0.85, 12
 # And how far the normals of the cloth itself should lean (the mean), told by the `scale` of the map, `MOST` times what is painted at the most: faint folds are lost in the light of the game.
 CLOTH, MOST = 0.08, 2.0
 ROUGH = 0.95

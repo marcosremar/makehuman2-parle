@@ -89,6 +89,13 @@ def test_the_player_keeps_a_faint_relief():
     assert 1 < relief["scale"] <= toon_lit.MOST
 
 
+def test_trousers_that_fill_their_map_are_kept_too():
+    """The legs of a suit leave an eighth of their map empty: that has to lean a lot."""
+    doc, binary = dressed_file(lean=0.02, half=0.83)
+    said = toon_lit.relieved(doc, binary)["Roupa_top"]
+    assert "TOO FAINT" not in said, said
+
+
 def test_a_strong_relief_stays_as_it_is():
     doc, binary = dressed_file(lean=0.3)
     size = len(binary)
