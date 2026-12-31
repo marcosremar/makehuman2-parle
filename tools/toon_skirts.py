@@ -18,11 +18,11 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import toon_legs  # noqa: E402
 from toon_tailor import (  # noqa: E402
-    cover, ANGLES, UP, Cloth, Rounds, axes_of, creased, eased, even_steps, filled, flattened, near, rolled, rounds, seam_on, softened, spanned, spread, standing, strongest, turned_in, unit)
+    ANGLES, UP, Cloth, Rounds, axes_of, cover, eased, even_steps, filled, flattened, met_from_the_front, mixed, near, rolled, rounds, seam_on, softened, spanned, spread, standing, strongest, turned_in, unit)
 from toon_tops import ALL_OVER, said, weave_on  # noqa: E402
 
-# How far under the waist the belt of a dress ends (metres).
-BELTED = 0.004
+# How far under the narrowest place of the waist the belt of a dress ends (metres): it lies round that. (All of it under that place it lay on the first of the hips, a cone that stood off the bodice like a hoop.)
+BELTED = -0.012
 # `across`: threads round half of it; `step`: how far its rows are apart (metres); `air` off the skin at the waist and round the hips; `band`: how high the waistband is and how far it stands off;
 # `folded`: how deep the hem.
 SKIRTS = {"skirt": {sex: dict(across=44, step=0.024, air=(0.0022, 0.0050), thick=0.0045, folded=0.024, band=(0.032, 0.0024, 0.0), waist_in=0.03) for sex in ("female", "male")}}
@@ -39,6 +39,26 @@ HIPS, BETWEEN = (0.075, 0.085), 40
 # down, how far each stands out and how wide it is (metres). No two alike and none in the middle: cloth that hangs the same on both sides is a lampshade.
 HANGS = [([(58, 0.88), (45, 0.50), (37, 0.0)], 0.0080, 0.017), ([(-74, 0.76), (-56, 0.38), (-50, 0.0)], 0.0065, 0.018), ([(-14, 0.40), (-17, 0.0)], 0.0035, 0.015),
          ([(132, 0.84), (147, 0.42), (152, 0.0)], 0.0075, 0.018), ([(-122, 0.70), (-139, 0.32), (-143, 0.0)], 0.0060, 0.017)]
+
+# One that hangs from a belt has more cloth than the waist takes: it falls from there in soft folds, deep at the hem, none like the next.
+FALLS = [([(4, 1.0), (9, 0.5), (12, 0.0)], 0.0150, 0.022), ([(-31, 1.0), (-36, 0.5), (-38, 0.0)], 0.0190, 0.024), ([(42, 1.0), (50, 0.5), (54, 0.0)], 0.0200, 0.025), ([(-70, 1.0), (-78, 0.5), (-81, 0.0)], 0.0150, 0.023),
+         ([(84, 1.0), (93, 0.5), (97, 0.0)], 0.0165, 0.024), ([(124, 1.0), (130, 0.5), (133, 0.0)], 0.0190, 0.025), ([(166, 1.0), (170, 0.5), (172, 0.0)], 0.0160, 0.023), ([(-151, 1.0), (-147, 0.5), (-145, 0.0)], 0.0185, 0.024),
+         ([(-113, 1.0), (-113, 0.5), (-112, 0.0)], 0.0165, 0.023)]
+
+
+def falling(body, places, hem, waist, much=1.0):
+    """How far each place of a skirt that hangs from a belt stands out in its folds, and the way: as `hanging`, but they begin right under the belt, thin and close, and open out down to the hem."""
+    turn, height = body.angle(places), np.clip((places[:, 2] - hem) / (waist - hem), 0, 1)
+    away = (places - body.origin) * (1, 1, 0)
+    far = np.maximum(np.linalg.norm(away, axis=1), 1e-6)
+    out = np.zeros(len(places))
+    for line, high, wide in FALLS:
+        turns, up = np.radians([turn_ for turn_, _ in line])[::-1], [share for _, share in line][::-1]
+        beside = far * ((turn - np.interp(height, up, turns) + np.pi) % (2 * np.pi) - np.pi)
+        full = 0.07 + 0.93 * eased((1.02 - height) / 0.95)
+        spreads = wide * (1.0 - 0.62 * eased((height - 0.35) / 0.65))
+        out += 0.92 * much * high * full * (np.exp(-0.5 * (beside / spreads) ** 2) - 0.27 * np.exp(-0.5 * ((np.abs(beside) - 2.1 * spreads) / (0.9 * spreads)) ** 2))
+    return out * eased((waist - places[:, 2] - 0.002) / 0.05), away / far[:, None]
 
 
 def hanging(body, places, hem, waist, much=1.0):
@@ -98,12 +118,7 @@ def drawn(look, how, waist):
     out = np.maximum(far, softened(fallen(far, levels, slope), 7.0, 2.0, even=False))
     # What is wider than what it hangs on falls in folds, the deeper the farther down.
     down = np.clip((waist - levels) / max(waist - hem, 1e-6), 0, 1)
-    out = out + (between(FOLDS, how.get("wider")) * (waist - hem) / 0.45 * down ** 1.6)[:, None] * np.cos(MANY * ANGLES)[None]
-    # (Not a narrow one: that is drawn round both legs, and a flute between them was a black slit.)
-    if how.get("draped") and between(FOLDS, how.get("wider")) > 0.002 and (how.get("wider") or 0.0) > -0.05:
-        # Flutes that begin right under the band, some deeper than others: the folds of before were only at the hem, and from there up it was a smooth cone.
-        flutes = 0.55 * np.cos(MANY * ANGLES) + 0.45 * np.cos((MANY - 3) * ANGLES)
-        out = out + (0.019 * np.clip((waist - levels) / 0.22, 0, 1) ** 1.2 * (0.6 + 0.8 * down))[:, None] * (0.25 + flutes)[None]
+    out = out + ((0.0 if how.get("belted") else between(FOLDS, how.get("wider"))) * (waist - hem) / 0.45 * down ** 1.6)[:, None] * np.cos(MANY * ANGLES)[None]
     if how.get("belted"):
         # Of a dress it comes out from under the belt: there it is no wider than what the belt lies on, or its upper edge stands out under that like the shade of a lamp.
         close = softened(spanned(met), 5.0, even=False) + 0.0045
@@ -143,11 +158,16 @@ def skirt(look, how, top=None, shoe=None):
     m.stands = cloth.at.copy()
     m.follow = hung_on_both(cloth, look, m.stands)
     # (After what the two sides have in common, the weights among it: the folds are its own on either side.)
-    m.folds, way = hanging(body, m.stands, hem, waist, 1 - 0.6 * np.clip(how.get("wider") or 0.0, 0, 1))
+    m.folds, way = falling(body, m.stands, hem, waist, np.clip(0.55 + (how.get("wider") or 0.0), 0.3, 1.2)) if how.get("belted") else hanging(body, m.stands, hem, waist, 1 - 0.6 * np.clip(how.get("wider") or 0.0, 0, 1))
     m.stands = m.stands + m.folds[:, None] * way
+    if how.get("belted"):
+        # Where it falls outwards it hangs a little lower: the hem is a soft line and no cut.
+        m.stands[:, 2] -= 0.15 * m.folds * eased((waist - m.stands[:, 2]) / (waist - hem))
     cloth.at = at_rest(m.stands, m.follow, look, toon_legs.INWARD)
     ring, above = (np.concatenate([front[row], back[row, 1:]]) for row in (0, 1))
     turned_in(cloth, "hem", ring, above, how["thick"], how["folded"])
+    if how.get("belted"):
+        cloth.plain["hem"] = "hem"
     lined(cloth, m, fork)
     floored(cloth, m, look, draped=bool(how.get("draped")))
     m.follow = np.concatenate([m.follow, np.zeros((len(cloth.at) - len(m.follow), m.follow.shape[1]))])
@@ -168,9 +188,67 @@ def skirt(look, how, top=None, shoe=None):
             # Over a belly the belt lies on the edge of the skirt and goes in to the waist from there.
             m.trunk.radius = np.maximum(m.trunk.radius, body.far(np.full(len(ANGLES), waist - 0.002), ANGLES)[None] - 0.0055 - 0.55 * np.maximum(m.trunk.heights - waist, 0)[:, None])
         m.under_edge = lambda points: waist + how["band"][0] - points[:, 2]
-        m.open.append(toon_legs.banded(cloth, m, how))
+        m.open.append(belted(cloth, m, how) if how.get("belted") else toon_legs.banded(cloth, m, how))
     m.gives = given(look, m, how)
     return cloth, m
+
+
+# The belt of a dress: how thick it is, how far it lies off the bodice (metres), and where its buckle sits (degrees from the middle in front, to the left of who wears it).
+BELT = (0.0023, 0.0008)
+
+
+def belted(cloth, m, how):
+    """The belt of a dress: a flat strap that lies round the waist on bodice and skirt, with a buckle in front and its end led on over it. Gives its inner edge. (As an elastic it was a ring as thick as a finger that
+    stood out from the waist all round.)"""
+    high, (thick, air) = how["band"][0], BELT
+    ring = np.concatenate([m.left[-1], m.right[-1][1:]])
+    angle = m.trunk.angle(cloth.at[ring])
+    # What it lies on: the waist itself, drawn in with a bodice between the two (`tucked_in` takes that along), and at the lower edge the skirt; between its edges a strap is straight, and it goes over the
+    # hollows of the round. (Only the forms of a waist, no folds.)
+    span = lambda far: np.interp(angle, ANGLES, softened(np.interp(ANGLES, angle, far, period=2 * np.pi)[None], 6.0)[0], period=2 * np.pi)
+    waist = lambda up: m.trunk.far(np.full(len(angle), m.waist + up * high), angle) + 0.0030
+    lower = np.maximum(np.linalg.norm((cloth.at[ring] - m.body.origin) * (1, 1, 0), axis=1), waist(0.0)) + air
+    lower, upper = span(lower), span(np.maximum(waist(1.0), 2 * waist(0.5) - lower) + air)
+    way = unit((cloth.at[ring] - m.body.origin) * (1, 1, 0))
+    place = lambda up, off: m.body.origin * (1, 1, 0) + (lower + (upper - lower) * up + off)[:, None] * way + (m.waist + up * high) * UP
+    rows = [place(up, off) for up, off in ((-0.02, 0.2 * thick), (0.03, 0.9 * thick), (0.14, thick), (0.86, thick), (0.97, 0.9 * thick), (1.0, 0.2 * thick), (0.97, -0.0050), (0.70, -0.0070))]
+    grid = np.full((len(rows) + 1, len(ring)), -1)
+    grid[0] = ring
+    grid[:, :-1] = cloth.piece("band", grid[:, :-1])
+    grid[:, -1] = grid[:, 0]
+    cloth.piece("band", grid)
+    cloth.at[grid[1:]] = np.stack(rows)
+    cloth.at[grid[1:, -1]] = cloth.at[grid[1:, 0]]
+    rolled(cloth, "band")
+    m.strap = grid
+    buckled(cloth, m, high, thick)
+    return grid[6]
+
+
+def buckled(cloth, m, high, thick):
+    """The buckle in front: a frame that stands a little higher than the belt is, with its tongue; and the end of the belt, that comes out of it, lies over the belt and ends in a point."""
+    surface = SimpleNamespace(points=cloth.at.copy(), triangles=cloth.triangles("band"))
+    middle = float(np.mean(cloth.at[m.strap[3]][:, 0]))
+    lie = lambda x, up, off: met_from_the_front(surface, x + middle, m.waist + np.clip(up, 0.16, 0.84) * high) * (1, 1, 0) + (m.waist + up * high)[:, None] * UP + np.stack([0 * x, -off, 0 * x], axis=1)
+    # The end of the belt: to the left of who wears it.
+    share = np.linspace(0, 1, 9)
+    x = -0.004 + 0.066 * share
+    half = 0.42 * np.minimum(1, (1.02 - share) / 0.16) ** 0.7
+    rows = [lie(x, 0.5 + side * half, np.full(9, off)) for side, off in ((-1, -0.0010), (-0.97, 0.0022), (0.97, 0.0022), (1, -0.0010))]
+    end = cloth.piece("band end", np.full((4, 9), -1))
+    cloth.at[end] = np.stack(rows)
+    if cloth.normals("band end")[end[1:3]].mean(axis=(0, 1))[1] > 0:
+        cloth.at[end] = cloth.at[end][::-1]
+    rolled(cloth, "band end")
+    # The frame, a rounded square.
+    turn = np.linspace(0, 2 * np.pi, 25)
+    round_ = lambda values: np.sign(values) * np.abs(values) ** 0.45
+    frame = lie(0.0195 * round_(np.cos(turn)), 0.5 + 0.60 * round_(np.sin(turn)), np.full(25, 0.0042))
+    toon_legs.tube(cloth, "buckle", frame, np.tile((0.0, -1.0, 0.0), (25, 1)), 0.0024, sides=6)
+    tongue = lie(np.linspace(-0.0195, 0.0200, 5), np.full(5, 0.5), np.array([0.0042, 0.0052, 0.0050, 0.0048, 0.0060]))
+    toon_legs.tube(cloth, "buckle tongue", tongue, np.tile((0.0, -1.0, 0.0), (5, 1)), 0.0014, sides=5)
+    for name in ("buckle", "buckle tongue"):
+        cloth.plain[name] = "button"
 
 
 def tucked_in(top, m, cloth, cut, high=0.040, under=0.30):
@@ -184,7 +262,7 @@ def tucked_in(top, m, cloth, cut, high=0.040, under=0.30):
     own, over = ring(top, "front", "back"), ring(cloth, "front", "back", "band")
     over[levels > edge - 0.004] = over[np.flatnonzero(levels <= edge - 0.004)[-1]]
     much = 1 - eased((levels - edge + 0.002) / high)[:, None]
-    move = Rounds(m.body.origin, m.body.axes, levels, much * np.minimum(over - 0.0062 - own, 0))
+    move = Rounds(m.body.origin, m.body.axes, levels, much * np.minimum(over - (BELT[0] + 0.0020) - own, 0))
     some = np.unique(np.concatenate([piece.grid.ravel() for name, piece in top.pieces.items()]))
     some = some[(some >= 0)]
     some = some[top.at[some, 2] < levels[-1]]
@@ -303,6 +381,13 @@ def goes(cloth, m, look, follow):
     for grid, wall in m.inside.values():
         out[grid] = out[wall]
     out[m.floor[0]] = m.floor[1]
+    if hasattr(m, "strap"):
+        # The belt goes as the edge it is sewn to, and the buckle does not bend.
+        out[m.strap[1:]] = out[m.strap[0]]
+        middle = out[m.strap[0][np.abs(cloth.at[m.strap[0]][:, 0] - cloth.at[cloth.pieces["buckle"].grid][..., 0].mean()) + 1e3 * (cloth.at[m.strap[0]][:, 1] > cloth.at[m.strap[0]][:, 1].mean()) < 0.03]].mean(axis=0)
+        for name in ("buckle", "buckle tongue", "band end"):
+            out[np.unique(cloth.pieces[name].grid)] = middle
+        out = strongest(out)
     return out
 
 
@@ -329,7 +414,7 @@ def paint_skirt(sheet, cloth, m, how, colours, denim=False):
     high, along = gone.mean(axis=1), spread(sheet, along, 1, ("front", "back"))[0][..., 0]
     # The folds are in the cloth itself; the shade in their hollows is painted from the same table.
     folds = np.concatenate([m.folds, np.zeros(len(cloth.at) - len(m.folds))])
-    sheet.relief += SHADED * spread(sheet, folds[:, None], 1, ("front", "back"))[0][..., 0]
+    sheet.relief += (0.45 if how.get("belted") else 1.0) * SHADED * spread(sheet, folds[:, None], 1, ("front", "back"))[0][..., 0]
     for name in ("front", "back"):
         part, uv = sheet.part(name), cloth.pieces[name].uv
         over_hem = along[part.box]
@@ -351,9 +436,24 @@ def paint_skirt(sheet, cloth, m, how, colours, denim=False):
         # (As far over the hem everywhere, along the threads: on the map the cloth between the legs, that is drawn wide at rest, lies otherwise than beside them.)
         line = over_hem - how["folded"] + 0.003
         for apart in ((0.0, 0.006) if denim else (0.0,)):
+            if how.get("belted"):
+                break
             near_ = np.exp(-0.5 * ((line - apart) / (0.0010 if denim else 0.0016)) ** 2)[..., None].astype(np.float32)
             sheet.bump[part.box] -= 0.0005 * near_[..., 0]
             sheet.colour[part.box] = sheet.colour[part.box] + near_ * ((thread if denim else 0.95 * sheet.colour[part.box]) - sheet.colour[part.box]) * (0.7 if denim else 1.0)
+        if how.get("belted"):
+            # The hem of a dress: the edge is bound with a narrow strip in the tone of its belt, and over it the cloth folded in is sewn down, a step and a row of stitches one sees.
+            tone = next((np.array(colours[word], np.float32) / 255 for word in ("trim", "band") if word in colours), 0.6 * ground)
+            strip = over_hem - 0.0060
+            sheet.colour[part.box] = mixed(sheet.colour[part.box], tone, cover(strip, 2 * part.px))
+            sheet.colour[part.box] *= (1 - 0.30 * np.where(strip > 0, np.exp(-np.maximum(strip, 0) / 0.0022), 0))[..., None].astype(np.float32)
+            sheet.bump[part.box] += (0.0009 * cover(strip, 3 * part.px) + 0.0007 * cover(line, 3 * part.px)).astype(np.float32)
+            thread = cover(np.abs(line + 0.0016) - 0.0006, part.px) * cover(np.abs((part.u % 0.0062) - 0.0031) - 0.0022, part.px)
+            sheet.colour[part.box] = mixed(sheet.colour[part.box] * (1 - 0.22 * np.exp(-0.5 * (line / 0.0016) ** 2))[..., None].astype(np.float32), tone, 0.8 * thread)
+    if "hem" in sheet.plain:
+        # (The strip goes round the edge: left in the cloth, the lip of it was a white line under a check.)
+        x, y = sheet.plain["hem"]
+        sheet.colour[y - 5:y + 20, x - 5:x + 20] = 0.9 * tone
     if denim:
         part, uv = sheet.part("front"), cloth.pieces["front"].uv
         top, column = uv[-1, :, 1].mean(), uv.shape[1] // 2
@@ -371,33 +471,25 @@ def paint_skirt(sheet, cloth, m, how, colours, denim=False):
     if "band" in cloth.pieces:
         band = sheet.part("band")
         sheet.colour[band.box] = np.array(colours["band"], np.float32) / 255 if "band" in colours else 0.97 * ground
+    if "band end" in cloth.pieces:
+        for name in ("band", "band end"):
+            part, uv = sheet.part(name), cloth.pieces[name].uv
+            low, high = (uv[2, 0, 1], uv[5, 0, 1]) if name == "band" else (uv[0, 0, 1], uv[-1, 0, 1])
+            sheet.colour[part.box] = np.array(colours["band"], np.float32) / 255 if "band" in colours else 0.80 * ground
+            # Sewn along both edges, thread by thread.
+            for line in (low + 0.0040, high - 0.0040):
+                far = np.exp(-0.5 * ((part.v - line) / 0.0008) ** 2) * (0.55 + 0.45 * np.cos(2 * np.pi * part.u / 0.006))
+                sheet.bump[part.box] -= (0.0005 * far).astype(np.float32)
+                sheet.colour[part.box] *= (1 + 0.28 * far)[..., None].astype(np.float32)
+        if name == "band end":
+            # Its holes.
+            for hole in (0.030, 0.043):
+                sheet.colour[part.box] *= (1 - 0.75 * (np.hypot(part.u - hole, part.v - uv[..., 1].mean()) < 0.0016))[..., None].astype(np.float32)
+    elif "band" in cloth.pieces:
         v = (band.v - band.v.min()) / max(np.ptp(band.v), 1e-6)
         edge = np.exp(-0.5 * ((v - 0.06) / 0.025) ** 2)
         sheet.bump[band.box] -= (0.0008 * edge).astype(np.float32)
         sheet.colour[band.box] *= (1 - 0.18 * edge)[..., None].astype(np.float32)
-        if how.get("buckle"):
-            buckled(sheet, cloth, band, v, np.array(how["buckle"], np.float32) / 255)
-
-
-def buckled(sheet, cloth, band, v, metal):
-    """A belt of leather: a row of stitches along both of its edges, and a buckle before, a frame of `metal` with its tongue over the end of the belt that goes in under it."""
-    grid, uv = cloth.pieces["band"].grid, cloth.pieces["band"].uv
-    middle = uv[len(uv) // 2, int(np.argmin(cloth.at[grid[len(grid) // 2], 1])), 0]
-    tall = max(float(np.ptp(band.v)), 1e-6)
-    x, y = band.u - middle, (v - 0.5) * tall
-    row = np.exp(-0.5 * ((np.abs(v - 0.5) - 0.34) * tall / 0.0008) ** 2) * (np.cos(2 * np.pi * band.u / 0.0065) > -0.3)
-    sheet.colour[band.box] *= (1 - 0.30 * row)[..., None].astype(np.float32)
-    half, high, wide = 0.0235, 0.41 * tall, 0.0050
-    outer = np.maximum(np.abs(x) - half, np.abs(y) - high)
-    frame = cover(np.maximum(outer, -(outer + wide)), band.px)
-    tongue = cover(np.maximum(np.abs(y) - 0.0019, np.maximum(-half - x, x - half + 0.003)), band.px)
-    shade = np.exp(-0.5 * (np.minimum(np.abs(outer), np.abs(outer + wide)) / 0.0016) ** 2)
-    sheet.colour[band.box] *= (1 - 0.45 * shade * (1 - frame))[..., None].astype(np.float32)
-    # (Lighter along its upper side, where the light falls on it.)
-    lit = metal * (0.86 + 0.24 * np.clip(y / high, -1, 1))[..., None]
-    on = np.maximum(frame, tongue)[..., None]
-    sheet.colour[band.box] = (sheet.colour[band.box] * (1 - on) + np.clip(lit, 0, 1) * on).astype(np.float32)
-    sheet.bump[band.box] += (0.0016 * np.maximum(frame, tongue)).astype(np.float32)
 
 
 def stitch(sheet, part, line, colour, wide=0.0007):
@@ -418,6 +510,6 @@ def paint_denim(sheet, cloth, m, how, colours):
 
 KINDS = {
     "skirt": SimpleNamespace(how=SKIRTS["skirt"], cut=skirt, goes=goes, sewn=True, colours=("cloth",), patterns={
-        **{name: SimpleNamespace(paint=paint_skirt, colours=names, may=("band",), rough=0.97, hollow=0.30, back=0.4) for name, names in ALL_OVER.items()},
+        **{name: SimpleNamespace(paint=paint_skirt, colours=names, may=("band", "button", "trim"), rough=0.97, hollow=0.30, back=0.4) for name, names in ALL_OVER.items()},
         "denim": SimpleNamespace(paint=paint_denim, colours=("worn", "thread"), rough=0.90, hollow=0.26, back=0.4)}),
 }

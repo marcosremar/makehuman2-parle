@@ -10,8 +10,8 @@
       livraria   who sells books by the river: small checks, a kerchief of silk
       padaria    who bakes the bread: a white jacket, a striped apron, a cap of flour-white cloth
 """
-from toon_city import aproned, curly, flats, loafers, plaid, shirt, small_check, tucked, tweed, unlike, with_on
-from toon_people import checks, dots, dress, dress_shoes, heels, jeans, sneakers, stripes, suit, trousers, wears
+from toon_city import aproned, curly, dress, flats, loafers, plaid, shirt, small_check, tucked, tweed, unlike, with_on
+from toon_people import checks, dots, dress_shoes, heels, jeans, sneakers, stripes, suit, trousers, wears
 from toon_wardrobe import CHARCOAL, MILK, STONE, apart_from, calm, coat, deep, layer, one_of, skirt, with_a_tie
 
 MARINE, CAMEL, ROUGE, BORDEAUX, FOREST, SLATE, ECRU = (30, 42, 78), (182, 138, 92), (182, 36, 46), (112, 30, 46), (40, 72, 58), (84, 98, 116), (238, 230, 212)
@@ -45,7 +45,7 @@ def noite(p):
     if p.her:
         ink = one_of(p.who, "noite", (30, 30, 36), (30, 30, 36), BORDEAUX, (28, 40, 72), (26, 66, 58))
         cloth = dots(ink, ECRU, repeat=0.030)
-        how = dict(belted=True, sleeved=True, band=(0.034, 0.0066, 0.0), buckle=(196, 160, 84), longer=0.10 if p.years >= 50 else -0.05, wider=0.40 if one_of(p.who, "wide", True, False) else -0.35)
+        how = dict(belted=True, sleeved=True, band=(0.034, 0.0066, 0.0), longer=0.10 if p.years >= 50 else -0.05, wider=0.40 if one_of(p.who, "wide", True, False) else -0.35)
         gown = dress(cloth)
         gown = dict(gown, colours={**gown["colours"], "band": ECRU if ink != ECRU else MARINE})
         return wears(dict(gown, cut={**(cloth["cut"] if isinstance(cloth, dict) else {}), **how}), None, heels((34, 30, 32) if ink != BORDEAUX else (70, 24, 32)), worn=with_on(p, hoops=None, studs=dict(colour=(246, 242, 234))))

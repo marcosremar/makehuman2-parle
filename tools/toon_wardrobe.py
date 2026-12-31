@@ -25,7 +25,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from toon_people import (  # noqa: E402
-    BLACK, BLUE, BROWN, CORAL, CREAM, GOLD, GREEN, GREY, LILAC, LIME, LOOKS, NAVY, ORANGE, PEOPLE, PINE, PINK, RED, SAND, SKY, TEAL, WHITE, WINE, WORDS, YELLOW, checks, chintz, denim_shorts, dots,
+    BLACK, BLUE, BROWN, CORAL, CREAM, GOLD, GREEN, GREY, LILAC, LIME, LOOKS, NAVY, ORANGE, PEOPLE, PINE, PINK, RED, SAND, SKY, TEAL, WHITE, WINE, WORDS, YELLOW, checks, chintz, denim_shorts, confetti, dots,
     dress, dress_shoes, flipflops, foliage, heels, jeans, made, shirt, shorts, slides, slivers, sneakers, stripes, suit, tee, trousers, wears)
 
 # How each of them dresses (`classic`: quiet and well cut, `bold`: colours and patterns, `sporty`, `young`: loose, of the street), their own colour, and the one that goes with it.
@@ -123,13 +123,17 @@ def closed(p, colour=None):
 # ---- the situations
 
 def festa(p):
-    """A night out: she in a dress that shines a little or in something with a pattern, he in a dark shirt with leaves, a plain one that shows its colour, or a jacket without a tie."""
+    """A night out: she in a dress of heavy crepe or in something with a pattern, he in a dark shirt with leaves, a plain one that shows its colour, or a jacket without a tie."""
     if p.her:
         gold = lambda ink: (212, 170, 90) if light(ink) < 0.5 else (90, 60, 40)
         ink = {"classic": deep(p.own, 0.24), "bold": p.own, "sporty": deep(p.own, 0.34), "young": deep(p.own, 0.30)}[p.manner]
-        cloth = ink if p.manner != "bold" else one_of(p.who, "festa", ink, dots(darker(ink, 0.25), lighter(p.with_, 0.2)))
-        how = dict(satin=0.08, belted=True, band=(0.034, 0.0066, 0.0), longer=0.14 if p.years >= 50 else -0.10, wider=0.0 if p.manner in ("bold", "young") else -0.35)
-        return wears(dict(dress(cloth), cut=how), None, heels(gold(ink) if p.manner != "classic" else deep(ink, 0.12)))
+        cloth = ink if p.manner != "bold" else one_of(p.who, "festa", ink, confetti(darker(ink, 0.12), lighter(ink, 0.72), darker(ink, 0.45)))
+        # Another tone of its own colour for the belt and what is tied at the neck, and a buckle of metal.
+        tone = darker(ink, 0.45) if light(ink) > 0.16 else lighter(ink, 0.35)
+        how = dict(fabric="crepe", belted=True, band=(0.030, 0.0066, 0.0), longer=0.14 if p.years >= 50 else -0.10, wider=0.75)
+        gown = dict(dress(cloth), cut=how)
+        gown["colours"] = {**gown["colours"], "trim": tone, "band": tone, "button": (214, 176, 98)}
+        return wears(gown, None, heels(gold(ink) if p.manner != "classic" else deep(ink, 0.12)))
     if p.manner == "classic":
         under = lighter(p.with_, 0.55) if light(p.own) < 0.4 else MILK
         jacket, below = suit(deep(p.own, 0.22), MILK if p.years > 60 else under)

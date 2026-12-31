@@ -340,6 +340,16 @@ def leopard(square, inks, cut, big=20, middle=24, small=40):
             leaf(square, at, turn, 2.1 * size * square.wide, 1.25 * size * square.wide, 0.10, inks["spot"], blunt=0.85)
 
 
+def confetti(square, inks, cut, big=15, middle=22, small=46):
+    """Round spots of three sizes thrown over the cloth, the big and the small ones of one colour and those between of another: dots for a party, where rows of them all alike look printed by a machine."""
+    dice = np.random.default_rng(cut.get("seed", 5))
+    sizes = np.concatenate([np.sort(dice.uniform(low, high, many))[::-1] for low, high, many in ((0.046, 0.054, big), (0.030, 0.036, middle), (0.012, 0.016, small))])
+    places, sizes = strewn(dice, sizes * 1.7, 90)
+    for at, size in zip(places, sizes / 1.7):
+        box, right, up = square.around(at * square.wide, 1.3 * size * square.wide)
+        square.paint(box, cover(np.hypot(right, up) - size * square.wide, square.soft), inks["fleck" if 0.025 < size < 0.040 else "dot"])
+
+
 # Each by its word: what draws it, the colours it asks for besides `cloth` (stripes may have a third, `other`), and how wide it is if nobody says.
 PATTERNS = {
     "promenade": SimpleNamespace(draw=promenade, colours=("wave",), repeat=0.08),
@@ -350,6 +360,7 @@ PATTERNS = {
     "stripes": SimpleNamespace(draw=stripes, colours=("stripe",), repeat=0.07),
     "checks": SimpleNamespace(draw=checks, colours=("stripe", "line"), repeat=0.05),
     "dots": SimpleNamespace(draw=dots, colours=("dot",), repeat=0.03),
+    "confetti": SimpleNamespace(draw=confetti, colours=("dot", "fleck"), repeat=0.15),
     "leopard": SimpleNamespace(draw=leopard, colours=("spot", "heart"), repeat=0.13),
 }
 

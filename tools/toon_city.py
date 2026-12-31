@@ -46,10 +46,20 @@ def aproned(garment, colour, long=0.80, waist=False, **more):
     return {**garment, "colours": {**garment["colours"], "apron": colour, "cord": tuple(int(ink + 0.07 * (255 - ink)) for ink in colour), "shade": tuple(int(0.45 * ink) for ink in colour)}, "cut": {**garment.get("cut", {}), **close, "apron": told}}
 
 
+# Of what the buckle of a belt is.
+BRASS = (206, 168, 92)
+
+
+def dress(cloth):
+    """One of the dresses of a city: with a buckle of brass on its belt."""
+    gown = toon_people.dress(cloth)
+    return {**gown, "colours": {**gown["colours"], "button": BRASS}}
+
+
 def tucked(top, below, band=None):
     """A top put into a skirt: the skirt begins in the waist with its band, of the colour `band`, over the top, which lies close there."""
-    below = {**below, "colours": {**below["colours"], **({"band": band} if band else {})}}
-    close = dict(docked=0.045, swing=None, hang=(0.30, 0.0, 0.20), waist=0.03, drape=0.0, tail=None, off_legs=None, under_hips=0.0)
+    below = {**below, "colours": {**below["colours"], "button": BRASS, **({"band": band} if band else {})}}
+    close = dict(docked=0.110, swing=None, hang=(0.30, 0.0, 0.20), waist=0.03, drape=0.0, tail=None, off_legs=None, under_hips=0.0)
     return {**top, "whole": True, "cut": {**top.get("cut", {}), **close}}, {**below, "whole": True, "cut": {**below.get("cut", {}), "belted": True, "band": (0.036, 0.0060, 0.0)}}
 
 

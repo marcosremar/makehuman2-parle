@@ -24,6 +24,7 @@
         stripes     as broad as each other: `stripe`
         checks      broad bands up and across, a thin line between: `stripe`, `line`
         dots        round ones in rows: `dot`
+        confetti    spots of three sizes strewn about: `dot`, `fleck`
         leopard     open rings round a heart: `spot`, `heart`
         houndstooth small checks whose corners break into teeth: `stripe`
         herringbone rows of slanting threads, one this way and the next that: `stripe`
@@ -39,15 +40,14 @@
       suit        a man's jacket with two buttons over a shirt: `cloth`; may be told: `button`, `tie` (with it he wears one), `tie_stripe` (across it)
       blazer      a woman's open one over a high neck: as a suit
       coat        a long one over a high neck, for men and women: as a suit
-      jumper      knitted, ribs at the hem and the cuffs
-      hoodie      the same with a hood that lies on the shoulders and a pocket for both hands: `cloth`, `cord`
-      long_tee    a T-shirt with long sleeves
-      track_top   a high collar and a zip down the front
-      raincoat    with a hood and press studs under a flap, wide over what is worn below
-      whites      the jacket of a cook, with two rows of buttons
-      scrubs      the tunic of a nurse, short sleeves and a pocket on the breast
-                  these seven (`toon_layers`) as a tee: `cloth`; may be told: `side` two stripes down the sleeves, `zip`, `button`, `lining` of a hood, `cord`
-                  any of these and a tee or a shirt may have an apron over them: its colour `apron` (`shade`: the hollow beside its strings), and in `cut` apron=dict(long=how far down to the knee, 0..1);
+      jumper      a knitted one with ribbed ends (this and the next six are of `toon_layers`): as a tee
+      hoodie      with a hood and a pouch: as a tee, and `lining` of the hood, `cord`
+      long_tee    a T-shirt with long sleeves: as a tee
+      track_top   of a track suit, zipped up: `side` two stripes down the sleeves, `zip`
+      raincoat    of rubber, with a hood: `button`, `lining`
+      whites      the jacket of a cook, with two rows of buttons: `button`
+      scrubs      what nurses and doctors wear, with a V at the neck: as a tee
+                  any of these seven, a tee or a shirt may have an apron over them: its colour `apron` (`shade`: the hollow beside its strings), and in `cut` apron=dict(long=how far down to the knee, 0..1);
                   `gathers` and `folds` (metres), a `bow` before, `stripes` (colour, how far apart, how wide)
       puffer      a quilted jacket with a zip and a collar that stands: `cloth`; may be told: `zip`, `lining`, `trim`; `cut=dict(band=0.034)` ends it in a band
       bomber      with ribs at the neck, the cuffs and the hem: `cloth`, `trim` (the ribs); may be told: `sleeves`, `rib_stripe` (two stripes in the ribs), `button`, `zip`;

@@ -25,7 +25,7 @@ from toon_skirts import at_rest  # noqa: E402
 from toon_tailor import (  # noqa: E402
     ANGLES,
     UP, Rounds, alike, axes_of, cover, dot, eased, far_from, filled, met_from_the_front, mixed, mottled, near, normals_of, off_skin, rolled, rounds, seam_on, softened, spanned, standing, strongest, turned_in, unit)
-from toon_tops import ALL_OVER, BAND_LIT, ELBOW_FOLDS, SOFT_FOLDS, TEE_FOLDS, TOPS, banded, button_at, cut_top, draped, ends_of, into_the_armholes, lay_top, level_for, long_sleeves, measured, off_arm, over_all_skin, pressed, said, settled, taken_in  # noqa: E402
+from toon_tops import ALL_OVER, BAND_LIT, ELBOW_FOLDS, LONG_CREASES, TOPS, banded, button_at, cut_top, ends_of, into_the_armholes, lay_top, level_for, long_sleeves, measured, off_arm, over_all_skin, pressed, pulls, said, settled, taken_in  # noqa: E402
 
 # The measures of the short ones, as in `toon_layers.OF`. `quilts`: (how many rows of the grid one of them is high, how far it stands out in metres), `leaf_of`: the collar that is turned down (how broad behind
 # and in front), `chest`: the pockets on the breast as (from the middle, share of the way up, half as wide as they are, how deep, how deep the flap is), `welts`: the slits for the hands (from the middle, share of
@@ -223,10 +223,10 @@ def shut(look, how):
     settled(cloth, m, look, how)
     lay_top(cloth, m, level_for(how))
     soft = how["soft"]
-    m.folds = [(name, line, high * soft, *rest) for name, line, high, *rest in TEE_FOLDS[look.sex] if name in ("front", "back")]
+    trunk, creases = pulls(cloth, m, look, 1.0)
+    m.folds = [(name, line, high * soft, *rest) for name, line, high, *rest in trunk]
     m.folds += [(name, line, high * 1.3 * soft, *rest) for name, line, high, *rest in ELBOW_FOLDS]
-    m.folds += draped(how)
-    m.soft = SOFT_FOLDS[look.sex]
+    m.soft = LONG_CREASES + creases
     pressed(cloth, m.folds, m.neck)
     taken_in(cloth, m)
     off_arm(cloth, m, how)

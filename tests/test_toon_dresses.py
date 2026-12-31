@@ -69,6 +69,11 @@ def test_the_bands_lie_on_the_cloth():
     left, right = (cloth.pieces[f"band {side}"].grid for side in ("left", "right"))
     assert np.abs(cloth.at[left] - cloth.at[right[::-1]] * toon_tailor.FLIP).max() < 1e-6
     assert np.linalg.norm(cloth.at[left[:, -1]].mean(axis=0) - top.cut.knot) < 0.02
+    # The other ends lie nowhere open: the two are one binding, and meet in the middle of the back.
+    for grid in (left, right):
+        end = cloth.at[grid[1:-1]][:, 0]
+        end = end if np.abs(end[:, 0]).max() < 0.002 else cloth.at[grid[:, 0]]
+        assert np.abs(end[:, 0]).max() < 0.002 and end[:, 1].min() > 0.02, end
 
 
 def test_the_knots_lie_in_the_middle_and_hide_where_the_folds_begin():

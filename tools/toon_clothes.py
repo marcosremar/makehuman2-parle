@@ -84,6 +84,8 @@ def cut_all(look):
     if "top" in outfit:
         kind = GARMENTS["top"][outfit["top"]["kind"]]
         how = measures(kind, outfit["top"])
+        if toon_tops.for_sport(outfit):
+            how["sport"] = True
         if "bottom" not in outfit and look.bottom:
             # What stays on the legs as it was has no skin above its edge: the top has to come down over it.
             how["covers"] = max(open_rings(look.bottom), key=lambda ring: ring[:, 2].mean())[:, 2].min() - 0.015
@@ -166,11 +168,13 @@ def hung_on(look):
         if hasattr(cuts["bottom"][1], "left"):
             toon_tops.on_the_seat(*cuts["top"], cuts["bottom"][0], look)
         toon_tops.over_the_legs(*cuts["top"], cuts["bottom"][0])
+        if getattr(look, "whole", False) and hasattr(cuts["bottom"][1], "left"):
+            toon_tops.to_the_figure(*cuts["top"], cuts["bottom"][0], look, ways["top"], ways["bottom"])
         if cuts["bottom"][2].get("bow") == "over":
             own, beside = toon_legs.tied_over(cuts["bottom"][0], cuts["top"][0])
             ways["bottom"][own] = ways["top"][beside]
     if "top" in cuts and cuts["top"][2].get("ribbed"):
-        toon_layers.gathered(*cuts["top"], cuts["bottom"][0] if "bottom" in cuts else None, look)
+        toon_layers.gathered(*cuts["top"], cuts["bottom"][0] if "bottom" in cuts else None, look, ways["top"], ways.get("bottom"))
     if hangs(look, cuts) and "hem" in cuts["top"][0].pieces and not hasattr(cuts["top"][1], "lapel"):
         toon_tops.folded_again(*cuts["top"][:2], cuts["top"][2]["thick"])
     if "top" in cuts and "bottom" in cuts and cuts["top"][2].get("apron"):
@@ -208,7 +212,7 @@ def hung_on(look):
 def laid_out(part, colours, size=SIZE, like=None):
     """The map of a garment (one of `hung_on`) before it is painted, `size` points wide: its pieces side by side, and for each point the place of the cloth there, at rest and as one
     stands, and the light on it. Those are taken from `like`, a map of the same cut and size, if there is one."""
-    cloth, tint = part.cloth, lambda name: np.array(colours[name], np.float32) / 255
+    cloth, tint = part.cloth, lambda name: np.array(colours[name if name in colours else "cloth"], np.float32) / 255
     sheet = Sheet(cloth, tint("inside" if "inside" in colours else "cloth"), {name: tint(name) for name in sorted(set(cloth.plain.values()) - {None})}, size=size)
     sheet.calm = part.calm
     if like is None:
@@ -227,6 +231,7 @@ def painted(hung, word, garment, sheet, colours, how=None):
     pattern.paint(sheet, part.cloth, part.cut, how or part.how, colours)
     if "apron" in part.cloth.pieces:
         toon_layers.paint_apron(sheet, part.cloth, part.how, colours)
+    toon_weave.dyed(sheet, toon_weave.dye_of(sheet, part.cloth, toon_weave.fabric_of(garment["kind"], part.how)))
     in_the_light(hung, word, garment, sheet, pattern)
     if hasattr(part.cloth, "fallen"):
         toon_drape.told_on(sheet, part.cloth)
@@ -303,6 +308,9 @@ def taken_apart(hung, word, garment, size=SIZE, like=None):
         pattern.paint(sheet, part.cloth, part.cut, how, mine)
         if "apron" in part.cloth.pieces:
             toon_layers.paint_apron(sheet, part.cloth, how, mine)
+        if start < 0:
+            dye = toon_weave.dye_of(sheet, part.cloth, toon_weave.fabric_of(garment["kind"], part.how))
+        toon_weave.dyed(sheet, dye)
         if start < 0:
             rest, lines, first = sheet.colour, sheet.lines, sheet
             sheet.colour = np.ones((size, size, 3), np.float32)
