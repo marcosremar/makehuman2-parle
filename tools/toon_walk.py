@@ -423,9 +423,9 @@ def breath(t, every=4.4):
 def stand(b):
     """Waiting: the weight goes over to one leg, rests there, and later to the other; hip and shoulders lean against each other, the eyes go somewhere now and then, the chest breathes."""
     t = np.arange(9 * FPS + 1) / FPS; one = lambda *k: track(k, t, .22)[:, 0]; w = one((0, 0), (.3, 0), (1.7, 1), (3.0, .9), (4.0, .96), (5.7, -1), (6.9, -.9), (7.6, -.95), (8.8, 0), (9, 0)); late = np.interp(t - .18, t, w); air = breath(t); q = waves(t, 4, 6, True); size = b.at("LeftUpLeg")[1] / .85
-    pelvis = np.stack([.05 * w + .006 * q[:, 0], .010 * np.abs(w), .085 * w], 1); chest = np.stack([-.035 * late + .008 * q[:, 1], .012 * air + .006 * q[:, 2] - .006 * np.abs(w), -.028 * late], 1)
+    pelvis = np.stack([.05 * w + .006 * q[:, 0], .010 * np.abs(w), .110 * w], 1); chest = np.stack([-.05 * late + .008 * q[:, 1], .012 * air + .006 * q[:, 2] - .006 * np.abs(w), -.040 * late], 1)
     yaw = one((0, 0), (1.5, 0), (2.1, .30), (3.3, .27), (3.9, .02), (5.9, -.02), (6.5, -.24), (7.4, -.22), (8.1, 0), (9, 0)); down = one((0, 0), (1.6, 0), (2.2, .04), (3.2, .02), (4.4, .06), (5.2, 0), (6.5, .03), (8.0, 0), (9, 0)); head = np.stack([yaw + .012 * q[:, 3], down + .01 * q[:, 4], .035 * late + .01 * q[:, 5]], 1); chest[:, 0] += .16 * np.interp(t - .15, t, yaw)
-    go = np.stack([.032 * size * w, 0 * t, .006 * np.abs(w) + .003 * q[:, 1]], 1); feet = stood(b, t); go[:, 1] = level(b, go, pelvis, feet, tall={s: .006 * np.maximum(0, k * w) for s, k in SIDES.items()}); arms = {s: dict(swing=.03 * q[:, i] - .03 * np.interp(t - .25, t, w) * k, bend=.05 * np.maximum(0, -k * late) + .02 * q[:, i + 2], lift=.010 * (air + 0), wrist=.03 * q[:, i + 1], out=.0) for i, (s, k) in enumerate(SIDES.items())}
+    go = np.stack([.044 * size * w, 0 * t, .006 * np.abs(w) + .003 * q[:, 1]], 1); feet = stood(b, t); go[:, 1] = level(b, go, pelvis, feet, tall={s: .0065 * np.maximum(0, k * w) for s, k in SIDES.items()}); arms = {s: dict(swing=.03 * q[:, i] - .03 * np.interp(t - .25, t, w) * k, bend=.05 * np.maximum(0, -k * late) + .02 * q[:, i + 2], lift=.010 * (air + 0), wrist=.03 * q[:, i + 1], out=.0) for i, (s, k) in enumerate(SIDES.items())}
     clip = laid(b, aloof(b, Pose(t, go, pelvis, chest, head, feet, arms), True)); clip["loop"] = True; return clip
 
 
