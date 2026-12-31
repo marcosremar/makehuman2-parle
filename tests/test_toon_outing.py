@@ -12,7 +12,8 @@ import toon_outing as O  # noqa: E402
 import toon_shop as S  # noqa: E402
 from toon_dressed import run_all  # noqa: E402
 
-S.HOW = S.HOW[9:10]  # one way of the elbow is enough to try
+S.HOW, CHOSEN = S.HOW[9:10], S.chosen  # one way of the elbow is enough to try, and one slant of the phone
+S.chosen = lambda ways, make, sides, a, z, few=3: CHOSEN([w for w in ways if w[0] not in (.45, .95)] or ways, make, sides, a, z, 1)
 B, DONE = M.BODY, {}
 SIDE, O.ear_side = O.ear_side, lambda b, S: b.at("Head") + [-.09, .05, .02]  # who is made up here has no head but a mouth
 

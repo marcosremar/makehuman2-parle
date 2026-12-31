@@ -1,5 +1,5 @@
 """
-What one person does out of the house, with things of their own: pays by the phone, talks into it, takes a picture of oneself, eats a pastel, picks fruit into a bag, reads the menu, leafs in a book, holds on in the bus, goes through the turnstile, looks both ways at the kerb.
+What one person does out of the house, with things of their own: pays by the phone, talks into it, takes a picture of oneself, eats a pastel, picks fruit into a bag, reads the menu, holds on in the bus, goes through the turnstile, looks both ways at the kerb.
 
     python tools/toon_outing.py OUT.json BODY.glb [NAME ...]          the movements on this body, each with its measures
 
@@ -19,9 +19,9 @@ import toon_grip as grip  # noqa: E402
 import toon_shop as shop  # noqa: E402
 import toon_things as things  # noqa: E402
 from toon_day import weighed  # noqa: E402
-from toon_moves import FPS, SHAPES, SIDES, UP, about, frame, track, unit, with_hand  # noqa: E402
+from toon_moves import FPS, SIDES, UP, about, frame, unit, with_hand  # noqa: E402
 from toon_serve import kept, mouth_of, tidy  # noqa: E402
-from toon_shop import CARRY, REACH, TOP, Piece, done, grown, hand_at, hanging, opened, soft  # noqa: E402
+from toon_shop import CARRY, TOP, Piece, done, grown, hand_at, hanging, opened, soft  # noqa: E402
 from toon_till import BACK, counter  # noqa: E402
 
 PHONE = grip.PHONE
@@ -187,18 +187,6 @@ def shown(place, eyes, aside=0.0, back=0.0, roll=0.0):
 def before(b, least=0.0, height=.44, out=.16, aside=-.12):
     """Where a thing is had before the body, over what stands there."""
     p = b.before(aside - .5 * b.belly(), height, out + .20 * b.belly()); p[1] = max(p[1], least); return p
-
-
-def rests(b, g, side="Right", tuck=.35):
-    """Where a hand hangs that has a flat thing in it: beside the leg, turned so far to the back that the thing goes along the leg, and as far from it as it asks for."""
-    k = SIDES[side]; p, _ = hanging(b, side); H = frame([.10 * k, -1, .16], [-k * np.cos(tuck), -.1, -np.sin(tuck)]); w, t, h = np.array(PHONE) / 2; ring = np.array([[x, y, z] for x in np.linspace(-w, w, 5) for y in (-t, t) for z in np.linspace(-h, h, 9)]) @ (H @ g.turn).T + H @ g.at; p = p + [0, 0, .02]
-    legs = b.points[np.isin(b.strong, ("Hips", "Spine", side + "UpLeg", side + "Leg")) & (b.points[:, 1] < b.high - .2)]
-    for _ in range(30):
-        q = ring + p; near = legs[(abs(legs[:, 1] - p[1]) < .25)]; d = np.array([k * (near[(abs(near[:, 1] - x[1]) < .012) & (abs(near[:, 2] - x[2]) < .015)][:, 0]).max(initial=-9 if k > 0 else -9) if ((abs(near[:, 1] - x[1]) < .012) & (abs(near[:, 2] - x[2]) < .015)).any() else -9 for x in q])
-        if (k * q[:, 0] - d).min() > .014:
-            break
-        p = p + [.004 * k, .0008, 0]
-    return p, H
 
 
 def off_by(W, G, a, z):
