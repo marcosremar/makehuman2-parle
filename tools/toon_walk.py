@@ -207,23 +207,31 @@ def freed(b, clip, loop=False):
     out = {**clip, "turns": turns}; out["all"] = clear.walk(b, *clear.laid_out(b, out)[1:]); out["freed"] = {k: told[k] for k in ("moved", "wrist", "jerk_added") if k in told}; return out
 
 
-def aloof(b, p, loop, sides=("Left", "Right"), room=.004):
-    """The arms go out from the body, where they would be in it, as little as frees them and smoothly."""
+def easy(n, on=1.0, most=.30):
+    """The hand of an arm that has nothing to do: `on` nought as in every movement of ours, one with the fingers closer together and more bent."""
+    on = most * np.broadcast_to(np.asarray(on, float), (n,))[:, None]; return grip.flat(SHAPES["loose"]) * (1 - on) + grip.flat(SHAPES["relaxed"]) * on
+
+
+LIES = .0035  # metres: so far the loose cloth at the side gives way under an arm that hangs
+
+
+def aloof(b, p, loop, sides=("Left", "Right"), room=.004, rest=False):
+    """The arms go out from the body, where they would be in it, as little as frees them and smoothly. `rest`: slowly, and back to where they hang by themselves; there the sleeve may press the cloth in."""
     if getattr(b, "worn", None) is None:
         return p
-    n = len(p.t); steps = np.arange(0, .56, .07); found = {s: [] for s in sides}; ends = "wrap" if loop else "nearest"
+    n = len(p.t); steps = np.arange(0, .56, .07); found = {s: [] for s in sides}; ends = "wrap" if loop else "nearest"; press = LIES if rest else 0
     for x in steps:
         q = replace(p, arms={s: {**p.arms.get(s, {}), "out": np.asarray(p.arms.get(s, {}).get("out", 0.0)) + (x if s in sides else 0)} for s in SIDES}); d = deep_arms(b, laid(b, q), step=2); [found[s].append(d[s]) for s in sides]
     arms = {s: dict(p.arms.get(s, {})) for s in SIDES}
     for s in sides:
-        d = np.array(found[s]); ok = d < .0004; need = np.where(ok.any(0), steps[np.where(ok.any(0), ok.argmax(0), 0)], steps[d.argmin(0)]); need = np.where(need > 0, need + room / b.reach, 0); need = need[:-1] if loop else need
-        need = gaussian_filter1d(maximum_filter1d(need, 7, mode=ends), 3, mode=ends); need = .5 * need + .5 * need.max() if loop else need; need = np.append(need, need[0]) if loop else need; arms[s]["out"] = np.asarray(arms[s].get("out", 0.0)) + need
+        d = np.array(found[s]); ok = d < press + .0004; need = np.where(ok.any(0), steps[np.where(ok.any(0), ok.argmax(0), 0)], steps[d.argmin(0)]); need = np.where(need > 0, need + room / b.reach, 0); need = need[:-1] if loop else need
+        need = gaussian_filter1d(maximum_filter1d(need, 25 if rest else 7, mode=ends), 7 if rest else 3, mode=ends); need = .5 * need + .5 * need.max() if loop and not rest else need; need = np.append(need, need[0]) if loop else need; arms[s]["out"] = np.asarray(arms[s].get("out", 0.0)) + need
     for _ in range(4):  # every picture is looked at, and what is still in goes out a little more
-        d = deep_arms(b, laid(b, replace(p, arms=arms))); left = [s for s in sides if d[s].max() > .0008]
+        d = deep_arms(b, laid(b, replace(p, arms=arms))); d = {s: np.maximum(0, v - press) for s, v in d.items()}; left = [s for s in sides if d[s].max() > .0008]
         if not left:
             break
         for s in left:
-            x = maximum_filter1d((d[s][:-1] if loop else d[s]) * 2.2 / b.reach + .01 * ((d[s][:-1] if loop else d[s]) > .0004), 9, mode=ends); x = gaussian_filter1d(x, 3, mode=ends); arms[s]["out"] = arms[s]["out"] + (np.append(x, x[0]) if loop else x)
+            x = maximum_filter1d((d[s][:-1] if loop else d[s]) * 2.2 / b.reach + .01 * ((d[s][:-1] if loop else d[s]) > .0004), 25 if rest else 9, mode=ends); x = gaussian_filter1d(x, 7 if rest else 3, mode=ends); arms[s]["out"] = arms[s]["out"] + (np.append(x, x[0]) if loop else x)
     return replace(p, arms=arms)
 
 
@@ -422,11 +430,11 @@ def breath(t, every=4.4):
 
 def stand(b):
     """Waiting: the weight goes over to one leg, rests there, and later to the other; hip and shoulders lean against each other, the eyes go somewhere now and then, the chest breathes."""
-    t = np.arange(9 * FPS + 1) / FPS; one = lambda *k: track(k, t, .22)[:, 0]; w = one((0, 0), (.3, 0), (1.7, 1), (3.0, .9), (4.0, .96), (5.7, -1), (6.9, -.9), (7.6, -.95), (8.8, 0), (9, 0)); late = np.interp(t - .18, t, w); air = breath(t); q = waves(t, 4, 6, True); size = b.at("LeftUpLeg")[1] / .85
+    t = np.arange(9 * FPS + 1) / FPS; one = lambda *k: track(k, t, .22)[:, 0]; w = one((0, 0), (.3, 0), (1.7, 1), (3.0, .9), (4.0, .96), (5.7, -1), (6.9, -.9), (7.6, -.95), (8.8, 0), (9, 0)); late = np.interp(t - .18, t, w); air = breath(t); q = waves(t, 4, 6, True); size = 1.15 * b.at("LeftUpLeg")[1] / .85
     pelvis = np.stack([.05 * w + .006 * q[:, 0], .010 * np.abs(w), .110 * w], 1); chest = np.stack([-.05 * late + .008 * q[:, 1], .012 * air + .006 * q[:, 2] - .006 * np.abs(w), -.040 * late], 1)
     yaw = one((0, 0), (1.5, 0), (2.1, .30), (3.3, .27), (3.9, .02), (5.9, -.02), (6.5, -.24), (7.4, -.22), (8.1, 0), (9, 0)); down = one((0, 0), (1.6, 0), (2.2, .04), (3.2, .02), (4.4, .06), (5.2, 0), (6.5, .03), (8.0, 0), (9, 0)); head = np.stack([yaw + .012 * q[:, 3], down + .01 * q[:, 4], .035 * late + .01 * q[:, 5]], 1); chest[:, 0] += .16 * np.interp(t - .15, t, yaw)
-    go = np.stack([.044 * size * w, 0 * t, .006 * np.abs(w) + .003 * q[:, 1]], 1); feet = stood(b, t); go[:, 1] = level(b, go, pelvis, feet, tall={s: .0065 * np.maximum(0, k * w) for s, k in SIDES.items()}); arms = {s: dict(swing=.03 * q[:, i] - .03 * np.interp(t - .25, t, w) * k, bend=.05 * np.maximum(0, -k * late) + .02 * q[:, i + 2], lift=.010 * (air + 0), wrist=.03 * q[:, i + 1], out=.0) for i, (s, k) in enumerate(SIDES.items())}
-    clip = laid(b, aloof(b, Pose(t, go, pelvis, chest, head, feet, arms), True)); clip["loop"] = True; return clip
+    go = np.stack([.044 * size * w, 0 * t, .006 * np.abs(w) + .003 * q[:, 1]], 1); feet = stood(b, t); go[:, 1] = level(b, go, pelvis, feet, tall={s: .0065 * np.maximum(0, k * w) for s, k in SIDES.items()}); arms = {s: dict(swing=.03 * q[:, i] - .03 * np.interp(t - .25, t, w) * k, bend=.05 * np.maximum(0, -k * late) + .02 * q[:, i + 2], lift=.010 * (air + 0), wrist=.03 * q[:, i + 1], out=-k * .8 * chest[:, 2]) for i, (s, k) in enumerate(SIDES.items())}; at_ease = easy(len(t), soft(np.minimum(t, t[-1] - t) / .9))
+    clip = laid(b, aloof(b, Pose(t, go, pelvis, chest, head, feet, arms, {s: at_ease for s in SIDES}), True, rest=True)); clip["loop"] = True; return clip
 
 
 def moved(b, length, stands, weight, face, ahead=.0, lean=.03, dip=.008, early=.10):
