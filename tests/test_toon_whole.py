@@ -213,7 +213,7 @@ def test_every_body_of_the_cast():
     """Whatever its clothes and its cap hid: the skin that comes out has no open edge but round the eyes and in the mouth and the nose, where the file has them; the crown is closed as well."""
     paths = sorted(toon_run.CAST.glob("cast-*.glb"))
     if not paths:
-        print(f"   no cast in {toon_run.CAST}: only made-up people were tried")
+        print(f"   NOT TRIED on the cast, only on made-up people: there is none in {toon_run.CAST}")
     for path in paths:
         name = path.stem.removeprefix("cast-")
         body, eyes = of_the_cast(path)
