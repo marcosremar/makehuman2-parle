@@ -411,7 +411,7 @@ def test_no_belly_comes_through_the_trousers_of_a_suit():
     look = person("male", whole=True, stout=0.03)
     look.collar, look.name = toon_clothes.neckline_of(look), "nobody"
     at = look.skin.points
-    at[:, 1] -= 0.06 * np.exp(-((at[:, 2] - 0.81) / 0.06) ** 2 - (at[:, 0] / 0.09) ** 2) * (at[:, 1] < 0)
+    at[:, 1] -= 0.085 * np.exp(-((at[:, 2] - 0.81) / 0.06) ** 2 - (at[:, 0] / 0.09) ** 2) * (at[:, 1] < 0)
     toon_outfits.OUTFITS["nobody"] = {"top": dict(kind="suit", pattern="plain", colours=dict(cloth=(50, 80, 220)), under=INNER["suit"], cut={**toon_words.CUTS["male"]["suit"], "under_hips": 0.012}),
                                       "bottom": dict(kind="suit_trousers", pattern="plain", colours=dict(cloth=(50, 80, 220)), cut=dict(toon_words.CUTS["male"]["suit_trousers"]))}
     try:
