@@ -745,13 +745,14 @@ def as_the_cloth(look, made, step, reach=(0.015, 0.040), most=0.035):
     return out
 
 
-def to_the_joints(look, made, step, ways, much=0.50, aside=0.050, mixed=(0.45, 0.60), alone=0.04, reach=(0.015, 0.040), near_=(0.090, 0.130), up=(-0.010, 0.030), down=(0.050, 0.090), both=(0.06, 0.14), over=(-0.03, 0.0), most=0.90):
+def to_the_joints(look, made, step, ways, much=0.80, aside=0.050, mixed=(0.45, 0.60), alone=0.04, reach=(0.0145, 0.028), near_=(0.090, 0.130), up=(-0.010, 0.030), down=(0.050, 0.090), both=(0.06, 0.14), over=(-0.03, 0.0), most=0.90):
     """The steps with the skin under the armholes of a top drawn in out of the way of its folds. Skin that goes with arm and trunk at once (`ways`, of `as_the_cloth`) is thrown into a
     deep fold before the armpit as the arm comes up, together with the cloth over it: 8 mm under the sheet it lay beside the fold, or its large faces stretched right across it, in sight. So
     what goes mostly with the arm (from `mixed`[0] to [1], though not what goes with the arm but for `alone` or less) goes `much` of the way to the joint of the arm, which stays when the arm
     turns: nearer to it the fold is the same one, only smaller, and lies inside that of the cloth. What goes mostly with the trunk may not, halfway to the joint it would come out where the fold
     is: it goes `aside` metres towards the middle of the body, off the side the arm comes down on, and none that is `down` under the armhole. Nothing nearer than `reach` to an open edge,
-    farther than `near_` from a seam, or `up` over the joint."""
+    farther than `near_` from a seam, or `up` over the joint. Skin of the pit itself, that goes a little with the arm (from `both`) and lies over the lowest point of the seam (`over`), goes
+    `most` of the way to the joint as well: in the hollow between arm and trunk it lies under neither sheet, and stood out below a raised arm as a slab with straight edges."""
     top = made.get("top")
     if top is None or any(not hasattr(top.cut, word) for word in ("left", "right", "neck", "front", "back")) or not {"left", "right"} <= set(top.cloth.pieces):
         return step
