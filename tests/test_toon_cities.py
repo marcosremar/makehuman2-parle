@@ -136,6 +136,18 @@ def test_a_scarf_lies_round_the_neck():
     assert 0.12 < short - longer < 0.22
 
 
+def test_a_shawl_lies_over_the_shoulders():
+    body = pillar(TRUNK)
+    neck = scarves.foot_of_the_neck(*body, np.array([0, 0, 1.42]), np.array([0, 0, 1.56]))
+    made = scarves.shawl(neck, body, scarves.SHAWL)
+    is_a_whole_cloth(made, scarves.TRIANGLES_MOST["shawl"])
+    cloth = made.points[:2 * 15 * 65]
+    assert off(cloth, body).min() > -0.004
+    front, back = cloth[(np.abs(cloth[:, 0]) < 0.05) & (cloth[:, 1] < 0)], cloth[(np.abs(cloth[:, 0]) < 0.05) & (cloth[:, 1] > 0)]
+    assert back[:, 2].min() < cloth[np.abs(cloth[:, 0]) > 0.15][:, 2].min() - 0.08, "a point down the back"
+    assert np.abs(front[:, 0]).min() > 0.005, "open in front"
+
+
 def test_a_sash_lies_round_the_waist_also_over_a_belly():
     for belly in (0.0, 0.08):
         for told in (dict(), dict(side=-1), dict(end=0), dict(buckle=(200, 180, 90), high=0.035, end=0)):

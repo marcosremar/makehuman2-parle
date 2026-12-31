@@ -53,6 +53,9 @@ def drawn(look, how, waist):
     """The skirt on who stands, as rounds: (`Rounds` from the hem up to a little over the waist, the height of the hem, that of the fork)."""
     skin, tall = look.skin, np.ptp(look.skin.points[:, 2])
     lower = skin.weights[:, [not bone.startswith(("Head", "Neck")) and not any(word in bone for word in ("Arm", "Hand", "Shoulder")) for bone in look.bones]].sum(axis=1) > 0.6
+    if how.get("belted"):
+        # As high as the waist of a dress the side of an arm lies in the rounds, and the skirt began as wide as the elbows.
+        lower &= skin.weights[:, [any(word in bone for word in ("Hips", "Spine", "Leg", "Foot", "Toe")) for bone in look.bones]].sum(axis=1) > 0.9
     points = standing(skin.points, skin.weights, look)
     knee = standing(look.joints["LeftLeg"][None], np.eye(len(look.bones))[[look.bones.index("LeftLeg")]], look)[0, 2]
     floor, longer = points[:, 2].min(), how.get("longer") or 0.0
@@ -73,6 +76,10 @@ def drawn(look, how, waist):
     # What is wider than what it hangs on falls in folds, the deeper the farther down.
     down = np.clip((waist - levels) / max(waist - hem, 1e-6), 0, 1)
     out = out + (between(FOLDS, how.get("wider")) * (waist - hem) / 0.45 * down ** 1.6)[:, None] * np.cos(MANY * ANGLES)[None]
+    if how.get("belted"):
+        # Of a dress it comes out from under the belt: there it is no wider than what the belt lies on, or its upper edge stands out under that like the shade of a lamp.
+        close = softened(spanned(met), 5.0, even=False) + 0.0045
+        far, out = (np.minimum(table, np.maximum(close, close[-1] + 1.0 * np.maximum(waist - 0.004 - levels, 0)[:, None])) for table in (far, out))
     between_ = lower & (np.abs(points[:, 0]) < 0.012) & (points[:, 2] > knee)
     return Rounds(origin, axes, levels, np.maximum(out, far)), hem, points[between_, 2].min() if between_.any() else look.joints["LeftUpLeg"][2]
 
@@ -82,6 +89,10 @@ def skirt(look, how, top=None, shoe=None):
     waist = toon_legs.waist_of(look, how)
     if top and how.get("belted"):
         # Its band is the belt of a dress: it lies over the bodice, in the waist, right under the knot there.
+        if not hasattr(top, "waist_at"):
+            # The bodice is that of a T-shirt, which knows no waist: it is where the dress tied at the neck has it.
+            import toon_dresses
+            top.waist_at = toon_dresses.drawn_on(look, toon_dresses.DRESSES["dress"]["female"])[3]
         waist = top.waist_at - BELTED - how["band"][0]
     elif top and top.hem < waist:
         # Under a top that hangs out one sees no band: it goes on up under that.
@@ -112,6 +123,9 @@ def skirt(look, how, top=None, shoe=None):
     m.open, m.hem_low = [ring], cloth.at[ring, 2].min()
     if how.get("band"):
         m.trunk = trunk_of(look, body, waist, how["band"][0])
+        if how.get("belted"):
+            # Over a belly the belt lies on the edge of the skirt and goes in to the waist from there.
+            m.trunk.radius = np.maximum(m.trunk.radius, body.far(np.full(len(ANGLES), waist - 0.002), ANGLES)[None] - 0.0055 - 0.55 * np.maximum(m.trunk.heights - waist, 0)[:, None])
         m.under_edge = lambda points: waist + how["band"][0] - points[:, 2]
         m.open.append(toon_legs.banded(cloth, m, how))
     m.gives = given(look, m, how)

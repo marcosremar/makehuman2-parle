@@ -10,9 +10,9 @@
       livraria   who sells books by the river: small checks, a kerchief of silk
       padaria    who bakes the bread: a white jacket, a striped apron, a cap of flour-white cloth
 """
-from toon_city import curly, flats, loafers, plaid, small_check, tweed, unlike, with_on
+from toon_city import aproned, curly, flats, loafers, plaid, small_check, tweed, unlike, with_on
 from toon_people import checks, dots, dress, dress_shoes, heels, jeans, shirt, sneakers, stripes, suit, trousers, wears
-from toon_wardrobe import CHARCOAL, MILK, STONE, apart_from, calm, coat, deep, layer, one_of, skirt, with_an_apron
+from toon_wardrobe import CHARCOAL, MILK, STONE, apart_from, calm, coat, deep, layer, one_of, skirt, with_a_tie
 
 MARINE, CAMEL, ROUGE, BORDEAUX, FOREST, SLATE, ECRU = (30, 42, 78), (182, 138, 92), (182, 36, 46), (112, 30, 46), (40, 72, 58), (84, 98, 116), (238, 230, 212)
 COGNAC, INK_SHOE = (128, 78, 46), (38, 32, 30)
@@ -43,10 +43,13 @@ def cafe(p):
 def noite(p):
     if p.her:
         ink = one_of(p.who, "noite", (30, 30, 36), (30, 30, 36), BORDEAUX, (28, 40, 72), (26, 66, 58))
-        how = dict(satin=0.12, belted=True, band=(0.034, 0.0066, 0.0), longer=0.10 if p.years >= 50 else -0.05, wider=0.40 if one_of(p.who, "wide", True, False) else -0.35)
-        return wears(dict(dress(ink), cut=how), None, heels((34, 30, 32) if ink != BORDEAUX else (70, 24, 32)))
+        cloth = dots(ink, ECRU, repeat=0.026) if one_of(p.who, "dots", True, False, True) else ink
+        how = dict(belted=True, sleeved=True, band=(0.034, 0.0066, 0.0), longer=0.10 if p.years >= 50 else -0.05, wider=0.40 if one_of(p.who, "wide", True, False) else -0.35)
+        return wears(dict(dress(cloth), cut={**(cloth["cut"] if isinstance(cloth, dict) else {}), **how}), None, heels((34, 30, 32) if ink != BORDEAUX else (70, 24, 32)))
     ink = one_of(p.who, "suit", (34, 36, 46), (30, 40, 70), (58, 60, 68), (70, 32, 42))
     jacket, below = suit(ink, one_of(p.who, "under", MILK, (40, 42, 50), (206, 216, 232)))
+    if one_of(p.who, "tie", True, False):
+        jacket, below = with_a_tie((jacket, below), one_of(p.who, "tie colour", (112, 34, 48), (40, 74, 96)))
     return wears(jacket, below if ink != (70, 32, 42) else trousers((32, 32, 38)), dress_shoes(INK_SHOE))
 
 
@@ -72,7 +75,7 @@ def livraria(p):
 
 def padaria(p):
     apron = one_of(p.who, "apron", MARINE, BORDEAUX, (74, 84, 92))
-    top = with_an_apron(layer("whites", (246, 244, 240), button=(70, 72, 80), trim=apron), apron, 0.82)
+    top = aproned(layer("whites", (246, 244, 240), button=(70, 72, 80), trim=apron), apron, 0.82)
     return wears(top, trousers(small_check((226, 226, 224), (96, 100, 110), repeat=0.024)), sneakers((44, 44, 50), sole=(44, 44, 50)),
                  worn=with_on(p, **({} if curly(p) else dict(beret=dict(cloth=(246, 244, 240), band=apron, wide=0.85)))))
 

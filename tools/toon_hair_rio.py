@@ -1538,7 +1538,7 @@ def apply(scene):
     skin, sides = scene.points(scene.body), scene.triangles(scene.body)[0]
     # What hangs lies on the clothes, not in them, and on a scarf.
     solid, count = [(skin, sides)], len(skin)
-    clothes = [*scene.garments, *(obj for obj in scene.worn if obj.name.startswith("Acc_Cachecol"))]
+    clothes = [*scene.garments, *(obj for obj in scene.worn if obj.name.startswith(("Acc_Cachecol", "Acc_Xale")))]
     for obj in clothes:
         points, faces = scene.points(obj), scene.triangles(obj)[0]
         solid, count = solid + [(points, faces + count)], count + len(points)

@@ -101,6 +101,8 @@ def cut_all(look):
             # (What is cut from the body itself goes up under the top by its own measures.)
             look.bottom = toon_legs.raised(look, over, over.hem + how["waist_in"])
         made["bottom"] = (*kind.cut(look, how, over, toon_shoes.in_a_leg(look, outfit.get("shoes"))), how)
+    if {"top", "bottom"} <= set(made) and "under hem" in made["top"][0].pieces:
+        toon_jackets.blouse_in(made["top"][0], made["bottom"][0])
     for _, cut, _ in made.values():
         cut.whole = getattr(look, "whole", False)
     if hangs(look, made):

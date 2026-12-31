@@ -365,11 +365,18 @@ def tied_over(cloth, m, how, hung, legs, follow, look):
     rows = np.concatenate([[low, low + 0.012], np.linspace(low + 0.05, top - 0.004, 12)])
     turn = np.linspace(-half, half, columns + 1)
     down = np.clip((top - rows) / (top - low), 0, 1)[:, None]
-    waves = 0.0036 * down * (1 + np.cos(7 * turn)[None])
+    # Its folds are not all alike: they begin under the band, and are deepest at the hem.
+    waves = told.get("folds", 0.0036) * down ** 1.3 * (1 + (0.7 * np.cos(told.get("many", 7) * turn) + 0.3 * np.cos(1.7 * told.get("many", 7) * turn + 0.8 * down)))
     places = np.stack([around.at(np.full(columns + 1, height), turn, 0.0062 + 0.0030 * share + wave) for height, share, wave in zip(rows, down[:, 0], waves)])
     grid = cloth.piece("apron", np.full(places.shape[:2], -1))
     cloth.at[grid] = places
+    if told.get("round"):
+        # The corners below are cut round: there its hem goes up to the sides.
+        up = told["round"] * (top - low) * np.abs(turn / half) ** 5
+        cloth.at[grid] = np.stack([around.at(height + up * (1 - share), turn, 0.0062 + 0.0030 * share + wave) for height, share, wave in zip(rows, down[:, 0], waves)])
     cloth.pair(grid, grid[:, ::-1])
+    if told.get("pocket"):
+        pocket(cloth, around, top, rows, down[:, 0], waves, turn, told["pocket"])
     ring = np.concatenate([grid[-1:0:-1, 0], grid[0], grid[1:, -1]])
     inner = np.concatenate([grid[-1:0:-1, 1], [grid[1, 1]], grid[1, 1:-1], [grid[1, -2]], grid[1:, -2]])
     # The band, once round, over the edge of that.
@@ -410,11 +417,31 @@ def tied_over(cloth, m, how, hung, legs, follow, look):
     left = eased(0.5 + 0.5 * at[:, 0] / hip[0])
     both = np.zeros(own.shape)
     both[:, bones.index("LeftUpLeg")], both[:, bones.index("RightUpLeg")] = left, 1 - left
-    front = np.isin(mine, np.concatenate([grid.ravel(), lining.ravel(), cloth.pieces["apron hem"].grid.ravel()]))
+    front = np.isin(mine, np.concatenate([grid.ravel(), lining.ravel(), cloth.pieces["apron hem"].grid.ravel(), *(cloth.pieces[name].grid.ravel() for name in cloth.pieces if name.startswith("apron pocket"))]))
     share = np.where(front, 0.96 * eased((top - 0.012 - at[:, 2]) / 0.100), 0.0)[:, None]
     follow = np.concatenate([hung, strongest((1 - share) * own + share * both)])
     cloth.at[mine] = at_rest(at, follow[mine], look)
     return follow
+
+
+def pocket(cloth, around, top, rows, down, waves, turn, told):
+    """The pocket sewn on an apron (`told`: half as wide, how tall, how far under the band, metres): a second cloth on the first, open above, with a seam down its middle; its edge goes into the cloth under it."""
+    half, tall, under = told
+    radius = float(np.nanmean(around.at(np.full(3, top - under - tall / 2), np.linspace(-0.2, 0.2, 3), 0.0)[:, 1] - around.origin[1])) or 0.1
+    aside = np.linspace(-1, 1, 19)
+    angle = np.arctan(aside * half / abs(radius))
+    high = np.array([-0.02, 0.0, 0.04, 0.10, 0.35, 0.65, 0.90, 0.97, 1.0, 1.0, 0.94])
+    # How far it stands off the apron: nothing at its sides and below, a little more at its mouth, which goes in again behind its edge.
+    off = np.array([-0.0015, 0.0010, 0.0024, 0.0028, 0.0032, 0.0040, 0.0056, 0.0066, 0.0060, 0.0024, 0.0008])
+    sides = np.clip((1 - np.abs(aside)) / 0.07, 0, 1) ** 0.5
+    seam = 1 - 0.75 * np.exp(-0.5 * (aside / 0.03) ** 2)
+    base = lambda height: 0.0062 + np.interp(height, rows, 0.0030 * down) + np.array([np.interp(height, rows, waves[:, k]) for k in range(waves.shape[1])])
+    grid = cloth.piece("apron pocket", np.full((len(high), len(aside)), -1))
+    for row, (share, out) in enumerate(zip(high, off)):
+        height = top - under - tall * (1 - share)
+        lies = np.interp(angle, turn, base(height))
+        cloth.at[grid[row]] = around.at(np.full(len(aside), height), angle, lies + (out * seam + 0.0015) * sides - 0.0015)
+    rolled(cloth, "apron pocket")
 
 
 def paint_apron(sheet, cloth, how, colours):
@@ -425,6 +452,15 @@ def paint_apron(sheet, cloth, how, colours):
     part, uv = sheet.part("apron"), cloth.pieces["apron"].uv
     ring = np.concatenate([uv[::-1, 0], uv[0, 1:], uv[1:, -1]])
     seam_on(sheet, part, ring, 0.0, 0.0022, 0.72 * ink + 0.06, 0.012, 0.0)
+    if "apron pocket" in cloth.pieces:
+        # Sewn on all round and down its middle, with a second row of stitches under its mouth.
+        part, own = sheet.part("apron pocket"), cloth.pieces["apron pocket"].uv
+        sheet.colour[part.box] = ink
+        thread = 0.70 * ink + 0.22
+        seam_on(sheet, part, np.concatenate([own[8:1:-1, 1], own[2, 1:-1], own[2:9, -2]]), 0.0010, 0.0022, thread, 0.0036, 0.20)
+        seam_on(sheet, part, own[6], 0.0010, 0.0022, thread, 0.0036, 0.16)
+        seam_on(sheet, part, own[1:9, own.shape[1] // 2], 0.0012, 0.0026, colour_deep=0.24)
+        return
     middle, top = uv[-1, uv.shape[1] // 2]
     half, tall = 0.090, 0.120
     base = top - 0.060 - tall
