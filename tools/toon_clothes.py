@@ -26,6 +26,7 @@ import toon_finer  # noqa: E402
 import toon_hang  # noqa: E402
 import toon_sculpt  # noqa: E402
 import toon_slack  # noqa: E402
+import toon_wrap  # noqa: E402
 import toon_dresses  # noqa: E402
 import toon_jackets  # noqa: E402
 import toon_layers  # noqa: E402
@@ -221,6 +222,8 @@ def hung_on(look):
         toon_tops.folded_again(*cuts["top"][:2], cuts["top"][2]["thick"])
         if hasattr(cuts["bottom"][1], "left"):
             ways["top"] = toon_tops.on_the_lap(*cuts["top"], ways["top"], cuts["bottom"][0], ways["bottom"], look)
+    if hangs(look, cuts) and hasattr(cuts["bottom"][1], "left") and "front" in cuts["top"][0].pieces:
+        toon_legs.one_side(*cuts["bottom"][:2], cuts["top"][0], look, ways["bottom"], ways["top"])
     apron = cuts["top"][2].get("apron") if "top" in cuts and "bottom" in cuts else None
     tie = lambda: toon_layers.tied_over(*cuts["top"], ways["top"], cuts["bottom"][0], ways["bottom"], look)
     if apron and not apron.get("pleats"):
@@ -299,6 +302,10 @@ def painted(hung, word, garment, sheet, colours, how=None):
     in_the_light(hung, word, garment, sheet, pattern)
     if hasattr(part.cloth, "fallen"):
         toon_drape.told_on(sheet, part.cloth)
+    if part.how.get("gathered") and word == "top" and hasattr(part.cut, "knot"):
+        toon_wrap.from_the_knot(sheet, part)
+    if part.how.get("wrapped") and word == "top":
+        toon_wrap.told_on(sheet, part, hung.get("bottom"))
     if hasattr(getattr(part.cloth, "hangs", None), "stood"):
         toon_hang.told_on(sheet, part.cloth)
     if hasattr(part.cloth, "slack"):
@@ -1199,7 +1206,8 @@ def apply(scene):
         arms = np.asarray(look.skin.weights)[:, [number for number, bone in enumerate(look.bones) if "Arm" in bone or "Hand" in bone or "Wrist" in bone or "Elbow" in bone]].sum(axis=1) > 0.5
         if "top" in made and hasattr(made["top"].cut, "lapel"):
             # (Under a jacket nobody looks in under the cloth: between its edge and the blouse there is skin that did not go in, and held back what is beside it it came out through the blouse.)
-            arms |= look.skin.points[:, 2] > look.pit - 0.05
+            # (But round the neck one sees the skin go in: in one step its shade ran up over the collar, dark cracks in the throat of who has a full one.)
+            arms |= (look.skin.points[:, 2] > look.pit - 0.05) & (made["top"].cut.collar.height(look.skin.points) < made["top"].how["band_up"] - 0.010)
         step = np.where(arms[:, None], step, gently(look.skin.points, step))
     if getattr(look, "stood_out", (0,))[0]:
         scene.say("skin that stood over the cloth beside the neckline: {} places by up to {:.1f} mm, now {}".format(look.stood_out[0], 1000 * look.stood_out[1], look.stood_out[2]))

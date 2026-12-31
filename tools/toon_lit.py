@@ -7,7 +7,7 @@ Here
 
   - every point of skin, hair, clothes and shoes gets the share of the sky it sees past all the others (`COLOR_0`, which the player multiplies the colour with),
   - the relief of a cloth is made strong enough to be seen, and to be kept,
-  - what was to have no gloss is told to be rough,
+  - what was to have no gloss is told to be rough, and what shines is not told smoother than the player takes,
   - every picture of colours is painted by so much weaker as the player makes it stronger.
 
 The finished file, which the editor reads, stays as it is.
@@ -32,6 +32,9 @@ KEPT, AIM, LEANS, FAR = 0.09, 0.10, 0.85, 12
 # And how far the normals of the cloth itself should lean (the mean), told by the `scale` of the map, `MOST` times what is painted at the most: faint folds are lost in the light of the game.
 CLOTH, MOST = 0.08, 2.0
 ROUGH = 0.95
+# What is told smoother than SHINES the player makes wholly dull as it reads the file: leather came out as suede, a polished shoe as felt. So nothing worn is told smoother than that; and as the player does not know how
+# much light a thing throws back either, one that throws back less is told rougher, by up to so much more.
+SHINES, FAINTER, WORN = 0.50, 0.20, ("Roupa_", "Toon_")
 # What undoes the colour grade of the player (more contrast, more of every colour): how much of a colour's distance from grey is left, and the power its light is raised to, about a middle
 # grey. Chosen on a hundred colours of the wardrobe, drawn by the player's own renderer: the mean error in tone (CIELAB a, b) fell from 6.4 to 3.8 in the light of a shop and from 4.4 to 3.2
 # in the street, and the colours with one light at nothing from 25 in 100 to 3. With PALER at 0.85 the shop came out nearer still, and a yellow dull.
@@ -220,6 +223,9 @@ def for_its_light(doc, binary):
     said = {"colours": f"{painted} pictures", **{name: f"light {mean:.2f}, {least:.2f} at the least" for name, (mean, least) in light.items()}, **relieved(doc, binary)}
     for material in doc.get("materials", ()):
         look = material.get("pbrMetallicRoughness", {})
-        if material.get("extensions", {}).get("KHR_materials_specular", {}).get("specularFactor", 1) == 0:
+        gloss = material.get("extensions", {}).get("KHR_materials_specular", {}).get("specularFactor", 1)
+        if gloss == 0:
             look["roughnessFactor"] = max(look.get("roughnessFactor", 1.0), ROUGH)
+        elif look.get("roughnessFactor", 1.0) < SHINES and material.get("name", "").startswith(WORN):
+            look["roughnessFactor"] = round(SHINES + FAINTER * (1 - min(gloss, 1)), 3)
     return binary, said
