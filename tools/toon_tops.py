@@ -813,12 +813,64 @@ def folded_again(cloth, m, thick):
         sewn_on(cloth, f"{name} hem roll", name, cloth.pieces[f"{name} hem roll"].uv, high, normal)
 
 
-# How far under the upper side of the thighs of who sits the hem of a shirt ends in front (metres): the cloth goes down between belly and thighs, and one does not look in under it.
-UNDER_A_THIGH = 0.034
+# How far over the trousers the front of a top stays as the thighs of somebody who sits down come up, and how deep it sags between the two (metres); how far the one and the other are up (degrees) as it is looked at, the last in a stride; and how much more of
+# what it goes with them it has from the thigh on its own side than from the other; and how far under the joint of the hip the lap begins (metres).
+ON_A_THIGH, SAGS, COMES_UP, ITS_OWN, LAP = 0.009, 0.020, ((35, 35), (50, 50), (65, 65), (82, 82), (30, -20)), 0.25, 0.060
+
+
+def over_the_thighs(at, legs, theirs, look, of_legs, its_own, parts=72, steps=41):
+    """With how much of the shins each of the places `at` of a top just stays over the trousers (`legs`, their weights `theirs`, `of_legs`: which bones are those of the legs) all the way as somebody sits
+    down: with that it comes to lie on the lap. (The shins of who sits stay upright: they carry the cloth forward and up with the knees and do not turn it. With the thighs, that turn, the hem was drawn back under the front of the trousers.) Between the thighs the cloth spans from one to the other, with a shallow sag. Looked at from the side, round the joint of the hip: how far out the trousers are each way."""
+    hip, turn = look.joints["LeftUpLeg"], np.linspace(0, 0.4, steps)
+    long = np.linalg.norm(look.joints["LeftLeg"] - hip)
+    flat, sheets = (lambda places: np.stack([hip[1] - places[..., 1], places[..., 2] - hip[2]], axis=-1)), []
+    # (Before the end of short ones the thighs themselves, or the cloth sank between them there.)
+    for points, faces, follow in ((legs.at, legs.triangles(), theirs), (look.skin.points, look.skin.triangles, look.skin.weights)):
+        faces = faces[np.isfinite(points[faces]).all(axis=(1, 2))]
+        share, used = follow[:, of_legs].sum(axis=1), np.unique(faces)
+        used = used[(points[used, 1] < hip[1] + 0.06) & (points[used, 2] > hip[2] - 0.35) & (points[used, 2] < hip[2] + 0.03)]
+        if follow is not theirs:
+            used = used[share[used] > 0.8]
+        sheets.append((points[used] + ON_A_THIGH * normals_of(np.nan_to_num(points), faces)[used], share[used]))
+    places, share = (np.concatenate(both) for both in zip(*sheets))
+    worn, lies = flat(places), flat(at)
+    across, centres = np.abs(places[:, 0]), np.linspace(0, 2.0 * abs(hip[0]), 21)
+    way = lambda places: np.arctan2(places[..., 1], places[..., 0]) / (2 * np.pi) * parts + parts / 2
+    least = np.zeros(len(at))
+    # (Past the middle of a thigh as over it: beside the hips the trousers lie close under the cloth all the way up, and its corner was thrown up there.)
+    column = np.interp(np.minimum(np.abs(at[:, 0]), 1.15 * abs(hip[0])), centres, np.arange(len(centres)))
+    for degrees, other in COMES_UP:
+        c, s = np.cos(np.radians(degrees)), np.sin(np.radians(degrees))
+        # (Of what goes with the thighs the part `its_own` has it from the one on its side.)
+        along = [its_own * np.sin(np.radians(degrees)) + (1 - its_own) * np.sin(np.radians(other)), 1 - its_own * np.cos(np.radians(degrees)) - (1 - its_own) * np.cos(np.radians(other))]
+        raised = lambda places: np.stack([c * places[..., 0] - s * places[..., 1], s * places[..., 0] + c * places[..., 1]], axis=-1)
+        there = worn + share[:, None] * (raised(worn) - worn)
+        # (Each way round as far out as the farthest of the cloth there, and no hollow where the mesh has no place.)
+        out, sector = np.zeros((len(centres), parts)), np.floor(way(there)).astype(int) % parts
+        for row, centre in enumerate(centres):
+            # (Once they are well up the lap alone: what lies higher, in the bend of the hip, is gathered up between belly and thighs, out of sight behind the cloth that comes down there.)
+            some = (np.abs(across - centre) < 0.022) & ((degrees < 60) | (places[:, 2] < hip[2] - LAP))
+            np.maximum.at(out[row], sector[some], np.linalg.norm(there[some], axis=1))
+        out = np.maximum(out, 0.5 * (np.roll(out, 1, axis=1) + np.roll(out, -1, axis=1)) * (out == 0))
+        # Between the thighs it spans from one to the other, once they are up.
+        spans = np.maximum.accumulate((out * (centres < 1.25 * abs(hip[0]))[:, None])[::-1], axis=0)[::-1]
+        out = np.maximum(out, (other > 0) * (spans - SAGS * (1 - eased(centres / (0.6 * abs(hip[0]))))[:, None]))
+        goes = lies[:, None] + turn[None, :, None] * long * np.stack(along, axis=1)[:, None]
+        here, low = way(goes) - 0.5, np.minimum(column.astype(int), len(centres) - 2)
+        first, part = np.floor(here).astype(int), here - np.floor(here)
+        ring = lambda row: (1 - part) * out[row[:, None], first % parts] + part * out[row[:, None], (first + 1) % parts]
+        far = (1 - (column - low))[:, None] * ring(low) + (column - low)[:, None] * ring(low + 1)
+        over = np.linalg.norm(goes, axis=2) - far
+        # (Where it lies nearer than that to them as it hangs, it may stay so.)
+        bad = over < np.minimum(over[:, -1:], 0) - 0.0015
+        # From which share of the turn on it is over them, and stays so.
+        last = np.where(bad.any(axis=1), steps - np.argmax(bad[:, ::-1], axis=1), 0)
+        least = np.maximum(least, turn[np.minimum(last, steps - 1)])
+    return least
 
 
 def on_the_lap(cloth, m, how, follow, legs, theirs, look):
-    """The weights of a top that hangs over the legs, so that on who sits its hem comes to lie on the lap. In front each place goes with the thighs by as much as brings it over them as they come up level, no more: from
+    """The weights of a top that hangs over the legs, so that on who sits its hem comes to lie on the lap. In front each place goes with the shins by as much as brings it over the thighs as they come up level, no more (`over_the_thighs`): from
     the skin alone a shirt had it from the thigh at the sides and nothing in the middle, where the skin is that of the belly, and it dived between the legs in a point. And from the one leg to the other that changes
     over the whole breadth of the front: with each side on its own leg the hem stood in a hard arch over the thigh that was ahead at each step."""
     bones, joints = list(look.bones), look.joints
@@ -827,50 +879,40 @@ def on_the_lap(cloth, m, how, follow, legs, theirs, look):
     some = of_the_trunk(cloth)
     some = some[np.isfinite(cloth.at[some]).all(axis=1)]
     at = cloth.at[some]
-    # The trousers of who sits, and how high the lap is across: between the thighs the cloth spans from one to the other.
-    seated = legs.at.copy()
-    share = theirs[:, left | right].sum(axis=1)[:, None]
-    seated += share * (np.stack([seated[:, 0], hip[1] + (seated[:, 2] - hip[2]), hip[2] - (seated[:, 1] - hip[1])], axis=1) - seated)
-    seated = seated[np.isfinite(seated).all(axis=1) & (share[:, 0] > 0.75)]
-    seated = seated[(seated[:, 1] < hip[1] - 0.05) & (seated[:, 1] > hip[1] - 0.20)]
-    across = np.linspace(0, 1.3 * abs(hip[0]), 14)
-    lap = np.array([seated[np.abs(np.abs(seated[:, 0]) - x) < 0.02, 2].max(initial=-np.inf) for x in across])
-    lap = np.maximum.accumulate(lap[::-1])[::-1]
-    # How far a belly hangs over the hem in front. Under one the hem of who sits goes down out of sight, and deeper between the thighs, where one looks in; where there is none it lies on the trousers, before them.
-    middle = cloth.at[m.front[(m.front >= 0).all(axis=1)][:, m.front.shape[1] // 2], 1]
-    hidden = eased((middle[0] - middle.min() - 0.020) / 0.020)
-    lap = np.interp(np.abs(at[:, 0]), across, lap) - hip[2] - UNDER_A_THIGH - 0.022 * hidden * (1 - eased(np.abs(at[:, 0]) / abs(hip[0])))
-    far, up = hip[1] - at[:, 1], at[:, 2] - hip[2]
-    # What hangs over the hem comes down on it in soft folds: a quarter of its height is left.
-    aim = lap + 0.25 * np.maximum(up - (m.hem - hip[2]), 0)
-    much = np.clip((aim - up) / np.maximum(far - up, 0.02), 0, 0.50) * (1 - eased((up - (m.hem - hip[2])) / 0.13))
-    front = eased((np.cos(m.body.angle(at)) + 0.30) / 0.95)
+    front = eased((np.cos(m.body.angle(at)) + 0.10) / 0.50)
     old = own[some][:, left | right].sum(axis=1)
-    now = (1 - front) * old + front * much
-    share = 0.5 + 0.5 * np.sin(0.5 * np.pi * np.clip(at[:, 0] / (1.15 * abs(hip[0])), -1, 1))
+    own_side = ITS_OWN + (1 - ITS_OWN) * eased((np.abs(at[:, 0]) - abs(hip[0])) / 0.045)
+    share = 0.5 + 0.5 * own_side * np.sin(0.5 * np.pi * np.clip(at[:, 0] / (1.15 * abs(hip[0])), -1, 1))
+    much = over_the_thighs(at, legs, theirs, look, left | right, np.maximum(share, 1 - share))
+    # What it has of the shins, in front, and of the thighs, at the sides and behind.
+    wanted = np.stack([front * much, (1 - front) * old], axis=1)
     was = own[some][:, left].sum(axis=1) / np.maximum(old, 1e-9)
     share = front * share + (1 - front) * np.where(old > 1e-6, was, share)
-    values = np.zeros((len(cloth.at), 2))
-    values[some] = np.stack([now, share], axis=1)
+    values = np.zeros((len(cloth.at), 3))
+    values[some] = np.concatenate([wanted, share[:, None]], axis=1)
     edges, trunk = cloth.edges(), np.zeros(len(cloth.at), bool)
     trunk[some] = True
-    for _ in range(14):
+    for turn in range(14):
         values[some] = 0.5 * values[some] + 0.5 * cloth.mean(values, edges)[some]
+        if turn < 11:
+            # (Evened out upward alone: with less of the thighs than it needs they came out through it.)
+            values[some, :2] = np.maximum(values[some, :2], wanted)
     # (Not over the seat: there it goes as the trousers do, and evened out the tail of who sits stood off them with a dark gap at its corners.)
     seat = eased((-np.cos(m.body.angle(at)) - 0.05) / 0.45) * (old > 1e-6)
-    now, share = (1 - seat) * values[some].T + seat * np.stack([old, np.where(old > 1e-6, was, 0.5)])
+    shins, thighs, share = (1 - seat) * values[some].T + seat * np.stack([0 * old, old, np.where(old > 1e-6, was, 0.5)])
+    now = np.minimum(shins + thighs, 1)
+    shins = np.minimum(shins, now)
     rest = own[some].copy()
     rest[:, left | right] = 0
+    # (Four bones hold a place: what lies on the lap has none to spare for the back.)
+    spine, lies = bones.index("Spine"), eased(now / 0.06) * front
+    rest[:, bones.index("Hips")] += lies * rest[:, spine]
+    rest[:, spine] *= 1 - lies
     rest *= ((1 - now) / np.maximum(rest.sum(axis=1), 1e-9))[:, None]
-    rest[:, bones.index("LeftUpLeg")], rest[:, bones.index("RightUpLeg")] = now * share, now * (1 - share)
+    for side, part in (("Left", share), ("Right", 1 - share)):
+        rest[:, bones.index(side + "UpLeg")], rest[:, bones.index(side + "Leg")] = (now - shins) * part, shins * part
     own[some] = strongest(rest)
-    # (As somebody sits the front of the trousers came out through the cloth in a jagged patch, above a hem that lay behind it. Under a belly the same drew the hem down between the thighs in a tongue.)
-    if hidden < 1:
-        own = strongest(hidden * own + (1 - hidden) * clear_in_a_step(cloth, some, own, legs, theirs, look, gap=0.012, step=(78, 78), even=2))
-    if hidden > 0:
-        # (Half way down the front of the shorts comes up under a belly and stood out before it in a patch; there the cloth has to clear them only that far, or it is the tongue again.)
-        own = strongest((1 - hidden) * own + hidden * clear_in_a_step(cloth, some, own, legs, theirs, look, gap=0.008, step=(45, 45), even=2))
-    own = clear_in_a_step(cloth, some, own, legs, theirs, look)
+    own[some] = strongest(front[:, None] * own[some] + (1 - front)[:, None] * clear_in_a_step(cloth, some, own, legs, theirs, look)[some])
     # And the edge that is folded in goes as the cloth over it.
     rest = np.setdiff1d(cloth.pieces["hem"].grid[cloth.pieces["hem"].grid >= 0], np.concatenate([m.front.ravel(), m.back.ravel()]))
     faces = cloth.triangles("front", "back")
