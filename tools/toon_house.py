@@ -419,7 +419,7 @@ def poked(b, c, far, name, side="Right"):
 
 def open_fridge(b):
     """Takes the handle, pulls the door open round its hinge with the weight going back, holds it and looks in from its open side, high and low, and closes it with the same hand."""
-    S = b.at("RightArm"); high = min(1.12, b.high - .20); w = WIDE - .045; x0 = .01 - .2 * b.belly(); z0 = S[2] + .80 * b.reach + .11 + OFF + .6 * b.belly(); hinge = np.array([x0 - w, 0, z0]); T = {"go": .40, "touch": 1.25, "pull": 1.40, "open": 2.70, "close": 4.20, "shut": 5.40, "off": 5.66, "back": 6.55, "end": 7.0}; end = T["end"]; t = times(end); hang, H = hanging(b); most = 1.28; back = (.02, -.22); feet = [(1.45, 1.90, "Left", back), (1.85, 2.30, "Right", back), (4.42, 4.87, "Right", (0, 0)), (4.82, 5.27, "Left", (0, 0))]; body_ = over(feet, t); inside = hinge + [.30, 1.02, .30]
+    S = b.at("RightArm"); high = min(1.12, b.high - .20); w = WIDE - .045; x0 = -.05 - .2 * b.belly(); z0 = S[2] + .80 * b.reach + .11 + OFF + .6 * b.belly(); hinge = np.array([x0 - w, 0, z0]); T = {"go": .40, "touch": 1.25, "pull": 1.40, "open": 2.70, "close": 4.20, "shut": 5.40, "off": 5.66, "back": 6.55, "end": 7.0}; end = T["end"]; t = times(end); hang, H = hanging(b); most = 1.21; back = (-.03, -.205); feet = [(1.45, 1.90, "Left", back), (1.85, 2.30, "Right", back), (4.42, 4.87, "Right", (0, 0)), (4.82, 5.27, "Left", (0, 0))]; body_ = over(feet, t); inside = hinge + [.30, 1.02, .30]
     go = track([(0, 0), (T["pull"], 0), (T["pull"] + .22, .07), (T["open"], most), (3.30, most + .07), (3.75, most + .05), (T["close"], most), (T["shut"] - .22, .10), (T["shut"], 0), (end, 0)], t, .05)[:, 0]; go = np.where((t < T["pull"] - .1) | (t > T["shut"] + .05), 0, np.maximum(go, 0)); R = about(UP, go); at = hinge + R @ np.array([w, high, -OFF])
 
     def one(roll, slant, how, quick=False):
@@ -434,7 +434,7 @@ def open_fridge(b):
         if not quick:
             c["met"]["hand in the handle"] = poked(b, c, grip.cone(HANDLE, HANDLE, .34), "handle"); c["met"]["door off the body"] = [T["open"], max(0, 8 - off_body(b, c, "door"))]; c["apart"] += 4 * max(0, c["met"]["hand in the handle"][1] - 1.5) + c["met"]["door off the body"][1]
         return c
-    return chosen([(r, s) for r in (-.35, 0.0, .35) for s in (-.2, 0.0)], one, ("Right",), T["go"], T["back"], 2)
+    return chosen([(r, s) for r in (-.35, 0.0, .35) for s in (0.0, .2, .4)], one, ("Right",), T["go"], T["back"], 2)
 
 
 # ---- a drawer
