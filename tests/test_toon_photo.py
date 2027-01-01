@@ -356,8 +356,8 @@ def test_faces_are_seen_from_their_front_only():
     assert (len(tree.nodes), len(tree.links)) == (nodes, links), "the materials are left as they were"
 
 
-def floor_under(high, sheet_up=True, near_off=False):
-    """How light a floor is under a sheet that hangs so high over it (metres), lit from straight above and seen from between the two."""
+def floor_under(high, sheet_up=True, near_off=False, cloth=False):
+    """How light a floor is under a sheet that hangs so high over it (metres), lit from straight above and seen from between the two. `cloth`: the sheet is a garment, which has two sides."""
     bpy.ops.wm.read_factory_settings(use_empty=True)
     made = []
     for name, half, height, order in (("floor", 1.0, 0.0, (0, 1, 2, 3)), ("sheet", 0.5, high, (0, 1, 2, 3) if sheet_up else (3, 2, 1, 0))):
@@ -365,8 +365,9 @@ def floor_under(high, sheet_up=True, near_off=False):
         mesh.from_pydata([(-half, -half, height), (half, -half, height), (half, half, height), (-half, half, height)], [], [order])
         made.append(bpy.data.objects.new(name, mesh))
         bpy.context.scene.collection.objects.link(made[-1])
-        material = bpy.data.materials.new(name)
-        material.use_nodes, material.use_backface_culling = True, True
+        worn = cloth and name == "sheet"
+        material = bpy.data.materials.new("Roupa_top" if worn else name)
+        material.use_nodes, material.use_backface_culling = True, not worn
         mesh.materials.append(material)
     camera, lamps = toon_photo.studio()
     for lamp in lamps[:-1]:
@@ -375,7 +376,9 @@ def floor_under(high, sheet_up=True, near_off=False):
     scene = bpy.context.scene
     scene.render.resolution_x = scene.render.resolution_y = 16
     changed = toon_photo.fronts_only(made) + (toon_photo.near_shadows_off(toon_photo.materials_of(made)) if near_off else [])
-    scene.render.filepath = str(FOLDER / f"sheet-{high}-{sheet_up}-{near_off}.png")
+    if cloth == "thin":
+        changed += toon_photo.cloth_lets_light_in(toon_photo.materials_of(made))
+    scene.render.filepath = str(FOLDER / f"sheet-{high}-{sheet_up}-{near_off}-{cloth}.png")
     bpy.ops.render.render(write_still=True)
     toon_photo.both_sides(changed)
     assert all(len(material.node_tree.nodes) == 2 and len(material.node_tree.links) == 1 for material in toon_photo.materials_of(made)), "the materials are left as they were"
@@ -387,6 +390,13 @@ def test_only_the_front_of_a_face_throws_a_shadow():
     faces the floor."""
     under, free = floor_under(0.3), floor_under(0.3, sheet_up=False)
     assert free > under + 0.2, f"the floor is {free:.2f} light under the back of the sheet and {under:.2f} under its front"
+
+
+def test_some_light_comes_through_cloth_to_what_is_under_it():
+    """Into a wide sleeve on an arm that is held up one looked as into a black hole. Under the inner side of it alone: the shadow that it throws on all else stays."""
+    tight, thin = floor_under(0.3, cloth=True), floor_under(0.3, cloth="thin")
+    other, same = (floor_under(0.3, sheet_up=False, cloth=cloth) for cloth in (True, "thin"))
+    assert thin > tight + 0.1 and abs(same - other) < 0.01, (tight, thin, other, same)
 
 
 def test_nothing_near_throws_a_shadow_in_the_studio_of_the_owner():

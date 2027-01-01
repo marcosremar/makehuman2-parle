@@ -549,6 +549,17 @@ def near_shadows_off(materials):
     return let_through(materials, lambda ray, side, sum_of: sum_of("MULTIPLY", ray["Is Shadow Ray"], sum_of("LESS_THAN", ray["Ray Length"], NEAR)))
 
 
+# The share of the light on it that thin cotton lets through.
+THROUGH = 0.35
+
+
+def cloth_lets_light_in(materials):
+    """Has the light come through what the clothes are made of to what lies inside: no cloth is as tight as the sheet of a shape, and into a wide sleeve on an arm that is held up one looked as
+    into a black hole (2027-01-01). Only what lies under its inner side gets that light; its shadow on all else is what it was. Gives what `both_sides` undoes."""
+    worn = [material for material in materials if material.name.startswith("Roupa_") and not material.use_backface_culling]
+    return let_through(worn, lambda ray, side, sum_of: sum_of("MULTIPLY", sum_of("MULTIPLY", ray["Is Shadow Ray"], side["Backfacing"]), THROUGH))
+
+
 def both_sides(changed):
     """Puts materials back as they were, the last change first."""
     for tree, shown, end, added in reversed(changed):
@@ -588,7 +599,7 @@ def shoot(folder, tag, views=None):
     clay = bpy.data.materials.new("clay")
     clay.use_nodes = True
     next(node for node in clay.node_tree.nodes if node.type == "BSDF_PRINCIPLED").inputs["Base Color"].default_value = (0.55, 0.55, 0.55, 1)
-    posed, lit = {}, []
+    posed, lit, thin = {}, [], []
     # Only who is of Rio has a picture of the owner's to be laid beside.
     person = tag.rsplit("-", 1)[0]
     one = toon_people.PEOPLE.get(person.replace("parle-", "rio-"))
@@ -626,10 +637,13 @@ def shoot(folder, tag, views=None):
             camera, made = studio(card, shot.dark)
             dark = shot.dark
         if dark and not lit and not card:
-            lit = near_shadows_off(materials_of(meshes) + [clay])
+            both_sides(thin)
+            thin, lit = [], near_shadows_off(materials_of(meshes) + [clay])
         elif lit and not dark:
             both_sides(lit)
             lit = []
+        if not dark and not thin and not card:
+            thin = cloth_lets_light_in(materials_of(meshes))
         set_keys(meshes, {})
         aim = aims(shot.clip, shot.at, shot.dark)[shot.aim]
         set_keys(meshes, shot.keys)
@@ -650,7 +664,7 @@ def shoot(folder, tag, views=None):
     if note:
         note.unlink(missing_ok=True)
     bpy.context.view_layer.material_override = None
-    both_sides(changed + lit)
+    both_sides(changed + thin + lit)
     set_keys(meshes, {})
     for obj in glasses:
         obj.visible_shadow = True
