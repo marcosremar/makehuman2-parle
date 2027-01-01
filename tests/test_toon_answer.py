@@ -1,0 +1,162 @@
+"""The body answers the arm, hands wave, point and hang as people's do (`tools/toon_answer.py`), on the made-up person of `test_toon_clear.py`; the movements are made here: `python tests/test_toon_answer.py`."""
+import sys
+from pathlib import Path
+
+import numpy as np
+
+sys.path[:0] = [str(Path(__file__).resolve().parent), str(Path(__file__).resolve().parents[1] / "tools"), str(Path(__file__).resolve().parents[1])]
+import toon_answer as A  # noqa: E402
+import toon_grip as grip  # noqa: E402
+import toon_motion  # noqa: E402
+import toon_rest as R  # noqa: E402
+from test_toon_free import OF, WORN, clip_of, places  # noqa: E402
+from toon_dressed import run_all  # noqa: E402
+
+BODY = WORN.body
+AHEAD, UP, OUT = np.array((0.0, 0, 1)), np.array((0.0, 1, 0)), np.array((1.0, 0, 0))
+DOWN = (.15, -1, 0), (.12, -1, .2), (.12, -1, .2), AHEAD
+STIFF = ((.1, .1, .1),) * 4 + ((.6, .5, .1), (0, .1), .3)
+LOOP = lambda t: np.sin(np.pi * t / 4) ** 2  # noqa: E731
+
+
+def moved(left=lambda t: DOWN, right=lambda t: DOWN, seconds=4.0, shape=STIFF, **more):
+    """Who stands while the arms point these ways: (upper arm, forearm, hand, thumb), each told for the left one."""
+    clip = clip_of(seconds)
+    times = np.array(clip["times"])
+    arms = R.Carried(WORN, clip)
+    for side, sign, tell in (("Left", 1, left), ("Right", -1, right)):
+        rows = [np.array([np.broadcast_to(way, 3) for way in ways], float) * (sign, 1, 1) for ways in zip(*(tell(t) for t in times))]
+        arms.put(side, *R.built(BODY, side, *(A.unit(row) for row in rows)))
+        arms.bend(side, {name: turn[0] for name, turn in grip.digits(A.held.marks_of(WORN)["hands"], side, grip.flat(shape)).items()}, np.ones(len(times)))
+    return {**arms.written(), **more}
+
+
+def between(one, two, u):
+    return tuple(A.unit((1 - u) * A.unit(np.asarray(a, float)) + u * A.unit(np.asarray(b, float))) for a, b in zip(one, two))
+
+
+def at(clip, bone):
+    return places(clip)[0][:, OF[bone]]
+
+
+def since(clip, bone):
+    return places(clip)[1][:, OF[bone]] @ BODY.world[OF[bone]].T
+
+
+def test_it_is_a_step_of_the_movements_between_standing_and_the_arms():
+    names = [name for name, _ in toon_motion.STEPS]
+    assert names.index("stand") < names.index("answer") < names.index("arms")
+
+
+def test_the_trunk_follows_a_hand_and_the_feet_stay():
+    out = (.1, -.1, 1), (.1, 0, 1), (.1, 0, 1), (0, 1, 0)
+    clip = moved(right=lambda t: between(DOWN, out, LOOP(t)))
+    new, told = A.repaired(WORN, clip)
+    chest = since(new, "Spine2")[:, :, 2]
+    yaw = np.degrees(np.arctan2(chest[:, 0], chest[:, 2]))
+    middle = len(yaw) // 2
+    assert 3 < yaw[middle] < 12 and abs(yaw[0]) < 2, yaw[::10].round(1)          # the right shoulder comes ahead: the chest turns to the left
+    assert np.abs(np.diff(yaw, 2)).max() < .25, "softly"
+    hips = at(new, "Hips")[:, 0] - at(clip, "Hips")[:, 0]
+    assert -.06 < hips[middle] < -.008, "the weight goes over to the leg of that arm"
+    for side in A.SIDES:
+        for bone in ("Foot", "ToeBase"):
+            if side + bone in OF:
+                assert np.linalg.norm(at(new, side + bone) - at(clip, side + bone), axis=1).max() < .001, (side, bone)
+    assert np.abs(since(new, "Head") - since(clip, "Head")).max() < .001, "the head looks where it looked"
+    assert told["answers"]["turn"] > 3
+
+
+def test_who_only_stands_breathes_and_shifts_the_weight_and_goes_round():
+    clip = moved(seconds=8.0)
+    new, _ = A.repaired(WORN, clip)
+    hips = at(new, "Hips")[:, 0]
+    assert .03 < np.ptp(hips) < .10, np.ptp(hips)
+    lifts = since(new, "LeftShoulder") if "LeftShoulder" in OF else since(new, "Spine2")
+    assert np.ptp(lifts[:, 1, 0]) > .03 or np.ptp(lifts[:, 1, 2]) > .03
+    P, _ = places(new)
+    assert np.linalg.norm(P[0] - P[-1], axis=1).max() < .002
+
+
+def waves(t):
+    """The forearm falls to and fro before the face, as a salute."""
+    fall = .5 + .45 * np.sin(2 * np.pi * 1.5 * t)
+    fore = (-.25 * fall, 1, .9 * fall)
+    return (.45, -.35, .6), fore, fore, (-1, 0, .2)
+
+
+def test_a_hand_that_waves_stands_upright_beside_the_head_and_swings_aside():
+    clip = moved(right=waves)
+    new, told = A.repaired(WORN, clip)
+    assert told["waves"]
+    fore = A.unit(at(new, "RightHand") - at(new, "RightForeArm"))
+    ahead, aside = np.degrees(np.arcsin(fore[:, 2])), np.degrees(np.arctan2(-fore[:, 0], fore[:, 1]))
+    assert ahead.max() < 16 and np.ptp(ahead) < 8, "it does not fall forward"
+    assert np.ptp(np.percentile(aside, (5, 95))) > 22 and aside.min() > -12
+    tips = at(new, "RightHandMiddle1")
+    assert (-tips[:, 0]).min() > .11, "clear of the head"
+    palm = since(new, "RightHand") @ A.held.marks_of(WORN)["hands"].hand["Right"][:, 1]
+    assert palm[:, 2].min() > .75, "and the palm looks ahead"
+
+
+def test_who_talks_with_both_hands_does_not_wave():
+    _, told = A.repaired(WORN, moved(left=waves, right=waves))
+    assert "waves" not in told
+
+
+def test_a_hand_that_points_closes_the_other_fingers():
+    claw = ((.05, .10, .05), (.5, .6, .3), (.5, .7, .3), (.6, .7, .3), (.5, .6, .1), (.1, .1), .3)
+    out = (.1, .15, .9), (-.1, .55, .9), (-.1, .9, .7), (-1, 0, .2)
+    clip = moved(right=lambda t: between(DOWN, out, min(1, 2 * LOOP(t))), shape=claw)
+    new, told = A.repaired(WORN, clip)
+    assert told["points"]
+    whole = A.Whole(WORN, new)
+    middle = len(whole.times) // 2
+    bends = {finger: whole.bends("Right", finger)[middle] for finger in grip.FINGERS}
+    assert bends["Index"] < 20 and min(bends[finger] for finger in ("Middle", "Ring", "Pinky")) > 120, bends
+    index = since(new, "RightHand")[middle] @ A.unit(BODY.at("RightHandIndex2") - BODY.at("RightHandIndex1")) if "RightHandIndex2" in OF else None
+    arm = A.unit(at(new, "RightHand") - at(new, "RightArm"))[middle]
+    assert index is None or index @ arm > np.cos(np.radians(22)), "the finger goes on the line of the arm"
+    assert np.linalg.norm(at(new, "RightHand") - at(new, "RightArm"), axis=1)[middle] > .95 * sum(BODY.arm["Right"])
+
+
+def test_an_open_palm_comes_to_the_waist():
+    begs = (.05, -.05, 1), (.05, .05, 1), (.05, .05, 1), (1, .1, 0)
+    clip = moved(right=lambda t: between(DOWN, begs, min(1, 2 * LOOP(t))))
+    new, told = A.repaired(WORN, clip)
+    middle = len(clip["times"]) // 2
+    assert told["offers"]
+    assert at(new, "RightForeArm")[middle, 1] < at(new, "RightArm")[middle, 1] - .6 * BODY.arm["Right"][0], "the elbow is low"
+    palm = since(new, "RightHand") @ A.held.marks_of(WORN)["hands"].hand["Right"][:, 1]
+    assert palm[middle, 1] > .6, "and the palm still looks up"
+
+
+def test_who_talks_does_not_hold_the_hands_up():
+    up = (.4, -.6, .5), (.1, 1, .3), (.1, 1, .3), (-.3, 0, -1)
+    clip = moved(left=lambda t: between(DOWN, up, min(1, 2 * LOOP(t))), right=lambda t: between(DOWN, up, min(1, 2 * LOOP(t))))
+    new, told = A.repaired(WORN, clip)
+    middle, high = len(clip["times"]) // 2, {}
+    for side in A.SIDES:
+        high[side] = (at(new, side + "HandMiddle1") - at(new, side + "Arm"))[middle, 1]
+        assert high[side] < (at(clip, side + "HandMiddle1") - at(clip, side + "Arm"))[middle, 1] - .03, side
+    assert abs(high["Left"] - high["Right"]) > .02, "and one is not the mirror of the other"
+
+
+def test_the_arms_of_who_walks_go_behind_the_body_too():
+    def swing(t, late):
+        a = np.radians(18 + 9 * np.sin(2 * np.pi * (t + late)))           # never behind
+        way = lambda a: (.15, -np.cos(a), np.sin(a))
+        return way(a), way(a + .2), way(a + .2), AHEAD
+    clip = moved(left=lambda t: swing(t, 0), right=lambda t: swing(t, .5), seconds=1.0, speed=[0, 0, 1.2])
+    new, told = A.repaired(WORN, clip)
+    assert set(told) == {"swings"} and set(told["swings"]) == set(A.SIDES), told
+    for side in A.SIDES:
+        way = at(new, side + "Hand") - at(new, side + "Arm")
+        far = np.degrees(np.arctan2(way[:, 2], -way[:, 1]))
+        assert far.min() < -14 and 12 < far.max() < 30, (side, far.min(), far.max())
+    P, _ = places(new)
+    assert np.linalg.norm(P[0] - P[-1], axis=1).max() < .002, "and it goes round"
+
+
+if __name__ == "__main__":
+    run_all(globals(), "the answers of the body")

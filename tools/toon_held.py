@@ -54,6 +54,7 @@ UNDER = 0.045                   # metres round the line of the hand in which it 
 # On a thigh of who sits: how level it is (how much of its way goes up or down), how far (metres) the middle of the hand is from its bone, how much the palm looks at it; how slow a hand is (metres a second) that stays there, and
 # how long (seconds). Over the thigh of the other side it has to be so near as to lie on it (`ACROSS`), and a hand the other one is at (nearer than `CLEAR`) does something with it. It lies so far to the side of the middle of the thigh at most (degrees), and no farther to the knee than this share of it.
 LEVEL_THIGH, ABOVE, LOOKS_AT, SLOW, STAYS, ASIDE, TO_KNEE = 0.55, 0.32, 0.45, 0.16, 0.8, 12.0, 0.88
+FROM_HIP, FINGERS_IN = 0.50, 18.0   # no nearer to the groin (shares of the thigh), and its fingers no farther off the line of the thigh (degrees), does a hand lie there
 ACROSS, CLEAR = 0.19, 0.17
 # ---- an arm
 SWINGS = np.radians(np.arange(-30, 121, 10))     # where the elbow may be: from straight under the line between shoulder and wrist (0) outwards
@@ -443,9 +444,13 @@ def on_thighs(worn, clip):
             out = unit(np.median(np.einsum("tji,tj->ti", thigh, away)[rows], axis=0))
             wide = np.arctan2(np.cross(top, out) @ line, top @ out)
             out = about(line, np.clip(wide, -np.radians(ASIDE), np.radians(ASIDE))) @ top
-            spot = line * min(np.median(share[rows]), TO_KNEE) * np.linalg.norm(bone[now])
+            spot = line * np.clip(np.median(share[rows]), FROM_HIP, TO_KNEE) * np.linalg.norm(bone[now])
             points = (worn.posed(places, world, now, np.flatnonzero(cloth_of(worn, leg))) - places[now, whole.of[leg + "UpLeg"]]) @ thigh[now]
             hand = np.einsum("tji,tjk->tik", thigh, our.since[side + "Hand"] @ body.hand[side])[now]
+            # The fingers point along the thigh, a little in at most: on other thighs they looked at the groin.
+            ahead = hand[:, 0] - (hand[:, 0] @ out) * out
+            aside = np.arctan2(np.cross(line, ahead) @ out, ahead @ line)
+            hand = about(out, np.clip(aside, -np.radians(FINGERS_IN), np.radians(FINGERS_IN)) - aside) @ hand
             laid = lying(body, side, points, spot, out, hand)
             if laid is None:
                 continue
@@ -455,7 +460,7 @@ def on_thighs(worn, clip):
             held = np.clip(even(held, 0.10, step, loop), 0, 1)
             ways = np.einsum("tij,j->ti", thigh, way)
             hold = grip.Grip(shape, np.array([0.9 * body.knuckle, 0, 0]), np.eye(3))
-            found = arms_to(our, side, body, lambda turn: about(ways, turn) @ (thigh @ hand), ROUND[np.abs(ROUND) < 0.6], our.at[leg + "UpLeg"] + np.einsum("tij,j->ti", thigh, place), hold, held, step, loop)
+            found = arms_to(our, side, body, lambda turn: about(ways, turn) @ (thigh @ hand), ROUND[np.abs(ROUND) < 0.3], our.at[leg + "UpLeg"] + np.einsum("tij,j->ti", thigh, place), hold, held, step, loop)
             our.since = {**our.since, **found}
             new |= found
             told.setdefault(side.lower(), []).append([round(float(times[rows[0]]), 2), round(float(times[rows[-1]]), 2)])
