@@ -25,13 +25,13 @@ SEXES, LONG = ("female", "male"), ("overcoat", "trench")
 
 
 @functools.lru_cache(maxsize=None)
-def worn(kind, sex, stout=0.0):
+def worn(kind, sex, stout=0.0, finer=False):
     """Somebody whole in one of these over trousers, hung as the clothes step hangs it: (the person, {"top", "bottom"})."""
     look = person(sex, whole=True, stout=stout)
     if stout:
         look = with_a_belly(look)
     look.collar, look.name = toon_clothes.collar_of(look) if getattr(toon_clothes.GARMENTS["top"][kind], "sewn", False) else toon_clothes.neckline_of(look), "nobody"
-    toon_outfits.OUTFITS["nobody"] = {"top": told(kind), "bottom": LEGS}
+    toon_outfits.OUTFITS["nobody"] = {"top": {**told(kind), **({"cut": {"finer": 1.0}, "firm": {"finer": 1.0}} if finer else {})}, "bottom": LEGS}
     return look, toon_clothes.hung_on(look)
 
 
@@ -216,6 +216,20 @@ def test_a_jacket_hangs_from_the_breast_and_does_not_follow_it_in():
     assert (after > before - 0.001).all()
 
 
+def test_a_denim_jacket_has_shoulders_and_a_collar_with_points():
+    for sex in SEXES:
+        look, made = worn("denim_jacket", sex)
+        cloth, m = made["top"].cloth, made["top"].cut
+        plain, bare = toon_outer.shut(look, {**made["top"].how, "square": 0})
+        ends = [at[ring][at[ring][:, 2].argmax()] for at, ring in ((cloth.at, m.left), (plain.at, bare.left))]
+        assert 0.008 < ends[0][2] - ends[1][2] < 0.035, (sex, ends)
+        leaf = cloth.at[cloth.pieces["leaf"].grid]
+        # From the fold (the last round) the front edge goes down and aside, on both sides alike.
+        for column, side in ((0, 1), (-1, -1)):
+            edge = leaf[0, column] - leaf[-1, column]
+            assert edge[2] < -0.025 and side * edge[0] > 0.012, (sex, edge)
+
+
 def test_the_straps_of_a_trench_coat_lie_on_it():
     """On each shoulder one with a button of its own on it, round each sleeve one with a buckle. (Two buttons named alike went as one, and hung in the air beside the neck.)"""
     for sex in SEXES:
@@ -264,6 +278,46 @@ def test_the_cloth_is_gathered_beside_the_belt():
         assert 0.5 * toon_outer.GATHERED.high < form.max() <= toon_outer.GATHERED.high + 1e-6
         off = np.abs(part.v[..., None] - [line[:, 1].mean() for line in lines]).min(axis=2)
         assert np.abs(form[off > 1.3 * toon_outer.GATHERED.long]).max(initial=0) == 0, "gone before the breast and the hem"
+
+
+def test_nothing_from_under_it_comes_through_a_jacket_of_leather():
+    """The band of the jeans came out beside the hip, the belt went in under the jacket there, and in the opening one saw the belly under the edge of the shirt."""
+    for sex in ("female", "male"):
+        look, hung = worn("leather", sex, finer=True)
+        top, below = hung["top"], hung["bottom"]
+        cloth = top.cloth
+        stood, under = (toon_tailor.standing(part.cloth.at, part.follow, look) for part in (top, below))
+        skin = toon_tailor.standing(look.skin.points, look.skin.weights, look)
+        middle = np.array([0.0, float(np.median(stood[np.unique(cloth.triangles("front", "back")), 1])), 0.0])
+        ring = stood[np.unique(cloth.triangles("belt")), 2]
+        heights = np.linspace(ring.min() + 0.004, ring.max() - 0.004, 5)
+        far = lambda points, faces, at: np.nan_to_num(toon_tailor.rounds(SimpleNamespace(points=points, triangles=faces), middle, toon_tailor.axes_of(toon_tailor.UP), at))
+        jacket = far(stood, cloth.triangles("front", "back"), heights)
+        belt, jeans = far(stood, cloth.triangles("belt"), heights), far(under, below.cloth.triangles(), heights)
+        there = (jacket > 0) & (jeans > 0)
+        assert (jacket - jeans)[there].min() > 0.002, (sex, "over the jeans", (jacket - jeans)[there].min())
+        assert (belt.max(axis=0) - jacket.max(axis=0)).min() > 0.002, (sex, "its belt over it", (belt.max(axis=0) - jacket.max(axis=0)).min())
+        bib = np.unique(cloth.triangles("bib"))
+        bib = bib[np.abs(stood[bib, 0]) < 0.05]
+        met = toon_tailor.met_from_the_front(SimpleNamespace(points=skin, triangles=look.skin.triangles), stood[bib, 0], stood[bib, 2])
+        # And on the shoulders it stays where it was cut, under the collar.
+        plain = worn("leather", sex)[1]["top"].cloth
+        high = np.unique(cloth.pieces["bib"].grid[-4:])
+        assert np.abs(plain.at[high] - cloth.at[high]).max() < 0.001, (sex, "the shirt under the collar")
+        open_ = stood[bib, 2] > under[np.unique(below.cloth.triangles()), 2].max() + 0.040
+        assert (met[:, 1] - stood[bib, 1])[open_].min() > 0.001, (sex, "the shirt before the skin")
+
+
+def test_long_folds_go_down_from_the_belt_and_never_up():
+    """With short gathers alone the skirt of a belted coat was a flat board: a few soft folds go on down it, not all as long, and none of them up over the breast."""
+    v, u = np.meshgrid(np.linspace(0, 0.7, 700), np.linspace(-0.25, 0.25, 500), indexing="ij")
+    part = SimpleNamespace(u=u, v=v, px=0.001, box=(slice(None), slice(None)))
+    sheet = SimpleNamespace(bump=np.zeros(u.shape, np.float32), colour=np.ones(u.shape + (3,), np.float32))
+    line = np.array([(-0.25, 0.45), (0.25, 0.45)])
+    toon_outer.puckered(sheet, part, [line], 50, toon_outer.LET_DOWN)
+    assert sheet.bump[v > 0.452].max() == 0 < 0.004 < sheet.bump.max()
+    reach = [0.45 - v[:, 0][strip.max(axis=1) > 0.0008].min(initial=0.45) for strip in np.array_split(sheet.bump, 8, axis=1)]
+    assert max(reach) > 0.15 and max(reach) - min(reach) > 0.05, reach
 
 
 def test_the_body_of_a_coat_is_pulled_by_the_arms_and_by_its_button():

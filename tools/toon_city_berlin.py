@@ -28,9 +28,9 @@ def galeria(p):
 
 
 def kreuzberg(p):
-    """Kreuzberg in spring: a bomber of olive green, the lining of the ribs in the same, trousers of black, light shoes."""
+    """Kreuzberg in spring: a bomber with dark ribs and a stripe in them of the orange on its back, trousers of black, light shoes."""
     ink = one_of(p.who, "bomber", OLIVE, SOOT, BRICK, PETROL)
-    return wears(layer("bomber", ink, dict(closes="zip"), trim=darker(ink, 0.25), zip=(196, 198, 202), back="berlin-costas"), {**trousers(SOOT if light(ink) > 0.18 else (128, 120, 104)), "cut": dict(wider=0.2)}, sneakers(MILK, detail=ink))
+    return wears(layer("bomber", ink, dict(closes="zip"), trim=darker(ink, 0.62), rib_stripe=(232, 116, 40), zip=(150, 152, 158), back="berlin-costas"), {**trousers(SOOT if light(ink) > 0.18 else (128, 120, 104)), "cut": dict(wider=0.2)}, sneakers(MILK, detail=ink))
 
 
 def inverno(p):
@@ -42,9 +42,10 @@ def inverno(p):
 
 
 def parque(p):
-    """The old airfield in July: a T-shirt with the tower on it, short trousers."""
+    """The old airfield in July: a T-shirt with the tower on it, its neck and sleeves edged in the dark colour of the bermudas."""
     ink = one_of(p.who, "tee", MILK, (170, 186, 150), MUSTARD, (176, 200, 196))
-    return wears(tee(ink, front="berlin-turm"), shorts(one_of(p.who, "legs", (84, 88, 66), (70, 76, 92)) if light(ink) > 0.3 else (150, 140, 118)), sneakers(MILK, detail=ink if light(ink) < 0.8 else SOOT))
+    dark = one_of(p.who, "legs", (62, 66, 50), (48, 52, 66))
+    return wears(tee(ink, trim=dark, front="berlin-turm"), shorts(dark) if p.her else made("bermudas", dark, {}), sneakers(dark, detail=MILK))
 
 
 def turm(b, ink, ball):

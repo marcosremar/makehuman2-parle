@@ -32,10 +32,10 @@ def noite(p):
         cut = dict(round=(0.0220, 0.0780, 1.45, 0.0085), sleeve_long=0.56, belted=True, sleeved=True, band=(0.024, 0.0054, 0.0), longer=0.28, wider=0.55, wrapped=1.0, blind=True, cuff=0.009, fabric="crepe")
         gown = dress(ink)
         return wears(dict(gown, colours={**gown["colours"], "band": (190, 150, 84), "button": (242, 212, 142)}, cut=cut), None, heels((206, 160, 88)), worn=with_on(p, hoops=None, studs=dict(colour=(214, 178, 116))))
-    ink = one_of(p.who, "suit", (178, 160, 130), (70, 96, 138), (112, 118, 104), (52, 60, 86))
-    jacket, below = suit(ink, MILK)
+    ink = one_of(p.who, "suit", (178, 160, 130), (46, 62, 98), (112, 118, 104), (52, 60, 86))
+    jacket, below = suit(ink, (212, 222, 234))
     # (No tie, but a square of silk.)
-    jacket = in_the_pocket(jacket, one_of(p.who, "silk", POMPEII, (236, 200, 120), (222, 214, 196)))
+    jacket = in_the_pocket(jacket, one_of(p.who, "silk", (134, 48, 50), (236, 200, 120), (222, 214, 196)))
     return wears(jacket, below, dress_shoes((118, 70, 42)))
 
 

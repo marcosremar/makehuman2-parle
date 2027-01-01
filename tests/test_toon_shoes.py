@@ -81,6 +81,21 @@ def on_both_legs(look):
     return SimpleNamespace(**{**vars(look), "skin": both})
 
 
+def test_the_laces_of_a_boot_lie_on_its_leather():
+    look, shoe = shod("boots")
+    cloth = shoe.cloth
+    leather = SimpleNamespace(points=cloth.at, triangles=cloth.triangles("upper", "sock"))
+    leather.normals = toon_tailor.normals_of(leather.points, leather.triangles)
+    laces = [name for name in cloth.pieces if name.startswith("lace ")]
+    assert len(laces) == 2 * toon_shoes.SHOES["boots"]["laces"] - 1 and set(laces) <= set(toon_shoes.KINDS["boots"].in_leg), "trousers keep off them too"
+    for name in laces:
+        # The middle of each band: its ends go into the holes.
+        middle = cloth.at[cloth.pieces[name].grid[1:3, 1:-1]].reshape(-1, 3)
+        triangle, shares, on_it = toon_tailor.near(middle, leather)
+        out = ((middle - on_it) * leather.normals[leather.triangles[triangle]].mean(axis=1)).sum(axis=1)
+        assert 0.0005 < out.min() and out.max() < 0.0080, (name, out.min(), out.max())
+
+
 def test_shoes_are_a_pair_on_the_floor():
     for kind in toon_shoes.KINDS:
         look, shoe = shod(kind)

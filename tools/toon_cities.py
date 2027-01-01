@@ -69,6 +69,8 @@ def look_of(who, look):
     if city.get("slack"):
         for kind, much in toon_slack.MUCH.items():
             told = with_word(told, "slack", city["slack"] * much, (kind,))
+        for kind, much in toon_slack.SLEEVES.items():
+            told = with_word(told, "sleeve_slack", city["slack"] * much, (kind,))
     if city.get("sculpted"):
         for kind, much in toon_sculpt.MUCH.items():
             told = with_word(told, "sculpted", city["sculpted"] * much, (kind,))

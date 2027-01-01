@@ -443,7 +443,7 @@ def wound(neck, chest, trunk, style):
         top, ahead = second[0] - np.interp(pressed, (0, 0.02), (0.75, 0.35)) * high + solid.middle[2], solid.middle[1] - slim[0] - 0.4 * thick
         longer = style["long"] * trunk + 0.03
         for name, middle, long, lean_, half, shift in (("under", -0.020, 0.80 * longer, -0.040, 0.041, 0.3), ("over", 0.016, longer, 0.012, 0.045, 1.1)):
-            ends.append((name, *let_down(places, middle, top, ahead, long, half, lean_, 0.0062 * style["thick"], 0.0085, shift)))
+            ends.append((name, *let_down(places, middle, top, ahead, long, half, lean_, 0.0088 * style["thick"], 0.0085, shift)))
             places = np.concatenate([places, strewn(ends[-1][1].reshape(-1, 3), grid_faces(*ends[-1][1].shape[:2]))])
         # The rounds lie over the ends, not these on them.
         solid.add(places)
@@ -473,7 +473,7 @@ def wound(neck, chest, trunk, style):
         shades[name] = fold
         if style["fringe"] is not False:
             # (As thick as this, or the cloth behind shows between them all the way and the fringe looks sunk in it.)
-            strands(mesh, name, (outer[-1] + inner[-1]) / 2, 0.042, 26, 0.0038)
+            strands(mesh, name, (outer[-1] + inner[-1]) / 2, 0.046, 15, 0.0072)
     made = mesh.made()
     made.shades, made.kind = shades, "scarf"
     made.found = f"{100 * sum(lines):.0f} cm in two turns, {1000 * (solid.told(mesh.points[1])[2].max() - solid.told(mesh.points[0])[2].min()):.0f} mm high"
@@ -960,6 +960,9 @@ def belt(waist, body, style):
 
 # ---- the map
 
+RIB = 0.0115  # from one rib of a knitted scarf to the next, metres
+
+
 def creased(made, style, size=SIZE):
     """How high the cloth is at each point of the map (metres, rows from below): its threads, and the creases it was pulled into. Round somebody they run along, a little askew, and down an end
     or a shawl they fall."""
@@ -972,12 +975,17 @@ def creased(made, style, size=SIZE):
         u, v = np.meshgrid(place, place[rows] - strip.low)
         round_ = strip.name.startswith("round")
         here = np.zeros_like(u)
-        if made.kind == "scarf" and not style.get("small"):
-            # Ribbed wool.
-            here += 0.00034 * np.abs(np.sin(np.pi * (v if round_ else u) / max(0.0062, 1.4 * fine))) ** 0.7
+        knitted = made.kind == "scarf" and not style.get("small")
+        if knitted:
+            # Knitted of thick wool: ribs along it, and on each the stitches, one over the other like the ears of wheat.
+            across, along = (v, u) if round_ else (u, v)
+            phase = across / max(RIB, 1.8 * fine)
+            rib = 0.5 + 0.5 * np.cos(2 * np.pi * phase)
+            stitch = 0.5 + 0.5 * np.cos(2 * np.pi * (along / max(0.52 * RIB, fine) + 0.8 * np.abs((phase + 0.5) % 1 - 0.5)))
+            here += 0.00115 * rib ** 0.8 + 0.00040 * stitch * rib - 0.0008
         else:
             here += 0.00009 * np.sin(2 * np.pi * (u + 0.6 * v) / fine)
-        many = int((420 if made.kind == "shawl" else 1900 if made.kind == "sash" else 900) * strip.wide * strip.tall)
+        many = int((420 if made.kind == "shawl" else 1900 if made.kind == "sash" else 260 if knitted else 900) * strip.wide * strip.tall)
         for _ in range(many):
             x, y = rng.uniform(0, strip.wide), rng.uniform(0, strip.tall)
             long, wide = rng.uniform(0.022, 0.060) * (1.8 if made.kind == "shawl" else 1), rng.uniform(0.0022, 0.0050) * (1.7 if made.kind == "shawl" else 1)
