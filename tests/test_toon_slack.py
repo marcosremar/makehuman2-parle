@@ -14,11 +14,11 @@ from test_toon_outer import LEGS, told  # noqa: E402
 from toon_dressed import person, run_all  # noqa: E402
 
 
-def worn(sex, much, kind="bomber"):
+def worn(sex, much, kind="bomber", words=None):
     """Somebody in a jacket with so much slack (0: as it was cut)."""
     look = person(sex, whole=True)
     look.collar, look.name = toon_clothes.collar_of(look) if getattr(toon_clothes.GARMENTS["top"][kind], "sewn", False) else toon_clothes.neckline_of(look), "nobody"
-    word = {"slack": much} if much else {}
+    word = words or ({"slack": much} if much else {})
     toon_outfits.OUTFITS["nobody"] = {"top": {**told(kind), "cut": word, "firm": word}, "bottom": LEGS}
     return toon_clothes.hung_on(look)["top"]
 
@@ -44,6 +44,22 @@ def test_no_cloth_is_turned_over():
             ways = [np.cross(*(at[faces[:, k]] - at[faces[:, 0]] for k in (1, 2))) for at in (plain.cloth.at, slack.cloth.at)]
             turned = (ways[0] * ways[1]).sum(axis=1) < 0
             assert not turned.any(), (sex, name, int(turned.sum()))
+
+
+def test_a_tailored_sleeve_has_folds_at_the_crook_alone():
+    """Leather and the wool of a coat: the outline of the sleeve breaks at the elbow; its cuff hangs open and smooth, the trunk lies as it was cut, and no cloth is turned over."""
+    for kind, sex in (("leather", "female"), ("leather", "male"), ("overcoat", "male")):
+        plain, folded = (worn(sex, 0, kind, {"finer": 1.0, "sleeve_slack": much}) for much in (0, toon_slack.SLEEVES[kind]))
+        cloth, far = folded.cloth, np.linalg.norm(folded.cloth.at - plain.cloth.at, axis=1)
+        sleeves = np.unique(cloth.triangles("left", "right"))
+        assert far[np.setdiff1d(np.unique(cloth.triangles("front", "back")), sleeves)].max() < 1e-6, (kind, sex)
+        assert np.array_equal(np.nan_to_num(cloth.off_the_line["front"]), np.nan_to_num(getattr(plain.cloth, "off_the_line", cloth.off_the_line)["front"])), (kind, sex, "a coat keeps the folds it hangs in")
+        for name in ("left", "right"):
+            grid = cloth.pieces[name].grid
+            assert 0.004 < far[grid].max() < 0.020 and far[grid[:3]].max() < 0.002, (kind, sex, name, far[grid].max(), far[grid[:3]].max())
+            faces = cloth.triangles(name)
+            ways = [np.cross(*(at[faces[:, k]] - at[faces[:, 0]] for k in (1, 2))) for at in (plain.cloth.at, cloth.at)]
+            assert not ((ways[0] * ways[1]).sum(axis=1) < 0).any(), (kind, sex, name)
 
 
 def test_the_same_person_gets_the_same_ones():

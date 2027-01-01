@@ -215,6 +215,27 @@ def test_the_buttons_of_the_shirt_have_a_shade_with_no_tie_over_them():
     assert len(shades) > 3 and max(shades) < 0.80, shades
 
 
+def test_the_square_of_silk_is_two_soft_corners_out_of_the_pocket():
+    """It was a flat strip with two teeth: now two folded corners, one before the other, each full in its middle; and none comes through the strip of the pocket."""
+    look = person("male")
+    look.collar, look.name = toon_clothes.neckline_of(look), "nobody"
+    toon_outfits.OUTFITS["nobody"] = {"top": dict(kind="suit", pattern="plain", colours=dict(cloth=(50, 80, 220), square=(200, 40, 40)), under=INNER["suit"])}
+    try:
+        top = toon_clothes.cut_and_painted(look, 512)["top"]
+    finally:
+        del toon_outfits.OUTFITS["nobody"]
+    cloth = top.cloth
+    front, behind, strip = (cloth.at[cloth.pieces[name].grid] for name in ("square", "square behind", "welt"))
+    mouth = strip[-2, 1:-1].mean(axis=0)
+    assert front[..., 2].max() - mouth[2] > 0.012 and behind[..., 2].max() > front[..., 2].max(), "both look out, the one behind higher"
+    out = cloth.normals("welt")[cloth.pieces["welt"].grid[-2, 1:-1]].mean(axis=0)
+    # Its foot lies no farther out than the strip it comes from.
+    assert max(((corner[0] - mouth) @ out).max() for corner in (front, behind)) < 0.0015, [((corner[0] - mouth) @ out).max() for corner in (front, behind)]
+    x, y = top.sheet.plain["square"]
+    light = top.sheet.colour[y:y + 12, x:x + 12].mean(axis=2)
+    assert light[0].mean() < 0.80 * light[10].mean(), "dark where it comes out of the pocket"
+
+
 def test_the_edge_of_a_lapel_runs_straight_up_to_its_tip():
     for kind in toon_jackets.KINDS:
         _, top = worn(kind)

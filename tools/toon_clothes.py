@@ -272,6 +272,8 @@ def hung_on(look):
                 toon_hang.hung(cuts[word][0], ways[word], look, cuts[word][2])
             else:
                 cuts[word][0].finer = toon_finer.parted(cuts[word][0])
+            if cuts[word][2].get("sleeve_slack") and hasattr(cuts[word][0], "finer") and "left" in cuts[word][0].pieces:
+                toon_slack.sleeves_loosened(*cuts[word], look)
         elif word in cuts and cuts[word][2].get("sculpted"):
             hem = cuts["top"][0].pieces["front"].grid[0] if "top" in cuts and "front" in cuts["top"][0].pieces else []
             toon_sculpt.sculpted(*cuts[word], ways[word], look, standing(cuts["top"][0].at[hem], ways["top"][hem], look)[:, 2].min() if len(hem) else np.inf)
