@@ -32,14 +32,14 @@ def welcome(b):
     """Come in, it is good to see you: brows up for a moment, a smile that reaches the eyes, the head goes aside and a little forward."""
     end = 3.9; who = asker(b)
     c = act(b, end, arms(b, end, .05, .10), [(0, (0, 0, 0)), (.40, ("at", who, 0)), (.75, (.02, -.07, .03)), (1.25, (.03, .07, .13)), (2.3, (.02, .04, .10)), (3.3, (0, .01, .02)), (end, (0, 0, 0))], bend=[(0, 0), (.6, -.01), (1.3, .05), (2.5, .035), (3.5, 0), (end, 0)], weight=[(0, 0), (1.3, .45), (2.6, .2), (3.5, 0), (end, 0)], lifted=both(end, (.5, 0), (1.0, .05), (1.8, .01)), seed=301)
-    return feel(c, mouthSmile=shown(end, .92, stays=.80), cheekSquint=shown(end, .48, stays=.8), browInnerUp=[(0, 0), (.30, 0), (.58, .75), (.95, .60), (1.6, .25), (2.9, .20), (3.6, 0), (end, 0)], browOuterUp=[(0, 0), (.30, 0), (.58, .70), (.95, .50), (1.6, .15), (2.9, .10), (3.6, 0), (end, 0)], jawOpen=shown(end, .10, at=.1, stays=.4))
+    return feel(c, mouthSmile=shown(end, 1.0, stays=.84, goes=.55), browInnerUp=[(0, 0), (.28, 0), (.50, .8), (.90, .65), (1.6, .15), (2.5, .05), (3.2, 0), (end, 0)], browOuterUp=[(0, 0), (.28, 0), (.50, 1), (.90, .8), (1.6, .2), (2.5, .05), (3.2, 0), (end, 0)], jawOpen=shown(end, .26, at=.1, stays=.55, goes=1.3))
 
 
 def proud(b):
     """Proud of somebody, or of oneself: the chest opens, the chin comes up, the lips stay together in a smile, the lids a little down; a slow nod."""
     end = 4.1; who = asker(b)
     c = act(b, end, arms(b, end, -.05, .05), [(0, (0, 0, 0)), (.40, ("at", who, 0)), (1.15, (.02, -.13, -.03)), (1.9, (.02, -.10, -.05)), (2.3, (.02, .06, -.04)), (2.75, (.01, -.08, -.03)), (3.5, (0, 0, 0)), (end, (0, 0, 0))], bend=[(0, 0), (.5, .01), (1.25, -.075), (2.6, -.06), (3.6, 0), (end, 0)], weight=[(0, 0), (1.3, -.4), (2.8, -.2), (3.6, 0), (end, 0)], lifted=both(end, (.5, 0), (1.1, .07), (1.7, -.02), (2.8, -.015), (3.5, 0)), seed=303)
-    return feel(c, mouthSmile=shown(end, .78, comes=.75, stays=.85), mouthPress=shown(end, .30, at=.15, stays=.8), cheekSquint=shown(end, .46, at=.05, stays=.85), browInnerUp=shown(end, .34, at=-.05, stays=.6), browOuterUp=shown(end, .28, at=-.05, stays=.5), eyeSquint=shown(end, .28, at=.1, stays=.8))
+    return feel(c, mouthSmile=shown(end, .90, comes=.75, stays=.88, goes=.6), mouthPress=shown(end, .12, at=.15, stays=.8), mouthRollLower=shown(end, .25, at=.2, stays=.6), browInnerUp=shown(end, .34, at=-.05, stays=.6), browOuterUp=shown(end, .28, at=-.05, stays=.5), eyeSquint=shown(end, .28, at=.1, stays=.8))
 
 
 def surprised(b):
@@ -47,14 +47,14 @@ def surprised(b):
     end = 3.9; who = asker(b)
     c = act(b, end, arms(b, end, -.09, .14), [(0, (0, 0, 0)), (.33, ("at", who, 0)), (.62, (.01, -.11, -.03)), (1.15, (.02, -.07, -.03)), (1.8, (.03, .05, .06)), (2.8, (.02, .02, .05)), (3.5, (0, 0, 0)), (end, (0, 0, 0))], bend=[(0, 0), (.36, .01), (.68, -.085), (1.2, -.06), (1.9, .02), (3.3, 0), (end, 0)], lifted=both(end, (.36, 0), (.64, .15), (1.15, .10), (1.9, 0)), seed=305)
     up = lambda top, rest=.25: [(0, 0), (.33, 0), (.52, .9 * top), (.66, top), (1.15, .86 * top), (1.75, rest * top), (2.9, .8 * rest * top), (3.5, 0), (end, 0)]
-    return feel(c, browInnerUp=up(1.0, .35), browOuterUp=up(.95), eyeWide=up(.95, .05), jawOpen=[(0, 0), (.38, 0), (.62, .42), (1.05, .36), (1.7, .10), (2.6, .05), (3.3, 0), (end, 0)], mouthFunnel=[(0, 0), (.38, 0), (.64, .30), (1.05, .22), (1.5, 0), (end, 0)], mouthSmile=[(0, 0), (1.05, 0), (1.45, .45), (1.85, .78), (2.7, .58), (3.55, 0), (end, 0)], cheekSquint=[(0, 0), (1.2, 0), (1.9, .42), (2.7, .30), (3.5, 0), (end, 0)])
+    return feel(c, browInnerUp=up(.55, .2), browOuterUp=up(1.0), eyeWide=up(1.0, .05), eyeBlink=[(0, 0), (.27, 0), (.36, .95), (.43, .9), (.56, 0), (end, 0)], jawOpen=[(0, 0), (.40, 0), (.66, .40), (1.10, .36), (1.6, .16), (2.1, .24), (2.8, .08), (3.3, 0), (end, 0)], viseme_O=[(0, 0), (.40, 0), (.68, .50), (1.10, .42), (1.5, 0), (end, 0)], mouthSmile=[(0, 0), (1.15, 0), (1.55, .50), (2.0, .98), (2.8, .75), (3.6, .2), (end, 0)])
 
 
 def doubt(b):
     """Is that so? One brow up and the other down, one corner of the mouth drawn in, the head goes aside, the eyes leave for a moment and come back."""
     end = 4.0; who = asker(b)
-    c = act(b, end, arms(b, end, .03, .10), [(0, (0, 0, 0)), (.40, ("at", who, 0)), (1.05, (-.09, .03, .15)), (1.8, (-.11, .01, .17)), (2.4, (-.04, .05, .12)), (3.4, (0, 0, .01)), (end, (0, 0, 0))], bend=[(0, 0), (1.1, -.03), (2.3, -.01), (3.4, 0), (end, 0)], twist=[(0, 0), (1.1, -.05), (2.5, -.02), (3.4, 0), (end, 0)], lifted={"Right": [(0, 0), (.6, 0), (1.3, .09), (2.1, .03), (3.2, 0), (end, 0)]}, weight=[(0, 0), (1.2, -.5), (2.8, -.2), (3.6, 0), (end, 0)], seed=307)
-    return feel(c, aside=[(1.55, 2.25, (.24, .14))], browOuterUpLeft=shown(end, .95, comes=.45, stays=.75), browInnerUp=shown(end, .28, stays=.6), browDownRight=shown(end, .72, at=.04, stays=.8), eyeSquintRight=shown(end, .30, at=.06, stays=.9), mouthFrownRight=shown(end, .22, at=.2), mouthPress=shown(end, .42, at=.16, stays=.7), mouthPucker=[(0, 0), (1.45, 0), (1.85, .24), (2.3, .04), (3.0, 0), (end, 0)], mouthStretchLeft=shown(end, .18, at=.25))
+    c = act(b, end, arms(b, end, .03, .10), [(0, (0, 0, 0)), (.40, ("at", who, 0)), (1.05, (-.10, .03, .15)), (1.55, (-.03, .0, .18)), (1.95, (-.14, .02, .16)), (2.35, (-.04, .05, .13)), (2.8, (-.07, .03, .08)), (3.4, (0, 0, .01)), (end, (0, 0, 0))], bend=[(0, 0), (1.1, -.03), (2.3, -.01), (3.4, 0), (end, 0)], twist=[(0, 0), (1.1, -.05), (2.5, -.02), (3.4, 0), (end, 0)], lifted={"Right": [(0, 0), (.6, 0), (1.3, .09), (2.1, .03), (3.2, 0), (end, 0)]}, weight=[(0, 0), (1.2, -.5), (2.8, -.2), (3.6, 0), (end, 0)], seed=307)
+    return feel(c, aside=[(1.50, 2.15, (.30, .16))], browOuterUpLeft=shown(end, 1.0, comes=.45, stays=.85, goes=.6), browInnerUp=shown(end, .28, stays=.6), browDownRight=shown(end, .72, at=.04, stays=.8), eyeSquintRight=shown(end, .55, at=.06, stays=.9, goes=1.2), eyeBlinkRight=shown(end, .22, at=.06, stays=.9, goes=1.2), mouthFrownRight=shown(end, .75, at=.2, stays=.8, goes=1.4), mouthFrownLeft=shown(end, .45, at=.24, stays=.8, goes=1.4), mouthPucker=[(0, 0), (.6, 0), (1.15, .32), (1.6, .18), (1.95, .42), (2.5, .1), (3.1, 0), (end, 0)], mouthRollLower=shown(end, .22, at=.3))
 
 
 def amused(b):
@@ -68,7 +68,7 @@ def waiting(b):
     """Your turn: brows up, a small smile, the head a little aside, a look from eye to eye, lips together; a hint of a nod, go on."""
     end = 4.6; who = asker(b)
     c = act(b, end, arms(b, end, .03, .07), [(0, (0, 0, 0)), (.40, ("at", who, 0)), (1.1, (.05, .03, .10)), (2.1, (.05, -.02, .11)), (2.45, (.04, .09, .10)), (2.85, (.03, -.02, .08)), (3.9, (0, 0, .01)), (end, (0, 0, 0))], bend=[(0, 0), (1.1, .035), (2.6, .05), (3.9, 0), (end, 0)], weight=[(0, 0), (1.3, .7), (2.9, .4), (4.0, 0), (end, 0)], seed=311)
-    return feel(c, said="listen", browInnerUp=[(0, 0), (.35, 0), (.85, .50), (1.6, .30), (2.1, .32), (2.45, .62), (3.0, .35), (3.9, 0), (end, 0)], browOuterUp=[(0, 0), (.35, 0), (.85, .42), (1.6, .22), (2.1, .25), (2.45, .55), (3.0, .25), (3.9, 0), (end, 0)], mouthSmile=[(0, 0), (.5, 0), (1.15, .42), (2.1, .32), (2.7, .52), (3.3, .40), (4.2, 0), (end, 0)], mouthPress=[(0, 0), (1.3, 0), (1.75, .26), (2.2, .06), (3.6, 0), (end, 0)])
+    return feel(c, said="listen", browInnerUp=[(0, 0), (.35, 0), (.85, .50), (1.6, .30), (2.1, .32), (2.45, .62), (3.0, .35), (3.9, 0), (end, 0)], browOuterUp=[(0, 0), (.35, 0), (.85, .42), (1.6, .22), (2.1, .25), (2.45, .55), (3.0, .25), (3.9, 0), (end, 0)], mouthSmile=[(0, 0), (.5, 0), (1.15, .60), (2.1, .50), (2.7, .85), (3.3, .70), (4.2, .1), (end, 0)], mouthRollLower=[(0, 0), (1.3, 0), (1.75, .5), (2.2, .1), (3.6, 0), (end, 0)])
 
 
 FEEL = {"parleWelcome": welcome, "parleProud": proud, "parleSurprised": surprised, "parleDoubt": doubt, "parleAmused": amused, "parleWaiting": waiting}
