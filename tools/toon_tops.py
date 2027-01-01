@@ -823,6 +823,8 @@ CHAIR, LEANS = 0.39, 8.5
 # Then as they come up, and at two moments of a step.
 SITS = (((1, 0), (1, 0), (2, 2), 9.0), ((1, 24), (1, 24), (-20, -20), 0.7), ((1, -3), (1, -3), (-28, -28), 0.3), ((0.72, 0), (0.72, 0), (-34, -34), 0.3),
         ((0, 19), (0, -11), (1, -45), 1.0), ((0, 32), (0, -8), (-14, -13), 1.0), ((0, -11), (0, 19), (-45, 1), 0.5))
+# How many times the share of the bones of the back is evened out over the belly (each time by half of what lies beside a place: a hand's breadth).
+EVEN = 32
 # How much worse it is that it lies under them than over them.
 UNDER = 2.5
 
@@ -923,12 +925,36 @@ def on_the_lap(cloth, m, how, follow, legs, theirs, look):
     rest = own[some].copy()
     rest[:, left | right] = 0
     # (Four bones hold a place: what lies on the lap has none to spare for the back.)
-    spine, lies = bones.index("Spine"), eased(now / 0.06) * front
-    rest[:, bones.index("Hips")] += lies * rest[:, spine]
-    rest[:, spine] *= 1 - lies
+    backs = [bones.index(bone) for bone in ("Spine", "Spine1", "Spine2") if bone in bones]
+    lies = eased(now / 0.06) * front
+
+    def on_the_hips(shares, much):
+        """That much of what the bones of the back have goes to the hips."""
+        shares[:, bones.index("Hips")] += much * shares[:, backs].sum(axis=1)
+        shares[:, backs] *= (1 - much)[:, None]
+    on_the_hips(rest, lies)
     # (What it has less of the legs the hips get: dealt out among the rest, a little of a forearm that hangs beside a broad hip became a third, and the side of the shirt went in with the arm.)
     rest *= np.minimum(1, (1 - now) / np.maximum(rest.sum(axis=1), 1e-9))[:, None]
     rest[:, bones.index("Hips")] += 1 - now - rest.sum(axis=1)
+    # Nor does a raised arm pull at the side of a shirt a hand under the armpit: what the joint of the shoulder had there goes to the back. It drew the cloth up in a corner, and a stripe with it.
+    pulls = np.array(["ShoulderHelper" in bone for bone in bones])
+    gives = eased((look.pit + 0.01 - at[:, 2]) / 0.07) * rest[:, pulls].sum(axis=1)
+    held = rest[:, backs].sum(axis=1)
+    gives = np.where(held > 1e-6, gives, 0)
+    rest[:, pulls] *= (1 - gives / np.maximum(rest[:, pulls].sum(axis=1), 1e-9))[:, None]
+    rest[:, backs] *= (1 + gives / np.maximum(held, 1e-9))[:, None]
+    # And from there up the back gets its share by little at a time. It went from nothing to a half within three centimetres, a foot ahead of the joints on who has a belly: as soon as a movement tipped them
+    # the cloth was pushed together there in a crumpled ridge, and a stripe had a ragged edge.
+    trunk_ = backs + [bones.index("Hips")]
+    whole = rest[:, trunk_].sum(axis=1)[:, None]
+    even = np.zeros((len(cloth.at), len(bones)))
+    even[np.ix_(some, trunk_)] = rest[:, trunk_] / np.maximum(whole, 1e-9)
+    for _ in range(EVEN):
+        beside_ = 0.5 * even[some] + 0.5 * cloth.mean(even, edges)[some]
+        on_the_hips(beside_, 0.2 * lies)
+        even[some] = beside_
+    low = (1 - eased((at[:, 2] - look.pit + 0.04) / 0.10)) * np.maximum(front, eased((at[:, 2] - hip[2] - 0.04) / 0.08))
+    rest[:, trunk_] = (1 - low)[:, None] * rest[:, trunk_] + low[:, None] * whole * even[np.ix_(some, trunk_)]
     for side, thigh, part in (("Left", ours, share), ("Right", theirs_, 1 - share)):
         rest[:, bones.index(side + "UpLeg")], rest[:, bones.index(side + "Leg")] = thigh, shins * part
     own[some] = strongest(rest)
@@ -945,7 +971,9 @@ def on_the_lap(cloth, m, how, follow, legs, theirs, look):
     for _ in range(3):
         cloth.at[sound] += stood - at_ease(cloth.at[sound], own[sound], look)
     # (With the legs turned as one the hem was three millimetres lower in front than at the sides: it is drawn up by most of that.)
-    cloth.at[sound, 2] += 0.7 * (upright - standing(cloth.at[sound], own[sound], look))[:, 2]
+    # (By the legs alone: what the side has less of the shoulder is no matter of the hem.)
+    legged = eased((own + follow)[sound][:, left | right].sum(axis=1) / 0.02)
+    cloth.at[sound, 2] += 0.7 * legged * (upright - standing(cloth.at[sound], own[sound], look))[:, 2]
     cloth.at[rest] = was[rest] + (shares[:, :, None] * (cloth.at - was)[faces[triangle]]).sum(axis=1)
     return own
 

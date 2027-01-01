@@ -292,19 +292,23 @@ class Look:
         return float(self()[0].max())
 
 
-def room(look, pose, arms):
-    """Which of `WAYS` the arm takes beside the body, picture by picture: the one with the least that is bad about it, and that does not leap about. (Of who leans to the one side the arm there hangs off the trunk; the hips lead
-    that of the other side round them.)"""
-    keep, cost = (arms.P.copy(), arms.T.copy(), set(arms.changed)), np.zeros((len(WAYS), len(look.pictures)))
-    for number, way in enumerate(WAYS):
+def room(look, pose, arms, ways=WAYS, price=None):
+    """Which of `ways` the arm takes beside the body, picture by picture: the one with the least that is bad about it, and that does not leap about. (Of who leans to the one side the arm there hangs off the trunk; the hips lead
+    that of the other side round them.) `price`: (how deep, how far off, the way) -> what is bad about it."""
+    keep, cost = (arms.P.copy(), arms.T.copy(), set(arms.changed)), np.zeros((len(ways), len(look.pictures)))
+    for number, way in enumerate(ways):
         arms.put(look.side, *pose(*way))
         deep, off = look()
+        if price:
+            cost[number] = price(deep, off, way)
+            arms.P, arms.T = keep[0].copy(), keep[1].copy()
+            continue
         spread = (way[[2, 1, 0]] - (0, U_[0], 0)) / SPREAD
         cost[number] = (np.maximum(deep - LIES[0], 0) / LIES[1]) ** 2 + np.maximum(off - HAND[0], 0) / HAND[1] + (spread ** 2).sum()
         arms.P, arms.T = keep[0].copy(), keep[1].copy()
     arms.changed = keep[2]
     # The cheapest way through all the pictures; of a loop three times round, for its end is its beginning.
-    apart = ((WAYS[:, None] - WAYS[None]) ** 2).sum(axis=2) / CHANGES ** 2
+    apart = ((ways[:, None] - ways[None]) ** 2).sum(axis=2) / CHANGES ** 2
     rounds = 3 if arms.loop else 1
     row, back = cost[:, 0].copy(), []
     order = np.tile(np.arange(len(look.pictures)), rounds)
@@ -318,7 +322,77 @@ def room(look, pose, arms):
     many = len(look.pictures)
     path = path[::-1][many * (rounds // 2):][:many]
     count = len(arms.times)
-    return [arms.even(np.interp(np.arange(count), look.pictures, WAYS[path, k], period=count - 1 if arms.loop else None), 1.5 * APART) for k in range(3)]
+    return [arms.even(np.interp(np.arange(count), look.pictures, ways[path, k], period=count - 1 if arms.loop else None), 1.5 * APART) for k in range(3)]
+
+
+# ---- an arm that hangs, once all is done that leads it out of the body: each step gave it a little more room than the last, and it ended like a gunman's.
+# The ways it may lie (degrees): so much farther ahead than it is, the upper arm out, the forearm out; the thumb in from straight ahead; and what it may still do to and fro and aside.
+AT_SIDE = np.array([(more, out, below) for more in (0.0, 5.0, 10.0) for out in (8.0, 12.0, 16.0, 20.0, 24.0, 28.0, 32.0) for below in (0.0, 4.0, 8.0, 12.0, 16.0) if below <= out])
+INWARD, DRIFTS, STRAYS = 16.0, 5.0, 2.0
+# So deep (mm) an upper arm lies in sleeve and flank and nobody sees it, and each so much more counts; a hand so far (mm) from the cloth, and so much more; an elbow that stands off: so many degrees between its two bones, and so much more; and the
+# upper arm out from so many degrees on, the forearm out, and ahead.
+SOFTLY, NEAR_BY, FLARES, STANDS_OFF = (4.0, 1.1), (12.0, 14.0), (10.0, 6.0), (10.0, 10.0, 11.0, 8.0)
+# Where it is deeper than this (mm) in some picture all the same it goes out there by so many degrees for each, so many times.
+AT_MOST, GOES_OUT, TIMES = 7.5, 0.5, 2
+
+
+def dear(deep, off, way):
+    """What is bad about an arm that hangs this way at the side."""
+    more, out, below = way
+    return (np.maximum(deep - SOFTLY[0], 0) / SOFTLY[1]) ** 2 + np.maximum(off - NEAR_BY[0], 0) / NEAR_BY[1] + (max(out - below - FLARES[0], 0) / FLARES[1]) ** 2 + (max(out - STANDS_OFF[0], 0) / STANDS_OFF[1]) ** 2 + (below / STANDS_OFF[2]) ** 2 + (more / STANDS_OFF[3]) ** 2
+
+
+def beside(worn, clip, name="", only=("Left", "Right")):
+    """The movement with arms that hang laid at the side, the upper half at the flank and the hand by the thigh, and what was done: {side: [degrees farther ahead, upper arm out, forearm out]}. One that holds something, or lies on a lap, stays."""
+    times = np.asarray(clip["times"], float)
+    if len(times) < 10 or times[-1] - times[0] < 0.4:
+        return clip, {}
+    if "_ruler" not in worn.__dict__ and len(worn.points) != len(worn.body.points):   # (the ruler knows only clothes that are points of the body)
+        return clip, {}
+    import toon_ruler
+    measure = worn.__dict__.setdefault("_ruler", None) or toon_ruler.Ruler(worn)
+    worn._ruler = measure
+    arms, told = Carried(worn, clip), {}
+    levels = arms.even(free.level(arms.P, arms.body.of).any(axis=1).astype(float), SOON)
+    holds = held.holding(worn, arms.W)
+    for side in only:
+        sign = SIDES[side]
+        much, swings = hanging(arms, side)
+        much = np.clip((much * (1 - levels) * (1 - holds[side]) - 0.08) / 0.88, 0, 1)
+        wholly = much > 0.9
+        if wholly.sum() < 4:
+            continue
+        usual = lambda row: float(np.median(row[wholly]))
+        ways = [unit(arms.at(side + below) - arms.at(side + above)) for above, below in (("Arm", "ForeArm"), ("ForeArm", "Hand"), ("Hand", "HandMiddle1"))]
+        ahead, out = zip(*((np.degrees(np.arctan2((way * arms.front).sum(axis=1), np.maximum(-way[:, 1], 0.25))), np.degrees(np.arctan2(sign * (way * arms.left).sum(axis=1), np.maximum(-way[:, 1], 0.25)))) for way in ways))
+        calm = lambda row, least, most: swings * row + (1 - swings) * (np.clip(usual(row), least, most) + soft(row - usual(row), DRIFTS))
+        upper, bend = calm(ahead[0], -4.0, 9.0), np.clip(calm(ahead[1] - ahead[0], 7.0, 17.0), 3.0, None)
+        wrist = soft(ahead[2] - ahead[1], TURNS)
+        points = np.cos(np.radians(INWARD)) * arms.front - sign * np.sin(np.radians(INWARD)) * arms.left
+        aside = [soft(row - usual(row), STRAYS) for row in out]
+
+        def pose(more, far, below):
+            way = lambda o, a: unit(-UP + np.tan(np.radians(sign * np.clip(o, -60, 60)))[:, None] * arms.left + np.tan(np.radians(np.clip(a, -65, 65)))[:, None] * arms.front)
+            first = upper + more
+            return built(arms.body, side, way(far + aside[0], first), way(below + aside[1], first + bend), way(below - NEARER + aside[2], first + bend + wrist), points)
+        look = Look(arms, side, wholly, measure)
+        there = room(look, pose, arms, AT_SIDE, dear)
+        was, count, least = [arms.since(side + part).copy() for part in ("Arm", "ForeArm", "Hand")], len(times), np.inf
+        lay = lambda ways_: arms.put(side, *(part_of(old, turns, much) for old, turns in zip(was, pose(*ways_))))
+        for turn in range(TIMES + 1):
+            lay(there)
+            deep = np.maximum(look()[0] - AT_MOST, 0)
+            if deep.max() > least - 1:   # (what is in the armpit does not come out of it that way)
+                there = before
+                lay(there)
+                break
+            if turn == TIMES or deep.max() < 0.5:
+                break
+            least, before = deep.max(), there
+            more = arms.even(np.interp(np.arange(count), look.pictures, GOES_OUT * deep, period=count - 1 if arms.loop else None), 2 * APART, True)
+            there = [there[0], there[1] + more, there[2] + 0.5 * more]
+        told[side] = [round(usual(row)) for row in there]
+    return (arms.written(), told) if told else (clip, {})
 
 
 def laid(worn, place, turns, rows):

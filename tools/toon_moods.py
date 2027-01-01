@@ -174,18 +174,18 @@ def risen(b, go, pelvis, feet, dip):
 
 def happy(b):
     """Good news: hears it, gathers in a small dip with the fists before the chest, and up it goes: the chest open, both fists beside the head and clear of the face, one a little higher and sooner than the other; bounces twice in the knees for joy, the soles on the floor, enjoys it with the head to one side, and the arms come down by the flanks, the elbows first."""
-    end = 4.2; t = clock(end); dip = one(t, (0, 0), (.18, 0), (.50, -.062), (.62, -.058), (.86, 0), (1.18, 0), (1.36, -.038), (1.54, 0), (1.64, 0), (1.82, -.030), (2.00, 0), (2.10, 0), (2.34, -.016), (2.66, 0), (end, 0), even=.035)
-    w = one(t, (0, 0), (.30, 0), (.90, .12), (1.34, -.30), (1.80, .30), (2.4, .62), (3.1, .50), (3.95, 0), (end, 0)); joy = one(t, (0, 0), (.60, 0), (.95, 1), (2.2, .8), (3.0, 0), (end, 0)); feet = stood(b, t)
-    bend = one(t, (0, 0), (.15, -.01), (.50, .15), (.62, .14), (.92, -.13), (1.15, -.12), (1.36, -.05), (1.58, -.11), (1.82, -.04), (2.1, -.07), (2.7, .015), (3.4, 0), (end, 0), even=.05); twist = one(t, (0, 0), (.45, -.05), (.95, .10), (1.35, -.05), (1.8, .07), (2.6, .03), (3.5, 0), (end, 0))
-    pelvis = np.stack([.30 * twist, .35 * np.maximum(bend, 0) - .05 * joy, .080 * w], 1); chest = np.stack([twist, bend, -.045 * np.interp(t - .08, t, w) + .02 * joy], 1); yaw = one(t, (0, 0), (.2, .02), (.95, .10), (1.5, -.08), (2.0, .08), (3.0, .04), (3.8, 0), (end, 0)); down = one(t, (0, 0), (.18, -.05), (.52, .14), (.92, -.20), (1.2, -.17), (1.38, -.06), (1.60, -.16), (1.84, -.05), (2.2, -.05), (2.7, .06), (3.3, 0), (end, 0), even=.06)
-    lean = one(t, (0, 0), (.6, 0), (1.05, .10), (1.42, -.09), (1.90, .11), (2.7, .10), (3.6, 0), (end, 0)); go = np.stack([.034 * w, 0 * t, -.05 * np.maximum(bend, 0)], 1); go[:, 1] = risen(b, go, pelvis, feet, dip); arms = {s: dict(lift=(.13 if s == "Right" else .11) * one(t, (0, 0), (.62, 0), (.95 + d, 1), (1.36 + d, .78), (1.60 + d, .95), (1.84 + d, .72), (2.1, .75), (2.75, 0), (end, 0), even=.05)) for s, d in (("Right", 0), ("Left", .05))}
+    end = 4.2; t = clock(end); dip = one(t, (0, 0), (.18, 0), (.50, -.062), (.62, -.058), (.86, 0), (1.18, 0), (1.62, -.050), (1.80, 0), (1.90, 0), (2.08, -.044), (2.25, 0), (2.34, 0), (2.56, -.020), (2.85, 0), (end, 0), even=.035)
+    w = one(t, (0, 0), (.30, 0), (.90, .12), (1.57, -.30), (2.06, .30), (2.62, .62), (3.26, .50), (3.99, 0), (end, 0)); joy = one(t, (0, 0), (.60, 0), (.95, 1), (2.43, .8), (3.17, 0), (end, 0)); feet = stood(b, t)
+    bend = one(t, (0, 0), (.15, -.01), (.50, .15), (.62, .14), (.92, -.13), (1.15, -.12), (1.62, -.05), (1.84, -.11), (2.08, -.04), (2.34, -.07), (2.89, .015), (3.52, 0), (end, 0), even=.05); twist = one(t, (0, 0), (.45, -.05), (.95, .10), (1.60, -.05), (2.06, .07), (2.80, .03), (3.60, 0), (end, 0))
+    pelvis = np.stack([.30 * twist, .35 * np.maximum(bend, 0) - .05 * joy, .080 * w], 1); chest = np.stack([twist, bend, -.045 * np.interp(t - .08, t, w) + .02 * joy], 1); yaw = one(t, (0, 0), (.2, .02), (.95, .10), (1.76, -.08), (2.25, .08), (3.17, .04), (3.86, 0), (end, 0)); down = one(t, (0, 0), (.18, -.05), (.52, .14), (.92, -.20), (1.23, -.17), (1.64, -.06), (1.86, -.16), (2.10, -.05), (2.43, -.05), (2.89, .06), (3.43, 0), (end, 0), even=.06)
+    lean = one(t, (0, 0), (.6, 0), (1.05, .10), (1.68, -.09), (2.16, .11), (2.89, .10), (3.69, 0), (end, 0)); go = np.stack([.034 * w, 0 * t, -.05 * np.maximum(bend, 0)], 1); go[:, 1] = risen(b, go, pelvis, feet, dip); arms = {s: dict(lift=(.13 if s == "Right" else .11) * one(t, (0, 0), (.62, 0), (.95 + d, 1), (1.62 + d, .78), (1.86 + d, .95), (2.10 + d, .72), (2.34, .75), (2.94, 0), (end, 0), even=.05)) for s, d in (("Right", 0), ("Left", .05))}
     p = Pose(t, go, pelvis, chest, np.stack([yaw, down, lean], 1), feet, arms); keys = {}; shape = {}
     for s, d, high in (("Right", 0, 1.0), ("Left", .15, -1.0)):
-        x = lambda v, d=d: v + d; belly = b.belly(); top = (unit([.74, -.60 + .14 * high, .14]), unit([.20 - .06 * high, .96, .18 - .12 * high]), [-.80, -.10, .55], (0, 0)); low = ([.68, -.72 + .06 * high, .12], [.24, .92, .26], [-.80, -.20, .50], (.03, .02)); gather = ([.52, -.84, .06], unit([-.02 + .3 * belly, .66, .74]), [-.85, -.30, .30], (.10, 0))
-        keys[s] = [(0, HANGS), (x(.12), HANGS), (x(.50), *gather), (x(.60), *gather), (x(.90), *top), (x(1.14), *top), (x(1.37), *low), (x(1.60), *top), (x(1.84), *low), (x(2.04), *top), (x(2.30), [.46 + .5 * belly, -.88, -.02], [.40, .84, .36], [-.80, -.20, .50], (.04, 0)), (x(2.52), [.36 + .5 * belly, -.92, -.04], [.62, .02, .74], [-.80, -.45, .30], (.02, 0)), (x(2.74), [.30 + .5 * belly, -.95, .02], unit([.34 + .6 * belly, -.86, .34]), [-.90, -.20, .20], (.04, 0)), (x(3.20), HANGS), (end, HANGS)]
-        shape[s] = track([(c, grip.flat(SHAPES[v] if isinstance(v, str) else v)) for f_ in [fist(b, s)] for c, v in ((0, "loose"), (x(.20), "loose"), (x(.52), f_), (x(2.30), f_), (x(2.75), talk.SOFT), (x(3.5), "loose"), (end, "loose"))], t, .05)
+        x = lambda v, d=d: v + d; belly = b.belly(); top = (unit([.74, -.60 + .14 * high, .14]), unit([.20 - .06 * high, .96, .18 - .12 * high]), [-.80, -.10, .55], (0, 0)); low = (unit([.60, -.86 + .05 * high, .16]), unit([.26, .86, .46]), [-.80, -.20, .50], (.03, .02)); gather = ([.52, -.84, .06], unit([-.02 + .3 * belly, .66, .74]), [-.85, -.30, .30], (.10, 0))
+        keys[s] = [(0, HANGS), (x(.12), HANGS), (x(.50), *gather), (x(.60), *gather), (x(.90), *top), (x(1.14), *top), (x(1.63), *low), (x(1.86), *top), (x(2.10), *low), (x(2.28), *top), (x(2.52), [.46 + .5 * belly, -.88, -.02], [.40, .84, .36], [-.80, -.20, .50], (.04, 0)), (x(2.73), [.36 + .5 * belly, -.92, -.04], [.62, .02, .74], [-.80, -.45, .30], (.02, 0)), (x(2.93), [.30 + .5 * belly, -.95, .02], unit([.34 + .6 * belly, -.86, .34]), [-.90, -.20, .20], (.04, 0)), (x(3.35), HANGS), (end, HANGS)]
+        shape[s] = track([(c, grip.flat(SHAPES[v] if isinstance(v, str) else v)) for f_ in [fist(b, s)] for c, v in ((0, "loose"), (x(.20), "loose"), (x(.52), f_), (x(2.52), f_), (x(2.94), talk.SOFT), (x(3.60), "loose"), (end, "loose"))], t, .05)
     p = freed(b, by_ways(b, replace(p, shape=shape), keys), ("Left", "Right"), loop=False, wide=(1.2, .1, .1)); clip = laid(b, p)
-    return finished(b, clip, face=felt(end, mouthSmile=[(0, 0), (.25, .15), (.60, .35), (.92, 1), (2.4, .95), (3.4, .6), (end, 0)], cheekSquint=[(0, 0), (.6, 0), (1.0, .7), (2.3, .7), (3.2, .2), (end, 0)], browInnerUp=[(0, 0), (.22, .6), (.6, .5), (.95, 1), (2.4, .9), (3.4, .4), (end, 0)], browOuterUp=[(0, 0), (.22, .4), (.6, .3), (.95, .7), (2.4, .6), (3.2, .1), (end, 0)], jawOpen=[(0, 0), (.62, 0), (.92, .34), (1.9, .28), (2.5, .05), (end, 0)]), marks={"up": .92, "down": 2.3, "end": end})
+    return finished(b, clip, face=felt(end, mouthSmile=[(0, 0), (.25, .15), (.60, .35), (.92, 1), (2.62, .95), (3.52, .6), (end, 0)], cheekSquint=[(0, 0), (.6, 0), (1.0, .7), (2.52, .7), (3.35, .2), (end, 0)], browInnerUp=[(0, 0), (.22, .6), (.6, .5), (.95, 1), (2.62, .9), (3.52, .4), (end, 0)], browOuterUp=[(0, 0), (.22, .4), (.6, .3), (.95, .7), (2.62, .6), (3.35, .1), (end, 0)], jawOpen=[(0, 0), (.62, 0), (.92, .34), (2.16, .28), (2.71, .05), (end, 0)]), marks={"up": .92, "down": 2.52, "end": end})
 
 
 # ---- a phone in both hands
@@ -203,8 +203,8 @@ def typing(b, slant):
     """A phone in the palm and the bent fingers of the right hand, the thumb free to type: `rests` lies on the glass, `taps` are places on it, each as (over it, on it)."""
     def make():
         g = phone_grip(b, slant); s, _, face, up, aside = g.ways; g = grip.Grip(g.shape, g.at, g.turn, g.far, dict(g.told)); g.rests = g.shape; g.taps = []
-        for x, z in ((-.010, -.018), (-.026, -.024), (-.016, .000)):
-            down = moved(s, g, g.shape, face + aside * x + up * z, .0002); g.taps.append((moved(s, g, down, face + aside * x + up * z, .010), down))
+        for x, z in ((-.006, -.022), (-.032, -.028), (-.017, .007)):
+            down = moved(s, g, g.shape, face + aside * x + up * z, .0002); g.taps.append((moved(s, g, down, face + aside * x + up * z, .014), down))
         g.told["taps"] = [[round(1000 * float(g.far(s.posed(v))[s.of("Thumb")].min()), 1) for v in x] for x in g.taps]; end = s.of("Thumb3"); spots = [(lambda p: p[end][np.argmin(g.far(p)[end])] @ g.turn)(s.posed(down)) for _, down in g.taps]; g.told["apart"] = round(1000 * float(np.ptp(spots, axis=0)[[0, 2]].max()), 1); return g
     return kept(b, ("typing", slant), make)
 
@@ -215,7 +215,7 @@ PACE = .185
 
 def texting(b):
     """Types on a phone with the thumb of the hand that has it: the phone lies in the palm and the fingers, low before the chest, the elbow at the flank and the wrist straight, head and eyes down on it, the thumb in bursts; the other arm hangs; the weight goes over, once the eyes go up, as one who thinks what to say, and back. Goes round."""
-    end = 6.6; t = clock(end); w = one(t, (0, .55), (1.2, .60), (2.6, .55), (4.0, -.60), (5.2, -.55), (6.3, .5), (end, .55), even=.16); w += (.55 - w[0]) * soft(1 - t / .4) + (.55 - w[-1]) * soft(1 - (end - t) / .4); up = one(t, (0, 0), (3.10, 0), (3.50, 1), (4.05, .95), (4.45, 0), (end, 0), even=.07); air = breath(t, 3.3); q = waves(t, 31, 4, True)
+    end = 6.6; t = clock(end); w = one(t, (0, .25), (1.2, .30), (2.6, .25), (4.0, -.60), (5.2, -.55), (6.3, .2), (end, .25), even=.16); w += (.25 - w[0]) * soft(1 - t / .4) + (.25 - w[-1]) * soft(1 - (end - t) / .4); up = one(t, (0, 0), (3.10, 0), (3.50, 1), (4.05, .95), (4.45, 0), (end, 0), even=.07); air = breath(t, 3.3); q = waves(t, 31, 4, True)
     bend = .06 + .02 * one(t, (0, 0), (1.4, 1), (2.8, 0), (3.6, -1.6), (4.6, 0), (5.5, 1), (end, 0)); base = trunk(b, t, w, np.zeros((len(t), 3)), bend, .05 + .02 * q[:, 0], 33); own = laid(b, base); chest, P2 = turned(b, own, "Spine2"), own["all"][0][:, b.of["Spine2"]]; S = b.at("RightArm"); reach = b.reach
 
     def way(x, y, z, back):
@@ -293,7 +293,7 @@ def sort_papers(b):
     def goes(place, lies, x):
         return place + np.einsum("tij,tj->ti", lies, x[:, :3]), lies @ about(UP, x[:, 3]) @ about(FRONT, -x[:, 4])
     few = [0, int(.88 * FPS), int(1.2 * FPS)]; hows = ((.65, .030, .100), (.88, .030, .100))
-    ways = [((y, z, back, x, inwards), 4 * (y - .48) ** 2 + 1.5 * (back + .45) ** 2 + 1.0 * (z - .62) ** 2 + 20 * x * x) for y in (.28, .36, .44, .54) for z in (.62, .74, .86, .98) for back in (-.6, -.4, -.2) for x in (.0, .04, .08) for inwards in hows]
+    ways = [((y, z, back, x, inwards), 4 * (y - .42) ** 2 + 2.5 * (back + .75) ** 2 + 1.0 * (z - .62) ** 2 + 20 * x * x) for y in (.28, .36, .44, .54) for z in (.62, .74, .86, .98) for back in (-.8, -.65, -.5, -.3) for x in (.0, .04, .08) for inwards in hows]
 
     def put(what):
         place, lies = stack(*what[:4]); A, L = goes(place, lies, hand5); return {"Left": tuple(x[few] for x in holding(b, held("Left", what[4]), place, lies)), "Right": tuple(x[few] for x in holding(b, held("Right", what[4]), A, L))}

@@ -28,7 +28,7 @@ from pathlib import Path
 
 import numpy as np
 from scipy.ndimage import gaussian_filter1d
-from scipy.spatial.transform import Rotation
+from scipy.spatial.transform import Rotation, Slerp
 
 sys.path[:0] = [str(Path(__file__).resolve().parent), str(Path(__file__).resolve().parents[1])]
 import toon_clear as clear  # noqa: E402
@@ -70,13 +70,25 @@ UPPER, FORE = (-0.88, 0.30, 0.28), (0.30, 0.80, 0.48)
 # ---- both hands of who talks: how high (m over the shoulder) the knuckles go.
 LOWER = {"Left": -0.07, "Right": -0.02}
 # ---- both hands of who talks before the chest: no farther ahead than this (shares of the arm; not at all, wholly) but so far, so much lower (shares of the arm too), and so much of the way to palms that look at each other.
-REACHES, NEARER, SINKS, FACES = (0.60, 0.76), 0.56, 0.10, 0.6
+REACHES, NEARER, SINKS, FACES = (0.52, 0.66), 0.54, 0.06, 0.7
+# And at one height, but for so much (m), lower than the shoulders by this share of the arm at least, and as far aside as each other, no farther than so many times the shoulder.
+UNEVEN, LOW_BY, WIDELY = 0.012, 0.34, 1.35
 # ---- an arm that does nothing all the while: how far (degrees) the upper arm is ahead of how it hangs and the elbow bent more, and how far both of them go to and fro, in so many seconds; and how the fingers hang. No arm does it as the other does.
 EASED = {"Left": (5.0, 2.5, 11.0, 5.0, 5.3), "Right": (-1.0, 2.0, 5.0, 4.0, 4.1)}
 FOLDED = 24.0   # an elbow that is bent more than this (degrees) with nothing in the hand is let down
 HANGING = {"Left": ((.26, .52, .28), (.36, .62, .34), (.44, .70, .38), (.50, .74, .40), (.34, .86, .30), (.16, .26), .55), "Right": ((.16, .36, .18), (.26, .48, .26), (.34, .56, .30), (.42, .60, .34), (.38, .86, .28), (.14, .20), .60)}
 # ---- the arms of who walks (degrees): how far the upper arm goes ahead and behind at least, what the elbow is bent behind and ahead.
-FRONT, BACK, ELBOW = 17.0, 21.0, (9.0, 30.0)
+FRONT, BACK, ELBOW = 15.0, 19.0, (16.0, 42.0)
+# Their stride, in shares of the recorded one (somebody slim with long legs made it).
+STRIDE = 0.87
+# ---- a hand that waves: one sweep from side to side takes so long (s) at least, and it all lasts so long; the hand goes so much farther than the forearm, and so much (s) before it.
+SWEEP, WAVES_ON, WRIST = 0.40, 3.0, (0.75, 0.04)
+# An arm that hangs by hand of this module (`hangs_by`): the ways (degrees) of upper arm and forearm, ahead and out.
+BY_SIDE = (4.0, 18.0), (18.0, 6.0)
+# ---- a chin: no farther up (degrees) than to the second, and slower from the first on.
+CHIN = (2.0, 7.0)
+# ---- who does something of ours with still legs: so far over (shares of a leg) to one leg and the other, in so many seconds, the pelvis listing by so many degrees.
+GOES_OVER, IN, LISTS = 0.030, 4.0, 2.4
 
 
 def angles(ahead, aside, up):
@@ -206,13 +218,123 @@ def waves(whole, told, all_found):
         middle = float(np.clip(needs + np.clip(half, *WIDE), MIDDLE, FAR))
         beside = np.radians(middle + swing)
         way = unit(np.cos(beside)[:, None] * UP + np.sin(beside)[:, None] * out + np.sin(np.radians(LEANS)) * whole.front)
-        after = np.radians(middle + swing + 0.45 * (whole.late(swing, 0.07) - swing) + 0.25 * swing)
+        # (The wrist leads: the hand is there before the forearm, and goes farther.)
+        after = np.radians(middle + swing + WRIST[0] * whole.late(swing, -WRIST[1]))
         along = unit(np.cos(after)[:, None] * UP + np.sin(after)[:, None] * out + 0.5 * np.sin(np.radians(LEANS)) * whole.front)
         new = rest.built(body, side, upper, way, along, -out)
         whole.put(side, *(part_of(whole.since(side + name), turns, much) for name, turns in zip(("Arm", "ForeArm", "Hand"), new)))
         shaped(whole, side, OPEN, 0.85 * much)
         told.setdefault("waves", {})[side] = [round(float(middle)), round(float(np.clip(half, *WIDE)))]
         whole.busy[side] = np.maximum(whole.busy[side], much)
+        other = OTHER[side]
+        if not all_found[other] and raised(whole, other)[0].max() < 0.75 and held.holding(whole.worn, whole.W)[other].max() < 0.5:
+            hangs_by(whole, other, 1 - rest.touching(whole, other))   # (it was held bent before the belly, like a puppet's)
+            told["waves"][other] = "hangs"
+
+
+def hangs_by(whole, side, much):
+    """An arm let down at the side, whatever it did."""
+    out = SIDES[side] * whole.left
+    way = lambda a, o: unit(np.broadcast_to(-UP + np.tan(np.radians(a)) * whole.front + np.tan(np.radians(o)) * out, whole.front.shape))
+    (one, far), (two, near) = BY_SIDE
+    inward = np.radians(rest.INWARD)
+    new = rest.built(whole.body, side, way(one, far), way(two, near), way(two + 3, near - 3), np.cos(inward) * whole.front - np.sin(inward) * out)
+    whole.put(side, *(part_of(whole.since(side + name), turns, much) for name, turns in zip(("Arm", "ForeArm", "Hand"), new)))
+    shaped(whole, side, HANGING[side], much)
+
+
+def unhurried(worn, clip):
+    """The movement of a hand that waves, slow enough to be seen and long enough to be meant: each sweep in `SWEEP` seconds at least; the very same clip where nobody waves, or nobody hurries. What goes round goes round some more times."""
+    times = np.asarray(clip["times"], float)
+    if len(times) < 10 or times[-1] - times[0] < 0.4 or "speed" in clip:
+        return clip
+    whole = Whole(worn, clip)
+    if not whole.whole:
+        return clip
+    whole.hands = held.marks_of(worn)["hands"].hand
+    found = [one for one in (waving(whole, side) for side in SIDES) if one]
+    if not found:
+        return clip
+    swing = whole.soft(found[0][1], 0.06)
+    swing = swing - (swing.max() + swing.min()) / 2
+    # (How often it goes through its middle, by more than a trembling.)
+    side_ = np.sign(np.where(np.abs(swing) > 0.25 * swing.max(), swing, 0))
+    side_ = side_[side_ != 0]
+    sweeps = int((np.diff(side_) != 0).sum()) + (whole.loop and len(side_) > 0 and side_[0] != side_[-1])
+    long = times[-1] - times[0]
+    slower = max(1.0, sweeps * SWEEP / long)
+    again = max(1, int(np.ceil(WAVES_ON / (slower * long) - 0.2))) if whole.loop else 1
+    if slower < 1.05 and again == 1:
+        return clip
+    _, own, hips = clear.laid_out(worn.body, clip, (len(times) - 1) / long)
+    count = int(round(again * slower * long * clear.RATE)) + 1
+    at = np.linspace(0, again * long, count) % long
+    at[-1] = long if whole.loop else at[-1]
+    at = np.where(np.arange(count) == count - 1, long, at)
+    frames = np.linspace(0, long, len(own))
+    turns = {bone: held_keys(Slerp(frames, Rotation.from_matrix(own[:, worn.body.of[bone]]))(at).as_matrix()) for bone in clip["turns"] if bone in worn.body.of}
+    goes = np.stack([np.interp(at, frames, row) for row in np.asarray(hips, float).T], 1)
+    kept_ = {key: value for key, value in clip.items() if key not in ("face", "times", "turns", "hips")}
+    return {**kept_, "times": np.round(np.linspace(0, again * slower * long, count), 5).tolist(), "turns": turns, "hips": np.round(goes, 5).tolist()}
+
+
+def chins(whole, told):
+    """A chin thrown up to the ceiling comes down: who talks looks at somebody."""
+    ahead = whole.since("Head")[:, :, 2]
+    up = np.degrees(np.arcsin(np.clip(ahead[:, 1], -1, 1)))
+    down = whole.soft(np.maximum(up - rest.over(up, *CHIN), 0), 0.15)
+    if down.max() < 2:
+        return
+    axis = unit(np.cross(UP, ahead))
+    turn = lambda much: about_each(axis, np.radians(much * down))
+    whole.moved({"Neck": turn(0.5) @ whole.since("Neck"), "Head": turn(1.0) @ whole.since("Head")}, np.zeros((len(down), 3)))
+    told["chin"] = round(float(down.max()))
+
+
+def strides(whole, told):
+    """The steps of who walks, a little shorter than those of who was recorded; the hips as much higher as the legs then reach, and the floor as much slower."""
+    joints = {side: (whole.at(side + "UpLeg").copy(), whole.at(side + "Leg").copy(), whole.since(side + "UpLeg").copy(), whole.since(side + "Leg").copy(), whole.at(side + "Foot").copy()) for side in SIDES}
+    go, goal, rises = whole.front.mean(0), {}, []
+    go = go / np.linalg.norm(go)
+    middle = (joints["Left"][0] + joints["Right"][0]) / 2
+    for side, (hip, _, _, _, foot) in joints.items():
+        goal[side] = foot - (1 - STRIDE) * ((foot - middle) @ go)[:, None] * go
+        was, now = foot - hip, goal[side] - hip
+        rises.append(np.sqrt(np.maximum((was ** 2).sum(1) - (now[:, [0, 2]] ** 2).sum(1), 1e-6)) + now[:, 1])
+    up = whole.soft(np.maximum(np.minimum(*rises), 0), 0.08)
+    whole.moved({}, up[:, None] * UP)
+    whole.changed.add("Hips")
+    feet = {side: {name: whole.since(name).copy() for name in (side + "Foot", side + "ToeBase") if name in whole.body.of} for side in SIDES}
+    for side, (hip, knee, thigh, shin, foot) in joints.items():
+        legged(whole, side, hip, knee, thigh, shin, foot, goal[side])
+        for name, turns in feet[side].items():
+            whole.T[:, whole.body.of[name]] = turns
+            whole.changed.add(name)
+    whole.placed()
+    told["stride"] = STRIDE
+
+
+def shifts_weight(whole):
+    """Hips that go slowly over to one leg and back while the feet stand; all above them goes along without being turned. Gives how far (m), picture by picture."""
+    many, long = len(whole.times), whole.times[-1] - whole.times[0]
+    u = (whole.times - whole.times[0]) / long
+    # (A short one goes over once and comes back to where the others begin; a long one to both sides.)
+    share = (whole.wave(IN) * (1 if whole.loop else rising(np.minimum(u, 1 - u) * long, 0, 0.5))) if long > 1.3 * IN else np.sin(np.pi * u) ** 2
+    legs = {side: (whole.at(side + "UpLeg").copy(), whole.at(side + "Leg").copy(), whole.since(side + "UpLeg").copy(), whole.since(side + "Leg").copy(), whole.at(side + "Foot").copy()) for side in SIDES}
+    top = whole.at("Spine2").copy()
+    keep = {name: whole.since(name).copy() for name in ("Spine", "Spine1", "Spine2", "Neck") if name in whole.body.of}
+    keep["Hips"] = about_each(whole.front, np.radians(LISTS * share)) @ whole.since("Hips")
+    whole.moved(keep, (GOES_OVER * whole.leg * share)[:, None] * whole.left)
+    most = {side: np.maximum(np.linalg.norm(legs[side][4] - legs[side][0], axis=1), sum(whole.legs[side]) * np.cos(np.radians(KNEE / 2))) for side in SIDES}
+    far = {side: legs[side][4] - whole.at(side + "UpLeg") for side in SIDES}
+    drop = np.max([-far[side][:, 1] - np.sqrt(np.maximum(most[side] ** 2 - (far[side][:, [0, 2]] ** 2).sum(1), 1e-6)) for side in SIDES] + [np.zeros(many)], axis=0)
+    whole.P[:, 0] -= drop[:, None] * UP
+    whole.changed.add("Hips")
+    whole.placed()
+    for side in SIDES:
+        legged(whole, side, *legs[side])
+    whole.placed()
+    return whole.at("Spine2") - top
 
 
 def shaped(whole, side, shape, much):
@@ -297,9 +419,17 @@ def nearer(whole, told):
     both = whole.even(whole.even(both, 0.35, True), 0.35)
     if (both > 0.6).sum() * whole.step < 0.15:
         return
+    # (They say one thing together: at one height but for a little.)
+    high = {side: whole.at(side + "Hand")[:, 1] for side in SIDES}
+    level = np.minimum((high["Left"] + high["Right"]) / 2, (whole.at("LeftArm") + whole.at("RightArm"))[:, 1] / 2 - LOW_BY * reach["Left"])
+    uneven = {side: whole.soft(both * (level + sign * UNEVEN - high[side]), 0.12) for side, sign in SIDES.items()}
+    middle = (whole.at("LeftArm") + whole.at("RightArm")) / 2
+    aside = {side: sign * ((whole.at(side + "Hand") - middle) * whole.left).sum(1) for side, sign in SIDES.items()}
+    wide = np.minimum((aside["Left"] + aside["Right"]) / 2, WIDELY * abs(whole.body.at("LeftArm")[0]))
+    comes = {side: whole.soft(both * (wide - aside[side]), 0.12) * sign for side, sign in SIDES.items()}
     for side, sign in SIDES.items():
         back = np.maximum(ahead[side] - NEARER, 0) * reach[side]
-        rest.led(whole, side, whole.at(side + "Hand") - (both * back)[:, None] * whole.front - (both * SINKS * reach[side])[:, None] * UP, np.zeros(len(both)))
+        rest.led(whole, side, whole.at(side + "Hand") - (both * back)[:, None] * whole.front + comes[side][:, None] * whole.left + (uneven[side] - both * SINKS * reach[side])[:, None] * UP, np.zeros(len(both)))
         fore, looks = unit(whole.at(side + "Hand") - whole.at(side + "ForeArm")), palm(whole, side)
         want = -sign * whole.left + 0.45 * UP
         flat = lambda way: unit(way - (way * fore).sum(1, keepdims=True) * fore)
@@ -332,15 +462,32 @@ def at_ease(whole, told, much=1.0):
         told.setdefault("at ease", []).append(side)
 
 
-def eased(worn, clip, much=1.0):
-    """A movement of our own with the arm that does nothing at ease, and nothing else changed."""
-    whole, told = Whole(worn, clip), {}
+def eased(worn, clip, much=1.0, shifts=False):
+    """A movement of our own with the arm that does nothing at ease and at the side, and, with `shifts`, the weight going over slowly; what is held goes along. Gives it, and how far (m) chest and hands went (None: not at all)."""
+    whole, told, went = Whole(worn, clip), {}, None
     if not whole.whole or len(whole.times) != len(clip["times"]):
-        return clip
+        return clip, None
     whole.hands = held.marks_of(worn)["hands"].hand
     whole.busy = {side: np.zeros(len(whole.times)) for side in SIDES}
+    takes = {side for thing in clip.get("props", {}).values() for _, _, hand in thing.get("held", ()) for side in SIDES if side.lower() in hand}
+    for side in takes:
+        whole.busy[side][:] = 1
     at_ease(whole, told, much)
-    return whole.written() if told else clip
+    if shifts and not seat.sits(worn, whole.P, whole.W).any() and seat_of_feet(whole):
+        went = shifts_weight(whole)
+    clip = whole.written() if told or went is not None else clip
+    if went is not None and clip.get("props"):
+        clip = {**clip, "props": {name: carried(thing, went) for name, thing in clip["props"].items()}}
+    return rest.beside(worn, clip, only=[side for side in SIDES if side not in takes])[0], went
+
+
+def carried(thing, went):
+    """A thing in a hand that goes along with the hand."""
+    track = np.array(thing["track"], float)
+    if not thing.get("held") and len(track) != len(went):
+        return thing
+    track[:, -7:-4] += went
+    return {**thing, "track": np.round(track, 5).tolist()}
 
 
 def loosened(whole, told):
@@ -559,9 +706,13 @@ def repaired(worn, clip, name=""):
     if "speed" in clip:
         if np.linalg.norm(clip["speed"]) < 2.0:
             swings(whole, told)
+            if whole.loop:
+                strides(whole, told)
+                clip = whole.clip = {**clip, "speed": (STRIDE * np.asarray(clip["speed"], float)).tolist()}
     else:
         found = {side: waving(whole, side) for side in SIDES}
         planted(whole, told)
+        chins(whole, told)
         answers(whole, told)
         waves(whole, told, found)
         points(whole, told)

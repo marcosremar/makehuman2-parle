@@ -500,6 +500,25 @@ def test_trousers_end_inside_a_rubber_boot_whatever_the_height():
                 assert ends[kind] < foot, (tall, ends[kind], foot)
 
 
+def test_a_shirt_over_a_belly_bends_softly_as_the_back_tips():
+    """From the lap up the front of a shirt got all its share of the back within three centimetres, a foot ahead of the joints: as a movement tipped them it was pushed together there, and a stripe had a ragged edge."""
+    look = person("male", whole=True, stout=0.045)
+    look.collar, look.name = toon_clothes.neckline_of(look), "nobody"
+    toon_outfits.OUTFITS["nobody"] = {"top": dict(kind="tee", pattern="plain", colours=dict(cloth=(200, 60, 60), trim=(240, 240, 240))),
+                                      "bottom": dict(kind="trousers", pattern="plain", colours=dict(cloth=(120, 120, 80)))}
+    try:
+        top = toon_clothes.hung_on(look)["top"]
+    finally:
+        del toon_outfits.OUTFITS["nobody"]
+    grid = top.cut.front
+    some = grid[:, np.abs(top.cloth.at[grid[0], 0]) < 0.10]
+    some = some[top.cloth.at[some[:, 0], 2] < look.pit]
+    back = top.follow[:, [bone in ("Spine", "Spine1", "Spine2") for bone in look.bones]].sum(axis=1)[some]
+    steep = np.abs(np.diff(back, axis=0)) / np.linalg.norm(np.diff(top.cloth.at[some], axis=0), axis=2)
+    assert back[0].max() < 0.02 and back[-1].min() > 0.5, "the hem goes with the hips, the chest with the back"
+    assert steep.max() < 9.5, ("changes of the share in a metre", steep.max())
+
+
 def test_the_hem_lies_on_the_lap_of_who_sits():
     """It went with the skin under it, at the sides with the thighs and in the middle with the hips: on who sat it sank between the legs in a point, and at a step it stood in an arch over the thigh ahead."""
     look = person("male", whole=True)
