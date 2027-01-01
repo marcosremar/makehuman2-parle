@@ -627,7 +627,7 @@ def in_girth(b, q):
     return (1 - u) * ((1 - v) * at(i0, a0) + v * at(i0, a0 + 1)) + u * ((1 - v) * at(i0 + 1, a0) + v * at(i0 + 1, a0 + 1)) - np.hypot(q[..., 0], q[..., 2])
 
 
-BENT, SIDEWAYS, OPENS = 42, 16.0, 40.0  # how far the wrists of two clapping hands bend back and sideways, and from where on the game presses two lifted upper arms down again (degrees)
+BENT, SIDEWAYS, OPENS = 38, 14.0, 40.0  # how far the wrists of two clapping hands bend back and sideways, and from where on the game presses two lifted upper arms down again (degrees)
 
 
 def palms_met(b):
