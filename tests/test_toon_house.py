@@ -215,5 +215,21 @@ def test_the_things_are_known_to_the_measure():
         assert thing in sure.FAR and made(name)["props"][thing]["held"]
 
 
+def test_who_sweeps_stands_up_and_the_stick_ends_below_the_chin():
+    c = made("parleSweep"); q, T = track(c, "broom"); tall = max(np.array(x["points"])[:, 1].max() for x in c["props"]["broom"]["pieces"]); end = (q + T[:, :, 1] * tall)[:, 1]; assert bowed(c).max() < 22 and end.max() < M.BODY.high + .02, (bowed(c).max(), end.max() - M.BODY.high)
+
+
+def test_a_hand_goes_home_from_a_counter_beside_the_trunk():
+    for name, side in (("parleWipeTable", "Right"), ("parleStirPot", "Right"), ("parleWipeTable", "Left"), ("parleOpenDrawer", "Left")):
+        c = made(name); n = len(c["times"]); i = slice(int((c["marks"]["off"] if side == "Right" else n / 30 - 1.35) * 30) + 3, n); u = (place(c, side + "ForeArm") - place(c, side + "Arm"))[i] / M.BODY.arm[side][0]; out = np.degrees(np.arcsin(np.clip(H.SIDES[side] * u[:, 0], -1, 1))); assert out.max() < 50, (name, side, out.max())
+        assert np.degrees(np.linalg.norm(c["wrist"][side][i], axis=1)).max() < 60, (name, side, np.degrees(np.linalg.norm(c["wrist"][side][i], axis=1)).max())
+
+
+def test_the_spoon_is_taken_and_left_at_its_upper_end():
+    c = made("parleStirPot"); q, T = track(c, "spoon"); [(a, z, _)] = c["props"]["spoon"]["held"]
+    for i in (int(a * 30), int(z * 30)):
+        p, F = c["at"]["Right"]; far = (p[i] + F[i] @ [.08, .02, 0] - q[i]) @ T[i, :, 1]; assert far > .23, far
+
+
 if __name__ == "__main__":
     run_all(globals(), "doors and tools at home")

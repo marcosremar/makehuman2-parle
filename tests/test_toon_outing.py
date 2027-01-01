@@ -135,6 +135,16 @@ def test_the_menu_is_in_both_hands_and_read_with_a_finger():
     p, W = laid(c, "menu"); i = slice(45, 120); assert off(W[i, :, 1], eyes(c)[i] - p[i]).max() < 30
 
 
+def test_who_reads_looks_down_at_the_page_and_who_likes_it_smiles_as_it_is_chewed():
+    f = made("parleReadMenu")["face"]; assert min(f["eyeLookDownLeft"][20:100]) > .4 and max(f["eyeLookDownRight"][115:135]) < .05  # and up again to ask for it
+    f = made("parleEat")["face"]; assert min(f["mouthSmileLeft"][62:110]) > .3 and max(f["mouthStretchLeft"]) < .25
+
+
+def test_the_mouth_is_seen_over_the_phone_and_the_fruit_goes_into_the_middle_of_the_bag():
+    c = made("parleVoiceNote"); p, W = laid(c, "phone"); w, t, h = np.array(O.PHONE) / 2; i = 85; m, _ = O.mouth_of(B, c, i); near = (p[i] + W[i] @ [0, t, h])[1]; assert near < m[1] - .035, m[1] - near
+    c = made("parlePickFruit"); p, _ = laid(c, "orange"); b, _ = laid(c, "bag"); j = int(round(c["props"]["orange"]["held"][0][1] * 30)); assert abs(p[j, 0] - b[j, 0]) < .07 and abs(p[j, 2] - b[j, 2]) < .03, p[j] - b[j]
+
+
 def test_left_right_and_left_again():
     c = made("parleLookBothWays"); z = head(c)[:, :, 2]; yaw = np.degrees(np.arctan2(z[:, 0], z[:, 2])); i, j = yaw[:60].argmax(), 50 + yaw[50:100].argmin(); assert yaw[i] > 50 and yaw[j] < -50 and yaw[95:125].max() > 45 and abs(yaw[-1]) < 3
     assert np.abs(np.diff(yaw, 2)).max() < 4  # no jerk of the head
