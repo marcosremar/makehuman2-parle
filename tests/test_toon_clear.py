@@ -1,4 +1,5 @@
 """Hands stay out of clothes and bodies: what is inside of an open shirt is found, on every frame, and led out without a jerk: `python tests/test_toon_clear.py`."""
+import copy
 import sys
 from pathlib import Path
 from types import SimpleNamespace
@@ -10,6 +11,7 @@ sys.path[:0] = [str(Path(__file__).resolve().parent), str(Path(__file__).resolve
 import test_toon_moves as S  # noqa: E402
 import toon_clear as C  # noqa: E402
 import toon_moves as M  # noqa: E402
+import toon_shop  # noqa: E402
 from toon_dressed import run_all  # noqa: E402
 
 ROUND = 48
@@ -25,16 +27,18 @@ def tube(wide, deep, low, high, rows=26):
 
 
 def dressed():
-    b = S.BODY; p, f = tube(.17, .12, .88, 1.40); n = len(b.points); points = np.concatenate([b.points, p]); part = np.concatenate([b.part, np.array(["top"] * len(p), object)]); names = list(b.names); bones = np.concatenate([b.shared, np.full((len(p), 1), names.index("Spine1"))])
+    b = copy.copy(S.BODY); p, f = tube(.17, .12, .88, 1.40); n = len(b.points); points = np.concatenate([b.points, p]); part = np.concatenate([b.part, np.array(["top"] * len(p), object)]); names = list(b.names); bones = np.concatenate([b.shared, np.full((len(p), 1), names.index("Spine1"))])
     return C.Worn(b, points, np.zeros_like(points), f + n, part, bones, np.ones((len(points), 1)), names)
 
 
 WORN = dressed()
+WORN.body.worn = WORN
+toon_shop.at_rest(WORN.body)  # the arms hang beside the shirt, as for everybody who is dressed
 
 
 def gesture(out):
     """The right hand comes before the belly, `out` metres ahead of the cloth, and goes down again."""
-    at = np.array([-.03, 1.08, .12 + out]); return M.solve(S.BODY, 2.4, {"Right": M.Hand([(0, None), (.2, None), (.9, at, [.9, .1, .1], [0, 0, -1]), (1.5, at, [.9, .1, .1], [0, 0, -1]), (2.2, None), (2.4, None)], [(0, "flat"), (2.4, "flat")], grip=(.05, 0))})
+    at = np.array([-.03, 1.08, .12 + out]); return M.solve(WORN.body, 2.4, {"Right": M.Hand([(0, None), (.2, None), (.9, at, [.9, .1, .1], [0, 0, -1]), (1.5, at, [.9, .1, .1], [0, 0, -1]), (2.2, None), (2.4, None)], [(0, "flat"), (2.4, "flat")], grip=(.05, 0))})
 
 
 def test_an_open_shirt_has_an_inside():
