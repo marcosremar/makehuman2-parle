@@ -75,6 +75,14 @@ def test_a_hand_laid_on_the_body_lies_on_it():
             assert -.3 <= min(t.values()) < 2, (name, t)  # millimetres from the skin of the hand to what it lies on
 
 
+def test_the_hand_on_the_heart_is_over_the_bust_and_the_hands_on_the_belly_are_at_its_middle():
+    for b in (BODY, STOUT):
+        def on(name, bone, side):  # where the knuckles are on a bone as the body stands
+            c = made(name, b); i = int(1.8 * 30); P, W = T.bones(b, c); p, F = T.hand_at(b, c, side); n = b.of[bone]; return (W[i, n] @ b.world[n].T).T @ (p[i] + F[i][:, 0] * b.knuckle - P[i, n]) + b.at(bone)
+        heart = on("parleThanks", T.CHEST, "Right"); assert abs(heart[1] - T.breastbone(b)) < .035 and b.high - .12 < heart[1] and -.03 < heart[0] < .08, heart
+        r, l = (on("parleHoldBelly", "Spine", s) for s in ("Right", "Left")); assert abs(r[1] - l[1]) < .07 and -.10 < r[0] < 0 < l[0] < .10 and max(r[1], l[1]) < .45 * b.at("Hips")[1] + .55 * b.high, (r, l)
+
+
 def palm(b, c, side):
     """The middle of a palm, on its skin, and the way it faces, over time."""
     p, F = T.hand_at(b, c, side); sk = T.grip.skin(b, side); q = sk.posed(np.asarray(c["shape"][side][40])); near = (sk.strong == 0) & (abs(q[:, 0] - .6 * b.knuckle) < .02) & (abs(q[:, 2]) < .02); return p + F @ np.array([.6 * b.knuckle, np.quantile(q[near, 1], .9) if near.any() else b.palm(side), 0]), F[:, :, 1]
@@ -114,9 +122,9 @@ def test_the_chin_is_held_between_the_index_and_the_thumb():
 
 
 def test_the_index_and_no_other_finger_points_at_the_own_chest():
-    for b in (BODY, STOUT):  # its very end is there, and it points into the breastbone, not along the chest
+    for b in (BODY, STOUT):  # its very end is there, and it lies slantwise, its length seen by who stands before, not its end alone
         c = made("parlePointSelf", b); i = int(1.7 * 30); turn = c["world"][T.CHEST][i] @ b.world[b.of[T.CHEST]].T; p, F = T.hand_at(b, c, "Right"); sk = T.grip.skin(b, "Right"); v = np.asarray(c["shape"]["Right"][i]); q = sk.posed(v) @ F[i].T + p[i]; way = F[i] @ [np.cos(v[:3].sum()), np.sin(v[:3].sum()), 0]; end = q[sk.of("Index3")]; tip = turn.T @ (end[np.argsort(-end @ way)[:6]].mean(0) - c["places"][T.CHEST][i]) + b.at(T.CHEST); there, out = T.spot_on(b, *tip[:2])
-        assert abs(tip[0]) < .04 and b.high - .16 < tip[1] < b.high and abs((tip - there) @ out) < .012, (tip, there); askew = np.degrees(np.arccos(-(turn.T @ way) @ out)); assert askew < 35, askew
+        assert abs(tip[0]) < .04 and b.high - .16 < tip[1] < b.high and abs((tip - there) @ out) < .012, (tip, there); askew = np.degrees(np.arccos(-(turn.T @ way) @ out)); assert 30 < askew < 75 and np.hypot(*way[:2]) > .55, (askew, way)
     c = made("parlePointSelf"); t = c["lies"]; assert t["Index"] < 2 and all(t[f] > t["Index"] + 4 for f in ("Middle", "Ring", "Pinky")), t
     v = np.asarray(c["shape"]["Right"])[int(1.7 * 30)][:12].reshape(4, 3).sum(1); assert v[0] < v[1:].min() - 1, v
 
@@ -140,6 +148,16 @@ def test_one_to_five_are_shown_one_after_the_other():
     straight = [sum(max(v[:3]) < .5 for v in np.array(T.fingers(BODY, n))[:12].reshape(4, 3)) for n in range(6)]; assert straight == [0, 1, 2, 3, 4, 4], straight
     out = [T.fingers(BODY, n)[12:] for n in (4, 5)]; assert not np.allclose(*out)  # the fifth is the thumb
     c = made("parleCount"); assert (c["places"]["RightHand"][45:120, 1] > c["places"]["RightForeArm"][45:120, 1] + .15).all()  # upright
+
+
+def test_the_thumb_of_three_and_four_lies_high_across_the_hand():
+    s = T.grip.skin(BODY, "Right")
+    for many in (3, 4):
+        assert s.posed(T.fingers(BODY, many))[s.of("Thumb3")][:, 0].max() > .72 * BODY.knuckle, (many, s.posed(T.fingers(BODY, many))[s.of("Thumb3")][:, 0].max() / BODY.knuckle)
+
+
+def test_both_arms_start_a_shrug_together():
+    c = made("parleShrug"); went = [np.flatnonzero(np.linalg.norm(c["places"][s + "Hand"] - c["places"][s + "Hand"][0], axis=1) > .05)[0] for s in SIDES]; assert abs(went[0] - went[1]) <= 3, went
 
 
 def test_yes_nods_and_no_shakes():

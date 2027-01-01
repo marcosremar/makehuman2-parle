@@ -82,12 +82,23 @@ def test_a_movement_stands_still_flows_and_comes_back():
 def good(body, name):
     clip = M.MOVES[name](body); P, _ = walked(body, clip)
     for s in M.SIDES:
-        assert np.linalg.norm(P[s + "Foot"] - body.at(s + "Foot"), axis=1).max() < .004
+        assert np.linalg.norm(P[s + "Foot"] - body.stand(s + "Foot"), axis=1).max() < .004
         assert np.linalg.norm(np.diff(P[s + "Hand"], 2, axis=0), axis=1).max() * M.FPS ** 2 < 25
     for n in ("LeftHand", "RightHand", "Head"):
         assert np.linalg.norm(P[n][0] - P[n][-1]) < .01
         assert np.allclose(P[n], clip["places"][n], atol=2e-3)
     assert clip["times"][-1] == round((len(clip["times"]) - 1) / M.FPS, 4) and M.TOLD[name][2] < clip["times"][-1]
+
+
+def test_one_stands_with_the_feet_under_the_hips_and_the_hands_at_the_thighs():
+    """Every movement begins like this: legs that stand straight down with soft knees, the arms beside the body, the palms to it and a little back, the fingers curled more and more."""
+    for name in ("parleSoSo", "parleThumbUp"):
+        clip = M.MOVES[name](BODY); P, W = walked(BODY, clip)
+        for s, k in M.SIDES.items():
+            hip, knee, foot, wrist = (P[s + x][0] for x in ("UpLeg", "Leg", "Foot", "Hand")); assert .95 < foot[0] / hip[0] < 1.2, (s, foot[0], hip[0])
+            u, v = M.unit(knee - hip), M.unit(foot - knee); assert 5 < np.degrees(np.arccos(u @ v)) < 22, (s, np.degrees(np.arccos(u @ v)))
+            H = W[s + "Hand"][0] @ BODY.world[BODY.of[s + "Hand"]].T @ BODY.hand[s]; assert -k * H[0, 1] > .85 and H[2, 1] < -.1 and H[1, 0] < -.9, (s, H[:, :2].round(2)); assert abs(wrist[0]) - BODY.side(wrist[1] - .1, wrist[1] + .2) < .075, (s, wrist)
+            v = clip["shape"][s][0]; assert (np.diff(v[[0, 3, 6, 9]]) > 0).all() and v[[0, 3, 6, 9]].max() < .5
 
 
 def test_the_cup_and_the_straw_meet_the_lips():

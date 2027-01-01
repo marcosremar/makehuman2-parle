@@ -16,7 +16,7 @@ from toon_dressed import run_all  # noqa: E402
 S.HOW, CHOSEN = S.HOW[9:10], S.chosen  # one way of the elbow is enough to try, and one slant of the phone
 S.chosen = lambda ways, make, sides, a, z, few=3: CHOSEN([w for w in ways if w[0] not in (.75, .9)] or ways, make, sides, a, z, 1)
 B, DONE = M.BODY, {}
-SOLES = SimpleNamespace(at=B.at, points=np.concatenate([np.array([[x, y, z] for x in (-.04, .04) for y in (-.03, .03) for z in (-.05, 0, .04)]) * [1, 1, 1 + (j == "Foot")] + [B.at(s + j)[0], B.floor + .03, B.at(s + j)[2]] for s in O.SIDES for j in ("Foot", "ToeBase")]), strong=np.array([s + j for s in O.SIDES for j in ("Foot", "ToeBase") for _ in range(12)], object))
+SOLES = SimpleNamespace(at=B.at, stand=B.stand, points=np.concatenate([np.array([[x, y, z] for x in (-.04, .04) for y in (-.03, .03) for z in (-.05, 0, .04)]) * [1, 1, 1 + (j == "Foot")] + [B.at(s + j)[0], B.floor + .03, B.at(s + j)[2]] for s in O.SIDES for j in ("Foot", "ToeBase")]), strong=np.array([s + j for s in O.SIDES for j in ("Foot", "ToeBase") for _ in range(12)], object))
 B.soles = {s: toon_walk.Foot(SOLES, s) for s in O.SIDES}  # nor soles
 SIDE, O.ear_side = O.ear_side, lambda b, S: b.at("Head") + [-.09, .05, .02]  # who is made up here has no head but a mouth
 
@@ -133,6 +133,16 @@ def test_the_menu_is_in_both_hands_and_read_with_a_finger():
     c = made("parleReadMenu"); assert c["apart"] < 1.6 and c["turned"] < 4 and all(v < 1.5 for _, v in c["met"].values() if v is not c["apart"])
     assert O.through(B, c, "menu", O.MENU, "Right", c["marks"]["line"], c["marks"]["off"]) < .5  # nothing of the hand comes out at the back
     p, W = laid(c, "menu"); i = slice(45, 120); assert off(W[i, :, 1], eyes(c)[i] - p[i]).max() < 30
+
+
+def test_who_reads_looks_down_at_the_page_and_who_likes_it_smiles_as_it_is_chewed():
+    f = made("parleReadMenu")["face"]; assert min(f["eyeLookDownLeft"][20:100]) > .4 and max(f["eyeLookDownRight"][115:135]) < .05  # and up again to ask for it
+    f = made("parleEat")["face"]; assert min(f["mouthSmileLeft"][62:110]) > .3 and max(f["mouthStretchLeft"]) < .25
+
+
+def test_the_mouth_is_seen_over_the_phone_and_the_fruit_goes_into_the_middle_of_the_bag():
+    c = made("parleVoiceNote"); p, W = laid(c, "phone"); w, t, h = np.array(O.PHONE) / 2; i = 85; m, _ = O.mouth_of(B, c, i); near = (p[i] + W[i] @ [0, t, h])[1]; assert near < m[1] - .035, m[1] - near
+    c = made("parlePickFruit"); p, _ = laid(c, "orange"); b, _ = laid(c, "bag"); j = int(round(c["props"]["orange"]["held"][0][1] * 30)); assert abs(p[j, 0] - b[j, 0]) < .07 and abs(p[j, 2] - b[j, 2]) < .03, p[j] - b[j]
 
 
 def test_left_right_and_left_again():

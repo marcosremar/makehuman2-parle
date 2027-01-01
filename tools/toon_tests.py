@@ -33,7 +33,7 @@ import toon_run
 ROOT = toon_run.ROOT
 SECONDS = 400
 # Who needs longer, on a machine whose cores are all at work: two people are led out of each other round after round, a hug for minutes, five movements with things in the hands are worked out.
-LONGER = {"test_toon_pair": 1800, "test_toon_day": 900, "test_toon_relief": 900, "test_toon_map": 900, "test_toon_moods": 900, "test_toon_instead": 1200}
+LONGER = {"test_toon_pair": 1800, "test_toon_day": 900, "test_toon_relief": 900, "test_toon_map": 900, "test_toon_moods": 900, "test_toon_instead": 1200, "test_toon_house": 1500}
 # What a test says of itself though it did not fail.
 SAID = re.compile(r"\s*(NOT TRIED|NOT GOOD YET|skipped test_)")
 BLENDER_ONLY = {"bpy", "mathutils", "bmesh"}

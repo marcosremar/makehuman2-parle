@@ -1,4 +1,5 @@
 """Walking, stepping, turning and sitting: a sole that carries goes with the floor, knees bend one way, legs keep out of each other, the seat is met, and one movement ends as the next begins: `python tests/test_toon_walk.py`."""
+import copy
 import sys
 from pathlib import Path
 
@@ -113,7 +114,7 @@ def test_the_seat_is_met_and_kept():
 
 def test_who_sits_is_upright_far_back_on_the_buttocks_and_alive():
     c = made("parleSit"); P, T = c["all"]; tip = lambda bone: np.degrees(np.arcsin((T[:, B.of[bone]] @ B.world[B.of[bone]].T)[:, 1, 2] * -1)); assert tip("Spine2").mean() < 14 and tip("Hips").max() < 0, (tip("Spine2").mean(), tip("Hips").max())  # the pelvis rolls back, the chest stands
-    behind = at(c, "LeftUpLeg")[:, 2] - c["front"]; assert (behind < -.05).all() and np.ptp(at(c, "Neck")[:, 0]) > .03 and np.ptp(at(c, "RightHand")[:, 1]) > .025 and np.ptp(tip("Spine2")) > 2; look = T[:, B.of["Head"]] @ B.world[B.of["Head"]].T @ [0, 0, 1.0]; assert np.degrees(np.ptp(np.arctan2(look[:, 0], look[:, 2]))) > 25
+    behind = at(c, "LeftUpLeg")[:, 2] - c["front"]; assert (behind < -.10).all() and (behind > W.PERCH * -1 - .01).all() and np.ptp(at(c, "Neck")[:, 0]) > .03 and np.ptp(at(c, "RightHand")[:, 1]) > .025 and np.ptp(tip("Spine2")) > 2; look = T[:, B.of["Head"]] @ B.world[B.of["Head"]].T @ [0, 0, 1.0]; assert np.degrees(np.ptp(np.arctan2(look[:, 0], look[:, 2]))) > 25
 
 
 def test_the_hands_lie_on_the_thighs_with_every_finger():
@@ -126,6 +127,17 @@ def test_the_hands_lie_on_the_thighs_with_every_finger():
     up = made("parleStandUp"); left = np.flatnonzero(up["sit"] < .5)[0]
     for s in W.SIDES:
         own = np.einsum("tji,tj->ti", up["all"][1][:, B.of[s + "UpLeg"]], at(up, s + "Hand") - at(up, s + "UpLeg")); assert np.linalg.norm(own[:left] - own[0], axis=1).max() < .02, s  # they push till the seat is left
+
+
+def test_the_hem_on_the_lap_is_what_the_hand_lies_on():
+    t = np.arange(2) / M.FPS; go, _, tip = W.sat(B, W.TIPPED); two = lambda v: np.array([v] * 2, float); c = W.laid(B, W.Pose(t, two(go), two([0, tip, 0]), np.zeros((2, 3)), np.zeros((2, 3)), W.stood(B, t), {})); bare = W.Lap(B, c, "Left"); P, T = (x[0] for x in c["all"]); w = WORN; of = B.of["LeftUpLeg"]; d = bare.e - bare.a
+    row = np.flatnonzero((w.strong == "LeftUpLeg") & np.isin(w.part, ("skin", "bottom"))); q = w.posed(c["all"][0], c["all"][1], 0, row); along = (q - bare.a) @ d / (d @ d); row = row[(along > .15) & (along < .6) & (q[:, 1] > bare.a[1])]; up = B.world[of] @ T[of].T @ [0, .015, 0]
+    hem = copy.copy(w)  # the same with a hem laid 15 mm over that part of the thigh
+    for name, more in (("points", w.points[row] + up), ("normals", w.normals[row]), ("strong", w.strong[row]), ("part", np.array(["top"] * len(row), object)), ("order", w.order[row]), ("weights", w.weights[row])):
+        setattr(hem, name, np.concatenate([getattr(w, name), more]))
+    b = copy.copy(B); b.worn = hem; lap = W.Lap(b, c, "Left"); q = w.posed(c["all"][0], c["all"][1], 0, row) + [0, .005, 0]; way = (q - bare.a) @ d / (d @ d); mid = (way > .25) & (way < .5) & ((T[of] @ B.world[of].T @ w.normals[row].T)[1] > .7)
+    assert mid.sum() > 2 and (bare.far(q[mid]) > .002).all() and (lap.far(q[mid]) < -.004).all(), (bare.far(q[mid]), lap.far(q[mid]))  # a little over the thigh is under the hem
+    knee = bare.e + [0, .12, 0]; assert abs(lap.far(knee) - bare.far(knee)) < 1e-6
 
 
 def elbow(clip, side):
@@ -186,7 +198,7 @@ def test_a_seated_hand_lies_as_much_on_its_first_finger_as_on_its_last():
 def test_a_load_is_seen_in_the_trunk_and_the_shoulder():
     free = made("parleWalk"); lean = lambda c: np.degrees(np.arctan2(*(at(c, "Neck") - at(c, "Hips"))[:, :2].T)); low = lambda c: float((np.einsum("tji,tj->ti", c["all"][1][:, B.of["Spine2"]] @ B.world[B.of["Spine2"]].T, at(c, "RightArm") - at(c, "LeftArm"))[:, 1]).mean())
     for name, away in (("parleWalkCarry", 1), ("parleWalkBeach", -1)):
-        c = made(name); assert (away * lean(c)).mean() > 5, (name, lean(c).mean()); assert c["told"]["stride"] < .95 * free["told"]["stride"], name
+        c = made(name); assert (away * lean(c)).mean() > 7, (name, lean(c).mean()); assert c["told"]["stride"] < .95 * free["told"]["stride"], name
     assert low(made("parleWalkCarry")) < low(free) - .02, (low(made("parleWalkCarry")), low(free))
 
 
@@ -196,6 +208,12 @@ def test_in_a_turn_the_shoes_keep_their_distance_and_a_leg_that_follows_bends():
         c = made(name); P, T = c["all"]; rows = [np.flatnonzero(np.isin(WORN.strong, (s + "Foot", s + "ToeBase"))) for s in W.SIDES]; near = min(cKDTree(WORN.posed(P, T, i, rows[0])[:, [0, 2]]).query(WORN.posed(P, T, i, rows[1])[:, [0, 2]])[0].min() for i in range(len(P))); assert near > .03, (name, near)
     for name, side in (("parleStepLeft", 1), ("parleStepRight", 0)):
         bent = [b for b, _ in bends(made(name))][side]; assert bent.max() > bent[0] + 22, (name, bent.max(), bent[0])
+
+
+def test_who_steps_aside_stands_on_a_straight_leg_with_the_trunk_over_it():
+    for name, side in (("parleStepLeft", 0), ("parleStepRight", 1)):
+        c = made(name); bent = [q for q, _ in bends(c)][side]; near, far = (at(c, s + "Foot")[:, 0] for s in (("Left", "Right") if side == 0 else ("Right", "Left"))); share = lambda bone: (at(c, bone)[:, 0] - far) / (near - far); alone = np.flatnonzero(share("Hips") > .8)
+        assert bent[alone].max() < bent[0] + 8, (name, bent[alone].round()); assert share("Hips").max() > .85 and share("Neck").max() > .85, (name, share("Neck").max()); assert np.ptp(at(c, "Hips")[:, 1]) < .012, (name, np.ptp(at(c, "Hips")[:, 1]))  # no squat
 
 
 def test_a_step_back_throws_no_hand_ahead():
