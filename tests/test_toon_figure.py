@@ -89,6 +89,35 @@ def test_a_woman_has_a_neck():
     assert words[0] < words[2] and words[1] < words[2] < words[3] and words[2] < words[4] and 0.21 <= min(words) and max(words) <= 0.27, words
 
 
+def test_the_shoulders_of_a_woman_have_a_point():
+    """From beside the neck the line falls softly to over the arm and only there steeply. Of somebody stout with narrow shoulders it fell in one slope of 42 degrees from the neck to the sleeve (Kátia, 2027-01-01)."""
+    def falls(points):
+        joints = toon_start.joints_of(points)
+        line = toon_figure.line_over(points, joints, toon_start.weights_of(points, joints), (0.5, 1.2, 1.6))
+        return (line[0] - line[1]) / (0.7 * joints["LeftArm"][0]), (line[1] - line[2]) / (0.4 * joints["LeftArm"][0])
+    told = toon_figure.shouldered
+    for name in ("katia", "marta", "ana", "rosa"):
+        now = toon_start.shaped("female", variant=name)
+        toon_figure.shouldered = lambda points: points
+        try:
+            toon_start.shaped.cache_clear()
+            was = toon_start.shaped("female", variant=name)
+        finally:
+            toon_figure.shouldered = told
+            toon_start.shaped.cache_clear()
+        (line, over), before = falls(now), falls(was)[0]
+        print(f"    {name}: falls {before:.2f} before, {line:.2f} now, {over:.2f} over the arm")
+        assert line < np.tan(np.radians(28)) and line < before and over > 1.1 * line, (name, before, line, over)
+        joints, old = toon_start.joints_of(now), toon_start.joints_of(was)
+        assert np.allclose(joints["Neck"], old["Neck"], atol=0.002) and np.allclose(joints["Head"], old["Head"], atol=0.002) and 0 < joints["LeftArm"][1] - old["LeftArm"][1] < toon_figure.SHOULDER_UP * old["LeftArm"][0], name
+        assert np.allclose(joints["LeftArm"] - joints["LeftHand"], old["LeftArm"] - old["LeftHand"], atol=0.004), "the arm goes up as one piece"
+    toon_figure.shouldered = None
+    try:
+        assert np.array_equal(toon_start.shaped.__wrapped__("male", True, "tiao"), made["tiao"]), "a man knows nothing of it"
+    finally:
+        toon_figure.shouldered = told
+
+
 def test_a_skull_is_a_ball_on_a_neck():
     """Seen from the side the nape goes in under the skull on everybody, by a tenth of a head and more against the line from the skull to the back between the shoulders: on the heavy men it was a straight line from the
     crown to the collar (0.06 to 0.075). It is drawn in there alone: throat, shoulders and back stay to a hundredth of a millimetre, a neck is as long as it was, and who has a nape is left alone."""

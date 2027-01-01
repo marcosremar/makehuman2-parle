@@ -601,6 +601,7 @@ def neck_evened(points, name, rounds=24):
         # A broad jaw goes over into a thick neck behind its corner: there it stood over it like a shelf, and where the two met the skin lay in a thorn under the ear.
         near = smooth(-0.32, -0.06, under) * (1 - smooth(0.55, 0.95, under)) * smooth(corner[1] - 0.55, corner[1] - 0.10, back) * (1 - smooth(corner[1] + 0.75, corner[1] + 1.15, back))
         out = toon_heads.eased(out, near * smooth(0.30, 0.55, aside) * (1 - ear), 40, 0.5)
+    out = shouldered(out) if sex == "female" else out
     return hollowed(raised(out, under, FIGURES[name].get("neck", NECK_LONG[sex]))) if sex in NECK_LONG else out
 
 
@@ -760,6 +761,56 @@ def yoked(points, at, much, foot, under, ear):
     near = smooth(arm - 0.6, arm + 0.2, up[:SKIN]) * (1 - np.clip(head[:SKIN], 0, 1)) * (1 - ear)
     import toon_heads
     return toon_heads.eased(out, near, 8, 0.5)
+
+
+# The line of a woman's shoulders from the front: how far it falls at the most from beside the neck on, by how far aside (both in shares of the way from the middle to the joint of the arm): softly along the collar bone, and
+# only over the round of the arm steeply. And the most an arm goes up for it, in the same shares. (Men stay as they are: theirs falls from a thick neck, and a stout man's shoulder lost its room with the arm overhead.)
+SHOULDER_LINE, SHOULDER_UP = ((0.5, 0.00), (1.0, 0.16), (1.2, 0.24)), 0.44
+
+
+def line_over(points, joints, weights, shares):
+    """How high the skin is from the front over the shoulder, at these shares of the way aside to the joint of the arm (the mean of both sides; head and neck left out)."""
+    import toon_start as start
+
+    wide, on = abs(joints["LeftArm"][0]), np.zeros(len(points), bool)
+    on[np.unique(start.triangles_of("body")[0])] = True
+    on &= (weights[:, [number for number, bone in enumerate(start.NAMES) if bone.startswith("Head")]].sum(axis=1) < 0.02) & (np.abs(points[:, 2] - joints["LeftArm"][2]) < wide)
+    out = []
+    for share in shares:
+        here = [on & (np.abs(way * points[:, 0] - share * wide) < 0.06 * wide) for way in (1, -1)]
+        out.append(np.mean([points[some, 1].max() for some in here if some.any()]))
+    return np.array(out)
+
+
+def shouldered(points):
+    """No woman's shoulders fall from the neck to the sleeve in one steep line: where the line is lower over the arm than SHOULDER_LINE allows, the arm goes up as one piece with the ball of its shoulder, and the
+    collar bone and what lies over it by less and less to the neck, which stays, as does the breast. Somebody stout with narrow shoulders had them falling by 42 degrees, without a point where the shoulder ends."""
+    import toon_heads
+    import toon_start as start
+
+    joints = start.joints_of(points)
+    weights, wide = start.weights_of(points, joints), abs(joints["LeftArm"][0])
+    shares, falls = np.array(SHOULDER_LINE).T
+    line, begins = line_over(points, joints, weights, shares), shares[0]
+    low = (line[0] - falls * wide - line)[1:].mean()
+    most = SHOULDER_UP * wide
+    up = most * np.tanh(max(low, 0) / most)
+    if up < 0.001:
+        return points
+    on_arm = np.clip(1.6 * weights[:, [number for number, bone in enumerate(start.NAMES) if any(word in bone for word in ("Arm", "Hand", "Wrist", "Elbow"))]].sum(axis=1), 0, 1)
+    head = np.clip(weights[:, [number for number, bone in enumerate(start.NAMES) if bone.startswith("Head")]].sum(axis=1), 0, 1)
+    aside, level = np.abs(points[:, 0]) / wide, (points[:, 1] - joints["LeftArm"][1]) / wide
+    girdle = smooth(begins - 0.02, 1.0, aside) * smooth(-1.5, -0.2, level) * (1 - head)
+    out = points.copy()
+    out[:, 1] += up * np.maximum(girdle, on_arm * smooth(begins - 0.02, 1.0, aside))
+    # (The joint goes with the arm that hangs on it: the helpers it is the middle of reach in over the collar bone.)
+    made = start.rig()
+    for side in SIDES:
+        bone = made.bones[start.FROM[side + "Arm"]]
+        helpers = np.array([number for number in made.joints[bone["head"]] if number >= SKIN], int)
+        out[helpers] = points[helpers] + (0, up, 0)
+    near = smooth(-0.9, -0.1, level) * (1 - smooth(1.9, 2.5, aside)) * smooth(begins, begins + 0.3, aside) * (1 - head)
+    return toon_heads.eased(out, near[:SKIN], 12, 0.5)
 
 
 def sunk(points, at, under, base, much, foot):
