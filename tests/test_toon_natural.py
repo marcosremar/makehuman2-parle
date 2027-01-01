@@ -1,0 +1,82 @@
+"""Gestures as people make them: the nearer joint leads, the fingers come one after the other, a face is never the same on both sides nor all at once, lids and eyes live, and nobody repeats themselves: `python tests/test_toon_natural.py`."""
+import sys
+from pathlib import Path
+
+import numpy as np
+
+sys.path[:0] = [str(Path(__file__).resolve().parent), str(Path(__file__).resolve().parents[1] / "tools"), str(Path(__file__).resolve().parents[1])]
+import test_toon_talk as Y  # noqa: E402
+import toon_natural as N  # noqa: E402
+import toon_talk as T  # noqa: E402
+from toon_dressed import run_all  # noqa: E402
+
+LAID = ("parleThanks", "parleThink", "parleHoldBelly", "parleHoldHead", "parlePointSelf", "parleClap")  # where the hand has to be somewhere: how the arm comes there is told by that
+TOLD = {}
+
+
+def told(name):
+    if name not in TOLD:
+        TOLD[name] = N.measured(Y.BODY, Y.made(name))
+    return TOLD[name]
+
+
+def test_the_ruler_tells_who_comes_later():
+    t = np.arange(120) / 30; a = np.exp(-((t - 1.5) / .2) ** 2); b = np.exp(-((t - 1.6) / .2) ** 2); assert abs(N.lag(a, b) - .1) < .01 and abs(N.lag(b, a) + .1) < .01 and abs(N.lag(a, a)) < .001
+
+
+def test_the_fingers_come_one_after_the_other():
+    for name in ("parleWave", "parleTalk", "parleComeHere", "parleShrug"):
+        for s in ("Left", "Right"):
+            if s in told(name):
+                assert 40 <= told(name)[s]["chain"] <= 160, (name, s, told(name)[s]["chain"])
+
+
+def test_the_forearm_comes_after_the_upper_arm_and_the_hand_after_it():
+    for name in ("parleTalk", "parleWave"):  # (not in a shrug, where the forearms open and the upper arms follow)
+        for s in ("Left", "Right") if name == "parleTalk" else ("Right",):
+            first, last = told(name)[s]["after"]; assert 20 <= first <= 160 and first + last >= 50, (name, s, first, last)
+
+
+def test_the_collar_bone_goes_up_with_the_arm():
+    for name in ("parleTalk", "parleWave"):  # Ludewig 2009: 6 degrees over the whole rise of an arm
+        assert 2 <= told(name)["Right"]["collar"] <= 14, (name, told(name)["Right"]["collar"])
+
+
+def test_a_face_is_not_the_same_on_both_sides_nor_all_at_once():
+    for name in T.TALK:
+        assert .04 <= told(name)["uneven"] <= .30, (name, told(name)["uneven"])
+    assert told("parleWave")["parts"] >= 60
+
+
+def test_lids_shut_as_often_and_as_fast_as_lids_do():
+    for name in T.TALK:
+        c = Y.made(name); lid = np.asarray(c["face"]["eyeBlinkLeft"]); assert told(name)["blinks"] >= 60 / (c["times"][-1] + 3), (name, told(name)["blinks"]); assert told(name)["blinks"] < 50, name
+        if name not in ("parleHoldBelly", "parleHoldHead", "parleThanks"):  # whose eyes stay shut for a while
+            assert lid.max() > .9 and 60 <= told(name)["shut"] <= 270, (name, lid.max(), told(name)["shut"])
+    assert told("parleTalk")["gaps"] > .1
+
+
+def test_the_eyes_stay_on_the_other_while_the_head_turns_and_leave_in_jumps():
+    for name in T.TALK:
+        assert told(name)["looks"] >= 15, (name, told(name)["looks"])
+    c = Y.made("parleNo"); yaw, _ = Y.head(c); eye = np.radians(28) * (np.asarray(c["face"]["eyeLookOutLeft"]) - c["face"]["eyeLookInLeft"]); on = slice(12, 60); assert np.corrcoef(yaw[on], eye[on])[0, 1] < -.9 and np.ptp((yaw + eye)[on]) < .6 * np.ptp(yaw[on])  # who says no does not let go of them
+
+
+def test_every_shape_of_the_face_is_between_nothing_and_all():
+    for name in T.TALK:
+        for n, v in Y.made(name)["face"].items():
+            assert 0 <= min(v) and max(v) <= 1 and v[0] == v[-1] == 0, (name, n)
+
+
+def test_two_people_and_two_times_are_not_the_same():
+    b = Y.BODY; first = Y.made("parleWave")["places"]["RightHand"]; again = T.wave(b)["places"]["RightHand"]; assert np.allclose(first, again)  # the same take is the same
+    b.take = 1
+    try:
+        other = T.wave(b)
+    finally:
+        b.take = 0
+    far = np.linalg.norm(other["places"]["RightHand"] - first, axis=1); assert .015 < far.max() < .25, far.max(); assert np.abs(np.subtract(other["face"]["eyeBlinkLeft"], Y.made("parleWave")["face"]["eyeBlinkLeft"])).max() > .3
+
+
+if __name__ == "__main__":
+    run_all(globals(), "the near joint leads, fingers in a chain, faces alive, never twice the same")

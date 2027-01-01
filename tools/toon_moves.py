@@ -25,6 +25,7 @@ from scipy.ndimage import gaussian_filter1d, minimum_filter1d
 from scipy.spatial.transform import Rotation
 
 sys.path[:0] = [str(Path(__file__).resolve().parents[1]), str(Path(__file__).resolve().parent)]
+import toon_alive as alive  # noqa: E402
 import toon_glb  # noqa: E402
 import toon_grip as grip  # noqa: E402
 import toon_things as things  # noqa: E402
@@ -223,6 +224,8 @@ class Hand:
     down: object = None  # frame by frame: how far (0 to 1) the arm hangs at rest, where its elbow has nothing to give way to
     sure: bool = False  # the hand stays turned as told: who tells it has seen to its wrist
     tuck: float = None  # the elbow is carried low and near the trunk, so far (metres) off it, instead of by `elbow`: see `tucked`
+    chain: object = None  # how late (seconds) each number of the hand comes, so that the fingers go one after the other (`toon_alive.delays`)
+    play: object = None  # frame by frame: what the fingers do besides their shape
 
     def own(self):
         """Whether some key says itself which spot of the hand it means (a fifth word: along, out of the palm, across; metres of this very hand)."""
@@ -336,7 +339,12 @@ def solve(body, length, hands, bend=((0, 0),), twist=((0, 0),), tilt=((0, 0),), 
         rel = np.swapaxes(bent, 1, 2) @ turn; q = Rotation.from_matrix(rel).as_quat(); spin = 2 * np.arctan2(q[:, :3] @ f0, q[:, 3]); spin = (spin + np.pi) % (2 * np.pi) - np.pi
         spin = np.unwrap(spin); W[e] = bent @ about(f0, .6 * spin) @ body.world[e]; W[w] = turn @ body.world[w]; P[e], P[w] = E, goal; done |= {s + "Arm", s + "ForeArm", s + "Hand"}; bents[s] = grip.bend_of(turn @ body.hand[s], f)
         # fingers
-        v = track([(k, grip.flat(SHAPES[x] if isinstance(x, str) else x)) for k, x in h.shape], t, .05); shapes[s] = v
+        v = track([(k, grip.flat(SHAPES[x] if isinstance(x, str) else x)) for k, x in h.shape], t, .05)
+        if h.chain is not None:
+            v = alive.chained(v, t, h.chain, loop)
+        if h.play is not None:
+            v = v + h.play
+        shapes[s] = v
         for name, r in grip.digits(body, s, v).items():
             W[of[name]] = turn @ r @ body.world[of[name]]; done.add(name)
     # legs: both feet stay, or go where they are told

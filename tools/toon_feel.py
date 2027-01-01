@@ -1,0 +1,78 @@
+"""
+Six things somebody in front of one shows without a word: that one is welcome, that they are proud, surprised, in doubt, amused, or waiting. The whole face takes part, and the head, the shoulders and the breath go with it.
+
+    python tools/toon_feel.py OUT.json BODY.glb [NAME ...]          the movements on this body, each with its measures
+
+Each comes in some 0.6 s, as smiles do (`toon_alive`), brows and lids before the mouth; a surprise comes in half of that. It is strongest at once and then settles to some two thirds, as a face never stands at its height. Made with `toon_talk.act`, checked by `tools/toon_day.py`.
+"""
+import sys
+from pathlib import Path
+
+sys.path[:0] = [str(Path(__file__).resolve().parents[1]), str(Path(__file__).resolve().parent)]
+from toon_moves import SIDES  # noqa: E402
+from toon_talk import act, asker, feel, living  # noqa: E402
+
+BEGINS = .35
+
+
+def shown(end, top, comes=.60, stays=.68, at=0.0, goes=.95):
+    """A part of a face over time: up to `top`, down to what stays of it, and slowly away."""
+    a = BEGINS + at; return [(0, 0), (a, 0), (a + .55 * comes, .62 * top), (a + comes, top), (a + comes + .35, .93 * top), (a + comes + 1.0, stays * top), (end - goes - .25, .92 * stays * top), (end - .30, .0), (end, 0)]
+
+
+def arms(b, end, go=.04, fold=.08):
+    return {s: living(b, s, end, [(.5, -k * .01, .02), (1.1, go, fold), (1.9, .6 * go, .7 * fold), (2.6, .3 * go, .5 * fold)]) for s, k in SIDES.items()}
+
+
+def both(end, *keys):
+    return {s: [(0, 0), *keys, (end, 0)] for s in SIDES}
+
+
+def welcome(b):
+    """Come in, it is good to see you: brows up for a moment, a smile that reaches the eyes, the head goes aside and a little forward."""
+    end = 3.9; who = asker(b)
+    c = act(b, end, arms(b, end, .05, .10), [(0, (0, 0, 0)), (.40, ("at", who, 0)), (.75, (.02, -.07, .03)), (1.25, (.03, .07, .13)), (2.3, (.02, .04, .10)), (3.3, (0, .01, .02)), (end, (0, 0, 0))], bend=[(0, 0), (.6, -.01), (1.3, .05), (2.5, .035), (3.5, 0), (end, 0)], weight=[(0, 0), (1.3, .45), (2.6, .2), (3.5, 0), (end, 0)], lifted=both(end, (.5, 0), (1.0, .05), (1.8, .01)), seed=301)
+    return feel(c, mouthSmile=shown(end, .92, stays=.80), cheekSquint=shown(end, .48, stays=.8), browInnerUp=[(0, 0), (.30, 0), (.58, .75), (.95, .60), (1.6, .25), (2.9, .20), (3.6, 0), (end, 0)], browOuterUp=[(0, 0), (.30, 0), (.58, .70), (.95, .50), (1.6, .15), (2.9, .10), (3.6, 0), (end, 0)], jawOpen=shown(end, .10, at=.1, stays=.4))
+
+
+def proud(b):
+    """Proud of somebody, or of oneself: the chest opens, the chin comes up, the lips stay together in a smile, the lids a little down; a slow nod."""
+    end = 4.1; who = asker(b)
+    c = act(b, end, arms(b, end, -.05, .05), [(0, (0, 0, 0)), (.40, ("at", who, 0)), (1.15, (.02, -.13, -.03)), (1.9, (.02, -.10, -.05)), (2.3, (.02, .06, -.04)), (2.75, (.01, -.08, -.03)), (3.5, (0, 0, 0)), (end, (0, 0, 0))], bend=[(0, 0), (.5, .01), (1.25, -.075), (2.6, -.06), (3.6, 0), (end, 0)], weight=[(0, 0), (1.3, -.4), (2.8, -.2), (3.6, 0), (end, 0)], lifted=both(end, (.5, 0), (1.1, .07), (1.7, -.02), (2.8, -.015), (3.5, 0)), seed=303)
+    return feel(c, mouthSmile=shown(end, .78, comes=.75, stays=.85), mouthPress=shown(end, .30, at=.15, stays=.8), cheekSquint=shown(end, .46, at=.05, stays=.85), browInnerUp=shown(end, .34, at=-.05, stays=.6), browOuterUp=shown(end, .28, at=-.05, stays=.5), eyeSquint=shown(end, .28, at=.1, stays=.8))
+
+
+def surprised(b):
+    """What a surprise: eyes and brows fly open, the breath goes in, head and shoulders go back and up; then it melts into a smile."""
+    end = 3.9; who = asker(b)
+    c = act(b, end, arms(b, end, -.09, .14), [(0, (0, 0, 0)), (.33, ("at", who, 0)), (.62, (.01, -.11, -.03)), (1.15, (.02, -.07, -.03)), (1.8, (.03, .05, .06)), (2.8, (.02, .02, .05)), (3.5, (0, 0, 0)), (end, (0, 0, 0))], bend=[(0, 0), (.36, .01), (.68, -.085), (1.2, -.06), (1.9, .02), (3.3, 0), (end, 0)], lifted=both(end, (.36, 0), (.64, .15), (1.15, .10), (1.9, 0)), seed=305)
+    up = lambda top, rest=.25: [(0, 0), (.33, 0), (.52, .9 * top), (.66, top), (1.15, .86 * top), (1.75, rest * top), (2.9, .8 * rest * top), (3.5, 0), (end, 0)]
+    return feel(c, browInnerUp=up(1.0, .35), browOuterUp=up(.95), eyeWide=up(.95, .05), jawOpen=[(0, 0), (.38, 0), (.62, .42), (1.05, .36), (1.7, .10), (2.6, .05), (3.3, 0), (end, 0)], mouthFunnel=[(0, 0), (.38, 0), (.64, .30), (1.05, .22), (1.5, 0), (end, 0)], mouthSmile=[(0, 0), (1.05, 0), (1.45, .45), (1.85, .78), (2.7, .58), (3.55, 0), (end, 0)], cheekSquint=[(0, 0), (1.2, 0), (1.9, .42), (2.7, .30), (3.5, 0), (end, 0)])
+
+
+def doubt(b):
+    """Is that so? One brow up and the other down, one corner of the mouth drawn in, the head goes aside, the eyes leave for a moment and come back."""
+    end = 4.0; who = asker(b)
+    c = act(b, end, arms(b, end, .03, .10), [(0, (0, 0, 0)), (.40, ("at", who, 0)), (1.05, (-.09, .03, .15)), (1.8, (-.11, .01, .17)), (2.4, (-.04, .05, .12)), (3.4, (0, 0, .01)), (end, (0, 0, 0))], bend=[(0, 0), (1.1, -.03), (2.3, -.01), (3.4, 0), (end, 0)], twist=[(0, 0), (1.1, -.05), (2.5, -.02), (3.4, 0), (end, 0)], lifted={"Right": [(0, 0), (.6, 0), (1.3, .09), (2.1, .03), (3.2, 0), (end, 0)]}, weight=[(0, 0), (1.2, -.5), (2.8, -.2), (3.6, 0), (end, 0)], seed=307)
+    return feel(c, aside=[(1.55, 2.25, (.24, .14))], browOuterUpLeft=shown(end, .95, comes=.45, stays=.75), browInnerUp=shown(end, .28, stays=.6), browDownRight=shown(end, .72, at=.04, stays=.8), eyeSquintRight=shown(end, .30, at=.06, stays=.9), mouthFrownRight=shown(end, .22, at=.2), mouthPress=shown(end, .42, at=.16, stays=.7), mouthPucker=[(0, 0), (1.45, 0), (1.85, .24), (2.3, .04), (3.0, 0), (end, 0)], mouthStretchLeft=shown(end, .18, at=.25))
+
+
+def amused(b):
+    """That is funny: it comes over them, the mouth opens, the shoulders shake a few times, less and less, the eyes nearly shut, the head goes back and comes down again."""
+    end = 4.2; who = asker(b); first = 1.0; shakes = [(first + .21 * j, (.085 if j % 2 == 0 else .01) * .88 ** j) for j in range(8)]
+    c = act(b, end, arms(b, end, .05, .14), [(0, (0, 0, 0)), (.40, ("at", who, 0)), (.95, (.03, -.14, .05)), (1.5, (.05, .02, .09)), (2.1, (.04, .12, .08)), (2.8, (.02, .03, .05)), (3.6, (0, 0, 0)), (end, (0, 0, 0))], bend=[(0, 0), (.6, -.01), (.95, -.04)] + [(x, .012 + .30 * y) for x, y in shakes] + [(3.5, 0), (end, 0)], lifted=both(end, (.6, 0), *shakes, (3.0, 0)), weight=[(0, 0), (1.2, .5), (2.8, .2), (3.7, 0), (end, 0)], seed=309)
+    return feel(c, mouthSmile=shown(end, 1.0, comes=.55, stays=.72), cheekSquint=shown(end, .55, stays=.7), jawOpen=[(0, 0), (.50, 0), (.85, .30)] + [(x, .30 * .87 ** j + (.06 if j % 2 == 0 else 0)) for j, (x, _) in enumerate(shakes)] + [(2.9, .02), (3.4, 0), (end, 0)], browInnerUp=shown(end, .45, stays=.5), browOuterUp=shown(end, .35, stays=.4), eyeBlink=[(0, 0), (.75, 0), (1.15, .42), (1.9, .34), (2.5, .05), (2.9, 0), (end, 0)], eyeSquint=shown(end, .32, at=.1, stays=.7))
+
+
+def waiting(b):
+    """Your turn: brows up, a small smile, the head a little aside, a look from eye to eye, lips together; a hint of a nod, go on."""
+    end = 4.6; who = asker(b)
+    c = act(b, end, arms(b, end, .03, .07), [(0, (0, 0, 0)), (.40, ("at", who, 0)), (1.1, (.05, .03, .10)), (2.1, (.05, -.02, .11)), (2.45, (.04, .09, .10)), (2.85, (.03, -.02, .08)), (3.9, (0, 0, .01)), (end, (0, 0, 0))], bend=[(0, 0), (1.1, .035), (2.6, .05), (3.9, 0), (end, 0)], weight=[(0, 0), (1.3, .7), (2.9, .4), (4.0, 0), (end, 0)], seed=311)
+    return feel(c, said="listen", browInnerUp=[(0, 0), (.35, 0), (.85, .50), (1.6, .30), (2.1, .32), (2.45, .62), (3.0, .35), (3.9, 0), (end, 0)], browOuterUp=[(0, 0), (.35, 0), (.85, .42), (1.6, .22), (2.1, .25), (2.45, .55), (3.0, .25), (3.9, 0), (end, 0)], mouthSmile=[(0, 0), (.5, 0), (1.15, .42), (2.1, .32), (2.7, .52), (3.3, .40), (4.2, 0), (end, 0)], mouthPress=[(0, 0), (1.3, 0), (1.75, .26), (2.2, .06), (3.6, 0), (end, 0)])
+
+
+FEEL = {"parleWelcome": welcome, "parleProud": proud, "parleSurprised": surprised, "parleDoubt": doubt, "parleAmused": amused, "parleWaiting": waiting}
+
+if __name__ == "__main__":
+    import toon_day
+    toon_day.main(sys.argv[1:], FEEL)
