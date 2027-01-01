@@ -55,6 +55,17 @@ def test_a_hand_in_the_shirt_is_found_and_led_out():
     assert len(new["times"]) == len(clip["times"]) and np.allclose(new["turns"]["RightUpLeg"], clip["turns"]["RightUpLeg"], atol=2e-4)
 
 
+def test_one_stands_wider_only_where_that_leads_the_legs_out_of_each_other():
+    import toon_walk
+    real, hip, own = toon_walk.crossing, M.UNDER * abs(WORN.body.at("LeftUpLeg")[0]), abs(WORN.body.at("LeftFoot")[0]); got = {}
+    try:
+        for name, deep in (("shorts that touch in the fork however one stands", lambda h: .011 - .05 * (h - hip)), ("thick trousers", lambda h: max(0, .011 - .5 * (h - hip)))):
+            b = copy.copy(WORN.body); toon_walk.crossing = lambda b, c, step=2, deep=deep: np.array([deep(b.half)]); toon_shop.at_rest(b); got[name] = b.half
+    finally:
+        toon_walk.crossing = real
+    narrow, wide = got.values(); assert abs(narrow - hip) < 1e-6 and hip + .01 < wide < own, (got, hip, own)
+
+
 def test_what_was_right_stays_the_very_same():
     clip = gesture(.10); new, told = C.clear(WORN, clip); assert new is clip and told["moved"] == 0
 
