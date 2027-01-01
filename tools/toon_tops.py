@@ -913,16 +913,18 @@ def on_the_lap(cloth, m, how, follow, legs, theirs, look):
         rest[:, bones.index(side + "UpLeg")], rest[:, bones.index(side + "Leg")] = (now - shins) * part, shins * part
     own[some] = strongest(rest)
     own[some] = strongest(front[:, None] * own[some] + (1 - front)[:, None] * clear_in_a_step(cloth, some, own, legs, theirs, look)[some])
-    # And the edge that is folded in goes as the cloth over it.
-    rest = np.setdiff1d(cloth.pieces["hem"].grid[cloth.pieces["hem"].grid >= 0], np.concatenate([m.front.ravel(), m.back.ravel()]))
+    # And the edge that is folded in and what is sewn on go as the cloth they lie on: evened out each by itself, the strip with the buttons sank into the shirt at a step.
+    rest = np.setdiff1d(np.concatenate([some, cloth.pieces["hem"].grid[cloth.pieces["hem"].grid >= 0]]), np.concatenate([m.front.ravel(), m.back.ravel()]))
     faces = cloth.triangles("front", "back")
     triangle, shares, _ = near(cloth.at[rest], SimpleNamespace(points=cloth.at, triangles=faces))
     own[rest] = strongest((shares[:, :, None] * own[faces[triangle]]).sum(axis=1))
     # And who stands looks as before: the legs come together from how they are at rest, the shins otherwise than the thighs, and the cloth that goes with them was drawn in and back, and the shorts came through it.
     sound = np.isfinite(cloth.at).all(axis=1) & (np.abs(own - follow).sum(axis=1) > 1e-6)
     stood = at_ease(cloth.at[sound], follow[sound], look)
+    was = cloth.at.copy()
     for _ in range(3):
         cloth.at[sound] += stood - at_ease(cloth.at[sound], own[sound], look)
+    cloth.at[rest] = was[rest] + (shares[:, :, None] * (cloth.at - was)[faces[triangle]]).sum(axis=1)
     return own
 
 
