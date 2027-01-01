@@ -43,7 +43,7 @@ JACKETS = {
                      lapel=(0.052, 0.025, 0.040), collar_wide=0.034, rise=0.019, buttons=((0.735, 0.001), (0.40, 0.001)), button=0.0088, sleeve_ends=0.015,
                      flaps=(0.68, 0.335, 0.046, 0.034), blouse=None, sign_at=(-0.088, 0.012),
                      collar_from=9.0, collar_columns=26, stand=(0.018, 0.033), leaf=(0.034, 0.003), leaf_side=(0.015, 74.0, 106.0), leaf_folded=0.005, to_the_points=1.35,
-                     leaf_rows=6, point_to=42.0, clear=0.0035, shirt_button=0.0060),
+                     leaf_rows=6, point_to=42.0, clear=0.0035, shirt_button=0.0046),
     },
     "blazer": {
         "female": dict(across=30, under=3, seam=5, low=14, high=8, sleeve=7, arm_out=0.007, arm_lean=6.0, close=0.0050, under_hips=0.060, neck="high", band=0.021, band_up=-0.004,
@@ -679,9 +679,9 @@ def taut(high, along):
     return out
 
 
-def cut_straight(rows, meets, under, off, bow=0.0010):
+def cut_straight(rows, meets, under, off, bow=0.0010, sinks=0.0045, crest=None):
     """The leaf of a collar (`rows`, from its edge up to its fold) with its edge in one line, from the point to where it goes in at the fold of the jacket's (column `meets`): in one plane, bowed once and no more than it takes
-    to lie `off` over the jacket. Laid on the lapel place by place that edge went up and down with all that lies under it: from three quarters it was scalloped."""
+    to lie `off` over the jacket, its end `sinks` into the fold (resting on the crest of that it ended in a knob there) or, with a `crest` (the fold, a place for every column), running into that more and more. Laid on the lapel place by place that edge went up and down with all that lies under it: from three quarters it was scalloped."""
     rows = rows.copy()
     count = len(rows)
     share = np.linspace(1, 0, count + 1)[:count, None, None]
@@ -691,7 +691,12 @@ def cut_straight(rows, meets, under, off, bow=0.0010):
         edge = rows[0, columns]
         long = np.append(0.0, np.cumsum(np.linalg.norm(np.diff(edge, axis=0), axis=1)))
         t = long / long[-1]
-        line = edge[0] + t[:, None] * (edge[-1] - edge[0])
+        triangle, shares, on_it = near(edge[-1:], under)
+        end = on_it[0] - sinks * unit((shares[:, :, None] * under.normals[under.triangles[triangle]]).sum(axis=1))[0]
+        line = edge[0] + t[:, None] * (end - edge[0])
+        if crest is not None:
+            much = eased((t - 0.25) / 0.50)[:, None]
+            line = line + much * (crest[columns] - 2.2 * sinks * t[:, None] * (edge[-1] - end) / max(np.linalg.norm(edge[-1] - end), 1e-9) - line)
         along = unit(edge[-1] - edge[0])
         triangle, shares, _ = near(line, under)
         normal = unit((shares[:, :, None] * under.normals[under.triangles[triangle]]).sum(axis=1))
@@ -779,8 +784,14 @@ def out_over_the_lapels(skin):
         (top, low, _), close = FALLS["over"], eased((front - 56) / 22)
         own = top + (low - top) * eased(gone / 0.8)
         own = own + (cut_["behind"] - own) * close
-        # (Where it meets the fold its corner rests on the very crest of that, and the next column is inside.)
+        # Nor nearer than the stand it falls over: that stands off a thick neck, and came through the leaf right under the fold.
+        stand = SimpleNamespace(points=cloth.at.copy(), triangles=np.concatenate([np.stack([a, b, c], axis=-1).reshape(-1, 3) for a, b, c in
+                                ((grid[count:-1, :-1], grid[count:-1, 1:], grid[count + 1:, 1:]), (grid[count:-1, :-1], grid[count + 1:, 1:], grid[count + 1:, :-1]))]))
+        stand.normals = normals_of(stand.points, stand.triangles)
+        within = np.nan_to_num(first_met(stand, places.reshape(-1, 3), normals.reshape(-1, 3), 0.03), nan=-np.inf).reshape(places.shape[:2])
         ahead = np.minimum(np.arange(len(front)), np.arange(len(front))[::-1])
+        own = np.where(ahead <= meets, np.maximum(own, np.maximum(within, within[:, ::-1]) + 0.0024), own)
+        # (Where it meets the fold its corner rests on the very crest of that, and the next column is inside.)
         rests = (how["thick"] + cut_["off"]) * np.where(ahead == meets, 0.5, 1.0)
         under = np.where((high > 0) & (ahead <= meets), high + rests, 0)
         # The columns beside each other as one, and no column lower than what lies between them.
@@ -792,8 +803,14 @@ def out_over_the_lapels(skin):
         rows = places[row] + hangs[row][..., None] * normals[row]
         # Both points alike, though one lapel lies over the other.
         rows = (rows + rows[:, ::-1] * FLIP) / 2
-        rows = cut_straight(rows, meets, jacket_, how["thick"] + cut_["off"])
+        at = np.minimum((standing(*far) > 0).argmax(axis=0), fine)
+        fold_at = far[0][at, np.arange(len(front))] + standing(*far)[at, np.arange(len(front)), None] * far[1][at, np.arange(len(front))]
+        fold_at = (fold_at + fold_at[::-1] * FLIP) / 2
+        rows = cut_straight(rows, meets, jacket_, how["thick"] + cut_["off"], crest=fold_at if how.get("unbuttoned") else None)
         rows = (rows + rows[:, ::-1] * FLIP) / 2
+        # It falls from its fold from the first: where a thick neck goes out flat into the shoulders its first row stood higher than that, and a slit ran along between the two.
+        down = np.arange(count, 0, -1)[:, None] * 0.0012
+        rows -= np.maximum(rows @ up - (fold @ up - down), 0)[..., None] * up
         # It goes as the jacket where it lies on it, and towards the fold as that.
         triangle, shares, _ = near(rows.reshape(-1, 3), jacket_)
         # (All of a leaf alike, or its straight edge went up and down again as soon as the arms hung.)
@@ -819,7 +836,16 @@ def shirt_collar(cloth, m, how, base, skin):
         # (Of one that is open its corners looked out from under the two leaves, as a second small collar.)
         much = (1 - eased((front - 42) / 24))[:, None]
         for row, share in ((-1, 0.97), (-2, 0.80)):
-            cloth.at[grid[row]] += share * much * (cloth.at[grid[-3]] - cloth.at[grid[row]])
+            # (A little nearer to the neck than that: between two places of a thick one it looked out of the leaf.)
+            inward = unit(m.collar.origin - cloth.at[grid[-3]] - dot(m.collar.origin - cloth.at[grid[-3]], m.collar.axes[2])[:, None] * m.collar.axes[2])
+            cloth.at[grid[row]] += share * much * (cloth.at[grid[-3]] + 0.0024 * inward - 0.0040 * m.collar.axes[2] - cloth.at[grid[row]])
+        # And the band under it ends well below its fold, as soon as that is over it: as high as the fold it came through it in bits of another shade, and where a leaf begins stood out at its corner.
+        up, fold = m.collar.axes[2], cloth.at[grid[how["leaf_rows"]]]
+        some = np.unique(cloth.pieces["band"].grid[cloth.pieces["band"].grid >= 0])
+        angle, folds = np.degrees(m.collar.angle(cloth.at[some])), np.degrees(m.collar.angle(fold))
+        order = np.argsort(folds)
+        over = cloth.at[some] @ up - np.interp(angle, folds[order], (fold @ up)[order], period=360) + 0.0055
+        cloth.at[some] -= (np.maximum(over, 0) * eased((np.abs(angle) - np.abs(folds).min() + 1) / 5))[:, None] * up
         cloth.plain["collar edge"] = "under collar"
         return
     cloth.at[grid[-1]] += (0.75 * (1 - eased((front - 16) / 30)))[:, None] * (cloth.at[grid[-2]] - cloth.at[grid[-1]])

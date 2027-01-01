@@ -876,6 +876,7 @@ def in_words(who, look):
             continue
         cut = {**OURS.get(garment["kind"], {}), **toon_words.cut_of(one["sex"], garment["kind"], form), **by_hand.get(word, {}), **(garment.get("cut", {}) if garment["kind"] == "shorts" else {}), **firm}
         said["outfit"] = {**said["outfit"], word: {**garment, "cut": {**garment.get("cut", {}), **cut}}} if cut else said["outfit"]
+    said["outfit"] = toon_words.modelled(who, look, said["outfit"])
     line = (said.get("scalp") or {}).get("line")
     if line not in ("soft", "straight"):
         of_all.pop("scalp")
