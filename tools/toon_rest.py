@@ -328,12 +328,14 @@ def room(look, pose, arms, ways=WAYS, price=None):
 # ---- an arm that hangs, once all is done that leads it out of the body: each step gave it a little more room than the last, and it ended like a gunman's.
 # The ways it may lie (degrees): so much farther ahead than it is, the upper arm out, the forearm out; the thumb in from straight ahead; and what it may still do to and fro and aside.
 AT_SIDE = np.array([(more, out, below) for more in (0.0, 5.0, 10.0) for out in (8.0, 12.0, 16.0, 20.0, 24.0, 28.0, 32.0) for below in (0.0, 4.0, 8.0, 12.0, 16.0) if below <= out])
-INWARD, DRIFTS, STRAYS = 16.0, 5.0, 2.0
+INWARD, DRIFTS, STRAYS, TURNS_IN = 16.0, 5.0, 2.0, 32.0
 # So deep (mm) an upper arm lies in sleeve and flank and nobody sees it, and each so much more counts; a hand so far (mm) from the cloth, and so much more; an elbow that stands off: so many degrees between its two bones, and so much more; and the
 # upper arm out from so many degrees on, the forearm out, and ahead.
-SOFTLY, NEAR_BY, FLARES, STANDS_OFF = (4.0, 1.1), (12.0, 14.0), (10.0, 6.0), (10.0, 10.0, 11.0, 8.0)
+SOFTLY, NEAR_BY, FLARES, STANDS_OFF = (7.0, 2.0), (12.0, 14.0), (10.0, 6.0), (10.0, 10.0, 11.0, 8.0)
 # Where it is deeper than this (mm) in some picture all the same it goes out there by so many degrees for each, so many times.
-AT_MOST, GOES_OUT, TIMES = 7.5, 0.5, 2
+AT_MOST, GOES_OUT, TIMES = 11.0, 0.5, 2
+# An arm that hangs for so much of the time and never leaves straight down by more than this (degrees) means nothing when it jumps out and back: it hangs all the time.
+MOSTLY, TWITCH = 0.6, 52.0
 
 
 def dear(deep, off, way):
@@ -358,6 +360,12 @@ def beside(worn, clip, name="", only=("Left", "Right")):
     for side in only:
         sign = SIDES[side]
         much, swings = hanging(arms, side)
+        down = np.degrees(np.arccos(np.clip(-unit(arms.at(side + "Hand") - arms.at(side + "Arm"))[:, 1], -1, 1)))
+        if (much > 0.9).mean() > MOSTLY and much.min() < 0.9 and down.max() < TWITCH and not holds[side].any():
+            if arms.whole:
+                arms.bend(side, {name: turn[0] for name, turn in grip.digits(held.marks_of(worn)["hands"], side, grip.flat(LOOSE)).items()}, 1 - much)
+            arms.changed |= {side + "Hand"}
+            much = np.ones(len(much))
         much = np.clip((much * (1 - levels) * (1 - holds[side]) - 0.08) / 0.88, 0, 1)
         wholly = much > 0.9
         if wholly.sum() < 4:
@@ -368,7 +376,8 @@ def beside(worn, clip, name="", only=("Left", "Right")):
         calm = lambda row, least, most: swings * row + (1 - swings) * (np.clip(usual(row), least, most) + soft(row - usual(row), DRIFTS))
         upper, bend = calm(ahead[0], -4.0, 9.0), np.clip(calm(ahead[1] - ahead[0], 7.0, 17.0), 3.0, None)
         wrist = soft(ahead[2] - ahead[1], TURNS)
-        points = np.cos(np.radians(INWARD)) * arms.front - sign * np.sin(np.radians(INWARD)) * arms.left
+        inward = np.radians(INWARD + TURNS_IN * swings * rising(upper, 0.0, 22.0))[:, None]   # (a hand that swings ahead shows its back)
+        points = np.cos(inward) * arms.front - sign * np.sin(inward) * arms.left
         aside = [soft(row - usual(row), STRAYS) for row in out]
 
         def pose(more, far, below):

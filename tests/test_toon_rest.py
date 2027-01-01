@@ -68,6 +68,16 @@ def test_an_arm_that_was_led_far_out_comes_back_to_the_side_and_one_that_holds_s
     assert np.allclose(bones(new, "Right")[2], bones(far, "Right")[2])
 
 
+def test_an_arm_that_jumps_out_for_a_moment_and_back_stays_at_the_side():
+    jumps = posed((.15, -1, 0), (.1, -1, .2), (.1, -1, .2), AHEAD, sway=lambda t: .5 * np.exp(-((t - 1.5) / .2) ** 2))
+    WORN._ruler = measure(WORN)
+    try:
+        new, _ = R.beside(WORN, jumps, only=("Left",))
+    finally:
+        del WORN._ruler
+    assert np.ptp(bones(jumps)[2], axis=0).max() > .12 and np.ptp(bones(new)[2], axis=0).max() < .05, np.ptp(bones(new)[2], axis=0)
+
+
 def test_a_hand_that_went_once_round_hangs_as_before():
     """The end of a loop is its beginning, also where the thumb went a whole round in between."""
     clip = posed((.1, -1, 0), (.1, -1, .1), (.1, -1, .1), AHEAD)
