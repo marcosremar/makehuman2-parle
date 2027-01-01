@@ -37,6 +37,7 @@ from scipy.spatial.transform import Rotation
 
 sys.path[:0] = [str(Path(__file__).resolve().parent), str(Path(__file__).resolve().parents[1])]
 import toon_clear as clear  # noqa: E402
+import toon_faces  # noqa: E402
 import toon_limits as limits  # noqa: E402
 import toon_moves as moves  # noqa: E402
 import toon_ruler as ruler  # noqa: E402
@@ -486,6 +487,7 @@ def person(glb, clips, out, names=(), part=(0, 1), glb_too=False, again=False, s
         worn = worn or clear.Worn.read(glb)
         began = time.time()
         clip, about = finished(worn, source[name], name)
+        clip = clip if "face" in clip else toon_faces.given(worn.body, clip, name)   # (no mark is given for it, and no step touches it)
         row, pose = described(worn, clip, about)
         put(out / "parts" / f"{name}.json", json.dumps(dict(stamp=stamps[name], clip=clip, row=row, pose=pose, about=plain(about)), separators=(",", ":")))
         say(f"{glb.stem} {name:22s} {row['was']:4.1f} -> {row['quality']:4.1f}  {time.time() - began:5.0f} s  {', '.join(row['failed'])}")

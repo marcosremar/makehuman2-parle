@@ -23,8 +23,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import toon_patterns  # noqa: E402
 import toon_sculpt  # noqa: E402
 from toon_tailor import (  # noqa: E402
-    ANGLES, FLIP, UP, Cloth, Rounds, axes_of, bent, carried_up, coons, cover, dot, eased, even_steps, far_from, filled, flattened, fold_lines, folds, follows, heights_on,
-    laid_on, larger, lifted, met_from_the_front, missing, mixed, mottled, near, no_wider, normals_of, off_skin, open_rings, ridge, rolled, rounds, seam_on, softened, spanned, standing, stitched, turned_in, unit)
+    ANGLES, FLIP, UP, Cloth, Rounds, axes_of, bent, carried_up, coons, cover, dot, eased, even_steps, evened_weights, far_from, filled, flattened, fold_lines, folds, follows, heights_on,
+    laid_on, larger, lifted, met_from_the_front, missing, mixed, mottled, near, no_wider, normals_of, off_skin, open_rings, ridge, rolled, rounds, seam_on, softened, spanned, standing, stitched, strongest, turned_in, unit)
 
 # ---- the measures
 
@@ -255,6 +255,12 @@ def waist_of(look, how=None):
 def air_of(how, level):
     """The air round the hips, `room` (metres), by the height: 0 the joint of the hip, 1 the knee. Of a long leg it is told how wide it is (`loose`): a third of the way down none of it is left."""
     return how.get("room", 0.002) * (1 - eased(np.maximum(level, 0) / 0.35) if how.get("loose") else np.ones(np.shape(level)))
+
+
+# The lap of who sits in short legs, in metres: how far behind the fork the front ends to go over it as one cloth, and how much air is left at the hem. And the share of its own way that the inside of a leg
+# goes at the hem; at the fork it goes half with the other leg; and how fast what goes so gets narrower on the way down.
+LAP_BEHIND, LAP_AIR, LAP_DOWN, LAP_NARROWS = 0.070, 0.0045, 1.0, 1.5
+ON_THE_LAP = ("shorts", "denim_shorts")
 
 
 def foot_free(weights, bones, most=0.3):
@@ -1233,6 +1239,91 @@ def cuffed(cloth, name, side, how):
     return new
 
 
+def on_the_lap(cloth, m, look, follow):
+    """The weights of short legs (`follow`) as their cloth goes when somebody sits down, and the places moved so that who stands looks as before. By the skin right under it the middle of the front stayed on the
+    hips while the thighs beside it came up: a hole as deep as the legs are long stood open between them, dark, with the cord hanging in it. Cloth goes over from thigh to thigh: at the front, as far back as the fork, it
+    goes with the legs as much as it does on the middle of a thigh at the same height; and under the fork either leg goes a little with the other, the less the nearer to the hem."""
+    bones, hip, m.lap = list(look.bones), look.joints["LeftUpLeg"], True
+    legs = np.array([[bone.startswith(side) and bone.endswith(("Leg", "Foot", "ToeBase")) for bone in bones] for side in ("Left", "Right")])
+    upper = [bones.index("LeftUpLeg"), bones.index("RightUpLeg")]
+    stood = standing(cloth.at, follow, look)
+    x, y, z = cloth.at.T
+    both = follow[:, legs.any(axis=0)].sum(axis=1)
+    # The thread down the middle of the thigh, and how much of it goes with the leg.
+    half = m.left[:, 1:m.left.shape[1] // 2]
+    thread = half[np.arange(len(half)), np.abs(cloth.at[half][..., 0] - hip[0]).argmin(axis=1)]
+    order = np.argsort(z[thread])
+    want = np.maximum(np.interp(z, z[thread][order], np.maximum.accumulate(both[thread][order][::-1])[::-1]), both)
+    fork, hem = m.crotch[2], z[m.left[0]].mean()
+    ahead = eased(1 - (y - m.crotch[1]) / LAP_BEHIND) * eased((1.35 - np.abs(x) / hip[0]) / 0.35)
+    total = both + ahead * (want - both)
+    low = np.clip((fork - z) / (fork - hem), 0, 1)
+    down = LAP_DOWN * low ** 2
+    # (Half and half at the middle of who stands: at rest the legs are apart, and by that place the two fronts parted again over the lap, a slot a finger wide.)
+    aside = np.sign(x) * np.maximum(np.where(x > 0, 1, -1) * stood[:, 0] - 0.004, 0)
+    # (Only close to the middle farther down: over the front of a thigh that went ahead, in a step, it held the cloth back, and the skin came through.)
+    share = eased(0.5 + 0.5 * aside / np.maximum(hip[0] * (1 - LAP_NARROWS * low), 0.015))
+    own = np.where(x > 0, 1.0, 0.0)
+    share = share + down * (own - share)
+    out = follow * ((1 - total) / np.maximum(1 - both, 1e-9))[:, None]
+    near_ = np.abs(x) < hip[0]
+    left = follow[:, legs[0]].sum(axis=1)
+    one = np.where(near_, share, left / np.maximum(both, 1e-9))
+    out[:, legs.any(axis=0)] = 0
+    out[:, upper[0]], out[:, upper[1]] = total * one, total * (1 - one)
+    # The end of a leg comes down on the thigh of who sits, and up to it from below: in front a small share of it stays with the hips, behind it goes with the shin. How much, its air says: the more it stands off.
+    ring = cloth.at[m.left[0, :-1]]
+    middle, ways = ring.mean(axis=0), unit((ring - ring.mean(axis=0)) * (1, 1, 0))
+    air = np.linalg.norm(ring - near(ring, look.skin, 8)[2], axis=1) - LAP_AIR
+    side = unit(np.stack([np.abs(x) - middle[0], y - middle[1], 0 * z], axis=1))[:, 1]
+    knee = look.joints["LeftLeg"]
+    for way, bone, arm in ((-1, "Hips", hip[2] - middle[2]), (1, "Leg", middle[2] - knee[2])):
+        some = way * ways[:, 1] > 0.8
+        # (So far it goes, turned by a right angle about the one joint and not the other.)
+        much = np.clip(np.median(air[some]) / (arm + np.abs(ring[some, 1] - hip[1]).mean()), 0, 0.12) * np.nan_to_num(eased(way * side) * eased(low / 0.8))
+        for name, leg in zip(("Left", "Right"), upper):
+            part = much * out[:, leg]
+            out[:, leg] -= part
+            out[:, bones.index(bone if bone == "Hips" else name + bone)] += part
+    out = evened_weights(cloth, np.where((both > 0)[:, None] | (ahead > 0)[:, None], out, follow), rounds=3)
+    for name in ("left", "right"):
+        # (The lining goes as the cloth it lies behind, and a little farther in: by weights of its own, and with half as many threads, it came out through the front in dark patches.)
+        if f"{name} inside" in cloth.pieces:
+            wall, lining = SimpleNamespace(points=cloth.at, triangles=cloth.triangles(name)), np.unique(cloth.pieces[f"{name} inside"].grid)
+            lining = lining[(lining >= 0) & ~np.isin(lining, cloth.triangles(*[piece for piece in cloth.pieces if not piece.endswith(" inside")]))]
+            triangle, shares, _ = near(cloth.at[lining], wall, 12)
+            out[lining] = strongest((shares[:, :, None] * out[wall.triangles[triangle]]).sum(axis=1))
+            stood[lining] -= 0.0030 * unit((shares[:, :, None] * normals_of(stood, wall.triangles)[wall.triangles[triangle]]).sum(axis=1))
+    cloth.at[:] = at_rest(stood, out, look)
+    return out
+
+
+def at_rest(stood, follow, look):
+    """The places at rest of what is at `stood` as the person stands, by these weights: `standing` the other way round."""
+    nought = standing(np.zeros_like(stood), follow, look)
+    turned = np.stack([standing(np.tile(axis, (len(stood), 1)), follow, look) - nought for axis in np.eye(3)], axis=2)
+    return np.linalg.solve(turned, (stood - nought)[..., None])[..., 0]
+
+
+def under_the_shirt(cloth, m, look, follow, shirt, goes):
+    """The weights of short legs on the lap (`on_the_lap`) once more: what of their front is hidden under a shirt goes as the shirt over it (`goes`, its weights). With the thighs it came up through the front of who has a belly."""
+    hem = shirt.at[shirt.pieces["front"].grid[0]]
+    hem = hem[np.argsort(hem[:, 0])]
+    x, y, z = cloth.at.T
+    some = np.flatnonzero((z > np.interp(x, hem[:, 0], hem[:, 2])) & (y < m.crotch[1]))
+    if not len(some):
+        return follow
+    over = SimpleNamespace(points=shirt.at, triangles=shirt.triangles("front"))
+    triangle, shares, _ = near(cloth.at[some], over, 12)
+    much = (eased((z[some] - np.interp(x[some], hem[:, 0], hem[:, 2])) / 0.015) * eased((m.crotch[1] - y[some]) / 0.05))[:, None]
+    stood, out = standing(cloth.at, follow, look), follow.copy()
+    # (And it lies a little farther in: where the shirt bends over the lap the one came through the other in specks.)
+    stood[some, 1] += 0.006 * much[:, 0]
+    out[some] = strongest((1 - much) * follow[some] + much * (shares[:, :, None] * goes[over.triangles[triangle]]).sum(axis=1))
+    cloth.at[:] = at_rest(stood, out, look)
+    return out
+
+
 def skin_inside(look, cut):
     """The skin in shorts, trunks or trousers (a bool per point): that of the legs from the hem up to the fork, and in a band round a bare waist that of the hips, from there to a little under
     its edge. The old clothes covered it, so somewhere in there it ends torn, and where a body was made anew its ends may stand out farther than the new cloth hangs. None of it is in sight. On
@@ -1242,6 +1333,9 @@ def skin_inside(look, cut):
         return cut.gives
     at, hung = look.skin.points, lambda *ends: look.skin.weights[:, [bone.endswith(ends) for bone in look.bones]].sum(axis=1) > 0.6
     inside = hung("Leg") & (at[:, 2] > cut.hem_low) & (at[:, 2] < cut.crotch[2])
+    if getattr(cut, "lap", False):
+        # (The skin in the fork stays on the seat as the cloth goes over the lap: on who is stout it hung out of that.)
+        inside |= (np.abs(at[:, 0]) < 0.06) & hung("Leg", "Hips") & (at[:, 2] > cut.hem_low) & (at[:, 2] < cut.crotch[2] + 0.04)
     if cut.trunk:
         inside |= hung("Leg", "Hips", "Spine") & (at[:, 2] >= cut.crotch[2]) & (cut.under_edge(at) > 0.015)
     elif getattr(cut, "under", False):

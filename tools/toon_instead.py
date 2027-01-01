@@ -18,20 +18,20 @@ sys.path[:0] = [str(Path(__file__).resolve().parent), str(Path(__file__).resolve
 
 INSTEAD = {
     # They do not read as their name.
-    "officePapers": "parleSortPapers", "shakeNo": "parleNo", "happyGesture": "parleHappy", "textingStanding": "parleTexting", "sitDrinking": "parleSitDrink", "drinking": "parleDrinkCup", "acknowledging": "parleYes",
+    "officePapers": "parleLookThrough", "shakeNo": "parleShakeNo", "happyGesture": "parleHappy", "textingStanding": "parleTextUpright", "sitDrinking": "parleSitDrink", "drinking": "parleDrinkLevel", "acknowledging": "parleGladYes",
     # They read, and ours is clearly better.
-    "nodYesFirm": "parleYes", "pointing": "parlePointAhead", "thankful": "parleThanks", "sitLookAround": "parleSitLook", "sitChairIdle": "parleSit",
+    "nodYesFirm": "parleNodFirm", "pointing": "parlePointThere", "thankful": "parleHandOnHeart", "sitLookAround": "parleSitLook", "sitChairIdle": "parleSitBack",
 }
 WHY = {
     "officePapers": "both arms stand off like wings and there is no paper", "shakeNo": "the head goes to one side only", "happyGesture": "one hand held out low", "textingStanding": "the finger tips meet and nothing is between them",
     "sitDrinking": "the hand covers the nose and holds nothing", "drinking": "the fist is over the nose and holds nothing", "acknowledging": "one dip of the head that is hardly seen",
 }
 BETTER = {
-    "nodYesFirm": "a second nod, and the chest goes with it", "pointing": "the fist is closed and the arm straight from the start", "thankful": "the palm lies on the shirt",
+    "nodYesFirm": "two deep nods, and the chest goes with them", "pointing": "the fist is closed and the arm straight from the start", "thankful": "the palm lies on the shirt",
     "sitLookAround": "the shoulders follow the eyes, and there is a chair", "sitChairIdle": "the hands lie on the thighs finger by finger, and there is a chair",
 }
 # Where our movements are, and which of them still have to be led out of what is worn.
-MODULES, LED = ("toon_moves", "toon_daily", "toon_street", "toon_walk", "toon_talk", "toon_moods"), ("toon_moves", "toon_daily")
+MODULES, LED = ("toon_moves", "toon_daily", "toon_street", "toon_walk", "toon_talk", "toon_moods", "toon_named"), ("toon_moves", "toon_daily")
 KEPT = ("times", "turns", "hips", "props", "partner", "moved", "speed", "loop", "face", "marks")
 
 
@@ -49,7 +49,9 @@ def made(worn, name):
     """Our movement for that name of the game on this person; None where the recording stays."""
     if name not in INSTEAD:
         return None
+    import toon_answer
     import toon_clear
+    import toon_faces
     import toon_shop
     module, make = ours()[INSTEAD[name]]
     body = worn.body
@@ -59,8 +61,10 @@ def made(worn, name):
     # (`toon_walk` and `toon_talk` keep two different things under this one word.)
     body.__dict__.pop("hung", None)
     clip = make(body)
+    eyes = clip.get("eyes")
     clip = {key: clip[key] for key in KEPT if key in clip}
-    return toon_clear.clear(worn, clip)[0] if module in LED else clip
+    clip = toon_clear.clear(worn, clip)[0] if module in LED else clip
+    return toon_faces.given(body, toon_answer.eased(worn, clip), name, on=eyes)
 
 
 def main(argv):
