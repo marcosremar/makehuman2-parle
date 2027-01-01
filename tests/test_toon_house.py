@@ -259,5 +259,39 @@ def test_the_arm_without_work_stays_calm_beside_the_can_and_the_trunk_knocks_alo
     c = made("parleKnock"); z = place(c, "RightArm")[:, 2]; hit = [int(round(c["met"][f"knock {i}"][0] * 30)) for i in (1, 2, 3)]; assert z[hit[2]] - z[hit[0]] > .008 and z[hit[2]] - z[hit[2] + 9] > .008  # into the blows and back
 
 
+def test_the_thumb_closes_the_hand_that_works():
+    import toon_grip as grip
+    from scipy.spatial import cKDTree
+    for radius, side, slant, how in ((.007, "Right", 0.0, "beside"), (H.JUG[0], "Right", .2, "over"), (H.STAFF, "Right", -.10, "over"), (H.STAFF, "Left", -.05, "over"), (H.STICK, "Right", 0.0, "over")):
+        g = H.fist(M.BODY, radius, side, slant, thumb=how); s = grip.skin(M.BODY, side); p = s.posed(g.shape); tip = p[s.of("Thumb3")]; go = H.unit(tip[np.argsort(-np.linalg.norm(tip - p[s.of("Thumb2")].mean(0), axis=1))[:12]].mean(0) - p[s.of("Thumb2")].mean(0)); word = (side, radius, how)
+        assert cKDTree(p[~s.of("Thumb")]).query(tip)[0].min() < .006 and go[0] > .45 and abs(go[2]) < .80, (word, go.round(2))  # it lies on the fingers and points where they go, not off along the bar nor straight away from the palm
+        assert g.far(p).min() > -.0015 and (g.shape[:9].reshape(3, 3)[:, :2].sum(1) > 1.2).all() and g.shape[9:11].sum() > .7, (word, g.far(p).min(), g.shape[:12].round(2))  # every finger bent round it
+        q = (p - g.at) @ g.turn; assert all(np.hypot(*q[s.of(f + "2")][:, [0, 2]].T).min() < radius + .006 and p[s.of(f + "2")][:, 0].mean() > g.at[0] for f in ("Index", "Middle", "Ring")), word  # round the far side of it
+
+
+def test_the_spoon_goes_wide_and_the_shoulder_with_it():
+    c = made("parleStirPot"); i = between(c, "loop", "round"); q, _ = track(c, "spoon"); assert min(np.ptp(q[i, 0]), np.ptp(q[i, 2])) > .11 and np.ptp(place(c, "RightArm")[i], axis=0).max() > .025, (np.ptp(q[i], axis=0), np.ptp(place(c, "RightArm")[i], axis=0))
+
+
+def test_the_palm_comes_to_the_spoon_and_leaves_it_turned_to_it():
+    c = made("parleStirPot"); T = c["marks"]; up = c["at"]["Right"][1][:, 1, 1]; near = [*range(int(T["touch"] * 30) - 8, int(T["touch"] * 30) + 1), *range(int(T["off"] * 30), int(T["off"] * 30) + 9)]; assert up[near].max() < .30, up[near].max()  # not under it, as if it offered something
+
+
+def test_who_looks_into_the_drawer_turns_from_one_side_to_the_other():
+    c = made("parleOpenDrawer"); i = between(c, "open", "close"); yaw = lambda n: np.degrees(np.arctan2(*(np.asarray(c["world"][n]) @ M.BODY.world[M.BODY.of[n]].T)[i][:, [0, 2], 2].T)); assert np.ptp(yaw("Spine2")) > 6 and np.ptp(yaw("Head")) > 18, (np.ptp(yaw("Spine2")), np.ptp(yaw("Head")))
+    u = (place(c, "LeftForeArm") - place(c, "LeftArm"))[:int(c["marks"]["touch"] * 30)] / M.BODY.arm["Left"][0]; assert np.degrees(np.arcsin(np.clip(u[:, 0], -1, 1))).max() < 45, np.degrees(np.arcsin(u[:, 0])).max()
+
+
+def test_a_stroke_of_the_broom_is_long_and_turns_the_trunk():
+    c = made("parleSweep"); i = between(c, "loop", "round"); q, _ = track(c, "broom"); yaw = np.degrees(np.arctan2(*(np.asarray(c["world"]["Spine2"]) @ M.BODY.world[M.BODY.of["Spine2"]].T)[i][:, [0, 2], 2].T)); assert np.ptp(q[i, 0]) > .40 + .10 * float(np.clip((M.BODY.reach - .36) / .09, 0, 1)) and np.ptp(yaw) > 18, (np.ptp(q[i, 0]), np.ptp(yaw))
+
+
+def test_the_water_falls_on_the_earth_beside_the_leaves():
+    c = made("parleWaterPlant"); earth = track(c, "plant")[0][0]; leaves = np.concatenate([(p[f].mean(1) if k else p) for x in H.plant()[2:] for p, f in [(np.array(x["points"]), np.array(x.get("triangles", x.get("faces"))).reshape(-1, 3))] for k in (0, 1)]) + earth; seen = 0
+    for k in [k for k in c["props"] if k.startswith("drop")]:
+        p = track(c, k)[0]; p = p[p[:, 1] > earth[1] + .01]; seen += len(p); assert np.linalg.norm(p[:, None] - leaves[None], axis=2).min() > .008 and np.hypot(*(p - earth)[:, [0, 2]].T).max() < .075, k
+    assert seen > 20
+
+
 if __name__ == "__main__":
     run_all(globals(), "doors and tools at home")
