@@ -44,7 +44,7 @@ import toon_weave  # noqa: E402
 from toon_bare import keep_bare  # noqa: E402, F401 - the pilot calls it with this step
 from toon_outfits import OUTFITS  # noqa: E402
 from toon_tailor import (  # noqa: E402
-    SIZE, eased, UP, Rounds, Sheet, axes_of, but_the_chin, calmer, carried, dot, filled, flattened, follows, laid_on, larger, mesh_of, near, normals_of, notches_filled, open_rings, open_sky, pieces_of, places_of, rounds, samples, shaded,
+    SIZE, eased, UP, Rounds, Sheet, axes_of, but_the_chin, calmer, carried, dot, evened_weights, filled, flattened, follows, laid_on, larger, mesh_of, near, normals_of, notches_filled, open_rings, open_sky, pieces_of, places_of, rounds, samples, shaded,
     spots_beside, spread, standing, strongest, tucked, under_edge, unfolded, unit)
 
 try:
@@ -247,6 +247,8 @@ def hung_on(look):
         toon_tops.folded_again(*cuts["top"][:2], cuts["top"][2]["thick"])
         if hasattr(cuts["bottom"][1], "left"):
             ways["top"] = toon_tops.on_the_lap(*cuts["top"], ways["top"], cuts["bottom"][0], ways["bottom"], look)
+    if hangs(look, cuts) and getattr(cuts["bottom"][1], "lap", False) and "front" in cuts["top"][0].pieces:
+        ways["bottom"] = toon_legs.under_the_shirt(*cuts["bottom"][:2], look, ways["bottom"], cuts["top"][0], ways["top"])
     if hangs(look, cuts) and hasattr(cuts["bottom"][1], "left") and "front" in cuts["top"][0].pieces:
         toon_legs.one_side(*cuts["bottom"][:2], cuts["top"][0], look, ways["bottom"], ways["top"])
     apron = cuts["top"][2].get("apron") if "top" in cuts and "bottom" in cuts else None
@@ -467,6 +469,8 @@ def goings(look, cuts):
         ways["bottom"] = below.goes(*cuts["bottom"][:2], look, ways["bottom"])
     if "bottom" in ways and getattr(look, "whole", False) and getattr(cuts["bottom"][1], "of_body", False) and not cuts["bottom"][1].short:
         ways["bottom"] = toon_legs.off_the_foot(ways["bottom"], cuts["bottom"][1], look.bones)
+    if "bottom" in ways and getattr(look, "whole", False) and OUTFITS[look.name]["bottom"]["kind"] in toon_legs.ON_THE_LAP:
+        ways["bottom"] = toon_legs.on_the_lap(*cuts["bottom"][:2], look, ways["bottom"])
     kind = GARMENTS["top"][OUTFITS[look.name]["top"]["kind"]] if "top" in ways else None
     # (A long coat asks what it hangs over: `toon_outer.beside_the_arms`.)
     look.worn_below = SimpleNamespace(points=cuts["bottom"][0].at, triangles=cuts["bottom"][0].triangles(), weights=ways["bottom"]) if "bottom" in ways else None
@@ -489,6 +493,11 @@ def goings(look, cuts):
                 ways["top"] = toon_tops.with_the_arm(cloth, cuts["top"][2], ways["top"])
             hip = look.joints["LeftUpLeg"][0]
             ways["top"] = strongest(on_both_legs(cloth.at, ways["top"], look.bones, hip))
+            if getattr(cuts["bottom"][1] if "bottom" in cuts else None, "lap", False) and "front" in cloth.pieces:
+                # (A shirt over a belly is near to the lap in some places and not in the next: it came up in dents.)
+                close = eased((cloth.at[cloth.pieces["front"].grid[0], 2].max() + 0.16 - cloth.at[:, 2]) / 0.06)[:, None]
+                ways["top"] = (1 - close) * ways["top"] + close * evened_weights(cloth, ways["top"], rounds=24)
+                ways["top"] = strongest(ways["top"])
             if "bottom" in ways and not hasattr(below, "goes"):
                 # So does the seat it hangs over, or that came out under the hem in the middle of the back; at the fork each leg is by itself.
                 at, own = cuts["bottom"][0].at, ways["bottom"]
