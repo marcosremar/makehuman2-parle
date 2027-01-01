@@ -1498,6 +1498,9 @@ def mesh_of(cloth, sheet, follow):
     if hasattr(cloth, "modelled"):
         import toon_sculpt_tops
         return toon_sculpt_tops.mesh_of(cloth, sheet, follow)
+    if hasattr(cloth, "sculpted"):
+        import toon_lighter
+        return toon_lighter.legs(cloth, sheet, follow)
     if hasattr(cloth, "finer"):
         import toon_finer
         return toon_finer.finer(cloth, sheet, follow)

@@ -2,8 +2,11 @@
 chips in the hems; a garment that comes light enough goes through it untouched.
 
 Points are only taken away, each drawn into a neighbour of its own piece: what stays keeps its place, its spot on the map and its weights, and a seam stays shut, since a point on it goes along it and in both its pieces at once."""
+from types import SimpleNamespace
+
 import numpy as np
 
+import toon_tailor
 from toon_tailor import in_triangles
 
 # How much an open rim, and the seam of two pieces, count beside the planes of the cloth: the line of a hem is seen against what is behind it.
@@ -14,6 +17,10 @@ LONGEST, TURNED, EVEN = 0.055, 0.80, 1e-7
 
 # How much a slip of what is printed on the cloth counts beside one of the cloth itself: without it stripes were ragged.
 PRINT = 0.5
+# And how far (metres) cloth goes astray that follows another bone than it did, when who wears it sits down: as far as it lies from the middle of a knee.
+BENDS = 0.12
+# How many triangles are left of trousers and shorts with folds in their mesh (`toon_sculpt`): above 4500 the packer would cut them itself. How long their edges may get, and how much more their hems, cuffs and bands count than the rest.
+MANY, STEPS, HEMS = 4450, 0.045, 4.0
 
 
 def measured(at, along, size):
@@ -37,6 +44,13 @@ def far(q, at):
     return np.einsum("ni,nij,nj->n", at, q[0], at) + 2 * (q[1] * at).sum(axis=1) + q[2]
 
 
+def fewer(weights, least=0.01):
+    """Places as far from one another as these weights are, told by as few numbers as do it."""
+    off = weights - weights.mean(axis=0)
+    size, ways = np.linalg.eigh(off.T @ off / len(off))
+    return off @ ways[:, size > least ** 2]
+
+
 def crossed(at, three):
     a, b, c = (at[three[..., k]] for k in range(3))
     return np.cross(b - a, c - a)
@@ -57,8 +71,9 @@ def listed(whose, what, count):
     return rows
 
 
-def lighter(points, faces, uv, weights, many, care=None, longest=LONGEST):
-    """The mesh with no more than `many` triangles, if that can be: (points, triangles, uv, weights). `care`: how much more than 1 a fault counts at each point (without end: it stays); `longest`: how long an edge may get there."""
+def lighter(points, faces, uv, weights, many, care=None, longest=LONGEST, bends=0.0):
+    """The mesh with no more than `many` triangles, if that can be: (points, triangles, uv, weights). `care`: how much more than 1 a fault counts at each point (without end: it stays); `longest`: how long an edge may get there; `bends`: how much a change of what the cloth follows counts (`BENDS`),
+    or 0: where a leg bends rows of threads went that held its form only then, and seated the trousers were slit over the knees."""
     corners = in_triangles(faces)
     _, first, place = np.unique(np.round(points, 6), axis=0, return_index=True, return_inverse=True)
     place, at, n = place.ravel(), points[first], len(first)
@@ -71,9 +86,10 @@ def lighter(points, faces, uv, weights, many, care=None, longest=LONGEST):
     normal = wide / np.maximum(size, 1e-12)[:, None]
     on = uv[corners]
     flat = np.abs((on[:, 1, 0] - on[:, 0, 0]) * (on[:, 2, 1] - on[:, 0, 1]) - (on[:, 2, 0] - on[:, 0, 0]) * (on[:, 1, 1] - on[:, 0, 1]))
-    printed = np.concatenate([points, PRINT * np.sqrt(np.median(size) / max(np.median(flat), 1e-12)) * uv], axis=1)
+    printed = np.concatenate([points, PRINT * np.sqrt(np.median(size) / max(np.median(flat), 1e-12)) * uv, *([bends * fewer(weights)] if bends else [])], axis=1)
     m = len(points)
-    q = np.zeros((m, 5, 5)), np.zeros((m, 5)), np.zeros(m)
+    many_ = printed.shape[1]
+    q = np.zeros((m, many_, many_)), np.zeros((m, many_)), np.zeros(m)
 
     def holds(whose, held):
         for sums, more in zip(q, held):
@@ -89,7 +105,7 @@ def lighter(points, faces, uv, weights, many, care=None, longest=LONGEST):
         rim = np.flatnonzero(times[same.ravel()] == 1)
         along = points[two[rim]] - points[one[rim]]
         long = np.linalg.norm(along, axis=1)
-        side = np.zeros((len(rim), 5))
+        side = np.zeros((len(rim), many_))
         side[:, :3] = np.cross(along / np.maximum(long, 1e-12)[:, None], normal[rim // 3])
         held = measured(printed[one[rim]], side[:, :, None] * side[:, None], share * long ** 2)
         holds(one[rim], held)
@@ -142,7 +158,7 @@ def going(at, printed, place, corners, first, q, longest, care, most):
     faults = np.bincount(pairs[:, 0], far([sums[pairs[:, 1]] + sums[pairs[:, 2]] for sums in q], printed[pairs[:, 2]]), minlength=len(ways))
     some = np.flatnonzero(good)
     u_, v_ = u[some], v[some]
-    cost = faults[some] + EVEN * np.linalg.norm(at[u_] - at[v_], axis=1) ** 2 
+    cost = faults[some] + EVEN * np.linalg.norm(at[u_] - at[v_], axis=1) ** 2
     # Looked at are the four cheapest ways of each point, and only the points that cost least.
     best = np.full(n, np.inf)
     np.minimum.at(best, u_, cost)
@@ -188,3 +204,19 @@ def going(at, printed, place, corners, first, q, longest, care, most):
     hit = to[place[a]] == place[b]
     where[a[hit]] = b[hit]
     return where
+
+
+def legs(cloth, sheet, follow):
+    """Trousers or shorts with folds in their net as a mesh, as `toon_tailor.mesh_of` gives it, and light."""
+    care = np.ones(len(cloth.at))
+    for name, piece in cloth.pieces.items():
+        some = piece.grid[piece.grid >= 0]
+        if name in ("left", "right"):
+            # (Three threads up from the hem: what is turned in lies close behind them.)
+            ends = piece.grid[:4]
+            care[ends[ends >= 0]] = HEMS
+        elif not name.endswith("inside"):
+            care[some] = np.maximum(care[some], HEMS)
+    apart = SimpleNamespace(at=cloth.at, pieces=cloth.pieces)
+    points, faces, uv, weights = toon_tailor.mesh_of(apart, sheet, np.concatenate([follow, care[:, None]], axis=1))
+    return lighter(points, faces, uv, weights[:, :-1], MANY, weights[:, -1], STEPS, BENDS)

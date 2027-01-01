@@ -1,12 +1,17 @@
-"""A mesh of cloth with fewer triangles (`tools/toon_lighter.py`): run with `python tests/test_toon_lighter.py` (numpy only; some seconds)."""
+"""A mesh of cloth with fewer triangles (`tools/toon_lighter.py`): run with `python tests/test_toon_lighter.py` (numpy only; about a minute)."""
 import sys
 from pathlib import Path
+from types import SimpleNamespace
 
 import numpy as np
 
 sys.path[:0] = [str(Path(__file__).resolve().parent), str(Path(__file__).resolve().parent.parent / "tools")]
+import toon_clothes  # noqa: E402
 import toon_lighter  # noqa: E402
-from toon_dressed import run_all  # noqa: E402
+import toon_outfits  # noqa: E402
+import toon_sculpt  # noqa: E402
+import toon_tailor  # noqa: E402
+from toon_dressed import person, run_all  # noqa: E402
 
 
 def cloth(fold=0.02):
@@ -68,6 +73,45 @@ def test_no_edge_gets_longer_than_told_and_light_cloth_is_left_alone():
     came = cloth()
     points, triangles, _, _ = toon_lighter.lighter(*came, 10 ** 6)
     assert len(points) == len(came[0]) and len(triangles) == 2 * len(came[1])
+
+
+def seated(points, weights, look):
+    """The places of trousers with the thighs level and the shins down."""
+    out, left = np.zeros_like(points), np.ones(len(points))
+    turned = lambda at, pivot, down: pivot + np.stack([at[:, 0] - pivot[0], *(down * np.stack([at[:, 2] - pivot[2], pivot[1] - at[:, 1]]))], axis=1)
+    for side in ("Left", "Right"):
+        hip, knee = (np.array(look.joints[side + bone]) for bone in ("UpLeg", "Leg"))
+        level = turned(points, hip, 1)
+        for number, bone in enumerate(look.bones):
+            bone = bone.split(":")[-1]
+            if bone.startswith(side) and any(word in bone for word in ("Leg", "Foot", "Toe")):
+                out += weights[:, number:number + 1] * (level if bone == side + "UpLeg" else points + turned(knee[None], hip, 1)[0] - knee)
+                left -= weights[:, number]
+    return out + left[:, None] * points
+
+
+def test_trousers_keep_their_form_when_who_wears_them_sits():
+    """Thinned by their places alone they were slit over the knees then, and the skin showed."""
+    look = person("male", whole=True)
+    look.collar, look.name = toon_clothes.neckline_of(look), "nobody"
+    toon_outfits.OUTFITS["nobody"] = dict(bottom=dict(kind="trousers", pattern="plain", colours=dict(cloth=(120, 120, 80)), cut=dict(sculpted=toon_sculpt.MUCH["trousers"])),
+                                          shoes=dict(kind="sneakers", pattern="plain", colours=dict(cloth=(240, 240, 240), sole=(250, 250, 250), detail=(20, 20, 20))))
+    try:
+        legs = toon_clothes.cut_and_painted(look, 256)["bottom"]
+    finally:
+        del toon_outfits.OUTFITS["nobody"]
+    whole = toon_tailor.mesh_of(SimpleNamespace(at=legs.cloth.at, pieces=legs.cloth.pieces), legs.sheet, legs.follow)
+    light = toon_tailor.mesh_of(legs.cloth, legs.sheet, legs.follow)
+    assert sum(len(face) - 2 for face in whole[1]) > 20000 and len(light[1]) <= toon_lighter.MANY <= 4500
+
+    def astray(mesh, at):
+        places = seated(mesh[0], mesh[3], look) if at else mesh[0]
+        return np.linalg.norm(toon_tailor.near(seated(whole[0], whole[3], look) if at else whole[0], SimpleNamespace(points=places, triangles=np.array(mesh[1])))[2] - (seated(whole[0], whole[3], look) if at else whole[0]), axis=1)
+
+    blind = toon_lighter.lighter(*whole, toon_lighter.MANY)
+    for at, mesh, least in ((False, light, 0.0025), (True, light, 0.0030)):
+        assert np.quantile(astray(mesh, at), 0.99) < least, (at, np.quantile(astray(mesh, at), 0.99))
+    assert np.quantile(astray(light, True), 0.99) < 0.8 * np.quantile(astray(blind, True), 0.99)
 
 
 if __name__ == "__main__":
