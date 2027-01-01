@@ -1455,14 +1455,24 @@ def arm_of(bone):
     return side[1] if side and of_the_trunk(bone) == side[1] + "Shoulder" else None
 
 
-def held(parts, free, near):
+# Hair is long from so many centimetres on (not at all, wholly): shorter, as an afro or a boy's curls, it goes with the head as it always did.
+LONG = (11.0, 14.0)
+# The styles that hang, and are long where nobody says how long.
+HANGS = {"curls", "waves", "box_braids", "dreads", "ponytail"}
+# The bone of the upper back, or the next one down where a skeleton has not got it. And for `lets_go`: so many centimetres lower at the most, and for what stands so far off the skin (none of it, all of it).
+BACK, LETS_GO, LONG_ENOUGH, OFF = ("Spine2", "Spine1", "Spine", "Hips"), 10.0, 0.2, (1.0, 5.0)
+
+
+def held(parts, free, near, long=1.0, back=BACK[0]):
     """The bones that carry each point, {bone: n shares}: what lies close to the skin or to the clothes (`near`, n) goes with them, by the
-    shares `parts` ({bone: n}) they have there, and what hangs free by `free` (n x 3, `Scalp.hangs`)."""
+    shares `parts` ({bone: n}) they have there, and what hangs free by `free` (n x 3, `Scalp.hangs`). `long`: whether it is long hair (0..1), `back` the bone of the upper back."""
     under = {}
     for bone, share in parts.items():
         under[of_the_trunk(bone)] = under.get(of_the_trunk(bone), 0) + share
-    found = {bone: share * (near + (1 - near) * free[:, 2]) for bone, share in under.items()}
-    for bone, share in (("Head", free[:, 0]), ("Neck", free[:, 1])):
+    found = {bone: share * (near + (1 - near) * free[:, 2] * (1 - long * (bone in ("Head", "Neck")))) for bone, share in under.items()}
+    # What hangs free and has the skull or the neck nearest to it, as the ends of a bell of curls: under it is the back.
+    above = sum(under.get(bone, 0) for bone in ("Head", "Neck"))
+    for bone, share in (("Head", free[:, 0]), ("Neck", free[:, 1]), (back, long * free[:, 2] * above)):
         found[bone] = found.get(bone, 0) + (1 - near) * share
     total = sum(found.values())
     return {bone: share / total for bone, share in found.items() if share.max() > 0.004}
@@ -1487,7 +1497,29 @@ def of_the_arms(obj):
     return np.stack([sum((share for bone, share in parts.items() if arm_of(bone) == side), np.zeros(count)) for side in ("Left", "Right")], axis=1)
 
 
-def carried(scene, scalp, points, evened=False):
+def lets_go(scalp, points, far):
+    """How much lower (n, metres) than it is hair counts for `Scalp.hangs`: what stands off the head behind the ears does not lie on the skull, and the head lets go of it higher up. Counted by its height alone
+    the ends of a bell of curls were all the head's: it tipped like a helmet when somebody looked down, and the nape was bare."""
+    _, ear, back = scalp.depths
+    # Where it goes down past the shoulders it has the length to pass over softly below the ears.
+    down = (scalp.head.ear_low - np.quantile(points[:, 2], 0.01)) / (scalp.head.ear_low - scalp.shoulders)
+    much = LONG_ENOUGH + (1 - LONG_ENOUGH) * ramp(1.7, 0.9, down)
+    return much * LETS_GO * scalp.cm * ramp(*OFF, far) * ramp(ear - 0.2 * (back - ear), ear + 0.5 * (back - ear), points[:, 1])
+
+
+def shared(parts, scalp, points, far, evened=False, long=LONG[1], back=BACK[0]):
+    """The bones that carry hair at `points` (n x 3, metres), from those of the skin or the cloth nearest to each (`parts`, {bone: n}) and how `far` that is (n, centimetres of the common head). `long`: how
+    long it is by the table. The cap is the head's; what is long enough to hang passes to neck, back and shoulders, by height and by how far off the skull it is."""
+    long = float(ramp(*LONG, long))
+    # How much is the head's goes by the lowered height; what it lets go of is shared by neck and trunk as at the height where it is.
+    free, head = scalp.hangs(points), scalp.hangs(points - np.array([0, 0, 1.0]) * long * lets_go(scalp, points, far)[:, None])[:, :1]
+    rest = np.where(free[:, :1] < 1 - 1e-9, free[:, 1:] / np.maximum(1 - free[:, :1], 1e-9), (1.0, 0.0))
+    free = np.concatenate([head, (1 - head) * rest], axis=1)
+    found = held(parts, free, ramp(3.0, 0.8, far), long, back)
+    return without_steps(found, points, free[:, 0] < 0.999, 2.5 * scalp.cm) if evened else found
+
+
+def carried(scene, scalp, points, evened=False, long=LONG[1]):
     """The bones that carry the hair of a character: see `held`, and `evened`, `without_steps`."""
     from mathutils.bvhtree import BVHTree
 
@@ -1504,8 +1536,7 @@ def carried(scene, scalp, points, evened=False):
             there = sides[number[mine]]
             for bone, share in short_hair.carried(obj, there - first, short_hair.between(places[mine], skins[there])).items():
                 parts.setdefault(bone, np.zeros(len(points)))[mine] = share
-    found, free = held(parts, scalp.hangs(points), ramp(3.0, 0.8, far)), scalp.hangs(points)
-    return without_steps(found, points, free[:, 0] < 0.999, 2.5 * scalp.cm) if evened else found
+    return shared(parts, scalp, points, far, evened, long, next(bone for bone in BACK if bone in scene.rig.data.bones))
 
 
 # Hair that hangs over the ears.
@@ -1558,7 +1589,7 @@ def apply(scene):
     hat = short_hair.hat_of(scene, at.crown)
     if hat:
         hair.points = short_hair.Hat(scalp.head.skull, *hat).under(hair.points, 0.05 * at.unit)
-    weights = carried(scene, scalp, hair.points, evened=look["style"] == "box_braids")
+    weights = carried(scene, scalp, hair.points, evened=look["style"] == "box_braids", long=look.get("long", LONG[look["style"] in HANGS]))
     obj = scene.add_mesh("Acc_Hair_Rio", hair.points, hair.faces, hair.uv, scene.material("Hair_Rio", roughness=0.75, two_sided=False), weights)
     scene.write_map(obj, hair.picture, name="hair-rio-colour")
     toon_worn.lay_on_hair(scene, obj)

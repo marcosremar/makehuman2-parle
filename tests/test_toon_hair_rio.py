@@ -286,6 +286,56 @@ def test_what_carries_it():
     assert np.abs(sum(found.values()) - 1).max() < 1e-9 and found["Head"].round(2).tolist() == [1, 0, 0.8, 1] and found["LeftShoulder"].tolist() == [0, 0.5, 0, 0], found
 
 
+def borne(style, long):
+    """Hair on the bones (`rio.shared`) of a made-up body whose skin is the head's down to the ears, then the neck's, and the back's from the shoulders down: shares, points, how far off the skin, scalp, faces."""
+    hair, scalp, _ = HAIR[style]
+    skin = POINTS[scalps.nearest(POINTS, hair.points)[0][:, 0], 2]
+    far = np.linalg.norm(hair.points - POINTS[scalps.nearest(POINTS, hair.points)[0][:, 0]], axis=1) / scalp.cm
+    high = scalps.ramp(scalp.shoulders, scalp.head.ear_low, skin)
+    parts = {"Head": np.maximum(2 * high - 1, 0), "Neck": 1 - np.abs(2 * high - 1), "Spine2": np.maximum(1 - 2 * high, 0)}
+    return rio.shared(parts, scalp, hair.points, far, long=long), hair.points, far, scalp, hair.faces, parts
+
+
+def nodded(shares, points, scalp, degrees=40):
+    """The points after the head has gone down by so much, a third of it in the neck."""
+    low = np.array([scalp.x0, scalp.depths[1] + 2 * scalp.cm, scalp.shoulders + 4 * scalp.cm])
+    out, turn, joint = np.zeros_like(points), np.eye(4), {"Neck": (low, degrees / 3), "Head": (low + (0, 0, 7 * scalp.cm), degrees * 2 / 3)}
+    for bone in ("Spine2", "Neck", "Head"):
+        if bone in joint:
+            at, much = joint[bone][0], np.radians(joint[bone][1])
+            one = np.eye(4)
+            one[1:3, 1:3] = [[np.cos(much), -np.sin(much)], [np.sin(much), np.cos(much)]]
+            one[:3, 3] = at - one[:3, :3] @ at
+            turn = turn @ one
+        out += shares.get(bone, np.zeros(len(points)))[:, None] * (points @ turn[:3, :3].T + turn[:3, 3])
+    return out
+
+
+def test_long_hair_is_no_helmet():
+    """When somebody looks down the cap goes with the head and the ends behind stay where the back is: all of it the head's, they stood out behind a bare nape. And nothing is torn on the way."""
+    for style, rise in (("curls", 0.35), ("waves", 0.10), ("ponytail", 0.22)):
+        shares, points, far, scalp, faces, _ = borne(style, LOOKS[style]["long"])
+        assert set(shares) <= {"Head", "Neck", "Spine2"} and np.abs(sum(shares.values()) - 1).max() < 1e-9, style
+        assert shares["Head"][(far < 1) & (points[:, 2] > scalp.head.ear_low + 2 * scalp.cm)].min() > 0.99, style
+        off = (far > 4) & (points[:, 1] > np.mean(scalp.depths[1:]))
+        ends = off & (points[:, 2] < np.quantile(points[off, 2], 0.10))
+        went = nodded(shares, points, scalp)[:, 2] - points[:, 2]
+        helmet = nodded({"Head": np.ones(len(points))}, points, scalp)[:, 2] - points[:, 2]
+        assert went[ends].mean() < rise * helmet[ends].mean(), (style, went[ends].mean(), helmet[ends].mean())
+        edges = np.concatenate([faces[:, :2], faces[:, 1:]])
+        long = np.linalg.norm(points[edges[:, 0]] - points[edges[:, 1]], axis=1)
+        step = np.abs(shares["Head"][edges[:, 0]] - shares["Head"][edges[:, 1]]) / np.maximum(long / scalp.cm, 1.0)
+        assert np.quantile(step, 0.99) < 0.40, (style, np.quantile(step, 0.99))
+
+
+def test_short_hair_stays_with_the_head():
+    """What is not long goes as it always went, whatever it is combed like."""
+    shares, points, far, scalp, _, parts = borne("curls", 8.5)
+    free, near = scalp.hangs(points), scalps.ramp(3.0, 0.8, far)
+    for bone, number in (("Head", 0), ("Neck", 1)):
+        assert np.allclose(shares[bone], parts[bone] * (near + (1 - near) * free[:, 2]) + (1 - near) * free[:, number]), bone
+
+
 def test_a_braid_is_not_torn_between_chest_and_sleeve():
     """From one point of a braid to the next its shares change little, though what lies under it changes at once, and what is not low stays as it was."""
     points = np.stack([np.zeros(41), np.zeros(41), np.linspace(1.4, 1.0, 41)], axis=1)
