@@ -918,6 +918,11 @@ def on_the_lap(cloth, m, how, follow, legs, theirs, look):
     faces = cloth.triangles("front", "back")
     triangle, shares, _ = near(cloth.at[rest], SimpleNamespace(points=cloth.at, triangles=faces))
     own[rest] = strongest((shares[:, :, None] * own[faces[triangle]]).sum(axis=1))
+    # And who stands looks as before: the legs come together from how they are at rest, the shins by more than the thighs, and the cloth that goes with them was drawn in at the sides, where the shorts came through it.
+    sound = np.isfinite(cloth.at).all(axis=1) & (np.abs(own - follow).sum(axis=1) > 1e-6)
+    stood = standing(cloth.at[sound], follow[sound], look)
+    for _ in range(3):
+        cloth.at[sound] += stood - standing(cloth.at[sound], own[sound], look)
     return own
 
 
