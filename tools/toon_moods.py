@@ -203,8 +203,8 @@ def typing(b, slant):
     """A phone in the palm and the bent fingers of the right hand, the thumb free to type: `rests` lies on the glass, `taps` are places on it, each as (over it, on it)."""
     def make():
         g = phone_grip(b, slant); s, _, face, up, aside = g.ways; g = grip.Grip(g.shape, g.at, g.turn, g.far, dict(g.told)); g.rests = g.shape; g.taps = []
-        for x, z in ((-.010, -.018), (-.026, -.024), (-.016, .000)):
-            down = moved(s, g, g.shape, face + aside * x + up * z, .0002); g.taps.append((moved(s, g, down, face + aside * x + up * z, .010), down))
+        for x, z in ((-.006, -.022), (-.032, -.028), (-.017, .007)):
+            down = moved(s, g, g.shape, face + aside * x + up * z, .0002); g.taps.append((moved(s, g, down, face + aside * x + up * z, .014), down))
         g.told["taps"] = [[round(1000 * float(g.far(s.posed(v))[s.of("Thumb")].min()), 1) for v in x] for x in g.taps]; end = s.of("Thumb3"); spots = [(lambda p: p[end][np.argmin(g.far(p)[end])] @ g.turn)(s.posed(down)) for _, down in g.taps]; g.told["apart"] = round(1000 * float(np.ptp(spots, axis=0)[[0, 2]].max()), 1); return g
     return kept(b, ("typing", slant), make)
 
@@ -293,7 +293,7 @@ def sort_papers(b):
     def goes(place, lies, x):
         return place + np.einsum("tij,tj->ti", lies, x[:, :3]), lies @ about(UP, x[:, 3]) @ about(FRONT, -x[:, 4])
     few = [0, int(.88 * FPS), int(1.2 * FPS)]; hows = ((.65, .030, .100), (.88, .030, .100))
-    ways = [((y, z, back, x, inwards), 4 * (y - .48) ** 2 + 1.5 * (back + .45) ** 2 + 1.0 * (z - .62) ** 2 + 20 * x * x) for y in (.28, .36, .44, .54) for z in (.62, .74, .86, .98) for back in (-.6, -.4, -.2) for x in (.0, .04, .08) for inwards in hows]
+    ways = [((y, z, back, x, inwards), 4 * (y - .42) ** 2 + 2.5 * (back + .75) ** 2 + 1.0 * (z - .62) ** 2 + 20 * x * x) for y in (.28, .36, .44, .54) for z in (.62, .74, .86, .98) for back in (-.8, -.65, -.5, -.3) for x in (.0, .04, .08) for inwards in hows]
 
     def put(what):
         place, lies = stack(*what[:4]); A, L = goes(place, lies, hand5); return {"Left": tuple(x[few] for x in holding(b, held("Left", what[4]), place, lies)), "Right": tuple(x[few] for x in holding(b, held("Right", what[4]), A, L))}

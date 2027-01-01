@@ -32,6 +32,8 @@ BETTER = {
 }
 # Where our movements are, and which of them still have to be led out of what is worn.
 MODULES, LED = ("toon_moves", "toon_daily", "toon_street", "toon_walk", "toon_talk", "toon_moods", "toon_named"), ("toon_moves", "toon_daily")
+# Who stands through these had legs like a post's: the weight goes over slowly.
+SHIFTS = ("acknowledging", "nodYesFirm", "shakeNo", "drinking", "textingStanding", "thankful", "pointing", "officePapers")
 KEPT = ("times", "turns", "hips", "props", "partner", "moved", "speed", "loop", "face", "marks")
 
 
@@ -45,13 +47,9 @@ def ours():
     return out
 
 
-def made(worn, name):
-    """Our movement for that name of the game on this person; None where the recording stays."""
-    if name not in INSTEAD:
-        return None
-    import toon_answer
+def drawn(worn, name):
+    """Our movement for that name as it is made for this body, before what is the same for all: (the clip, what the eyes are on)."""
     import toon_clear
-    import toon_faces
     import toon_shop
     module, make = ours()[INSTEAD[name]]
     body = worn.body
@@ -63,8 +61,20 @@ def made(worn, name):
     clip = make(body)
     eyes = clip.get("eyes")
     clip = {key: clip[key] for key in KEPT if key in clip}
-    clip = toon_clear.clear(worn, clip)[0] if module in LED else clip
-    return toon_faces.given(body, toon_answer.eased(worn, clip), name, on=eyes)
+    return (toon_clear.clear(worn, clip)[0] if module in LED else clip), eyes
+
+
+def made(worn, name, drawing=None):
+    """Our movement for that name of the game on this person; None where the recording stays. `drawing`: what `drawn` gave, if it is there already."""
+    if name not in INSTEAD:
+        return None
+    import toon_answer
+    import toon_faces
+    clip, eyes = drawing or drawn(worn, name)
+    clip, went = toon_answer.eased(worn, clip, shifts=name in SHIFTS)
+    if eyes is not None and went is not None and len(went) == len(eyes[0]):   # (what they look at is in the hand, and goes with it)
+        eyes = (eyes[0] + went, eyes[1])
+    return toon_faces.given(worn.body, clip, name, on=eyes)
 
 
 def main(argv):

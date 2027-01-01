@@ -54,6 +54,20 @@ def test_an_arm_hangs_as_a_whole_and_not_in_a_bow():
     assert told["hangs"]["Left"][-1] == 1.0
 
 
+def test_an_arm_that_was_led_far_out_comes_back_to_the_side_and_one_that_holds_something_stays():
+    far = posed((.75, -1, .1), (.1, -1, .3), (.1, -1, .3), AHEAD)
+    WORN._ruler = measure(WORN)
+    try:
+        new, told = R.beside(WORN, far, only=("Left",))
+        again, nothing = R.beside(WORN, far, only=())
+    finally:
+        del WORN._ruler
+    out = lambda clip: np.degrees(np.arctan2(*(R.unit(bones(clip)[1] - bones(clip)[0]) * (1, -1, 1)).T[:2]))
+    assert out(far).min() > 30 and out(new).max() < 27, (out(far).min(), out(new).max())
+    assert told["Left"] and again is far and not nothing
+    assert np.allclose(bones(new, "Right")[2], bones(far, "Right")[2])
+
+
 def test_a_hand_that_went_once_round_hangs_as_before():
     """The end of a loop is its beginning, also where the thumb went a whole round in between."""
     clip = posed((.1, -1, 0), (.1, -1, .1), (.1, -1, .1), AHEAD)

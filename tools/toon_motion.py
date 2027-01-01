@@ -36,6 +36,7 @@ from scipy.spatial import cKDTree
 from scipy.spatial.transform import Rotation
 
 sys.path[:0] = [str(Path(__file__).resolve().parent), str(Path(__file__).resolve().parents[1])]
+import toon_answer  # noqa: E402
 import toon_clear as clear  # noqa: E402
 import toon_faces  # noqa: E402
 import toon_limits as limits  # noqa: E402
@@ -54,6 +55,7 @@ STEPS = (
     ("collars", ("toon_collars.repaired",)),                              # no shoulder higher than its arm asks
     ("arms", ("toon_arms.repaired", "toon_free.freed")),                  # arms free of the body, for the whole movement
     ("windows", ("toon_windows.repaired", "toon_windows.solved")),        # and exactly, where a hand is still in something
+    ("side", ("toon_rest.beside",)),                                      # an arm that hangs, hung at the side again: each of those before gave it more room than it needs
     ("limits", ("toon_limits.kept",)),                                    # once more: what the others did stays possible too
     ("smooth", ("toon_smooth.repaired",)),                                # what all of them left behind, evened. (It is the last: a range is soft at its edge, so the degree it may cost there is nothing to see, but a trembling is.)
 )
@@ -117,6 +119,7 @@ def finished(worn, clip, name="", steps=STEPS):
     "seconds": {step: how long it took}, "missing", "broken", "spoilt": {step: {what: [value before it, after it]}}, "undone": {step: [quality without it, with it]}, "mended": what was done about the last smoothing}."""
     measure = worn.__dict__.setdefault("_ruler", None) or ruler.Ruler(worn)
     worn._ruler = measure
+    clip = toon_answer.unhurried(worn, clip)   # (before anything is measured by it)
     recorded = ruler.Motion(worn.body, clip)
     kept, before, last = clip, clip, measure.marks(recorded, recorded)
     about = dict(was=last, steps={}, seconds={}, missing=[], broken={}, spoilt={}, undone={})

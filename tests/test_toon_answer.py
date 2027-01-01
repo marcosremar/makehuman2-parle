@@ -11,6 +11,7 @@ import toon_motion  # noqa: E402
 import toon_rest as R  # noqa: E402
 from test_toon_free import OF, WORN, clip_of, places  # noqa: E402
 from toon_dressed import run_all  # noqa: E402
+from toon_moves import unit  # noqa: E402
 
 BODY = WORN.body
 AHEAD, UP, OUT = np.array((0.0, 0, 1)), np.array((0.0, 1, 0)), np.array((1.0, 0, 0))
@@ -150,13 +151,49 @@ def test_both_arms_held_far_ahead_come_to_the_waist_with_the_palms_to_each_other
 
 def test_arms_that_do_nothing_hang_each_in_its_own_way_and_drift():
     clip = moved()
-    new = A.eased(WORN, clip)
+    new, _ = A.eased(WORN, clip)
     left, right = (at(new, side + "Hand") - at(new, side + "Arm") for side in ("Left", "Right"))
     middle = slice(len(left) // 4, -len(left) // 4)
     assert np.abs(left[middle, 2] - right[middle, 2]).mean() > .01
     assert .001 < np.ptp(left[middle, 2]) < .08, "slowly and little"
     assert np.abs(np.diff(left, 2, axis=0)).max() < .001
     assert np.allclose(at(new, "Head"), at(clip, "Head"))
+
+
+def test_one_who_waves_in_a_hurry_waves_slower_and_longer_and_the_other_arm_hangs():
+    bent = (.3, -1, .2), (-.2, -.8, .8), (-.2, -1, .5), (0, 1, 1)
+    quick = moved(left=lambda t: bent, right=lambda t: waves(2 * t), seconds=1.0)
+    slow = A.unhurried(WORN, quick)
+    long = slow["times"][-1]
+    assert long > 1.6 * quick["times"][-1], long
+    assert len(slow["hips"]) == len(slow["times"]) == len(slow["turns"]["RightArm"])
+    assert A.unhurried(WORN, slow) is slow, "once is enough"
+    new, told = A.repaired(WORN, slow)
+    assert told["waves"]["Left"] == "hangs", told
+    down = unit(at(new, "LeftHand") - at(new, "LeftArm"))[:, 1]
+    assert np.median(down) < -.9
+    still = moved()
+    assert A.unhurried(WORN, still) is still
+
+
+def test_a_chin_is_not_thrown_up():
+    clip = clip_of(4, Head=lambda t: (-np.radians(30) * LOOP(t), 0, 0))
+    up = lambda one: np.degrees(np.arcsin(since(one, "Head")[:, 1, 2])).max()  # noqa: E731
+    new, told = A.repaired(WORN, clip)
+    assert up(clip) > 25 and up(new) < 11, (up(clip), up(new))
+
+
+def test_the_weight_of_who_stands_goes_over_while_the_feet_stand_and_what_is_held_goes_along():
+    clip = moved()
+    track = np.concatenate([at(clip, "RightHand"), np.tile([0, 0, 0, 1.0], (len(clip["times"]), 1))], 1)
+    clip["props"] = {"cup": {"track": track.tolist(), "held": [[0, 4, "right"]]}}
+    new, went = A.eased(WORN, clip, shifts=True)
+    assert .015 < np.ptp(at(new, "Hips")[:, 0]) < .08
+    for side in ("Left", "Right"):
+        assert np.linalg.norm(at(new, side + "Foot") - at(clip, side + "Foot"), axis=1).max() < .004, side
+    off = np.linalg.norm(np.array(new["props"]["cup"]["track"])[:, :3] - at(new, "RightHand"), axis=1)
+    assert off.max() < .002, "the cup stays in the hand"
+    assert np.abs(since(new, "RightHand") - since(clip, "RightHand")).max() < 1e-3, "and nobody spills"
 
 
 def test_an_open_palm_comes_to_the_waist():
@@ -188,13 +225,23 @@ def test_the_arms_of_who_walks_go_behind_the_body_too():
         return way(a), way(a + .2), way(a + .2), AHEAD
     clip = moved(left=lambda t: swing(t, 0), right=lambda t: swing(t, .5), seconds=1.0, speed=[0, 0, 1.2])
     new, told = A.repaired(WORN, clip)
-    assert set(told) == {"swings"} and set(told["swings"]) == set(A.SIDES), told
+    assert set(told) == {"swings", "stride"} and set(told["swings"]) == set(A.SIDES), told
     for side in A.SIDES:
         way = at(new, side + "Hand") - at(new, side + "Arm")
         far = np.degrees(np.arctan2(way[:, 2], -way[:, 1]))
         assert far.min() < -14 and 12 < far.max() < 30, (side, far.min(), far.max())
     P, _ = places(new)
     assert np.linalg.norm(P[0] - P[-1], axis=1).max() < .002, "and it goes round"
+
+
+def test_the_steps_of_who_walks_get_shorter_and_the_floor_slower():
+    leg = lambda k: lambda t: (np.radians(22) * np.sin(2 * np.pi * (t + k)), 0, 0)  # noqa: E731
+    clip = {**clip_of(1, LeftUpLeg=leg(0), RightUpLeg=leg(.5)), "speed": [0, 0, 1.2]}
+    new, told = A.repaired(WORN, clip)
+    assert abs(new["speed"][2] - 1.2 * told["stride"]) < 1e-6
+    long = lambda one: np.ptp(at(one, "LeftFoot")[:, 2])  # noqa: E731
+    assert abs(long(new) / long(clip) - told["stride"]) < .03, (long(new), long(clip))
+    assert np.abs(at(new, "LeftFoot")[:, 1] - at(clip, "LeftFoot")[:, 1]).max() < .004, "no foot leaves the floor for it"
 
 
 if __name__ == "__main__":
