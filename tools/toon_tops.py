@@ -3003,7 +3003,7 @@ def shares_of(sheet, cloth, m, part):
         far[:, middle] = far[:, [left]] * (1 - way) + far[:, [right]] * way
     if part.name in ("left", "right"):
         # (Round a sleeve they run straight: by its true height they were chevrons on the outside of the arm.)
-        far = evenly(sheet, part, far)
+        far = evenly(sheet, cloth, part, far)
     return (far - low) / (top - low), px / (top - low)
 
 
