@@ -30,7 +30,7 @@ GAZE = np.radians([28, 22])  # how far the shapes of the gaze take an eye: aside
 TIMES = {"brow": -.07, "eyeWide": -.05, "eyeSquint": .03, "cheek": .06, "mouthSmile": .0, "mouthFrown": .04, "mouthPress": .02}  # how much later than it is told each part of the face comes: brows first, the cheek goes after the smile that lifts it
 STAYS = {"mouthSmile": .60, "cheekSquint": .38, "browInnerUp": .30, "browOuterUp": .22, "mouthFrown": .30}  # how long (seconds) each is on its way out, at the least
 RATE = {"talk": 26, "listen": 18, None: 19}  # blinks a minute
-ON_THEM = {"talk": .62, "listen": .85, None: .80}  # how much of the time the eyes are on the other
+ON_THEM = {"talk": .62, "listen": .78, None: .76}  # how much of the time the eyes are on the other
 
 
 def someone(b, seed, more=0):
@@ -38,12 +38,17 @@ def someone(b, seed, more=0):
     return np.random.default_rng(zlib.crc32(f"{seed} {round(1e4 * b.reach)} {round(1e4 * b.high)} {getattr(b, 'take', 0)} {more}".encode()))
 
 
-def slow(rng, t, pace=.45, many=1, round_=False):
+def slow(rng, t, pace=.45, many=1, round_=False, parts=((.6, 1.0), (.3, 1.83), (.15, 3.1))):
     """What wanders without ever coming back to the same: (T, many), about 1 at its largest, a few times as slow as a second. `round_`: it ends as it began."""
     long = t[-1]; out = np.zeros((len(t), many))
-    for share, quick in ((.6, 1.0), (.3, 1.83), (.15, 3.1)):
+    for share, quick in parts:
         f = pace * quick * rng.uniform(.8, 1.25, many); f = np.maximum(1, np.round(f * long)) / long if round_ else f; out += share * np.sin(2 * np.pi * f * t[:, None] + rng.uniform(0, 2 * np.pi, many))
     return out
+
+
+def waver(rng, t, v):
+    """A look that is held is never held alike: it gets a little less and more again."""
+    return v * (1 - .16 * np.clip(slow(rng, t, .55, 1)[:, 0] + .3, 0, 1))
 
 
 def delays(rng, chain):
@@ -64,7 +69,7 @@ def chained(v, t, late, round_=False):
 
 def restless(rng, t, much, round_=False):
     """What the fingers of a hand that holds nothing do by themselves: a little all together, less each alone (T, 27)."""
-    all_, own = slow(rng, t, .40, 1, round_), slow(rng, t, .55, 5, round_); out = np.zeros((len(t), 27))
+    calm = ((.75, 1.0), (.25, 1.7)); all_, own = slow(rng, t, .30, 1, round_, calm), slow(rng, t, .36, 5, round_, calm); out = np.zeros((len(t), 27))  # (slow: what trembles more is not seen, and each key of it is paid for in the file)
     for g in range(4):
         out[:, 3 * g:3 * g + 3] = (.060 * all_ + .030 * own[:, g:g + 1]) * [1, 1.1, .6]
     out[:, 14:15] = .05 * own[:, 4:5]; out[:, 15:17] = .05 * own[:, 4:5] + .03 * all_; return out * np.asarray(much)[:, None]
@@ -102,9 +107,9 @@ def blinks(rng, end, rate, wanted=(), edge=.35):
         if not out or at - out[-1] > .45:
             out.append(at)
         at = out[-1] + max(.7, mean * rng.lognormal(-.12, .5))
-        if rng.random() < .10 and out[-1] + .45 < end - .75:
+        if rng.random() < .10 and out[-1] + .45 < end - .75 and end > 5:
             out.append(out[-1] + .42)  # twice, one after the other
-    return out
+    return out[:int(np.ceil(1.3 * end * rate / 60))]
 
 
 def jumped(t, keys):
@@ -159,7 +164,7 @@ def spoken(t, face, speaks):
         elif k.startswith(("jaw", "mouth")):
             face[k] = face[k] * (1 - busy)
     for k in ("browInnerUp", "browOuterUpLeft", "browOuterUpRight"):
-        face[k] = np.maximum(face.get(k, np.zeros(n)), .70 * beat)
+        face[k] = np.maximum(face.get(k, np.zeros(n)), .95 * beat)
     for k, v in mouth.items():
         face[k] = np.maximum(face.get(k, np.zeros(n)), np.clip(v, 0, 1))
     return face
@@ -191,7 +196,7 @@ def lively(c, b, face, seed, said=None, aside=(), speaks=()):
             v = v.copy()
             for i in range(1, n):
                 v[i] = max(v[i], v[i - 1] * np.exp(-1 / FPS / stay))
-            v = gaussian_filter1d(v, 1.5) * leave
+            v = waver(rng, t, gaussian_filter1d(v, 1.5)) * leave
         side = {"t": 1, "": 0}.get(k[-1:] if k.endswith("Left") else "", 0) - (1 if k.endswith("Right") else 0); base = k.removesuffix("Left").removesuffix("Right"); wait = next((x for w, x in TIMES.items() if base.startswith(w)), 0.0) * (1 if base != "eyeBlink" else 0)
         if side and not base.startswith("eye"):  # the stronger side goes farther, and sets out first
             r = np.random.default_rng(zlib.crc32(f"{base} {round(1e4 * b.high)} {getattr(b, 'take', 0)}".encode())); v = v * (1 if side == strong else 1 - r.uniform(.12, .20)); wait += 0 if side == strong else r.uniform(.02, .05)
@@ -199,12 +204,16 @@ def lively(c, b, face, seed, said=None, aside=(), speaks=()):
             v = v * (1 if side == strong else .92)
         out[k] = np.interp(t - wait, t, v)
     keys = looks(rng, end, said, aside); eyes, far = gaze(c, b, keys); shut = zero.copy(); sleepy = np.maximum(get("eyeBlinkLeft"), get("eyeBlinkRight")); held = maximum_filter1d(((sleepy > .35) | (face["eyeWideLeft"] > .5)).astype(float), 11)  # nobody blinks while the eyes are shut already, or wide with surprise
-    for at in blinks(rng, end, RATE[said], far):
-        if held[min(n - 1, int(at * FPS))] == 0:
-            at = round(at * FPS) / FPS; shut = np.maximum(shut, blink(t, at, 1.0, rng.uniform(.95, 1.10)))
+    open_ = [x for x in np.arange(.4, end - .8, .1) if held[int(x * FPS)] == 0]; when = []
+    for at in blinks(rng, end, RATE[said], far):  # one that has to wait comes as soon as it can
+        free = [x for x in [at, *open_] if at <= x < at + .9 and held[min(n - 1, int(x * FPS))] == 0 and (not when or x - when[-1] > .4)]; when += free[:1]
+    if not when and open_ and sleepy.max() < .5:  # nobody goes three seconds and more without: then as soon as the eyes are free
+        when = [open_[int(.7 * len(open_))]]
+    for at in when:
+        at = round(at * FPS) / FPS; shut = np.maximum(shut, blink(t, at, 1.0, rng.uniform(.95, 1.10)))
     for s in SIDES:
-        lid = np.maximum(shut, get("eyeBlink" + s)); lid = np.maximum(lid, .32 * eyes["eyeLookDown" + s] ** 1.1); out["eyeBlink" + s] = lid
+        lid = np.maximum(shut, get("eyeBlink" + s)); lid = np.maximum(lid, .13 * get("mouthSmile" + s) ** 1.5); lid = np.maximum(lid, .32 * eyes["eyeLookDown" + s] ** 1.1); out["eyeBlink" + s] = lid
         for k in ("eyeWide", "eyeSquint"):
             out[k + s] = out[k + s] * (1 - lid)  # a lid that is shut is neither wide nor narrowed
         out["eyeWide" + s] = np.maximum(out["eyeWide" + s], .25 * eyes["eyeLookUp" + s] * (1 - lid)); out["cheekSquint" + s] = np.maximum(out["cheekSquint" + s], .12 * shut); out["browOuterUp" + s] = out["browOuterUp" + s] * (1 - .10 * shut)
-    out.update(eyes); return {k: (np.clip(v, 0, 1) * edge).round(4).tolist() for k, v in sorted(out.items()) if np.max(v) > .004 or k.startswith(("eyeLook", "eyeBlink"))}
+    out.update(eyes); return {k: (np.clip(v, 0, 1) * edge).round(3).tolist() for k, v in sorted(out.items()) if np.max(v) > .004 or k.startswith(("eyeLook", "eyeBlink"))}

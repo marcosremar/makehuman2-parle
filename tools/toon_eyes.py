@@ -62,7 +62,7 @@ TO_SKIN = (0.2, 0.42, 0.66, 0.85, 1.0)
 # Before them come these: one hidden in the globe, so that no gap is seen behind the edge, and two on the wall of the edge.
 HIDDEN_RINGS = 3
 # What the squint and the wide eye do to each lid, as shares of its way to the line where they meet (upper, lower).
-LID_KEYS = {"eyeBlink": (1.0, 1.0), "eyeSquint": (0.13, 0.85), "eyeWide": (-0.13, -0.22)}
+LID_KEYS = {"eyeBlink": (1.0, 1.0), "eyeSquint": (0.13, 0.85), "eyeWide": (-0.30, -0.22)}
 LID_CARRY = 1.35
 # How soon past the fold a lid is the face again, in ways from the edge to the fold.
 FOLD_WIDE = 1.35
