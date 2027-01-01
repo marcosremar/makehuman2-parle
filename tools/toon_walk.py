@@ -21,6 +21,7 @@ from scipy.spatial.transform import Rotation
 
 sys.path[:0] = [str(Path(__file__).resolve().parents[1]), str(Path(__file__).resolve().parent)]
 import toon_clear as clear  # noqa: E402
+import toon_faces as faces  # noqa: E402
 import toon_grip as grip  # noqa: E402
 import toon_shop as shop  # noqa: E402
 import toon_things as things  # noqa: E402
@@ -322,7 +323,7 @@ def apart(b, g):
             break
 
 
-KEPT = ("times", "turns", "hips", "props", "speed", "went", "turned", "loop", "step")
+KEPT = ("times", "turns", "hips", "props", "speed", "went", "turned", "loop", "step", "face")
 
 
 def walk(b, g=Gait()):
@@ -552,13 +553,20 @@ LEANS = (.05, .09, .13, .18)
 FORE = .20  # radians the shoulders come ahead for the hands to lie on the thighs
 
 
+OVER, LEVEL = .03, .45  # cloth of a top so far (metres) over the thigh at the most, and that looks up so much, is lap
+
+NEAR, HOVERS = .035, 1500  # a palm farther than that over the thigh itself is on the belly and hovers there: what each metre more costs
+
+
 class Lap:
     """What a hand of who sits lies on: the thigh with what is worn on it, the hem of a top too, as a surface in the axes of the floor."""
 
     def __init__(self, b, clip, side):
         from scipy.spatial import cKDTree
         w = b.worn; P, W = clip["all"]; rows_ = np.flatnonzero(np.isin(w.strong, (side + "UpLeg", side + "Leg")) & np.isin(w.part, ("skin", "bottom", "top"))); q = w.posed(P, W, 0, rows_); T = W[0] @ np.swapaxes(b.world, 1, 2); n = np.einsum("vij,vj->vi", T[[b.of[x] for x in w.strong[rows_]]], w.normals[rows_]); a, e = P[0, b.of[side + "UpLeg"]], P[0, b.of[side + "Leg"]]
-        d = unit(e - a); away = q - a - np.clip((q - a) @ d, 0, None)[:, None] * d; keep = ((away * n).sum(1) > .3 * np.linalg.norm(away, axis=1)) & (n[:, 1] > -.3) & ((q - a) @ d > -.02); top = keep & (w.part[rows_] == "top")
+        more = np.flatnonzero((w.part == "top") & ~np.isin(w.strong, (side + "UpLeg", side + "Leg", *w.chain["Left"], *w.chain["Right"]))); q_, n_ = w.posed(P, W, 0, more), np.einsum("vij,vj->vi", T[[b.of[x] for x in w.strong[more]]], w.normals[more]); own = np.isin(w.part[rows_], ("skin", "bottom")) & (n[:, 1] > .2)
+        d = unit(e - a); by, i = cKDTree(q[own][:, [0, 2]]).query(q_[:, [0, 2]]); high = q_[:, 1] - q[own][i, 1]; lies = (by < .015) & (high > -.005) & (high < OVER) & (n_[:, 1] > LEVEL)  # a hem that hangs on the hips lies on the thigh as well; the steep front of a belly does not
+        self.thigh = cKDTree(q[own][:, [0, 2]]), q[own][:, 1]; rows_, q, n = np.concatenate([rows_, more[lies]]), np.concatenate([q, q_[lies]]), np.concatenate([n, n_[lies]]); away = q - a - np.clip((q - a) @ d, 0, None)[:, None] * d; keep = ((away * n).sum(1) > .3 * np.linalg.norm(away, axis=1)) & (n[:, 1] > -.3) & ((q - a) @ d > -.02); top = keep & (w.part[rows_] == "top")
         if top.any():  # the hem of a top lies over the thigh: what is under it is not touched
             by, i = cKDTree(q[top][:, [0, 2]]).query(q[:, [0, 2]]); keep &= (w.part[rows_] == "top") | (by > .012) | (q[:, 1] > q[top][i, 1] + .004)
         self.q, self.n, self.a, self.e = q[keep], unit(n[keep]), a, e; self.tree = cKDTree(self.q)
@@ -567,6 +575,10 @@ class Lap:
     def far(self, p):
         """How far places are from it, below nought inside."""
         d, i = self.tree.query(p, k=3); near = self.q[i]; w = 1 / (d + .002); w = w / w.sum(-1, keepdims=True); return (((p[..., None, :] - near) * self.n[i]).sum(-1) * w).sum(-1)
+
+    def up(self, p):
+        """How high a place is over the thigh itself, whatever is worn on it."""
+        _, i = self.thigh[0].query(p[[0, 2]], k=4); return float(p[1] - self.thigh[1][i].max())
 
     def under(self, p):
         """How deep the deepest of some places is in the belly over it."""
@@ -660,14 +672,14 @@ def lean_of(b):
 
                 def tried(at, F, shape, high):
                     pole = (np.cos(high), np.sin(high), -.6); c = laid(b, replace(q, arms={s: dict(fore=FORE, place=np.repeat(at[None], 2, 0), turn=F, pole=pole, on=np.ones(2))}, shape={s: shape})); A, B = c["all"]; hit = clear.looked(w, A, B, s, [0], (), {}, thin=3).values(); deep = max([float(r[2].max()) for x in hit for r in x], default=0.0); H, E = (A[0, b.of[s + n]] for n in ("Hand", "ForeArm")); bend = float(np.degrees(np.linalg.norm(grip.bend_of(F[None], unit(H - E)[None])[0]))); return 2000 * max(0, deep - .0010) + 9000 * min(.004, max(0, deep - .0027)) + (max(0, bend - 30) / 8) ** 2 + .8 * (high + .7), deep, bend, pole
-                for share, aside, turn_in in [(x, y, z) for x in (.42, .50, .58, .66, .74, .82, .90) for y in (-.01, .015, .04, .065, .09, .115, .14) for z in (.1, .5, 1.0)]:
+                for share, aside, turn_in in [(x, y, z) for x in (.42, .50, .58, .66, .74, .82, .90) for y in (-.01, .015, .04, .065, .09, .115, .14, .165) for z in (-.25, .1, .5, 1.0)]:
                     m = lap.a + (lap.e - lap.a) * share + out * aside; f = unit(d - out * turn_in)
                     if np.linalg.norm(m - .75 * b.knuckle * f + [0, .13, 0] - S) > b.reach:
                         continue
                     h = let_down(b, s, lap, m[[0, 2]], f)
                     if h is None or np.linalg.norm(h[0] - S) > .985 * b.reach:
                         continue
-                    own = 12 * max(0, .85 + h[1][1, 1]) + 300 * max(0, h[2]) + 6 * abs(share - .62) + 18 * abs(aside - .01) + 1.5 * abs(turn_in - .20); got, high = min((tried(h[0], h[1], "push", x), x) for x in (-.7, 0.0, .5)); best.append((own + got[0], own, high, (share, aside, turn_in), h))
+                    own = 12 * max(0, .85 + h[1][1, 1]) + HOVERS * max(0, lap.up(h[0] + .75 * b.knuckle * h[1][:, 0]) - NEAR) + 300 * max(0, h[2]) + 6 * abs(share - .62) + 18 * abs(aside - .01) + 1.5 * abs(turn_in - .20); got, high = min((tried(h[0], h[1], "push", x), x) for x in (-.7, 0.0, .5)); best.append((own + got[0], own, high, (share, aside, turn_in), h))
                 full = []
                 for _, own, high, where, h in sorted(best, key=lambda x: x[0])[:3]:
                     for up in (0, .002, .004, .007, .010):  # no deeper in the cloth than need be
@@ -765,7 +777,7 @@ WALK = {"parleStand": stand, "parleWalk": walk, "parleHurry": hurry, "parleWalkC
 def main(argv):
     out, glb, *names = argv; worn = clear.Worn.read(glb); b = worn.body; b.worn = worn; shop.at_rest(b); clips = {}
     for n in names or WALK:
-        c = WALK[n](b); clips[n] = {k: c[k] for k in KEPT if k in c}; told = looked(b, c); print(Path(glb).stem, n, json.dumps(told), flush=True); Path(out).write_text(json.dumps({"clips": clips}, separators=(",", ":"), default=float))
+        c = WALK[n](b); told = looked(b, c); c = faces.given(b, c); clips[n] = {k: c[k] for k in KEPT if k in c}; print(Path(glb).stem, n, json.dumps(told), flush=True); Path(out).write_text(json.dumps({"clips": clips}, separators=(",", ":"), default=float))
 
 
 def looked(b, c):

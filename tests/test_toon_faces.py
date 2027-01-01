@@ -36,5 +36,13 @@ def test_nobody_smiles_to_a_no():
     assert no["mouthSmileLeft"][middle] < .05 < no["mouthFrownLeft"][middle]
 
 
+def test_a_frown_that_is_meant_stays_and_nobody_else_frowns():
+    clip = clip_of(3.0); many = len(clip["times"]); tells = lambda **f: {key: np.array(line) for key, line in F.given(WORN.body, {**clip, "face": {key: [much] * many for key, much in f.items()}})["face"].items()}
+    plain, frown, sad = tells(mouthSmileLeft=.5), tells(browDownLeft=.45, browDownRight=.45, browInnerUp=.2), tells(mouthFrownLeft=.5, mouthFrownRight=.5)
+    assert plain["browInnerUp"].min() >= F.EASE["browInnerUp"] and np.median(plain["mouthSmileLeft"]) == .5 and np.median(plain["mouthSmileRight"]) == F.EASE["mouthSmile"]
+    assert np.median(frown["browInnerUp"]) < .25 and np.median(frown["browOuterUpLeft"]) < .05 and np.median(frown["browDownLeft"]) == .45
+    assert np.median(sad["mouthSmileLeft"]) < .05 and sad["browInnerUp"].min() >= F.EASE["browInnerUp"]
+
+
 if __name__ == "__main__":
     run_all(globals(), "the face of a movement")

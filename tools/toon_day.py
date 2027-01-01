@@ -105,13 +105,19 @@ def carries(name):
     return toon_walk.KEPT if name in toon_walk.WALK else tuple(dict.fromkeys((*shop.KEPT, "face", "feet", "size", "angle", "laid", "aims")))
 
 
+def faced(b, clip):
+    """The movement with the face of somebody at ease, and over it whatever it tells itself (`toon_faces.given`)."""
+    import toon_faces
+    return toon_faces.given(b, clip)
+
+
 def main(argv, moves=None):
     import time
 
     import toon_clear as clear
     moves = moves or all_moves(); out, glb, *names = argv; worn = clear.Worn.read(glb); b = worn.body; b.worn = worn; clips = {}; who = Path(glb).stem.split("-")[0]; shop.at_rest(b)
     for n in names or moves:
-        start = time.time(); c = moves[n](b); told, wrong = checked(worn, n, c); clips[n] = {k: c[k] for k in carries(n) if k in c}; clips[n]["told"], clips[n]["wrong"] = told, wrong
+        start = time.time(); c = moves[n](b); told, wrong = checked(worn, n, c); c = faced(b, c); clips[n] = {k: c[k] for k in carries(n) if k in c}; clips[n]["told"], clips[n]["wrong"] = told, wrong
         print(who, n, f"{time.time() - start:.0f}s", json.dumps({**told, **{k: c[k] for k in ("missed", "low", "leans", "way") if k in c}}, default=lambda o: o.tolist()), [(g[1], g[2].told) for g in c.get("grips", [])], "\n   " + who, n, "WRONG: " + "; ".join(wrong) if wrong else "good", flush=True)
         Path(out).write_text(json.dumps({"clips": clips}, separators=(",", ":"), default=lambda o: o.tolist()))
 
