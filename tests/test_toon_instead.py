@@ -1,6 +1,7 @@
 """Our movement for a recording that does not read as its name (`tools/toon_instead.py`): every one of them is there and can be made: `python tests/test_toon_instead.py`."""
 import sys
 from pathlib import Path
+from types import SimpleNamespace
 
 import numpy as np
 from scipy.spatial.transform import Rotation
@@ -11,6 +12,7 @@ import toon_clear as clear  # noqa: E402
 import toon_instead as I  # noqa: E402
 import toon_moods as moods  # noqa: E402
 import toon_moves as M  # noqa: E402
+import toon_named as named  # noqa: E402
 from toon_dressed import run_all  # noqa: E402
 from toon_outing import eyes_of  # noqa: E402
 
@@ -72,6 +74,15 @@ def test_a_firm_yes_is_two_deep_nods_and_a_no_lasts():
     _, aside = turned("shakeNo")
     last = np.flatnonzero(np.abs(aside) > 15)[-1] / len(aside)
     assert aside.max() > 32 and aside.min() < -32 and last > .7, (aside.max(), aside.min(), last)
+
+
+def test_a_hand_on_the_heart_is_not_at_the_throat():
+    """It went by the joint of the arm alone: on shoulders that stand higher under the same neck it rose with them."""
+    at = {"Neck": np.array([0, 1.39, 0])}
+    who = lambda high: SimpleNamespace(high=high, reach=.40, at=at.get)
+    low, high = named.on_breastbone(who(1.26)), named.on_breastbone(who(1.29))
+    assert low < 1.26 and abs(high - low) < .004 and 1.39 - high > .15, (low, high)
+    assert named.on_breastbone(who(1.20)) < 1.20, "and under a low shoulder it goes down with it"
 
 
 def test_the_glass_of_a_phone_looks_at_the_eyes():

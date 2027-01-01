@@ -60,9 +60,14 @@ def shake_no(b):
     t = np.arange(len(c["times"])) / FPS; left, right = (np.clip(one(t, *line(sign)), 0, 1).tolist() for sign in (1, -1)); c["face"].update(eyeLookOutLeft=left, eyeLookInRight=left, eyeLookInLeft=right, eyeLookOutRight=right); return c
 
 
+def on_breastbone(b):
+    """How high a palm lies on the breastbone under the collar: a little under the joint of the arm, but never so near to the neck that it lies at the throat, as it did where the shoulders stand high (Kátia, 2027-01-01)."""
+    return min(b.high - .036 * b.reach / .46, b.at("Neck")[1] - .158)
+
+
 def thanks(b):
     """`toon_talk.thanks` with the hand higher, flat on the breastbone under the collar, where no chest keeps it off the cloth, the fingers up towards the other shoulder: so the elbow hangs by the ribs."""
-    end = 3.9; who = asker(b); y = b.high - .036 * b.reach / .46; flat_ = (*OPEN[:6], .95)
+    end = 3.9; who = asker(b); y = on_breastbone(b); flat_ = (*OPEN[:6], .95)
     heart = Lies(.95, 3.10, CHEST, lambda b: [spot_on(b, x, h) for h in (y, y - .02, y + .02) for x in (.0, -.025, .02)], [-.64, .76, .1], [.05, -1, -.10], press=flat_, rolls=(-.25, -.1, .05, .2))
     heart.taps = [(1.0, 1.95, .002)]
     arm = Arm([(0, HANGS), (.12, HANGS), (.40, *beside_it(b)), (.60, *before_it(b, 1.35, .72)), (.77, "lies", .05), (.95, "lies"), (3.10, "lies"), (3.24, "lies", .035), (3.38, *before_it(b, 1.30, .50)), (3.50, *beside_it(b)), (3.70, HANGS), (end, HANGS)], [(0, "loose"), (.40, SOFT), (.70, EASY), (.88, "lies"), (3.10, "lies"), (3.26, EASY), (3.55, "loose"), (end, "loose")], lies=heart)
