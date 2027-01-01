@@ -544,7 +544,7 @@ def test_the_hem_lies_on_the_lap_of_who_sits():
         up, corners = np.tile((0.0, 0, 1), (len(at), 1)), under[legs.cloth.triangles()]
         assert not struck(at, up, corners, 0.008 if degrees < 80 else 0.020, 0.3).any(), (degrees, "the trousers lie over the hem")
         if degrees == 75:
-            over = struck(at[thighs], -up[thighs], corners, 0.0, 0.3) & ~struck(at[thighs], -up[thighs], corners, 0.0, 0.015)
+            over = ~struck(at[thighs], -up[thighs], corners, 0.0, 0.015) & ~struck(at[thighs], up[thighs], corners, 0.0, 0.015)
             assert abs(toon_tops.seated_at(look) - 76) < 1 and not over.any(), "the hem floats over the thighs"
     for left, right in ((30, -20), (-20, 30)):
         at = posed(top, left, right)[hem]
