@@ -387,7 +387,7 @@ def laid_over(s, v, many):
     if many < 4:
         on = [f for f in grip.FINGERS[many:many + 2]]; j = np.isin(np.arange(len(p)), np.flatnonzero(np.any([s.of(f + "2") for f in on], 0))) & (n[:, 1] > .55); j &= p[:, 0] > (np.quantile(p[j, 0], .6) if j.any() else 0); goal = p[j].mean(0) if j.any() else p[s.of(on[0] + "2")].mean(0)
     else:
-        goal = np.array([.90 * s.body.knuckle, 0, 0]); j = np.linalg.norm((p - goal)[:, [0, 2]], axis=1) < .012; j &= s.strong == 0; goal = p[j][np.argsort(-p[j][:, 1])[:8]].mean(0) if j.any() else goal
+        goal = s.body.knuckle * np.array([.84, 0, -.3 * s.sign]); j = np.linalg.norm((p - goal)[:, [0, 2]], axis=1) < .012; j &= s.strong == 0; goal = p[j][np.argsort(-p[j][:, 1])[:8]].mean(0) if j.any() else goal
 
     def far(r):
         d, i = tree.query(r, k=5); return np.where(d[:, 0] < .02, np.median(((r[:, None] - q[i]) * m[i]).sum(-1), 1), d[:, 0])
