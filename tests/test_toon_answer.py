@@ -156,6 +156,7 @@ def test_both_arms_held_far_ahead_come_to_the_waist_with_the_palms_to_each_other
     far = lambda one: (at(one, "LeftHand") - at(one, "LeftArm"))[middle, 2]  # noqa: E731
     assert far(new) < .8 * far(clip), (far(clip), far(new))
     assert at(new, "LeftForeArm")[middle, 1] < at(clip, "LeftForeArm")[middle, 1], "the elbow goes down"
+    assert .03 < (at(new, "RightHand") - at(new, "LeftHand"))[middle, 1] < .15, "one hand leads, the other follows lower: level they hold a box"
 
 
 def test_arms_that_do_nothing_hang_each_in_its_own_way_and_drift():

@@ -58,7 +58,7 @@ WAYS = np.array([(ahead, out, below) for ahead in A_ for out in U_ for below in 
 # first of `WAYS` on, and ahead. And so many degrees it changes from one look to the next.
 LIES, HAND, SPREAD, CHANGES = (3.0, 1.2), (15.0, 12.0), (6.0, 9.0, 16.0), 7.0
 # The fingers of a hand at rest (`toon_grip.flat`, radians).
-LOOSE = ((0.20, 0.34, 0.18), (0.28, 0.42, 0.22), (0.36, 0.48, 0.26), (0.42, 0.52, 0.30), (0.42, 0.86, 0.30), (0.12, 0.20), 0.75)
+LOOSE = ((0.20, 0.36, 0.19), (0.24, 0.40, 0.21), (0.27, 0.43, 0.23), (0.30, 0.45, 0.24), (0.36, 0.90, 0.24), (0.11, 0.19), 1.0)
 # ---- an elbow: how far (degrees) it may be round the line from the shoulder to the hand, from straight below it to straight aside, before it comes down, and where that ends. A hand higher than the shoulder by this share of its way (from, wholly) has its elbow where it wants.
 # From `OVER` on (from, wholly) it is over the line, and is left there.
 FREE, MOST, OVER, RAISED = 24.0, 42.0, (105.0, 145.0), (0.10, 0.40)

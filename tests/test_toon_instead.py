@@ -213,6 +213,24 @@ def test_who_walks_opens_the_knee_and_stands_on_the_foot():
             assert bent[(foot - hip)[:, 2].argmax() - len(bent) + 2] < 12, (name, side, "the heel strikes with a bent knee", bent.round())
 
 
+def test_the_chest_turns_to_where_one_points_and_not_the_neck_alone():
+    P, W = clear.walk(D.B, *clear.laid_out(D.B, made(I.INSTEAD["pointing"]))[1:])
+    chest = W[:, D.B.of["Spine2"]] @ D.B.world[D.B.of["Spine2"]].T
+    yaw = np.degrees(np.arctan2(chest[:, 0, 2], chest[:, 2, 2]))
+    shows = slice(int(1.5 * M.FPS), int(2.6 * M.FPS))
+    to = P[:, D.B.of["RightHand"]] - P[:, D.B.of["RightArm"]]
+    assert to[shows, 0].max() < 0 and (yaw[shows] - yaw[0]).max() < -5, yaw[shows].round(1)
+
+
+def test_who_is_glad_pumps_the_fists_up_and_down_twice():
+    P, _ = clear.walk(D.B, *clear.laid_out(D.B, made(I.INSTEAD["happyGesture"]))[1:])
+    for side in M.SIDES:
+        high = P[:, D.B.of[side + "Hand"], 1] - P[:, D.B.of[side + "Arm"], 1]
+        part = lambda a, z: high[int(a * M.FPS):int(z * M.FPS)]  # noqa: E731
+        ups, downs = (part(.8, 1.4).max(), part(1.7, 2.05).max(), part(2.15, 2.5).max()), (part(1.4, 1.8).min(), part(1.95, 2.25).min())
+        assert min(ups[0] - downs[0], ups[1] - downs[0], ups[1] - downs[1], ups[2] - downs[1]) > .02, (side, np.round(ups, 3), np.round(downs, 3))
+
+
 def test_who_points_looks_there_till_the_arm_comes_down():
     clip = made(I.INSTEAD["pointing"])
     P, W = clear.walk(D.B, *clear.laid_out(D.B, clip)[1:])
