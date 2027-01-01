@@ -140,12 +140,12 @@ class Pose:
 
 def hanging(b):
     """How the arms hang in every movement of ours, seen from the chest: turns of upper arm, forearm and hand, and the axis of the elbow."""
-    if not hasattr(b, "hung"):
-        c = solve(b, 1.0, {}, sway=0.0); W = c["world"]; chest = W["Spine2"][0] @ b.world[b.of["Spine2"]].T; b.hung = {}
+    if not hasattr(b, "hung_walk"):
+        c = solve(b, 1.0, {}, sway=0.0); W = c["world"]; chest = W["Spine2"][0] @ b.world[b.of["Spine2"]].T; b.hung_walk = {}
         for s in SIDES:
-            r = {n: chest.T @ W[s + n][0] @ b.world[b.of[s + n]].T for n in ("Shoulder", "Arm", "ForeArm", "Hand")}; u, f = r["Arm"] @ (b.at(s + "ForeArm") - b.at(s + "Arm")), r["ForeArm"] @ (b.at(s + "Hand") - b.at(s + "ForeArm")); b.hung[s] = (r, unit(np.cross(u, f)), unit(f))
-        b.hung["hips"] = c["places"]["Hips"][0] - b.at("Hips")
-    return b.hung
+            r = {n: chest.T @ W[s + n][0] @ b.world[b.of[s + n]].T for n in ("Shoulder", "Arm", "ForeArm", "Hand")}; u, f = r["Arm"] @ (b.at(s + "ForeArm") - b.at(s + "Arm")), r["ForeArm"] @ (b.at(s + "Hand") - b.at(s + "ForeArm")); b.hung_walk[s] = (r, unit(np.cross(u, f)), unit(f))
+        b.hung_walk["hips"] = c["places"]["Hips"][0] - b.at("Hips")
+    return b.hung_walk
 
 
 def legs(b, P, W, s, ankle, yaw):

@@ -241,7 +241,7 @@ def at_rest(b):
     """Fits how one stands to what is worn: the feet as near under the hips as thighs and trousers let each other, then the hanging arms as near to the body as leaves hands and elbows outside of it."""
     if getattr(b, "worn", None) is not None:
         import toon_walk as walk
-        hip, wide = UNDER * abs(b.at("LeftUpLeg")[0]), abs(b.at("LeftFoot")[0]); b.__dict__.pop("hung", None); b.__dict__.pop("soles", None)
+        hip, wide = UNDER * abs(b.at("LeftUpLeg")[0]), abs(b.at("LeftFoot")[0]); [b.__dict__.pop(k, None) for k in ("hung", "hung_walk", "soles")]
         for half in np.arange(hip, max(wide, hip + 1e-6), .0125):
             b.half = float(half)
             if walk.crossing(b, standing(b)).max() < .0015:
