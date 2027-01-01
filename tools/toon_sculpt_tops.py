@@ -21,6 +21,8 @@ NET = {**toon_finer.PARTED, "front": (2, 2), "back": (2, 2), "front hem roll": (
 INTO, OUT, AIR = (0.0030, 0.0012), 0.0190, 0.0040
 # How many triangles are left of it in the end: above 4500 the packer of the game would cut it down itself, and has no eye for a hem.
 MANY = 4450
+# How much it counts there that cloth follows other bones than it did (`toon_lighter.BENDS`): without it the stripes of who sat were ragged over the back.
+BENDS = 0.075
 # How much more than the rest of it the hems, the cuffs and the neck count then.
 HEMS = 4.0
 PULLED, LIES = True, False
@@ -290,7 +292,7 @@ def mesh_of(cloth, sheet, follow):
     apart = SimpleNamespace(at=net.at, pieces=net.pieces)
     care = with_care(net)
     points, faces, uv, weights = toon_tailor.mesh_of(apart, SimpleNamespace(uv=lambda name: net.uv[name]), np.concatenate([toon_tailor.strongest(net.follow), out[:, None], care[:, None]], axis=1))
-    return toon_lighter.lighter(points, split(faces, weights[:, -2]), uv, weights[:, :-2], MANY, weights[:, -1])
+    return toon_lighter.lighter(points, split(faces, weights[:, -2]), uv, weights[:, :-2], MANY, weights[:, -1], bends=BENDS)
 
 
 def with_care(net):
