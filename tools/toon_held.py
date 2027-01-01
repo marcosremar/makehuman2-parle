@@ -48,6 +48,7 @@ BEFORE = 0.13                   # its middle is so far before the body (metres)
 HIGH = -0.27                    # and so high (in the shares of `WAITS`), wherever another body had it: the elbows hang and the forearms go up to it
 STILL = 0.3                     # so much of the way it goes up and down is left to it
 # ---- a hand that lies flat
+HEM = 0.03           # metres: a hem that is no farther than this over the thigh lies on it
 FLAT = ((0, 0, 0), (0, 0, 0), (0, 0, 0), (0, 0, 0), (0.45, 0.85, 0.16), (0.0, 0.05), 1.0)    # fingers beside each other, the thumb along them (`toon_grip.flat`)
 BENDS = (0.55, 0.50, 0.30)      # so far they bend to lie on something (radians)
 UNDER = 0.045                   # metres round the line of the hand in which it is looked how the body slopes
@@ -446,6 +447,7 @@ def on_thighs(worn, clip):
             out = about(line, np.clip(wide, -np.radians(ASIDE), np.radians(ASIDE))) @ top
             spot = line * np.clip(np.median(share[rows]), FROM_HIP, TO_KNEE) * np.linalg.norm(bone[now])
             points = (worn.posed(places, world, now, np.flatnonzero(cloth_of(worn, leg))) - places[now, whole.of[leg + "UpLeg"]]) @ thigh[now]
+            points = np.concatenate([points, hem_on(points, (worn.posed(places, world, now, np.flatnonzero(hem_of(worn))) - places[now, whole.of[leg + "UpLeg"]]) @ thigh[now], out)])
             hand = np.einsum("tji,tjk->tik", thigh, our.since[side + "Hand"] @ body.hand[side])[now]
             # The fingers point along the thigh, a little in at most: on other thighs they looked at the groin.
             ahead = hand[:, 0] - (hand[:, 0] @ out) * out
@@ -510,6 +512,21 @@ def holding(worn, world):
 def cloth_of(worn, leg):
     """Which points are a thigh, with what is worn on it."""
     return np.isin(worn.strong, (leg + "UpLeg", leg + "Leg")) & np.isin(worn.part, ("skin", "top", "bottom", "worn"))
+
+
+def hem_of(worn):
+    """What of a top may come to lie on a lap: it goes with the trunk, not with the thigh."""
+    return np.isin(worn.strong, ("Hips", "Spine", "Spine1")) & (worn.part == "top")
+
+
+def hem_on(points, hem, out):
+    """The points of a hem that lie on a thigh (`points`), seen along `out`: a hand lies on the shirt there, not under it. The belly over them does not count."""
+    if not len(hem) or not len(points):
+        return hem[:0]
+    far, near = grip.cKDTree(points - (points @ out)[:, None] * out).query(hem - (hem @ out)[:, None] * out, k=min(6, len(points)))
+    far, near = far.reshape(len(hem), -1), near.reshape(len(hem), -1)
+    over = hem @ out - (points @ out)[near].max(axis=1)
+    return hem[(far[:, 0] < 0.02) & (over > -0.005) & (over < HEM)]
 
 
 def lying(body, side, points, spot, out, hand):

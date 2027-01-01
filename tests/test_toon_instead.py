@@ -3,11 +3,16 @@ import sys
 from pathlib import Path
 
 import numpy as np
+from scipy.spatial.transform import Rotation
 
 sys.path[:0] = [str(Path(__file__).resolve().parent), str(Path(__file__).resolve().parents[1] / "tools"), str(Path(__file__).resolve().parents[1])]
 import test_toon_walk as D  # noqa: E402
+import toon_clear as clear  # noqa: E402
 import toon_instead as I  # noqa: E402
+import toon_moods as moods  # noqa: E402
+import toon_moves as M  # noqa: E402
 from toon_dressed import run_all  # noqa: E402
+from toon_outing import eyes_of  # noqa: E402
 
 DONE = {}
 
@@ -16,7 +21,8 @@ def made(ours):
     """A movement of ours on the made-up person, made once."""
     if ours not in DONE:
         D.B.__dict__.pop("hung", None)
-        DONE[ours] = I.ours()[ours][1](D.B)
+        name = next(name for name, one in I.INSTEAD.items() if one == ours)
+        DONE[ours] = I.made(D.WORN, name)
     return DONE[ours]
 
 
@@ -36,6 +42,72 @@ def test_every_one_can_be_made():
         for bone, keys in clip["turns"].items():
             keys = np.asarray(keys, float)
             assert keys.shape == (many, 4) and np.abs(np.linalg.norm(keys, axis=1) - 1).max() < 1e-3, (ours, bone)
+
+
+def test_all_have_their_feet_in_the_same_places_and_all_have_a_face():
+    feet = {side: D.B.stand(side + "Foot") for side in M.SIDES}
+    for ours in dict.fromkeys(I.INSTEAD.values()):
+        clip = made(ours)
+        P, _ = clear.walk(D.B, *clear.laid_out(D.B, clip)[1:])
+        for side in M.SIDES:  # (who sits has sat down from there)
+            assert np.linalg.norm(P[:, D.B.of[side + "Foot"]] - feet[side], axis=1).max() < .004, (ours, side)
+        face = clip["face"]
+        assert all(len(line) == len(clip["times"]) for line in face.values()) and (ours == I.INSTEAD["shakeNo"] or min(face["mouthSmileLeft"]) > .1), ours
+    for name in ("happyGesture", "thankful"):
+        assert max(made(I.INSTEAD[name])["face"]["mouthSmileRight"]) > .6, name
+    for name in ("textingStanding", "officePapers"):
+        assert np.median(made(I.INSTEAD[name])["face"]["eyeLookDownLeft"]) > .1, name
+
+
+def test_a_firm_yes_is_two_deep_nods_and_a_no_lasts():
+    def turned(name):
+        clip = made(I.INSTEAD[name])
+        _, W = clear.walk(D.B, *clear.laid_out(D.B, clip)[1:])
+        ahead = (W[:, D.B.of["Head"]] @ D.B.world[D.B.of["Head"]].T)[:, :, 2]
+        return np.degrees(np.arcsin(-ahead[:, 1])), np.degrees(np.arctan2(ahead[:, 0], ahead[:, 2]))
+    assert I.INSTEAD["nodYesFirm"] != I.INSTEAD["acknowledging"]
+    down, _ = turned("nodYesFirm")
+    deep = down > 24
+    assert (np.diff(deep.astype(int)) > 0).sum() == 2, "two of them"
+    _, aside = turned("shakeNo")
+    last = np.flatnonzero(np.abs(aside) > 15)[-1] / len(aside)
+    assert aside.max() > 32 and aside.min() < -32 and last > .7, (aside.max(), aside.min(), last)
+
+
+def test_the_glass_of_a_phone_looks_at_the_eyes():
+    clip = made(I.INSTEAD["textingStanding"])
+    P, W = clear.walk(D.B, *clear.laid_out(D.B, clip)[1:])
+    track, head = np.asarray(clip["props"]["phone"]["track"], float), D.B.of["Head"]
+    eyes = P[:, head] + (W[:, head] @ D.B.world[head].T) @ (eyes_of(D.B) - D.B.at("Head"))
+    way = eyes - track[:, :3]
+    looks = (Rotation.from_quat(track[:, 3:7]).as_matrix()[:, :, 1] * way).sum(1) / np.linalg.norm(way, axis=1)
+    assert np.degrees(np.arccos(np.median(looks))) < 25
+
+
+def test_an_arm_that_does_nothing_is_not_the_mirror_of_the_other():
+    clip = made(I.INSTEAD["acknowledging"])
+    P, _ = clear.walk(D.B, *clear.laid_out(D.B, clip)[1:])
+    left, right = (P[:, D.B.of[side + "Hand"]] - P[:, D.B.of[side + "Arm"]] for side in M.SIDES)
+    assert np.abs(left[:, 2] - right[:, 2]).max() > .01
+
+
+def test_a_glass_that_waits_stands_level():
+    track = np.asarray(made(I.INSTEAD["drinking"])["props"]["glass"]["track"], float)
+    up = Rotation.from_quat(track[[0, 10, -1], 3:7]).as_matrix()[:, :, 1]
+    assert np.degrees(np.arccos(np.clip(up[:, 1], -1, 1))).max() < 8
+
+
+def test_no_sheet_goes_through_another():
+    wide, _, long = np.array(moods.SHEET) / 2
+    props = made(I.INSTEAD["officePapers"])["props"]
+    tracks = [np.asarray(props[f"sheet {j}"]["track"], float)[:, -7:] for j in (1, 2, 3)]
+    grid = np.stack(np.meshgrid(np.linspace(-wide, wide, 9), [0], np.linspace(-long, long, 11)), -1).reshape(-1, 3)
+    for one in tracks:
+        for other in tracks:
+            for a, b in zip(one, other) if one is not other else ():
+                on = Rotation.from_quat(b[3:]).inv().apply(Rotation.from_quat(a[3:]).apply(grid) + a[:3] - b[:3])
+                up = on[(np.abs(on[:, 0]) < wide) & (np.abs(on[:, 2]) < long), 1]
+                assert not len(up) or min(up.max(), -up.min()) < .0005, (up.min(), up.max())
 
 
 def test_what_is_held_comes_with_it():

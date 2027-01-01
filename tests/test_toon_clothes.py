@@ -427,6 +427,13 @@ def test_no_skin_comes_out_of_a_short_sleeve_however_the_arm_goes():
     assert moved.max() <= 0.0401 and moved[beyond].max() == 0 and moved[skin.weights[:, look.bones.index("Head")] > 0.05].max() == 0
 
 
+def test_the_arms_of_who_walks_are_asked_too():
+    """Behind the trunk an arm turns in by seventy degrees and more; asked with 45 alone, a hole with skin in it stood open before the armpit of a stout woman at every step. (Measured on her two walks: way, turn.)"""
+    for way, twist in (((0.51, -0.36, -0.78), 70), ((0.40, -0.48, -0.78), 71), ((0.43, -0.42, -0.80), 67), ((0.44, -0.42, -0.79), 82)):
+        close = [np.degrees(np.arccos(np.clip(toon_tailor.unit(np.array([go[:3]]))[0] @ toon_tailor.unit(np.array([way]))[0], -1, 1))) < 8 and abs(go[3] - twist) <= 8 for go in toon_clothes.ARMS_GO]
+        assert any(close), (way, twist)
+
+
 def test_an_arm_goes_where_it_is_told():
     """Ahead is ahead and up is up on both sides, the arm stays as long as it is, and the helper in the shoulder turns half as far."""
     look = person("female", whole=True)

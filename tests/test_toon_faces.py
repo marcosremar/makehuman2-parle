@@ -1,0 +1,38 @@
+"""What a face does in a movement (`tools/toon_faces.py`), on the made-up person of `test_toon_clear.py`: `python tests/test_toon_faces.py`."""
+import sys
+from pathlib import Path
+
+import numpy as np
+
+sys.path[:0] = [str(Path(__file__).resolve().parent), str(Path(__file__).resolve().parents[1] / "tools"), str(Path(__file__).resolve().parents[1])]
+import toon_faces as F  # noqa: E402
+from test_toon_free import WORN, clip_of  # noqa: E402
+from toon_dressed import run_all  # noqa: E402
+
+
+def face(name, seconds=4.0, **turns):
+    return {key: np.array(line) for key, line in F.given(WORN.body, clip_of(seconds, **turns), name)["face"].items()}
+
+
+def test_who_talks_moves_the_mouth_and_is_silent_at_both_ends():
+    says = face("talking")["jawOpen"]
+    assert says.max() > .25 and max(says[0], says[-1]) < .02
+    opens = (np.diff((says > .12).astype(int)) > 0).sum()
+    assert opens >= 5, opens
+    assert np.max(face("idle").get("jawOpen", 0)) < .05, "who only stands says nothing"
+
+
+def test_a_face_that_looks_down_lifts_the_brows():
+    even, low = face("idle"), face("idle", Head=lambda t: (np.radians(35), 0, 0))
+    assert np.median(low["browInnerUp"]) > np.median(even["browInnerUp"]) + .2
+    assert np.median(low["eyeLookDownLeft"]) > .2
+
+
+def test_nobody_smiles_to_a_no():
+    no = face("shakeNo")
+    middle = len(no["mouthSmileLeft"]) // 2
+    assert no["mouthSmileLeft"][middle] < .05 < no["mouthFrownLeft"][middle]
+
+
+if __name__ == "__main__":
+    run_all(globals(), "the face of a movement")
