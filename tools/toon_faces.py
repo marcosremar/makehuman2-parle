@@ -20,7 +20,7 @@ EASE = {"browInnerUp": .55, "browOuterUp": .30, "mouthSmile": .32}
 FROWNS = .30   # brows that are drawn down so far, or corners of the mouth, are meant to be
 # The moods: the weights at their height. A mood comes and goes with what the arms do, or is there all the time (`STAYS`).
 MOODS = {
-    "glad": {"mouthSmile": .95, "cheekSquint": .45, "browInnerUp": .60, "browOuterUp": .50},
+    "glad": {"mouthSmile": .78, "cheekSquint": .65, "browInnerUp": .60, "browOuterUp": .50},
     "warm": {"mouthSmile": .62, "cheekSquint": .25, "browInnerUp": .50, "browOuterUp": .35},
     "asks": {"mouthSmile": .32, "cheekSquint": .10, "browInnerUp": .80, "browOuterUp": .60},
     "no": {"browInnerUp": .70, "browOuterUp": .30},

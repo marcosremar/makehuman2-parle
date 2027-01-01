@@ -85,6 +85,34 @@ def test_a_hand_on_the_heart_is_not_at_the_throat():
     assert named.on_breastbone(who(1.20)) < 1.20, "and under a low shoulder it goes down with it"
 
 
+def test_the_elbow_of_who_thanks_does_not_shoot_out_behind_the_back():
+    P, _ = clear.walk(D.B, *clear.laid_out(D.B, made(I.INSTEAD["thankful"]))[1:])
+    at = lambda bone: P[:, D.B.of[bone]]  # noqa: E731
+    behind = (at("RightForeArm") - at("RightArm"))[:, 2]
+    assert behind.min() > -.07, behind.min()
+
+
+def test_who_is_glad_does_not_lean_back_on_bent_knees_and_is_so_to_the_end():
+    P, _ = clear.walk(D.B, *clear.laid_out(D.B, made(I.INSTEAD["happyGesture"]))[1:])
+    at = lambda bone: P[:, D.B.of[bone]]  # noqa: E731
+    trunk, low = at("Neck") - at("Hips"), at("Hips")[:, 1] < at("Hips")[0, 1] - .025
+    lean = np.degrees(np.arctan2(trunk[:, 2], trunk[:, 1]))
+    assert low.any() and (lean[low] - lean[0]).min() > -2, (lean[low] - lean[0]).min()
+    raised = np.flatnonzero(np.maximum(at("LeftHand")[:, 1] - at("LeftArm")[:, 1], at("RightHand")[:, 1] - at("RightArm")[:, 1]) > -.30)
+    assert raised[-1] > .72 * len(P), raised[-1] / len(P)
+    face = made(I.INSTEAD["happyGesture"])["face"]
+    assert max(face["jawOpen"]) < .15 and max(face["cheekSquintLeft"]) > .6, "no row of teeth, and the cheeks go along"
+
+
+def test_i_hear_you_is_no_firm_yes_and_a_woman_does_not_walk_as_a_man():
+    def hand(name):
+        P, _ = clear.walk(D.B, *clear.laid_out(D.B, made(I.INSTEAD[name]))[1:])
+        return np.ptp(P[:, D.B.of["RightHand"]][:, 1])
+    assert hand("acknowledging") > .15 > 2 * hand("nodYesFirm"), (hand("acknowledging"), hand("nodYesFirm"))
+    man, woman = named.MANS, named.WOMANS
+    assert woman.long < .9 * man.long and woman.roll > 2 * man.roll and woman.sway > 2 * man.sway and woman.bend[0] > man.bend[0] + .1
+
+
 def test_the_glass_of_a_phone_looks_at_the_eyes():
     clip = made(I.INSTEAD["textingStanding"])
     P, W = clear.walk(D.B, *clear.laid_out(D.B, clip)[1:])

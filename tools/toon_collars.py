@@ -28,6 +28,8 @@ POINTS, AHEAD, BACK = (-0.6, 0.0, 0.4, 1.0), ((2, 3, 4, 16), (4, 6, 8, 24)), ((9
 LIFTED, FREE, MORE = (0, 40, 90, 130, 180), (1, 3, 16, 25, 32), 3.0
 # And how far up it is at the least, for a recording that forgets it: nothing is asked of an arm that is not lifted well off the chest.
 LEAST = (45, 90, 130, 180), (0, 12, 20, 27)
+# An arm that hangs all the time is never lifted by more than this (degrees); so far (degrees) either way its collar bone goes with the breath.
+RESTS, BREATHES = 30.0, 1.8
 
 
 def measured(pose, side):
@@ -72,6 +74,8 @@ def repaired(worn, clip, name=""):
         most = np.radians(PchipInterpolator(LIFTED, FREE)(np.degrees(lifted)))
         down = np.maximum(up - most - pressed(up - most, 0.0, np.radians(MORE)), 0)
         down = down - missing(up - down, lifted)
+        if np.degrees(lifted).max() < RESTS:   # (the shoulders of who just stands go up and down with the breath: they are brought down by as much all the time)
+            down = down - np.clip(down - np.median(down), -np.radians(BREATHES), np.radians(BREATHES))
         ahead, keeps_to = turned_ahead(pose, side, bone, chest)
         aside = ahead - keeps_to
         if max(np.abs(down).max(), np.abs(aside).max()) < np.radians(0.5):

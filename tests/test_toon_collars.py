@@ -50,6 +50,18 @@ def up(clip, side):
     return [np.degrees(turn) for turn in C.measured(limits.Pose(BODY, clip), side)[:2]]
 
 
+def test_the_shoulders_of_who_just_stands_come_down_and_go_on_breathing():
+    clip = shrugged(moved(), 2.5)
+    pose = limits.Pose(BODY, clip)
+    for side, sign in (("Left", 1), ("Right", -1)):
+        pose.turn_all(side + "Shoulder", limits.Rotation.from_rotvec(np.tile([0, 0, np.radians(7) * sign], (pose.many, 1))).as_matrix())
+        clip["turns"][side + "Shoulder"] = limits.Rotation.from_matrix(pose.own[:, OF[side + "Shoulder"]]).as_quat().tolist()
+    new, told = C.repaired(WORN, clip)
+    for side in C.SIDES:
+        (was, _), (now, _) = up(clip, side), up(new, side)
+        assert was.mean() - now.mean() > 3 and np.ptp(now) > 1.8, (was.mean(), now.mean(), np.ptp(now))
+
+
 def test_a_collar_bone_comes_down_to_what_its_arm_asks_for_and_the_hand_stays():
     clip = shrugged(moved(left=lambda t: between(DOWN, ASKS, LOOP(t)), right=lambda t: between(DOWN, ASKS, LOOP(t))), 30)
     new, told = C.repaired(WORN, clip)

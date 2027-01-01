@@ -105,6 +105,21 @@ def test_a_hand_that_went_once_round_hangs_as_before():
     assert np.linalg.norm(P[0] - P[-1], axis=1).max() < .001, np.linalg.norm(P[0] - P[-1], axis=1).max()
 
 
+def test_the_hand_of_who_stands_hangs_at_the_seam_of_the_trousers():
+    for ahead in (-.1, .15, .3):
+        WORN._ruler = measure(WORN)
+        try:
+            new, told = R.beside(WORN, posed((.3, -1, ahead), (.1, -1, ahead + .15), (.1, -1, ahead + .1), AHEAD), only=("Left",))
+        finally:
+            del WORN._ruler
+        assert told, ahead
+        P, _ = places(new)
+        hip, knee, palm = P[:, OF["LeftUpLeg"]], P[:, OF["LeftLeg"]], (P[:, OF["LeftHand"]] + P[:, OF["LeftHandMiddle1"]]) / 2
+        down = np.clip((hip - palm)[:, 1:2] / (hip - knee)[:, 1:2], 0, 1)
+        off = (palm - hip - down * (knee - hip))[:, 2]
+        assert -.01 < np.median(off) < .05, (ahead, np.median(off))
+
+
 def test_about_broad_hips_the_arm_goes_ahead_and_not_out():
     """It is looked for on the body how the arm may hang: where broad hips are in the way of the hand it goes ahead round them, and the forearm still falls straight down beside them."""
     clip, ahead = hanging(.95, 0), []

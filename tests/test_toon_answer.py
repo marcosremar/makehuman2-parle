@@ -166,7 +166,14 @@ def test_arms_that_do_nothing_hang_each_in_its_own_way_and_drift():
     assert np.abs(left[middle, 2] - right[middle, 2]).mean() > .01
     assert .001 < np.ptp(left[middle, 2]) < .08, "slowly and little"
     assert np.abs(np.diff(left, 2, axis=0)).max() < .001
-    assert np.allclose(at(new, "Head"), at(clip, "Head"))
+    assert np.linalg.norm(at(new, "Head") - at(clip, "Head"), axis=1).max() < .015, "it only breathes"
+    kept = A.RISES, A.COLLARS
+    A.RISES = A.COLLARS = 0.0
+    try:
+        still, _ = A.eased(WORN, clip)
+    finally:
+        A.RISES, A.COLLARS = kept
+    assert np.allclose(at(still, "Head"), at(clip, "Head")), "and without the breath the head stays where it is"
 
 
 def test_one_who_waves_in_a_hurry_waves_slower_and_longer_and_the_other_arm_hangs():
@@ -203,6 +210,42 @@ def test_the_weight_of_who_stands_goes_over_while_the_feet_stand_and_what_is_hel
     off = np.linalg.norm(np.array(new["props"]["cup"]["track"])[:, :3] - at(new, "RightHand"), axis=1)
     assert off.max() < .002, "the cup stays in the hand"
     assert np.abs(since(new, "RightHand") - since(clip, "RightHand")).max() < 1e-3, "and nobody spills"
+
+
+def test_the_breath_of_who_stands_is_seen_and_no_more_than_that():
+    for new in (A.eased(WORN, moved(seconds=8.4))[0], A.repaired(WORN, moved(seconds=8.4), "idleFemale")[0]):
+        breast = at(new, "Spine2") + since(new, "Spine2") @ [0, .05, .16] - at(new, "Hips")
+        rises = np.percentile(breast[:, 1], 97) - np.percentile(breast[:, 1], 3)
+        assert .003 < rises < .018, rises
+
+
+def test_a_trunk_is_no_block_the_chest_comes_before_the_hips():
+    clip = clip_of(3, **{name: lambda t: (np.radians(12) * np.exp(-((t - 1.5) / .25) ** 2), 0, 0) for name in ("Spine2",)})
+    new, _ = A.eased(WORN, clip)
+    down = lambda one, bone: -since(one, bone)[:, 1, 2]  # noqa: E731
+    first, chest, hips = (int(np.argmax(np.abs(row - row[0]))) for row in (down(clip, "Spine2"), down(new, "Spine2"), down(new, "Hips")))
+    assert first < chest < hips <= first + 6, (first, chest, hips)
+    assert np.linalg.norm(at(new, "LeftFoot") - at(clip, "LeftFoot"), axis=1).max() < .004
+
+
+def test_the_three_who_just_stand_are_not_the_same():
+    new = {name: A.repaired(WORN, moved(seconds=8.0), name)[0] for name in ("idle", "idleBreathing", "idleFemale")}
+    hips = {name: at(one, "Hips")[:, 0] for name, one in new.items()}
+    assert np.ptp(hips["idle"]) > 2 * np.ptp(hips["idleBreathing"]), "one goes from leg to leg"
+    assert abs(np.median(hips["idleFemale"]) - np.median(hips["idleBreathing"])) > .03, "one stays over one leg"
+    looks = {name: np.ptp(since(one, "Head")[:, 0, 2]) for name, one in new.items()}
+    assert looks["idle"] > .25 > looks["idleBreathing"], looks
+
+
+def test_a_gesture_that_is_over_early_ends_sooner_and_one_that_is_not_stays():
+    out = (.1, -.1, 1), (.1, 0, 1), (.1, 0, 1), (0, 1, 0)
+    clip = moved(right=lambda t: between(DOWN, out, np.sin(np.pi * min(t, 2) / 2) ** 2), seconds=4.0)
+    new = A.unhurried(WORN, clip)
+    assert new["times"][-1] < 3.3 and len(new["hips"]) == len(new["times"]) == len(new["turns"]["RightArm"]), new["times"][-1]
+    assert np.abs(at(new, "RightHand")[-1] - at(clip, "RightHand")[-1]).max() < .02
+    assert A.unhurried(WORN, new) is new, "once is enough"
+    busy = moved(right=lambda t: between(DOWN, out, LOOP(t)))
+    assert A.unhurried(WORN, busy) is busy
 
 
 def test_an_open_palm_comes_to_the_waist():
