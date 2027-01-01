@@ -439,5 +439,46 @@ def test_trousers_end_inside_a_rubber_boot_whatever_the_height():
                 assert ends[kind] < foot, (tall, ends[kind], foot)
 
 
+def test_the_hem_lies_on_the_lap_of_who_sits():
+    """It went with the skin under it, at the sides with the thighs and in the middle with the hips: on who sat it sank between the legs in a point, and at a step it stood in an arch over the thigh ahead."""
+    look = person("male", whole=True)
+    look.collar, look.name = toon_clothes.neckline_of(look), "nobody"
+    toon_outfits.OUTFITS["nobody"] = {"top": dict(kind="tee", pattern="plain", colours=dict(cloth=(200, 60, 60), trim=(240, 240, 240))),
+                                      "bottom": dict(kind="trousers", pattern="plain", colours=dict(cloth=(120, 120, 80)))}
+    try:
+        made = toon_clothes.hung_on(look)
+    finally:
+        del toon_outfits.OUTFITS["nobody"]
+    top, legs = made["top"], made["bottom"]
+    hem, hip = top.cut.front[0], look.joints["LeftUpLeg"]
+    hem = hem[np.abs(top.cloth.at[hem, 0]) < 1.1 * abs(hip[0])]
+
+    def posed(part, left, right):
+        """With the thighs turned up by so many degrees and the shins hanging from the knees."""
+        out, rest = np.zeros_like(part.cloth.at), np.ones(len(part.cloth.at))
+        for side, degrees in (("Left", left), ("Right", right)):
+            c, s = np.cos(np.radians(degrees)), np.sin(np.radians(degrees))
+            about, pivot = np.array([(1, 0, 0), (0, c, s), (0, -s, c)]), look.joints[side + "UpLeg"]
+            knee = look.joints[side + "Leg"]
+            for number, bone in enumerate(look.bones):
+                if bone.startswith(side) and any(word in bone for word in ("Leg", "Foot", "Toe")):
+                    share = part.follow[:, number]
+                    out += share[:, None] * (pivot + (part.cloth.at - pivot) @ about.T if bone == side + "UpLeg" else part.cloth.at + pivot + about @ (knee - pivot) - knee)
+                    rest -= share
+        return out + rest[:, None] * part.cloth.at
+
+    for degrees in (60, 75, 82):
+        at, under = posed(top, degrees, degrees)[hem], posed(legs, degrees, degrees)
+        # One soft line over both thighs, that sags but little between them, out on the lap, and over the trousers, not behind them.
+        middle, thighs = np.abs(at[:, 0]) < 0.25 * abs(hip[0]), np.abs(np.abs(at[:, 0]) - abs(hip[0])) < 0.015
+        sag = at[thighs, 2].mean() - at[middle, 2].mean()
+        assert abs(sag) < 0.010 and np.ptp(at[:, 2]) < 0.012, (degrees, "the hem sags by", sag, "and goes up and down by", np.ptp(at[:, 2]))
+        assert at[:, 1].max() < hip[1] - 0.10, (degrees, "the hem stays back at the hips", at[:, 1].max() - hip[1])
+        assert not struck(at, np.tile((0.0, 0, 1), (len(at), 1)), under[legs.cloth.triangles()], 0.0, 0.3).any(), (degrees, "the trousers lie over the hem")
+    for left, right in ((30, -20), (-20, 30)):
+        at = posed(top, left, right)[hem]
+        assert np.ptp(at[:, 2]) < 0.025, (left, right, "the hem goes up and down at a step by", np.ptp(at[:, 2]))
+
+
 if __name__ == "__main__":
     run_all(globals(), "toon_clothes")
