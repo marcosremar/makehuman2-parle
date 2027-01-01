@@ -87,9 +87,17 @@ LOWER = {"Left": -0.07, "Right": -0.02}
 # ---- both hands of who talks before the chest: no farther ahead than this (shares of the arm; not at all, wholly) but so far, so much lower (shares of the arm too), and so much of the way to palms that look at each other.
 REACHES, NEARER, SINKS, FACES, CLEAR_OF = (0.52, 0.66), 0.54, 0.06, 0.7, 0.07
 # And one hand leads: the other one is so much (shares of the arm) lower than it and nearer to the chest, and comes so much later (s). Both are lower than the shoulders by this share of the arm at least, and as far aside as each other, no farther than so many times the shoulder.
-FOLLOWS, LOW_BY, WIDELY, IN_LINE = {"Left": (0.11, 0.05, 0.07), "Right": (0.0, 0.0, 0.0)}, 0.34, 1.35, 0.6
+FOLLOWS, LOW_BY, WIDELY, IN_LINE = {"Left": (0.11, 0.05, 0.07), "Right": (0.0, 0.0, 0.0)}, 0.34, 1.35, 0.9
+# The elbows are so much (radians) lower for it, and go down before the hands are there, for so long (s).
+DROPS, ON_THE_WAY = 0.45, 1.1
 # ---- an arm that does nothing all the while: how far (degrees) the upper arm is ahead of how it hangs and the elbow bent more, and how far both of them go to and fro, in so many seconds; and how the fingers hang: side by side, each hardly more bent than the one before it, or they are a rake from the front. No arm does it as the other does.
 EASED = {"Left": (5.0, 2.5, 11.0, 5.0, 5.3), "Right": (-1.0, 2.0, 5.0, 4.0, 4.1)}
+# When the other one goes up it gives way: the upper arm back, the forearm up (degrees), so much later (s); and as that one comes and goes it swings after.
+GIVES, SWINGS, GIVES_LATE = (3.0, 6.0), (4.0, 4.0), 0.16
+# ---- an arm that is held up is not held still: upper arm, forearm and hand, each after the one before it, go so far (degrees) to and fro, so slowly (s).
+ALIVE, HOLDS = (1.3, 2.2, 3.6), 2.7
+# The weight of who shows something goes a little to and fro too, by this share of `OVER`, so slowly (s).
+STIRS, STIRRING = 0.38, 2.9
 FOLDED = 24.0   # an elbow that is bent more than this (degrees) with nothing in the hand is let down
 HANGING = {"Left": ((.24, .40, .22), (.27, .43, .24), (.30, .46, .25), (.33, .48, .26), (.34, .90, .24), (.12, .20), 1.0), "Right": ((.18, .34, .18), (.21, .37, .20), (.24, .40, .22), (.27, .42, .23), (.36, .90, .22), (.10, .18), 1.0)}
 # ---- the arms of who walks (degrees): how far the upper arm goes ahead and behind at least, what the elbow is bent behind and ahead.
@@ -104,6 +112,8 @@ SWEEP, WAVES_ON, WRIST = 0.40, 3.0, (0.75, 0.04)
 BY_SIDE = (4.0, 18.0), (18.0, 6.0)
 # ---- a chin: no farther up (degrees) than to the second, and slower from the first on.
 CHIN = (2.0, 7.0)
+# ---- the arms of who comes to rest: how far (degrees) they swing out, how long (s) to and fro, how soon that is over (s).
+SETTLES = (11.0, 1.05, 0.55)
 # ---- who does something of ours with still legs: so far over (shares of a leg) to one leg and the other, in so many seconds, the pelvis listing by so many degrees.
 GOES_OVER, IN, LISTS = 0.030, 4.0, 2.4
 
@@ -391,7 +401,7 @@ def shifts_weight(whole):
     many, long = len(whole.times), whole.times[-1] - whole.times[0]
     u = (whole.times - whole.times[0]) / long
     # (A short one goes over once and comes back to where the others begin; a long one to both sides.)
-    share = (whole.wave(IN) * (1 if whole.loop else rising(np.minimum(u, 1 - u) * long, 0, 0.5))) if long > 1.3 * IN else np.sin(np.pi * u) ** 2
+    share = (whole.wave(IN) * (1 if whole.loop else rising(np.minimum(u, 1 - u) * long, 0, 0.5))) if long > 1.3 * IN else np.sin(np.pi * u) ** 2 * (0.8 + 0.35 * np.sin(2 * np.pi * long / STIRRING * u + 0.6))
     legs = {side: (whole.at(side + "UpLeg").copy(), whole.at(side + "Leg").copy(), whole.since(side + "UpLeg").copy(), whole.since(side + "Leg").copy(), whole.at(side + "Foot").copy()) for side in SIDES}
     top = whole.at("Spine2").copy()
     keep = {name: whole.since(name).copy() for name in ("Spine", "Spine1", "Spine2", "Neck") if name in whole.body.of}
@@ -407,6 +417,21 @@ def shifts_weight(whole):
         legged(whole, side, *legs[side])
     whole.placed()
     return whole.at("Spine2") - top
+
+
+def settles(worn, clip, rests):
+    """Who comes to rest is not at once a post: the arms swing out, each time less, the forearms after them. `rests`: how much of each picture is standing."""
+    whole = Whole(worn, clip)
+    if not whole.whole or rests[-1] < 0.99 or rests[0] > 0.5:
+        return clip
+    since = whole.times - np.interp(0.25, np.maximum.accumulate(rests), whole.times)
+    fades = rising(since, 0.0, 0.25) * np.exp(-np.maximum(since, 0) / SETTLES[2]) * rising(whole.times[-1] - whole.times, 0.0, 0.3)
+    for side, sign in SIDES.items():
+        swing = lambda late: -sign * np.radians(SETTLES[0]) * fades * np.sin(2 * np.pi * (since - late) / SETTLES[1])
+        by = lambda angle: about_each(whole.left, angle)
+        whole.put(side, by(swing(0.0)) @ whole.since(side + "Arm"), by(1.5 * swing(0.10)) @ whole.since(side + "ForeArm"), by(1.9 * swing(0.16)) @ whole.since(side + "Hand"))
+    whole.placed()
+    return whole.written()
 
 
 def upright(whole, told):
@@ -524,6 +549,7 @@ def nearer(whole, told):
     both = np.clip((both - 0.06) / 0.90, 0, 1)   # (an arm that hangs is wholly left alone, or what goes round does not)
     if (both > 0.6).sum() * whole.step < 0.15:
         return
+    way = np.clip(whole.even(both, ON_THE_WAY, True), 0, 1)
     # (They say one thing, but level and side by side all the time they hold a box: one leads, the other follows, lower.)
     high = {side: whole.at(side + "Hand")[:, 1] for side in SIDES}
     level = np.minimum((high["Left"] + high["Right"]) / 2, (whole.at("LeftArm") + whole.at("RightArm"))[:, 1] / 2 - LOW_BY * reach["Left"])
@@ -539,7 +565,7 @@ def nearer(whole, told):
         back = np.maximum(ahead[side] * reach[side] - target, -0.12) + FOLLOWS[side][1] * reach[side]
         path = whole.at(side + "Hand") - whole.at(side + "Arm")
         later = np.stack([whole.late(path[:, axis], FOLLOWS[side][2]) for axis in range(3)], 1) - path
-        rest.led(whole, side, whole.at(side + "Hand") + both[:, None] * later - (both * back)[:, None] * whole.front + comes[side][:, None] * whole.left + (uneven[side] - both * SINKS * reach[side])[:, None] * UP, np.zeros(len(both)))
+        rest.led(whole, side, whole.at(side + "Hand") + both[:, None] * later - (both * back)[:, None] * whole.front + comes[side][:, None] * whole.left + (uneven[side] - both * SINKS * reach[side])[:, None] * UP, DROPS * way)
         fore, looks = unit(whole.at(side + "Hand") - whole.at(side + "ForeArm")), palm(whole, side)
         want = -sign * whole.left + 0.45 * UP
         flat = lambda way: unit(way - (way * fore).sum(1, keepdims=True) * fore)
@@ -565,14 +591,34 @@ def at_ease(whole, told, much=1.0):
         if np.percentile(hangs, 5) < 0.5 or whole.busy[side].max() > 0.3:
             continue
         turn = 0.0 if side == "Left" else 0.3
-        one = -np.radians(comes * much * (ahead + sways * whole.wave(slow, turn)))
+        up = whole.soft(raised(whole, OTHER[side])[0], 0.25) * comes
+        gives, swings_ = whole.late(up, GIVES_LATE), whole.late(up, GIVES_LATE) - whole.late(up, GIVES_LATE + 0.35)
+        one = -np.radians(comes * much * (ahead + sways * whole.wave(slow, turn) - GIVES[0] * gives + SWINGS[0] * swings_))
         has = np.degrees(np.arccos(np.clip((unit(whole.at(side + "ForeArm") - whole.at(side + "Arm")) * unit(whole.at(side + "Hand") - whole.at(side + "ForeArm"))).sum(1), -1, 1)))
-        more = bent * rising(-has, -40, -20) + folds * whole.wave(slow, turn - 0.12) - 0.8 * np.maximum(has - FOLDED, 0)
+        more = bent * rising(-has, -40, -20) + folds * whole.wave(slow, turn - 0.12) - 0.8 * np.maximum(has - FOLDED, 0) + GIVES[1] * gives + SWINGS[1] * swings_
         two = one - np.radians(comes * much * more)
         by = lambda angle: Rotation.from_rotvec(whole.left * angle[:, None]).as_matrix()
         whole.put(side, by(one) @ whole.since(side + "Arm"), by(two) @ whole.since(side + "ForeArm"), by(two) @ whole.since(side + "Hand"))
         shaped(whole, side, HANGING[side], comes * (0.85 + 0.15 * whole.wave(slow, turn + 0.2)))
         told.setdefault("at ease", []).append(side)
+
+
+def stays_alive(whole, told):
+    """An arm that is held up in the air and shows something: it does not stand there like a post."""
+    for side in SIDES:
+        up = raised(whole, side)[0]
+        if whole.busy[side].max() > 0.3 and "points" not in told or waving(whole, side) is not None or rest.touching(whole, side).max() > 0.5:
+            continue
+        much = whole.even(rising(up, 0.35, 0.65), 0.4)
+        if (much > 0.6).sum() * whole.step < 0.5:
+            continue
+        turn = 0.15 if side == "Left" else 0.4
+        new = {}
+        for part, most, late in zip(("Arm", "ForeArm", "Hand"), ALIVE, (0.0, 0.10, 0.20)):
+            high, aside = np.radians(most * much * whole.wave(HOLDS, turn - late)), np.radians(0.7 * most * much * whole.wave(1.5 * HOLDS, turn + 0.3 - late))
+            new[part] = about_each(whole.left, high) @ about(UP, aside) @ whole.since(side + part)
+        whole.put(side, new["Arm"], new["ForeArm"], new["Hand"])
+        told.setdefault("alive", []).append(side)
 
 
 def one_by_one(whole, told):
@@ -641,6 +687,7 @@ def eased(worn, clip, much=1.0, shifts=False):
         # (A thing goes with the hand that has it.)
         went = np.mean([gone[side] for side in takes] or [0 * gone["Left"]], axis=0)
     at_ease(whole, told, much)
+    stays_alive(whole, told)
     if shifts and not seat.sits(worn, whole.P, whole.W).any() and seat_of_feet(whole):
         over_ = shifts_weight(whole)
         went = over_ if went is None else went + over_
@@ -749,6 +796,8 @@ def answers(whole, told):
     both = acts["Left"] - acts["Right"]
     idle = calm and max(out[s][0].max() for s in SIDES) < 0.35 and whole.times[-1] > 4
     weight = going * whole.late(np.clip(whole.soft(both, 0.3), -1, 1), LATER) * (OVER if calm else 0)
+    if calm:
+        weight = weight + STIRS * OVER * whole.wave(STIRRING, 0.1) * np.maximum(acts["Left"], acts["Right"])
     deep, over_, stays, looks, tilts = STANDING.get(getattr(whole, "name", ""), (1.0, 1.0, 0.0, 0.0, 0.0))
     if idle:
         weight = STANDS * (going * over_ * whole.wave(WEIGHT) - stays)
@@ -905,6 +954,7 @@ def repaired(worn, clip, name=""):
         nearer(whole, told)
         loosened(whole, told)
         at_ease(whole, told)
+        stays_alive(whole, told)
         upright(whole, told)
     return (whole.written(), told) if told else (clip, {})
 
