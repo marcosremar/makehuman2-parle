@@ -1,0 +1,70 @@
+"""The collar bones go up with the arm and no farther (`tools/toon_collars.py`), on the made-up person of `test_toon_clear.py`; the movements are made here: `python tests/test_toon_collars.py`."""
+import sys
+from pathlib import Path
+
+import numpy as np
+
+sys.path[:0] = [str(Path(__file__).resolve().parent), str(Path(__file__).resolve().parents[1] / "tools"), str(Path(__file__).resolve().parents[1])]
+import toon_collars as C  # noqa: E402
+import toon_limits as limits  # noqa: E402
+from test_toon_answer import AHEAD, BODY, DOWN, LOOP, at, between, moved, since  # noqa: E402
+from test_toon_free import OF, WORN  # noqa: E402
+from toon_dressed import run_all  # noqa: E402
+
+ASKS = (.5, -.8, .5), (.2, .3, 1), (.2, .3, 1), (0, 1, 0)
+HIGH = (.25, 1, .15), (.1, 1, .1), (.1, 1, .1), AHEAD
+
+
+def shrugged(clip, most, sides=C.SIDES):
+    """The same movement with the collar bones of these sides lifted by as much as `most` degrees on the way, as the recordings do, the arm going along."""
+    pose = limits.Pose(BODY, clip)
+    times = np.array(clip["times"])
+    turns = dict(clip["turns"])
+    for side in sides:
+        sign = 1 if side == "Left" else -1
+        by = limits.Rotation.from_rotvec(np.radians(most) * sign * LOOP(times)[:, None] * (0, 0, 1)).as_matrix()
+        pose.turn_all(side + "Shoulder", by)
+        turns[side + "Shoulder"] = limits.Rotation.from_matrix(pose.own[:, OF[side + "Shoulder"]]).as_quat().tolist()
+    return {**clip, "turns": turns}
+
+
+def up(clip, side):
+    """Degrees that a collar bone is up, and its upper arm lifted from hanging."""
+    return [np.degrees(turn) for turn in C.measured(limits.Pose(BODY, clip), side)[:2]]
+
+
+def test_a_collar_bone_comes_down_to_what_its_arm_asks_for_and_the_hand_stays():
+    clip = shrugged(moved(left=lambda t: between(DOWN, ASKS, LOOP(t)), right=lambda t: between(DOWN, ASKS, LOOP(t))), 30)
+    new, told = C.repaired(WORN, clip)
+    for side in C.SIDES:
+        (was, _), (now, lifted) = up(clip, side), up(new, side)
+        assert was.max() > 27, "the recording shrugs"
+        assert (now < np.interp(lifted, C.LIFTED, C.FREE) + C.MORE + .5).all(), (side, now[::10].round(1), lifted[::10].round())
+        assert np.linalg.norm(at(new, side + "Hand") - at(clip, side + "Hand"), axis=1).max() < .003, (side, told)
+        assert np.abs(since(new, side + "Hand") - since(clip, side + "Hand")).max() < .001, "the hand lies as it lay"
+        assert np.abs(np.diff(now, 2)).max() < 1.5 * np.abs(np.diff(was, 2)).max() + .1, "softly"
+        assert told[side]["down"] > 15 and told[side]["hand"] < 3
+    assert abs(told["Left"]["down"] - told["Right"]["down"]) < .5, "both sides alike"
+    for bone in ("Head", "Spine2", "Hips"):
+        assert np.abs(since(new, bone) - since(clip, bone)).max() < 1e-6, bone
+
+
+def test_an_arm_held_high_keeps_more_of_it():
+    low = C.repaired(WORN, shrugged(moved(left=lambda t: between(DOWN, ASKS, LOOP(t))), 18, ("Left",)))[0]
+    high = C.repaired(WORN, shrugged(moved(left=lambda t: between(DOWN, HIGH, LOOP(t))), 18, ("Left",)))[0]
+    middle = len(low["times"]) // 2
+    assert up(high, "Left")[0][middle] > up(low, "Left")[0][middle] + 6, "straight up the shoulder goes along"
+
+
+def test_who_does_not_shrug_is_left_alone():
+    clip = moved(left=lambda t: between(DOWN, ASKS, LOOP(t)))
+    new, told = C.repaired(WORN, clip)
+    assert new is clip and told == {}
+    one = C.repaired(WORN, shrugged(clip, 30, ("Left",)))[0]
+    assert np.abs(since(one, "RightShoulder") - since(clip, "RightShoulder")).max() < 1e-6, "the other side has nothing to do with it"
+    again, told = C.repaired(WORN, one)
+    assert max([side["down"] for side in told.values()], default=0) < 3, "once is enough"
+
+
+if __name__ == "__main__":
+    run_all(globals(), "the collar bones")

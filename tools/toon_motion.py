@@ -50,6 +50,7 @@ STEPS = (
     ("seat", ("toon_seat.repaired",)),                                    # who sits, sits on one seat (and is seated before the feet are set: `in_order`)
     ("stand", ("toon_stand.repaired",)),                                  # who stands does it with knees nearly straight, the hips over the feet (the arms after it: they ride on the trunk)
     ("answer", ("toon_answer.repaired",)),                                # the whole body answers what an arm does, and a hand shows what it means: waves, points, hangs and swings as people do it
+    ("collars", ("toon_collars.repaired",)),                              # no shoulder higher than its arm asks
     ("arms", ("toon_arms.repaired", "toon_free.freed")),                  # arms free of the body, for the whole movement
     ("windows", ("toon_windows.repaired", "toon_windows.solved")),        # and exactly, where a hand is still in something
     ("limits", ("toon_limits.kept",)),                                    # once more: what the others did stays possible too
