@@ -39,7 +39,7 @@ SAID = re.compile(r"\s*(NOT TRIED|NOT GOOD YET|skipped test_)")
 BLENDER_ONLY = {"bpy", "mathutils", "bmesh"}
 # In how many parts a file runs, longest first. Only for those of this Python whose tests ask nothing of each other.
 PARTS = {"test_toon_tops_kinds": 3, "test_toon_hair_short": 2, "test_toon_hair_locks": 2, "test_toon_face": 2, "test_toon_figure": 2, "test_toon_jackets": 2,
-         "test_toon_shoes": 2, "test_toon_day": 4, "test_toon_pair": 10, "test_editor_ends": 4, "test_toon_legs": 2}
+         "test_toon_shoes": 2, "test_toon_day": 4, "test_toon_pair": 10, "test_editor_ends": 4, "test_toon_legs": 2, "test_toon_sculpt": 3}
 # These take long too, but in one piece (one of them shares its work among several processes by itself): they are not to begin last.
 LONG = ("test_toon_body", "test_toon_door", "test_toon_hair_scene", "test_toon_hair_cuts", "test_toon_map", "test_toon_folds")
 

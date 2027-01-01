@@ -2445,6 +2445,7 @@ def tee(look, how):
         how.setdefault("fabric", "fine_jersey")
         # The thin cloth of sport is of nylon, and shines a little.
         m.gleam = 0.17 if how.get("sport") else 0
+    m.folds = [] if how.get("modelled") else m.folds
     pressed(cloth, m.folds, m.neck)
     taken_in(cloth, m)
     off_arm(cloth, m, how)
@@ -2520,6 +2521,7 @@ def shirt(look, how):
         # The trunk of a shirt on somebody's own figure is held where a T-shirt is, and by its buttons.
         trunk, creases = pulls(cloth, m, look, 0.55)
         m.folds = [(name, line, 0.85 * high, *rest) for name, line, high, *rest in trunk] + [row for row in m.folds if row[0] not in ("front", "back")]
+    m.folds = [] if how.get("modelled") else m.folds
     pressed(cloth, m.folds, np.concatenate([m.neck, edge]))
     sunk(cloth, m)
     m.bend = swayed(cloth, m, how)

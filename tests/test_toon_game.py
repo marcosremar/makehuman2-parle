@@ -162,6 +162,35 @@ def test_only_skin_in_a_sleeve_is_out_of_sight():
     assert not hidden["strap"][1].any(), "an armhole without a sleeve stays whole"
 
 
+def test_thighs_lie_in_a_lined_skirt():
+    """The lining of a skirt looks at the skin, and straight out from a thigh one meets that first: it passed for bare right up to the waist. Well over the hem it goes, and a hand's length up from there, where one looks in at who sits, it stays."""
+    points, normals, triangles = tube(0.08, 0.0, 1.0, 51)
+    wide, _, faces = tube(0.20, 0.3, 0.9, 21)
+    skirt = np.concatenate([wide[faces], (wide * (0.96, 1, 0.96))[faces[:, ::-1]]]).astype(np.float32)
+    assert (toon_game.way_in(points, normals, triangles, skirt) == 0).mean() > 0.9, "as it was: the lining covers nothing"
+    inside = toon_game.in_the_skirt(points.astype(np.float32), skirt)
+    high = points[:, 1]
+    assert inside[(high > 0.33) & (high < 0.87)].all() and not inside[(high < 0.27) | (high > 0.93)].any()
+    far = toon_game.way_in(points, normals, triangles, skirt, inside=inside)
+    assert (far[(high > 0.48) & (high < 0.72)] > toon_game.MOUTH).all() and (far[high < 0.42] < toon_game.MOUTH).all()
+    # A hand that hangs beside the skirt has it on one side.
+    assert not toon_game.in_the_skirt((points * (0.3, 1, 0.3) + (0.26, 0, 0)).astype(np.float32), skirt).any()
+
+
+def test_skin_up_a_short_sleeve_ends_before_its_trim():
+    """An arm along x in a sleeve of 15 cm: what lies in the sleeve may go where it comes out through that, up to `BRIM` from its end, and nothing of the shoulder or past the end."""
+    figure = SimpleNamespace(bones=SimpleNamespace(lying=np.repeat(np.eye(4)[None], 2, axis=0), names=["LeftArm", "LeftForeArm"], places={"LeftArm": np.zeros(3), "LeftForeArm": np.array((0.3, 0, 0))}))
+    doc, binary = small_file(hung=True)
+    parts = [mesh["primitives"][0] for mesh in doc["meshes"]]
+    for part, (points, normals, faces) in zip(parts, (tube(0.05, -0.05, 0.40, 91), tube(0.06, -0.05, 0.15, 21))):
+        joints = np.zeros((len(points), 4))
+        for name, values in (("POSITION", points[:, [1, 2, 0]].astype(np.float32)), ("NORMAL", normals[:, [1, 2, 0]].astype(np.float32)), ("JOINTS_0", joints.astype(np.uint16)), ("WEIGHTS_0", (joints + (np.arange(4) == 0)).astype(np.float32))):
+            toon_game.put(doc, binary, part["attributes"][name], values)
+        toon_game.put(doc, binary, part["indices"], faces.reshape(-1, 1).astype(np.uint16))
+    out, along = toon_game.up_the_sleeves(figure, doc, binary, parts[0], parts[1:]), toon_glb.accessor(doc, binary, parts[0]["attributes"]["POSITION"])[:, 0]
+    assert out[(along > 0.035) & (along < 0.14)].all() and not out[(along < 0.025) | (along > 0.15 - toon_game.BRIM + 0.001)].any()
+
+
 def test_who_wears_nothing_of_ours_keeps_all():
     doc, binary = small_file()
     doc["nodes"][1]["name"] = "Hat"
