@@ -91,6 +91,7 @@ def palm(b, c, side):
 def test_the_palms_meet_at_every_clap():
     for b in (BODY, STOUT):  # the whole palms, face to face, not an edge or the tips of the fingers, and long enough to be seen
         c = made("parleClap", b); (p, n), (q, m) = (palm(b, c, s) for s in SIDES); gap = np.linalg.norm(p - q, axis=1); met = np.flatnonzero(gap < .02); starts = met[np.diff(met, prepend=-9) > 3]; assert len(starts) == 6, gap[25:110:3]
+        assert all((gap[i - 1:i + 2] < gap[i] + .009).all() for i in range(29, 29 + 14 * 6, 14)), [gap[i - 1:i + 2].round(4) for i in range(29, 29 + 14 * 6, 14)]  # on each beat they are together for three pictures, not for one
         facing = np.degrees(np.arccos(np.clip(-(n * m).sum(1), -1, 1))); assert facing[met].max() < 20 and gap[met].min() < .015, (facing[met].max(), gap[met])
         assert all(np.isin([i, i + 1], met).all() for i in starts), met
         assert max(np.degrees(np.arccos(np.clip(-T.unit(c["places"][s + "ForeArm"] - c["places"][s + "Arm"])[met, 1], -1, 1))).max() for s in SIDES) < 62  # upper arms low

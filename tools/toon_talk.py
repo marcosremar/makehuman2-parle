@@ -591,7 +591,7 @@ def palms_met(b):
     for x in (0, .035):
         for y in (.0, -.03, -.06, -.09, -.12, -.15, -.18, -.21):
             for z in (.42, .50, .58, .66, .74, .82, .90, .98):
-                m = np.array([x, y + 0, 0]) * size + [0, b.high, S2 + z * b.reach]; near = (max(0, b.front(m[1]) + .035 - m[2]) / .01) ** 2 + (x / .06) ** 2 + ((y + .12) / .10) ** 2
+                m = np.array([x, y + 0, 0]) * size + [0, b.high, S2 + z * b.reach]; near = (max(0, b.front(m[1]) + .035 - m[2]) / .01) ** 2 + (x / .06) ** 2 + ((y + .07) / .06) ** 2
                 for tip in np.radians([0, 15, 30, 40, 50, 60]) if near < 9 else ():
                     for yaw in np.radians([-15, 0, 15]):
                         axis = np.array([np.cos(tip) * np.cos(yaw), -np.sin(tip), np.cos(tip) * np.sin(yaw)]); right, left = one("Right", m, axis), one("Left", m, axis); cost = near + right[0] + left[0] + (np.degrees(tip) / 13) ** 2 + (np.degrees(yaw) / 15) ** 2 + (max(0, abs(right[5] - left[5]) - 20) / 20) ** 2
@@ -602,10 +602,10 @@ def palms_met(b):
 
 def clap(b):
     """Applause: the hands come up before the chest, a pair, clap six times, palm on palm, both going and coming, head and chest with the beat, and part well between; the last time they stay together a moment, and go down."""
-    flat_ = ((.06, .10, .06), (.06, .10, .06), (.07, .11, .07), (.09, .13, .08), (.75, .62, -.22), (.0, .02), .95); beat, first, many = .46, .96, 6; last = first + (many - 1) * beat; end = last + 2.0; who = asker(b); middle, axis, ways, poles = palms_met(b); size = b.reach / .46
+    flat_ = ((.06, .10, .06), (.06, .10, .06), (.07, .11, .07), (.09, .13, .08), (.75, .62, -.22), (.0, .02), .95); beat, first, many = 14 / FPS, 29 / FPS, 6; last = first + (many - 1) * beat; end = last + 2.0; who = asker(b); middle, axis, ways, poles = palms_met(b); size = b.reach / .46
 
     def gap(t):
-        u = (np.asarray(t, float) - first) / beat; r = np.abs(u - np.clip(np.round(u), 0, many - 1)) * 2; r = np.where(u > many - 1, np.maximum(0, r - 1.1), r); wide = size * np.interp(u, [-1, 0, many - 2.5, many - 1, many], [.24, .22, .20, .16, .15]); r = np.clip((r - .20) / .80, 0, 1); return wide * (1 - (1 - r) ** 2) ** .9
+        u = (np.asarray(t, float) - first) / beat; r = np.abs(u - np.clip(np.round(u), 0, many - 1)) * 2; r = np.where(u > many - 1, np.maximum(0, r - 1.1), r); wide = size * np.interp(u, [-1, 0, many - 2.5, many - 1, many], [.24, .22, .20, .16, .15]); r = np.clip((r - .34) / .66, 0, 1); return wide * (1 - (1 - r) ** 2) ** .9
     off = last + .50; meet = Claps(b, middle, axis, ways, gap, first - .17, off, flat_, poles, [first + beat * j for j in range(many)], .22); arms = {}
     for s in ("Right", "Left"):
         arms[s] = Arm([(0, HANGS), (.12, HANGS), (.40, *beside_it(b)), (first - .17, "lies", first - .17), (off, "lies", off), (off + .30, *before_it(b, 1.1, .60)), (off + .54, *beside_it(b)), (off + 1.12, HANGS), (end, HANGS)], [(0, "loose"), (.30, SOFT), (first - .20, meet.shape[s]), (off, meet.shape[s]), (off + .4, SOFT), (off + .95, "loose"), (end, "loose")], lies=meet, late=0.0)
