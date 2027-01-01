@@ -84,52 +84,31 @@ def there(b):
     return street.point(b, "Right", [-1.0, .08, .50], INDEX, (2.95, 3.45), (.999, .993))
 
 
-LYING = (PHONE[2], PHONE[1], PHONE[0])  # the same phone on its long side
-LETTERS = ((.030, .004), (.046, -.008), (.036, .014))  # from the edge inwards, and towards who types
-INSETS = (.022, .030, .042, .054)
-PACE, BURSTS = .21, ((.25, 13), (4.55, 8))  # when they begin, and how many letters
-
-
-def thumbs(b, side, inset):
-    """A phone on its long side by its end: the fingers on its back, the thumb free over the glass; `taps` are places on that, each as (over it, on it)."""
-    def make():
-        k = SIDES[side]; w, high, h = np.array(LYING) / 2; g = moods.by_edge(b, LYING, (-k * (w - inset), h - .030), (k * .88, -np.sqrt(1 - .88 ** 2)), side); s = grip.skin(b, side); out = grip.Grip(g.shape, g.at, g.turn, g.far, dict(g.told)); out.taps = []
-        for x, z in LETTERS:
-            spot = g.at + g.turn @ np.array([-k * (w - x), high, z]); down = moods.moved(s, out, g.shape, spot, .0002); out.taps.append((moods.moved(s, out, down, spot + g.turn @ np.array([k * .004, 0, .004]), .020), down))
-        end = s.of("Thumb3"); out.told["taps"] = [[round(1000 * float(g.far(s.posed(v))[end].min()), 1) for v in two] for two in out.taps]; return out
-    return moods.kept(b, ("both thumbs", side, inset), make)
-
-
 def texting(b):
-    """Types on a phone with both thumbs: it lies on its long side between the two hands before the belly, its glass up to the eyes, so that who stands before them sees both thumbs over it; they go by turns from letter to letter, the phone gives a little under each, head and eyes are down on it; once the eyes go up, as one who thinks what to say, and the thumbs wait. Goes round."""
-    end = 6.6; t = clock(end); w = one(t, (0, .25), (1.2, .30), (2.6, .25), (4.0, -.60), (5.2, -.55), (6.3, .2), (end, .25), even=.16); w += (.25 - w[0]) * soft(1 - t / .4) + (.25 - w[-1]) * soft(1 - (end - t) / .4); up = one(t, (0, 0), (3.05, 0), (3.40, 1), (3.90, .95), (4.25, 0), (end, 0), even=.07); air = breath(t, 3.3); q = waves(t, 31, 4, True)
-    bend = .06 + .02 * one(t, (0, 0), (1.4, 1), (2.8, 0), (3.6, -1.6), (4.6, 0), (5.5, 1), (end, 0)); base = trunk(b, t, w, np.zeros((len(t), 3)), bend, .02 * q[:, 0], 33); own = laid(b, base); chest, P2 = turned(b, own, "Spine2"), own["all"][0][:, b.of["Spine2"]]; S = (b.at("RightArm") + b.at("LeftArm")) / 2
-    half = Rotation.from_rotvec(.6 * Rotation.from_matrix(chest).as_rotvec()).as_matrix(); tapped, keys = {"Left": [], "Right": []}, {}
-    for now, many in BURSTS:
-        for i in range(many):  # (not quite by turns: nobody writes so)
-            tapped["Right" if i % 5 in (0, 2, 4) else "Left"].append(now); now += PACE * (1 + .20 * np.sin(2.7 * i))
-    pressed = {s: np.max([np.exp(-((t - a) / .035) ** 2) for a in tapped[s]], axis=0) for s in SIDES}
+    """Types on a phone: it stands upright before the breast, over the belly and not under the chin, its glass to the eyes and its back to who looks at them, the elbow at the ribs, the thumb of the same hand going from letter to letter, head and eyes down on it; once the eyes go up, as one who thinks what to say. Goes round. (`toon_moods.texting`, with the phone nearer to the middle and upright. Lying between both hands it is a line from the front, and they seem to carry a tray.)"""
+    end = 6.6; t = clock(end); w = one(t, (0, .25), (1.2, .30), (2.6, .25), (4.0, -.60), (5.2, -.55), (6.3, .2), (end, .25), even=.16); w += (.25 - w[0]) * soft(1 - t / .4) + (.25 - w[-1]) * soft(1 - (end - t) / .4); up = one(t, (0, 0), (3.10, 0), (3.50, 1), (4.00, .95), (4.35, 0), (end, 0), even=.07); air = breath(t, 3.3); q = waves(t, 31, 4, True)
+    bend = .06 + .02 * one(t, (0, 0), (1.4, 1), (2.8, 0), (3.6, -1.6), (4.6, 0), (5.5, 1), (end, 0)); base = trunk(b, t, w, np.zeros((len(t), 3)), bend, .03 + .02 * q[:, 0], 33); own = laid(b, base); chest, P2 = turned(b, own, "Spine2"), own["all"][0][:, b.of["Spine2"]]; S = b.at("RightArm"); reach = b.reach
 
-    def way(y, z, back):
-        at = np.array([0, S[1] - y * b.reach, 0]); at[2] = max(S[2] + z * b.reach, b.front(at[1]) + .07); lies = shown(at, eyes_of(b), 0, back); at = off_body(b, at, lies, LYING, .05)
-        place = P2 + np.einsum("tij,j->ti", half, at - b.at("Spine2")) + np.stack([.006 * q[:, 1], .003 * air + .006 * q[:, 2] - .012 * up - .003 * (pressed["Left"] + pressed["Right"]), .005 * q[:, 3]], 1); tilt = .030 * (pressed["Right"] - pressed["Left"]) + .03 * q[:, 1]
-        return place, half @ about([1.0, 0, 0], .03 * q[:, 2] + .14 * up) @ about([0, 0, 1.0], tilt) @ lies
-    # (as little of each hand on it as lets the thumb reach the letters)
-    far_on = next((x for x in INSETS[:-1] if all(max(on for _, on in thumbs(b, s, x).told["taps"]) < 1.5 for s in SIDES)), INSETS[-1])
-    few = [0, len(t) // 2]; ways = [((y, z, back, inset), 3 * (y - .50) ** 2 + 2.5 * (back - .40) ** 2 + 1.2 * (z - .62) ** 2) for y in (.38, .46, .54, .62) for z in (.54, .64, .74, .86) for back in (.30, .40, .50) for inset in [far_on]]
+    def way(x, y, z, back):
+        at = np.array([S[0] * x, S[1] - y * reach, 0]); at[2] = max(S[2] + z * reach, b.front(at[1]) + .055); lies = shown(at, eyes_of(b) + [.6 * at[0], -.03, .02], 0, back)
+        at = off_body(b, at, lies, PHONE, .045); half = Rotation.from_rotvec(.6 * Rotation.from_matrix(chest).as_rotvec()).as_matrix(); place = P2 + np.einsum("tij,j->ti", half, at - b.at("Spine2")) + np.stack([.008 * q[:, 1], .004 * air + .008 * q[:, 2] - .030 * up, .006 * q[:, 3]], 1); return place, half @ about([1.0, 0, 0], .05 * q[:, 1] + .28 * up) @ about(UP, .07 * q[:, 2]) @ lies
+    slants = sorted((.8, 1.0, 1.2, .6), key=lambda x: round(max(0, typing(b, x).told["poke"] - .4) + .3 * max(0, 12 - typing(b, x).told["apart"])))[:3]
+    few = [0, len(t) // 2]; ways = [((x, y, z, back, slant), 4 * (y - .26) ** 2 + 1.2 * (back + .35) ** 2 + 1.5 * (z - .62) ** 2 + 1.2 * (x - .25) ** 2) for x in (.10, .30) for y in (.20, .28) for z in (.54, .64) for back in (-.30, -.22) for slant in slants]
 
     def put(what):
-        place, lies = way(*what[:3]); return {s: tuple(x[few] for x in holding(b, thumbs(b, s, what[3]), place, lies)) for s in SIDES}
-    best = chosen(b, base, few, ways, put); place, lies = way(*best[0][:3]); g = {s: thumbs(b, s, best[0][3]) for s in SIDES}; p = base
-    for s in SIDES:
-        p = given(p, s, *holding(b, g[s], place, lies), spread(best[1])); keys[s] = [(0, g[s].taps[0][0])]
-        for i, a in enumerate(tapped[s]):
-            over, on = g[s].taps[(2 * i + i // 3) % 3]; keys[s] += [(a - .085, over), (a - .012, on), (a + .030, on), (a + .095, over)]
-        clean = []; [clean.append(k) for k in keys[s] if not clean or k[0] > clean[-1][0] + .008]; keys[s] = [*[k for k in clean if k[0] < end - .12], (end, g[s].taps[0][0])]
-    yaw, down = gaze(b, p, place, .62); p.head[:, 0] += yaw * (1 - up) + .30 * up; p.head[:, 1] += down * (1 - up) - .06 * up; p.head[:, 2] += .05 * one(t, (0, .4), (1.8, 1), (3.4, -.6), (4.6, -.9), (6.2, .4), (end, .4))
-    shape = {s: track(keys[s], t, .014) for s in SIDES}; p = freed(b, replace(p, shape=shape), ("Left", "Right")); clip = finished(b, laid(b, p), loop=True, shape=shape); at, W = held_at(b, clip, "Right", g["Right"]); other, _ = held_at(b, clip, "Left", g["Left"])
-    turn = W @ about(UP, np.array([np.pi / 2]))[0]; clip.update(props={"phone": {"pieces": phone(), "track": things.rows(at, turn), "flat": PHONE, "held": [[0, end, "both"]]}}, grips=g, tapped=tapped, met={"way": best, "hands apart from it": round(1000 * float(np.linalg.norm(at - other, axis=1).max()), 1)}, eyes=(at, 1 - up))
-    clip["face"] = felt(end, mouthSmile=[(0, 0), (1.0, .1), (2.2, .5), (3.0, .35), (3.5, .2), (4.8, .3), (5.8, .5), (end, 0)], browInnerUp=[(0, 0), (3.0, 0), (3.4, .7), (4.0, .5), (4.4, 0), (end, 0)], eyeLookUp=[(0, 0), (3.1, 0), (3.4, .6), (3.85, .5), (4.1, 0), (end, 0)]); return clip
+        return {"Right": tuple(x[few] for x in holding(b, typing(b, what[4]), *way(*what[:4])))}
+    best = chosen(b, base, few, ways, put, CLOSE, LOW); g = typing(b, best[0][4])
+    place, lies = way(*best[0][:4]); yaw, down = gaze(b, base, place, .48); base.head[:, 0] += yaw * (1 - up) + .32 * up; base.head[:, 1] += down * (1 - up) - .06 * up; base.head[:, 2] += .05 * one(t, (0, .4), (1.8, 1), (3.4, -.6), (4.6, -.9), (6.2, .4), (end, .4)); tapped = []
+    for now, many in moods.TYPED:
+        for i in range(many):
+            tapped.append((now, g.taps[(2 * i + i // 3) % 3])); now += moods.PACE * (1 + .22 * np.sin(2.7 * i))
+    x, F = holding(b, g, place, lies); p = given(base, "Right", x, F, spread(best[1], LOW, CLOSE)); keys = [(0, g.taps[0][0])]
+    for a, (off, on) in tapped:
+        keys += [(a - .09, off), (a - .012, on), (a + .035, on), (a + .11, off)]
+    clean = []; [clean.append(k) for k in keys if not clean or k[0] > clean[-1][0] + .008]; loose = np.repeat(grip.flat(SHAPES["loose"])[None], len(t), 0); shape = {"Right": track(sorted([*clean, (3.25, g.rests), (4.40, g.rests), (end - .15, g.taps[0][0]), (end, g.taps[0][0])], key=lambda k: k[0]), t, .014), "Left": loose}
+    p = freed(b, replace(p, shape=shape), ("Right",), wide=CLOSE); clip = finished(b, laid(b, p), loop=True, shape=shape); at, W = held_at(b, clip, "Right", g)
+    clip.update(props={"phone": {"pieces": phone(), "track": things.rows(at, W), "flat": PHONE, "held": [[0, end, "right"]]}}, grips={"Right": g}, tapped={"Right": [a for a, _ in tapped]}, met={"way": best}, eyes=(at, 1 - up))
+    clip["face"] = felt(end, mouthSmile=[(0, 0), (1.0, .1), (2.2, .5), (3.0, .35), (3.5, .2), (4.8, .3), (5.8, .5), (end, 0)], browInnerUp=[(0, 0), (3.1, 0), (3.5, .7), (4.1, .5), (4.5, 0), (end, 0)], eyeLookUp=[(0, 0), (3.2, 0), (3.5, .6), (3.95, .5), (4.2, 0), (end, 0)]); return clip
 
 
 def papers(b):
