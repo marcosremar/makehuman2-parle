@@ -941,9 +941,11 @@ def on_the_lap(cloth, m, how, follow, legs, theirs, look):
     # And who stands looks as before: the legs come together from how they are at rest, the shins otherwise than the thighs, and the cloth that goes with them was drawn in and back, and the shorts came through it.
     sound = np.isfinite(cloth.at).all(axis=1) & (np.abs(own - follow).sum(axis=1) > 1e-6)
     stood = at_ease(cloth.at[sound], follow[sound], look)
-    was = cloth.at.copy()
+    upright, was = standing(cloth.at[sound], follow[sound], look), cloth.at.copy()
     for _ in range(3):
         cloth.at[sound] += stood - at_ease(cloth.at[sound], own[sound], look)
+    # (With the legs turned as one the hem was three millimetres lower in front than at the sides: it is drawn up by most of that.)
+    cloth.at[sound, 2] += 0.7 * (upright - standing(cloth.at[sound], own[sound], look))[:, 2]
     cloth.at[rest] = was[rest] + (shares[:, :, None] * (cloth.at - was)[faces[triangle]]).sum(axis=1)
     return own
 

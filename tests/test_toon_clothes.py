@@ -504,7 +504,7 @@ def test_the_hem_lies_on_the_lap_of_who_sits():
     def watched(cloth, m, how, follow, *others):
         before = toon_tops.at_ease(cloth.at, follow, look)
         own = hang(cloth, m, how, follow, *others)
-        gone.append(np.nanmax(np.abs(toon_tops.at_ease(cloth.at, own, look) - before)))
+        gone.append(np.nanmax(np.abs(toon_tops.at_ease(cloth.at, own, look) - before), axis=0))
         return own
 
     toon_tops.on_the_lap = watched
@@ -514,7 +514,8 @@ def test_the_hem_lies_on_the_lap_of_who_sits():
         toon_tops.on_the_lap = hang
         del toon_outfits.OUTFITS["nobody"]
     # Who just stands looks as before: drawn in with the shins as the legs come together, the cloth let the shorts through at the side.
-    assert len(gone) == 1 and gone[0] < 0.0005, gone
+    # (Up and down by 3 mm: the hem is to be level with the legs turned as one as well.)
+    assert len(gone) == 1 and gone[0][:2].max() < 0.0005 and gone[0][2] < 0.003, gone
     top, legs = made["top"], made["bottom"]
     hem, hip = top.cut.front[0], look.joints["LeftUpLeg"]
     hem = hem[np.abs(top.cloth.at[hem, 0]) < 1.1 * abs(hip[0])]
