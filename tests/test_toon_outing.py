@@ -16,7 +16,7 @@ from toon_dressed import run_all  # noqa: E402
 S.HOW, CHOSEN = S.HOW[9:10], S.chosen  # one way of the elbow is enough to try, and one slant of the phone
 S.chosen = lambda ways, make, sides, a, z, few=3: CHOSEN([w for w in ways if w[0] not in (.75, .9)] or ways, make, sides, a, z, 1)
 B, DONE = M.BODY, {}
-SOLES = SimpleNamespace(at=B.at, points=np.concatenate([np.array([[x, y, z] for x in (-.04, .04) for y in (-.03, .03) for z in (-.05, 0, .04)]) * [1, 1, 1 + (j == "Foot")] + [B.at(s + j)[0], B.floor + .03, B.at(s + j)[2]] for s in O.SIDES for j in ("Foot", "ToeBase")]), strong=np.array([s + j for s in O.SIDES for j in ("Foot", "ToeBase") for _ in range(12)], object))
+SOLES = SimpleNamespace(at=B.at, stand=B.stand, points=np.concatenate([np.array([[x, y, z] for x in (-.04, .04) for y in (-.03, .03) for z in (-.05, 0, .04)]) * [1, 1, 1 + (j == "Foot")] + [B.at(s + j)[0], B.floor + .03, B.at(s + j)[2]] for s in O.SIDES for j in ("Foot", "ToeBase")]), strong=np.array([s + j for s in O.SIDES for j in ("Foot", "ToeBase") for _ in range(12)], object))
 B.soles = {s: toon_walk.Foot(SOLES, s) for s in O.SIDES}  # nor soles
 SIDE, O.ear_side = O.ear_side, lambda b, S: b.at("Head") + [-.09, .05, .02]  # who is made up here has no head but a mouth
 

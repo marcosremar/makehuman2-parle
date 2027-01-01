@@ -35,7 +35,7 @@ SIDES = {"Left": 1.0, "Right": -1.0}
 UP, FRONT = np.array([0.0, 1, 0]), np.array([0.0, 0, 1])
 # How much each finger bends at its three joints, and where the thumb points (to the side of the index, along the fingers, out of the palm) and bends.
 SHAPES = {
-    "loose": ((.18, .30, .15), (.24, .36, .2), (.3, .42, .22), (.36, .45, .25), (.45, .8, .25), (.1, .12)),
+    "loose": ((.20, .44, .22), (.25, .48, .26), (.30, .52, .29), (.35, .55, .32), (.36, .86, .30), (.14, .22), .75),
     "relaxed": ((.92, 1.18, .6), (.98, 1.25, .62), (1.04, 1.28, .65), (1.10, 1.28, .65), (.30, .70, .62), (.22, .38), 1.1),
     "open": ((.0, .05, .02), (.02, .06, .03), (.04, .08, .04), (.06, .1, .05), (.75, .62, .1), (.0, .0)),
     "flat": ((-.02, .03, .0), (-.02, .03, .0), (-.02, .04, .0), (-.02, .05, .0), (.42, .9, .02), (.0, .0)),
@@ -137,6 +137,24 @@ class Body:
     def long(self, a, b):
         return float(np.linalg.norm(self.at(a) - self.at(b)))
 
+    def stand(self, bone):
+        """Where a bone of the foot is as one stands in every movement. The body lies with its legs apart; standing, the ankles are under the hips (`half`: how far each is from the middle; `toon_shop.at_rest` looks for it where the thighs or the trousers ask for more)."""
+        k = SIDES[bone[:4] if bone.startswith("Left") else "Right"]; own = abs(self.at(bone[:-len("ToeBase")] + "Foot" if bone.endswith("ToeBase") else bone)[0]); half = getattr(self, "half", None) or UNDER * abs(self.at("LeftUpLeg")[0]); return self.at(bone) - [k * max(0.0, own - half), 0, 0]
+
+    rest = (0.0, .35, .035)  # the arm at rest: how much farther aside the wrist is than beside the hip, how far the elbow looks out, how far ahead of the shoulder the wrist is (`toon_shop.at_rest`)
+
+    def taller(self):
+        """How much higher the hips are then than in the body as it lies: legs that stand straight down reach farther."""
+        d = self.at("LeftUpLeg") - self.at("LeftFoot"); e = self.at("LeftUpLeg") - self.stand("LeftFoot"); return float(np.sqrt(d @ d - e[0] ** 2 - e[2] ** 2) - d[1]) - SOFT
+
+    def hangs(self, side, aside=0.0):
+        """An arm that does nothing: how far from the middle its wrist is, and how far from the shoulder. """
+        drop = HANGS * sum(self.arm[side]); low = self.high - drop; return np.maximum(self.side(low - .1, low + .22) + .060 + self.rest[0] + aside, abs(self.at(side + "Arm")[0]) + .02), drop
+
+    def at_thigh(self, side):
+        """How that hand lies: the fingers to the floor and half as far out as the whole arm, so that the palm lies along hip and thigh; the palm to them, and a little back."""
+        k = SIDES[side]; out, drop = self.hangs(side); return frame([k * .5 * (out - abs(self.at(side + "Arm")[0])) / drop, -1, .10], [-k, 0, -.28])
+
     def front(self, height, wide=.13):
         """How far to the front the trunk (with what is worn) comes at a height."""
         near = self.trunk[(abs(self.trunk[:, 1] - height) < .05) & (abs(self.trunk[:, 0]) < wide)]
@@ -183,6 +201,10 @@ class Body:
         """A place in front of the trunk: across (metres, the left positive), height as a share between hips (0) and shoulders (1), so far off the clothes."""
         y = self.at("Hips")[1] + height * (self.high - self.at("Hips")[1])
         return np.array([across, y, max(self.front(y), self.front(y - .08)) + out])
+
+
+# Standing: the ankles so much farther from the middle than the joints of the hips, the hips so much (metres) lower than straight legs carry them, the wrist at so much of the length of the arm.
+UNDER, SOFT, HANGS = 1.08, .008, .985
 
 
 ASIDE, BEHIND = 25.0, 32.0  # degrees: people carry the elbow no farther out from the trunk, and no farther back, than this
@@ -256,7 +278,7 @@ def solve(body, length, hands, bend=((0, 0),), twist=((0, 0),), tilt=((0, 0),), 
     way = {}
     for s, side in SIDES.items():
         h = hands.get(s) or Hand([(0, None)], [(0, "loose")]); keys = h.keys; there = [k for k in keys if k[1] is not None]
-        on = track([(k[0], 0.0 if k[1] is None else 1.0) for k in keys], t, .06)[:, :1]; hang = frame([.12 * side, -1, .1], [-side, -.12, -.12]); hands_turn = [hang if k[1] is None else frame(k[2], k[3]) for k in keys]
+        on = track([(k[0], 0.0 if k[1] is None else 1.0) for k in keys], t, .06)[:, :1]; hang = body.at_thigh(s); hands_turn = [hang if k[1] is None else frame(k[2], k[3]) for k in keys]
         if there:
             if h.own():
                 size = body.knuckle / .096; grips = [np.array(k[4], float) if len(k) > 4 else np.array([*h.grip, 0]) * size for k in there]; place = track([(k[0], np.array(k[1]) - frame(k[2], k[3]) @ g) for k, g in zip(there, grips)], t, .05); held = track([(k[0], g) for k, g in zip(there, grips)], t, .05)
@@ -271,7 +293,7 @@ def solve(body, length, hands, bend=((0, 0),), twist=((0, 0),), tilt=((0, 0),), 
         way[s] = (h, on, place, turn, held)
     lead = {s: np.roll(way[s][1][:, 0], -2) if loop else np.concatenate([way[s][1][2:, 0], way[s][1][-1:, 0].repeat(2)]) for s in SIDES}
     # hips, trunk and head
-    hx = track([(k, v) for k, v in hips], t, .12); shift = np.stack([hx[:, 0] + sway * .006 * wave(.12, .31) * calm, hx[:, 1] - .008 + 0 * t, hx[:, 2] + sway * .003 * wave(.17, .4) * calm], 1)
+    hx = track([(k, v) for k, v in hips], t, .12); shift = np.stack([hx[:, 0] + sway * .006 * wave(.12, .31) * calm, hx[:, 1] + body.taller() + 0 * t, hx[:, 2] + sway * .003 * wave(.17, .4) * calm], 1)
     P[of["Hips"]] = body.at("Hips") + shift; roll = -shift[:, 0] * (.25 if upright else 1.3)
     b, tw, ti, st = (track(list(k), t, .1)[:, 0] for k in (bend, twist, tilt, stoop)); gone = {}
     for s, side in SIDES.items():
@@ -281,8 +303,8 @@ def solve(body, length, hands, bend=((0, 0),), twist=((0, 0),), tilt=((0, 0),), 
     if upright:
         high = []
         for s in SIDES:
-            turned_ = np.einsum("tij,j->ti", W[of["Hips"]] @ body.world[of["Hips"]].T, body.at(s + "UpLeg") - body.at("Hips")); ankle = stepped(feet[s], t, body.at(s + "Foot"), body.at(s + "ToeBase"))[0] if feet else body.at(s + "Foot")[None].repeat(many, 0)
-            legs = float(np.linalg.norm(body.at(s + "UpLeg") - [0, .008, 0] - body.at(s + "Foot"))); d = ankle - P[of["Hips"]] - turned_; high.append(ankle[:, 1] + np.sqrt(np.maximum(legs ** 2 - d[:, 0] ** 2 - d[:, 2] ** 2, .25 * legs ** 2)) - turned_[:, 1])
+            turned_ = np.einsum("tij,j->ti", W[of["Hips"]] @ body.world[of["Hips"]].T, body.at(s + "UpLeg") - body.at("Hips")); ankle = stepped(feet[s], t, body.stand(s + "Foot"), body.stand(s + "ToeBase"))[0] if feet else body.stand(s + "Foot")[None].repeat(many, 0)
+            legs = float(np.linalg.norm(body.at(s + "UpLeg") + [0, body.taller(), 0] - body.stand(s + "Foot"))); d = ankle - P[of["Hips"]] - turned_; high.append(ankle[:, 1] + np.sqrt(np.maximum(legs ** 2 - d[:, 0] ** 2 - d[:, 2] ** 2, .25 * legs ** 2)) - turned_[:, 1])
         P[of["Hips"]][:, 1] = gaussian_filter1d(np.minimum(*high), 2, mode="nearest") + hx[:, 1]
     share = {"Spine": .25, "Spine1": .6, "Spine2": 1.0}
     for name, k in share.items():
@@ -310,8 +332,8 @@ def solve(body, length, hands, bend=((0, 0),), twist=((0, 0),), tilt=((0, 0),), 
     for s, side in SIDES.items():
         h, on, place, turn, held = way[s]; rise = np.clip((place[:, 1] - body.high) / .3 + .35, 0, 1.2) * lead[s]; put(s + "Shoulder"); i = of[s + "Shoulder"]
         W[i] = chest @ about(FRONT, side * (.16 * rise * h.lift + .01 * breath * calm)) @ about(UP, -side * .12 * gone[s] * h.lift) @ body.world[i]; done.add(s + "Shoulder"); put(s + "Arm"); S = P[of[s + "Arm"]]
-        idle = not on.any(); up, fore = body.arm[s]; drop = .975 * (up + fore); low = body.high - drop; aside, elbow_out = getattr(body, "rest", (0.0, .35)); out = body.side(low - .1, low + .22) + .060 + aside + (0 if h.aside is None else np.asarray(h.aside))
-        rest = S + np.stack([side * np.maximum(out, abs(body.at(s + "Arm")[0]) + .02) * np.ones(many) + (np.where(side * shift[:, 0] > 0, 1.0, .4) if idle else .4) * shift[:, 0] - S[:, 0], -np.sqrt(np.maximum(drop ** 2 - (out - abs(S[:, 0])) ** 2, .01)), .035 + 0 * t], 1)
+        idle = not on.any(); up, fore = body.arm[s]; _, elbow_out, ahead = body.rest; out, drop = body.hangs(s, 0 if h.aside is None else np.asarray(h.aside))
+        rest = S + np.stack([side * out * np.ones(many) + (np.where(side * shift[:, 0] > 0, 1.0, .4) if idle else .4) * shift[:, 0] - S[:, 0], -np.sqrt(np.maximum(drop ** 2 - (out - abs(S[:, 0])) ** 2, .01)), ahead + 0 * t], 1)
         wrist = place if h.own() else place - np.einsum("tij,tj->ti", turn @ body.hand[s], held); bow = 4 * on * (1 - on) * h.bulge * np.array([[side, 0, .8]])
         for turn_ in range(4):
             free = np.array([np.linalg.norm(rest * (1 - on) + wrist * on + bow * k - S, axis=1) for k in np.linspace(1, 0, 21)]) < .97 * (up + fore); most_ = np.where(free.any(0), np.linspace(1, 0, 21)[free.argmax(0)], 0.0); most_ = gaussian_filter1d(minimum_filter1d(most_, 7, mode="nearest"), 2, mode="nearest")  # the way round goes no farther than the arm
@@ -341,7 +363,7 @@ def solve(body, length, hands, bend=((0, 0),), twist=((0, 0),), tilt=((0, 0),), 
             W[of[name]] = turn @ r @ body.world[of[name]]; done.add(name)
     # legs: both feet stay, or go where they are told
     for s, side in SIDES.items():
-        put(s + "UpLeg"); a, e, w = (of[s + x] for x in ("UpLeg", "Leg", "Foot")); up, fore = body.long(s + "UpLeg", s + "Leg"), body.long(s + "Leg", s + "Foot"); S = P[a]; goal = body.at(s + "Foot")[None].repeat(many, 0); walk = feet and stepped(feet[s], t, body.at(s + "Foot"), body.at(s + "ToeBase"))
+        put(s + "UpLeg"); a, e, w = (of[s + x] for x in ("UpLeg", "Leg", "Foot")); up, fore = body.long(s + "UpLeg", s + "Leg"), body.long(s + "Leg", s + "Foot"); S = P[a]; goal = body.stand(s + "Foot")[None].repeat(many, 0); walk = feet and stepped(feet[s], t, body.stand(s + "Foot"), body.stand(s + "ToeBase"))
         if walk:
             goal, W[w], toes = walk; W[w] = W[w] @ body.world[w]; W[of[s + "ToeBase"]] = toes @ body.world[of[s + "ToeBase"]]
         d = unit(goal - S); far = np.minimum(np.linalg.norm(goal - S, axis=1), .9995 * (up + fore)); pole = np.array([[.12 * side, 0, 1.0]]).repeat(many, 0); pole = np.einsum("tij,tj->ti", toes, pole) if walk else pole; pole = unit(pole - (pole * d).sum(1, keepdims=True) * d)

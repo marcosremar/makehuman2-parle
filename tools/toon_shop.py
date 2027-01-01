@@ -18,7 +18,7 @@ from scipy.spatial.transform import Rotation
 sys.path[:0] = [str(Path(__file__).resolve().parents[1]), str(Path(__file__).resolve().parent)]
 import toon_grip as grip  # noqa: E402
 import toon_things as things  # noqa: E402
-from toon_moves import ASIDE, BEHIND, FPS, SHAPES, SIDES, UP, Hand, about, frame, ready, solve, unit, with_hand  # noqa: E402
+from toon_moves import ASIDE, BEHIND, FPS, SHAPES, SIDES, UNDER, UP, Hand, about, frame, ready, solve, unit, with_hand  # noqa: E402
 
 # the share of the way that is done at each twentieth of the time: the mean of two people taking a glass and an egg from a counter (toon_copy: B and C)
 REACH = [0, .018, .038, .072, .128, .218, .324, .422, .515, .574, .626, .668, .709, .755, .803, .858, .909, .948, .975, .991, 1]
@@ -55,15 +55,15 @@ def along(pieces, t):
 
 def hanging(b, side="Right"):
     """Where a hand hangs, and how."""
-    k = SIDES[side]; S = b.at(side + "Arm"); drop = .975 * b.reach; low = b.high - drop; out = max(b.side(low - .1, low + .22) + .060 + getattr(b, "rest", (0, .35))[0], abs(S[0]) + .02)
-    return np.array([k * out, S[1] - np.sqrt(max(drop ** 2 - (out - abs(S[0])) ** 2, .01)), S[2] + .035]), frame([.12 * k, -1, .1], [-k, -.12, -.12])
+    k = SIDES[side]; S = b.at(side + "Arm"); out, drop = b.hangs(side)
+    return np.array([k * out, S[1] - np.sqrt(max(drop ** 2 - (out - abs(S[0])) ** 2, .01)), S[2] + b.rest[2]]), b.at_thigh(side)
 
 
 def done(b, end, hands, look, low=0.0, fix=None, elbow=(.42, -.85, -.30), after=.12, seed=101, twist=0.0, tip=0.0, hips=0.0, turn=.30):
     """The body doing what the hands do. `hands`: {side: (pieces, shapes)}; `low`: how far the trunk leans after a far hand; `turn`: how far one hand alone brings its shoulder forward."""
     n = int(round(end * FPS)) + 1; t = np.arange(n) / FPS; told, far, across = {}, np.zeros(n), np.zeros(n)
     for s, (pieces, size) in hands.items():
-        p, F = along(pieces, t); p, F = (p + fix[s][0], fix[s][1] @ F) if fix else (p, F); S = b.at(s + "Arm"); d = p - S; r = hanging(b, s)[0] - S; down = soft((-d[:, 1] / np.linalg.norm(d, axis=1) + r[1] / np.linalg.norm(r) + .06) / .045)[:, None]; pole = np.array([.42, -.85, -.30] if np.isscalar(elbow) else elbow) * (1 - down) + np.array([getattr(b, "rest", (0, .35))[1], -.1, -1.0]) * down; pole = gaussian_filter1d(pole, 3, axis=0, mode="nearest")
+        p, F = along(pieces, t); p, F = (p + fix[s][0], fix[s][1] @ F) if fix else (p, F); S = b.at(s + "Arm"); d = p - S; r = hanging(b, s)[0] - S; down = soft((-d[:, 1] / np.linalg.norm(d, axis=1) + r[1] / np.linalg.norm(r) + .06) / .045)[:, None]; pole = np.array([.42, -.85, -.30] if np.isscalar(elbow) else elbow) * (1 - down) + np.array([b.rest[1], -.1, -1.0]) * down; pole = gaussian_filter1d(pole, 3, axis=0, mode="nearest")
         told[s] = Hand([(t[i], p[i], F[i][:, 0], F[i][:, 1], np.zeros(3)) for i in range(n)], size, elbow=pole, bulge=0, tuck=elbow if np.isscalar(elbow) else None, down=gaussian_filter1d(down[:, 0], 2, mode="nearest")); go = np.linalg.norm(d, axis=1) / b.reach * (1 - down[:, 0]); far = np.maximum(far, soft((go - .45) / .5)); across += (p[:, 0] - hanging(b, s)[0][0]) / len(hands) * (1 - down[:, 0])
     for s in SIDES:
         if s not in hands and s in getattr(b, "idle", {}):  # it hangs as far off as the belly asks for that comes round with the trunk
@@ -231,10 +231,23 @@ def chosen(ways, make, sides, a, z, few=3):
     _, c, w, e = min(done_, key=lambda x: (not clean(x[1]), x[0])); c["way"] = [*w, HOW.index(e)]; b_of(c).idle = {}; return c
 
 
+def standing(b):
+    """The body as it stands, for who asks for all its bones."""
+    import toon_clear as clear
+    c = solve(b, 1 / FPS, {}, sway=0.0); _, own, hips = clear.laid_out(b, c); return {"all": clear.walk(b, own, hips)}
+
+
 def at_rest(b):
-    """Fits the hanging arms to what is worn: as near to the body as leaves hands and elbows outside of it."""
+    """Fits how one stands to what is worn: the feet as near under the hips as thighs and trousers let each other, then the hanging arms as near to the body as leaves hands and elbows outside of it."""
+    if getattr(b, "worn", None) is not None:
+        import toon_walk as walk
+        hip, wide = UNDER * abs(b.at("LeftUpLeg")[0]), abs(b.at("LeftFoot")[0]); b.__dict__.pop("hung", None); b.__dict__.pop("soles", None)
+        for half in np.arange(hip, max(wide, hip + 1e-6), .0125):
+            b.half = float(half)
+            if walk.crossing(b, standing(b)).max() < .0015:
+                break
     told = []
-    for rest in ((0, .35), (0, .7), (.01, .9), (.02, 1.2), (.03, 1.6), (.045, 2.0), (.06, 2.5), (.08, 2.5)):
+    for rest in sorted(((round(a, 3), e, .035) for a in np.arange(-.04, .085, .004) for e in (0, .35, .9, 1.6, 2.5)), key=lambda x: x[0] + .012 * x[1]):
         b.rest = rest; c = solve(b, 1.0, {}); deep = into(b, c, 3); full = into(b, c, 40) if deep < .2 else 0; told.append((full if full > .8 else deep, rest))  # a quick look, and a full one before it is said to be clear
         if told[-1][0] < .2:
             break
