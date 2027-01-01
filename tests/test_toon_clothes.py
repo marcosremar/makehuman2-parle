@@ -336,8 +336,8 @@ def turned(axis, degrees):
     return np.eye(3) + np.sin(np.radians(degrees)) * cross + (1 - np.cos(np.radians(degrees))) * cross @ cross
 
 
-def test_no_skin_comes_through_a_tee_as_the_arms_go_up():
-    """Whoever waved or cheered had flakes of skin on the front of the T-shirt, before the armpits. Asked all over the faces, not at their corners alone: they are larger than the folds."""
+def stout_in_a_tee():
+    """A stout man in a plain tee, the skin of whose arms goes with them alone as on the people of Rio: the look and what is made for him."""
     look = person("male", whole=True, stout=0.045)
     look.collar, look.name = toon_clothes.neckline_of(look), "nobody"
     # The skin of an arm goes with the arm alone, as on the people of Rio.
@@ -353,6 +353,12 @@ def test_no_skin_comes_through_a_tee_as_the_arms_go_up():
         made = toon_clothes.hung_on(look)
     finally:
         del toon_outfits.OUTFITS["nobody"]
+    return look, made
+
+
+def test_no_skin_comes_through_a_tee_as_the_arms_go_up():
+    """Whoever waved or cheered had flakes of skin on the front of the T-shirt, before the armpits. Asked all over the faces, not at their corners alone: they are larger than the folds."""
+    look, made = stout_in_a_tee()
     skin, top, before = look.skin, made["top"], toon_clothes.drawn_in(look, made)
     ways = toon_clothes.as_the_cloth(look, made, before)
     step = toon_clothes.to_the_joints(look, made, before, ways)
@@ -384,6 +390,54 @@ def test_no_skin_comes_through_a_tee_as_the_arms_go_up():
     # Nor does the step after it take what goes with the trunk farther: by 50 mm up into the armhole it lay in the fold, and came out of it as the arms went ahead.
     last = toon_clothes.folded_in(look, top, step, ways)
     assert np.abs(last - step)[arm < 0.44].max() == 0
+
+
+def test_no_skin_comes_out_of_a_short_sleeve_however_the_arm_goes():
+    """Under the arm a sleeve is hardly longer than its hem is wide, and the skin goes across that in one large face: as an arm hung back or went up, that face stood out over the trim or in the
+    armpit of a tee. Asked all over the faces, by whether they are in the tee shut at its four openings."""
+    look, made = stout_in_a_tee()
+    skin, top, step = look.skin, made["top"], toon_clothes.drawn_in(look, made)
+    ways = toon_clothes.as_the_cloth(look, made, step)
+    before = toon_clothes.folded_in(look, top, toon_clothes.to_the_joints(look, made, step, ways), ways)
+    after = toon_clothes.inside_in_every_pose(look, top, before, ways)
+    faces = top.cloth.triangles("front", "back", "left", "right")
+    openings = toon_clothes.closed_up(faces)
+    assert len(openings) == 4
+    hems = top.cloth.at[np.concatenate([top.cloth.pieces[name].grid[0] for name in ("left", "right")])]
+    middle = skin.points[skin.triangles].mean(axis=1)
+    beside = np.min([np.linalg.norm(middle - look.joints[side + "Arm"], axis=1) for side in ("Left", "Right")], axis=0) < 0.13
+    some = skin.triangles[beside & (np.linalg.norm(middle[:, None] - hems[None], axis=2).min(axis=1) > 0.015)]
+    some = some[toon_clothes.inside_the_sleeves(look, top, some[:, 0], room=0.010)]
+    within = np.array([(a, b, 4 - a - b) for a in range(5) for b in range(5 - a)]) / 4
+
+    def out(step):
+        """How many places of the skin are out of the tee, over all the ways an arm goes."""
+        found = 0
+        for pose in toon_clothes.arms_gone(look):
+            (turn, shift), (cloth_turn, cloth_shift) = pose(ways), pose(top.follow)
+            here = np.einsum("nij,nj->ni", turn, skin.points + step) + shift
+            sheet = SimpleNamespace(points=np.einsum("nij,nj->ni", cloth_turn, top.cloth.at) + cloth_shift, triangles=faces)
+            found += toon_clothes.outside_of(np.einsum("sk,tkx->tsx", within, here[some]).reshape(-1, 3), sheet, openings).sum()
+        return found
+    was, now = out(before), out(after)
+    assert was > 20 and now <= 0.1 * was, (was, now)
+    # Nothing that is in sight has moved, nor the head, and nothing by more than four centimetres.
+    moved = np.linalg.norm(after - before, axis=1)
+    beyond = ~toon_clothes.inside_the_sleeves(look, top, np.arange(len(skin.points)), room=-0.010)
+    assert moved.max() <= 0.0401 and moved[beyond].max() == 0 and moved[skin.weights[:, look.bones.index("Head")] > 0.05].max() == 0
+
+
+def test_an_arm_goes_where_it_is_told():
+    """Ahead is ahead and up is up on both sides, the arm stays as long as it is, and the helper in the shoulder turns half as far."""
+    look = person("female", whole=True)
+    one = np.eye(len(look.bones))
+    (turn, shift) = toon_clothes.arms_gone(look, ((0.42, 0.91, 0.0, 25, 0, 0),))[1](one)
+    for side, sign in (("Left", 1), ("Right", -1)):
+        arm, joint, elbow = look.bones.index(side + "Arm"), look.joints[side + "Arm"], look.joints[side + "ForeArm"]
+        way = turn[arm] @ (elbow - joint)
+        assert np.allclose(toon_tailor.unit(way[None])[0], toon_tailor.unit(np.array([[sign * 0.42, -0.91, 0.0]]))[0]) and np.allclose(turn[arm] @ joint + shift[arm], turn[look.bones.index(side + "Shoulder")] @ joint + shift[look.bones.index(side + "Shoulder")])
+    half = toon_clothes.half_of(turned((0, 0, 1), 80))
+    assert np.allclose(half, turned((0, 0, 1), 40)) and np.allclose(toon_clothes.about((0, 0, 1), 40), half)
 
 
 def test_a_sleeve_beside_a_belt_goes_with_the_arm():

@@ -1,0 +1,479 @@
+"""
+The whole body answers what an arm does, and a hand shows what it means: what a recording of somebody slim with stiff gloves left out (numpy and scipy).
+
+    from toon_answer import repaired
+    clip, told = repaired(worn, clip, name)     # worn = toon_clear.Worn; the very same clip when there was nothing to do
+
+or  python tools/toon_answer.py BODY.glb CLIPS.json OUT.json [NAME ...]
+
+Nothing here knows the name of a movement; each is looked for in what the bones do:
+
+    answers   an arm is raised and the rest stands like a post: chest and shoulder follow the arm by a few degrees (a hand that goes ahead takes its shoulder along, one that goes aside is turned to), the weight goes over to that leg, the
+              other arm gives a little. What the trunk does already is not done twice. The feet stay, the head goes on looking where it looked.
+    breath    the chest rises and falls, the shoulders with it; and who only stands shifts the weight slowly from one leg to the other.
+    waves     a raised hand with the palm to others that goes to and fro: the forearm stands upright beside the head, hair and all, and swings to the sides and not into the eyes; the palm looks ahead, the hand comes a little after.
+    points    one finger straight and the others less: these close, the thumb over them, the finger goes on the line of the forearm, the arm is opened.
+    offers    an open palm held out at the height of the shoulder with a straight arm begs: the elbow comes to the waist.
+    lowered   both hands beside the face say "hands up": who talks has them before the chest.
+    loose     fingers of a hand in the air that stand like claws go back to an open hand that nobody holds stiff.
+    swings    the arms of who walks go as far behind as ahead nearly, the elbow opens behind, the thumb looks ahead.
+
+told: {word: what was done, in degrees or mm}.
+
+License information: data/licenses/makehuman_license.txt
+"""
+import json
+import sys
+from pathlib import Path
+
+import numpy as np
+from scipy.ndimage import gaussian_filter1d
+from scipy.spatial.transform import Rotation
+
+sys.path[:0] = [str(Path(__file__).resolve().parent), str(Path(__file__).resolve().parents[1])]
+import toon_clear as clear  # noqa: E402
+import toon_free as free  # noqa: E402
+import toon_grip as grip  # noqa: E402
+import toon_held as held  # noqa: E402
+import toon_rest as rest  # noqa: E402
+import toon_seat as seat  # noqa: E402
+from toon_moves import unit  # noqa: E402
+from toon_rest import SIDES, UP, about, part_of, rising  # noqa: E402
+
+ACROSS, AHEAD = np.array((1.0, 0, 0)), np.array((0, 0, 1.0))
+OTHER = {"Left": "Right", "Right": "Left"}
+# ---- the trunk. What an arm that is wholly raised asks for (degrees): the chest turned after it, its side of the chest lifted, and leant ahead; the collar bone; the pelvis listing over the leg that carries. And how far (shares of a leg) the hips go there.
+TURN, LIFT, LEAN, COLLAR, LIST, OVER = 8.0, 2.6, 2.5, 5.0, 3.0, 0.034
+# The other arm goes a little against it (degrees). Over so long (s) all that comes and goes, and so much later than the arm.
+AGAINST, SLOW, LATER = 7.0, 0.5, 0.10
+# From so much on (degrees the chest turns, shares of a leg the hips go) a recording does it by itself.
+TURNS, GOES = 12.0, 0.05
+# A breath (s), how far the chest goes up with it and the collar bones (degrees); and how long (s) somebody stands on one leg and on the other, going over by so much (shares of a leg), when nothing else is done.
+BREATH, RISES, COLLARS, WEIGHT, STANDS = 4.2, 1.5, 2.6, 8.5, 0.038
+# The knee (degrees) is never straighter than this for it.
+KNEE = 4.0
+# ---- a hand that waves: how upright the forearm is at least, how much the palm shows, how far (degrees) it goes to and fro at least; where it swings (degrees aside of upright: the middle, and at most and least to each side), how far ahead it
+# leans, and how far (m) the hand keeps from hair and head.
+RAISED, SHOWN, TO_AND_FRO = (0.35, 0.60), (0.15, 0.50), 14.0
+MIDDLE, WIDE, LEANS, OFF = 14.0, (17.0, 24.0), 7.0, 0.035
+# ---- a hand that points. The index is straighter than the other fingers by so much (degrees, all joints of a finger together), and the arm held out; then the shape of the hand.
+STRAIGHTER, POINTS = (22.0, 50.0), ((.0, .05, .04), (1.15, 1.45, .75), (1.22, 1.48, .78), (1.26, 1.46, .78), (.30, .80, .75), (.32, .40), .6)
+OPENED, HIGHEST = 0.975, 6.0
+# ---- an open hand that nobody holds stiff; fingers bent by more than `SHUT` (degrees) are a fist and mean something. So much of it is taken.
+OPEN, SHUT, LOOSE = ((.13, .22, .13), (.17, .26, .15), (.22, .31, .18), (.27, .35, .20), (.60, .55, .15), (.06, .10), .45), 110.0, 0.8
+# ---- a hand held out with the palm up: the ways (up, ahead, out) of the upper arm and of the forearm.
+UPPER, FORE = (-0.88, 0.30, 0.28), (0.30, 0.80, 0.48)
+# ---- both hands of who talks: how high (m over the shoulder) the knuckles go.
+LOWER = {"Left": -0.07, "Right": -0.02}
+# ---- the arms of who walks (degrees): how far the upper arm goes ahead and behind at least, what the elbow is bent behind and ahead.
+FRONT, BACK, ELBOW = 17.0, 21.0, (9.0, 30.0)
+
+
+def angles(ahead, aside, up):
+    return np.degrees(np.arctan2(ahead, up)), np.degrees(np.arctan2(aside, up))
+
+
+class Whole(rest.Carried):
+    """All the bones of a movement as they lie in the world, to be turned each by itself."""
+
+    def __init__(self, worn, clip):
+        super().__init__(worn, clip)
+        if "speed" in clip:   # (a walk goes round, though its arms came back a little beside where they were)
+            self.loop = bool(np.linalg.norm((self.P[0] - self.P[0, 0]) - (self.P[-1] - self.P[-1, 0]), axis=1).max() < 0.10)
+        self.legs = {side: (self.body.long(side + "UpLeg", side + "Leg"), self.body.long(side + "Leg", side + "Foot")) for side in SIDES}
+        self.leg = float(np.mean([sum(long) for long in self.legs.values()]))
+        self.step = (self.times[-1] - self.times[0]) / max(len(self.times) - 1, 1)
+
+    def soft(self, values, seconds):
+        wide, values = seconds / self.step / 2.4, np.asarray(values, float)
+        if not self.loop:
+            return gaussian_filter1d(values, wide, axis=0, mode="nearest")
+        values = gaussian_filter1d(values[:-1], wide, axis=0, mode="wrap")  # (its last picture is its first)
+        return np.append(values, values[:1], axis=0)
+
+    def late(self, values, seconds):
+        return np.interp(self.times - seconds, self.times, values, period=self.times[-1] - self.times[0]) if self.loop else np.interp(self.times - seconds, self.times, values)
+
+    def wave(self, seconds, turn=0.0):
+        """Up and down in about so many seconds, a whole number of times."""
+        long = self.times[-1] - self.times[0]
+        return np.sin(2 * np.pi * (max(1, round(long / seconds)) * (self.times - self.times[0]) / long + turn))
+
+    def bends(self, side, finger):
+        """How far (degrees) a finger is bent, all its joints together, against the hand as it rests."""
+        last = self.since(f"{side}Hand{finger}3")
+        seen = np.swapaxes(self.since(side + "Hand"), 1, 2) @ last
+        way = unit(self.body.at(f"{side}Hand{finger}3") - self.body.at(f"{side}Hand{finger}2"))
+        return np.degrees(np.arccos(np.clip(np.einsum("i,tij,j->t", way, seen, way), -1, 1)))
+
+    def moved(self, turns, go):
+        """Some bones turned otherwise in the world (`turns`) and the hips gone by `go`: what hangs on them keeps how it lies if it is an arm, a foot or the head, and goes along if not."""
+        body, old, new = self.body, self.T.copy(), self.T
+        for row, name in enumerate(body.names):
+            above = body.parent[row]
+            if name in turns:
+                new[:, row] = turns[name]
+                self.changed.add(name)
+            elif any(name.startswith(side + part) for side in SIDES for part in ("Arm", "ForeArm", "Hand", "Foot")) or name == "Head":
+                self.changed.add(name)
+            elif above >= 0:
+                new[:, row] = new[:, above] @ np.swapaxes(old[:, above], 1, 2) @ old[:, row]
+        self.P[:, 0] += go
+        self.placed()
+
+    def placed(self):
+        body = self.body
+        for row, above in enumerate(body.parent):
+            if above >= 0:
+                self.P[:, row] = self.P[:, above] + np.einsum("tij,j->ti", self.T[:, above], body.place[row] - body.place[above])
+
+    def written(self):
+        if not self.changed:
+            return self.clip
+        new, turns = held.written(self.body, self.clip, self.W, {name: self.since(name) for name in self.changed}), {}
+        if "Hips" in self.changed:   # (it hangs on nothing)
+            turns["Hips"] = held_keys(self.since("Hips") @ self.body.world[0])
+        return {**new, "turns": {**new["turns"], **turns}, "hips": np.round(self.P[:, 0], 5).tolist()}
+
+
+# ---- what the arms do
+
+def raised(whole, side):
+    """How much an arm is raised (0 to 1), and how far that is ahead and aside (the two together 1)."""
+    way = unit(whole.at(side + "Hand") - whole.at(side + "Arm"))
+    hangs = free.hanging(whole.P, whole.T, whole.body.of, side, whole.times, whole.loop, (0.70, 0.90))
+    ahead, aside = (way * whole.front).sum(1), SIDES[side] * (way * whole.left).sum(1)
+    flat = np.maximum(np.hypot(ahead, aside), 0.3)
+    much = (1 - hangs) * (0.35 + 0.65 * rising(way[:, 1], -0.95, -0.05))
+    return much, ahead / flat, aside / flat
+
+
+def waving(whole, side):
+    """How much a hand waves in each picture: up beside the head, the palm to others, to and fro."""
+    fore, way = unit(whole.at(side + "Hand") - whole.at(side + "ForeArm")), palm(whole, side)
+    face = unit(whole.since("Head")[:, :, 2] * (1, 0, 1))
+    much = rising(fore[:, 1], *RAISED) * rising((way * face).sum(1), *SHOWN) * rising(whole.at(side + "HandMiddle1")[:, 1] - whole.at(side + "Arm")[:, 1], 0.02, 0.10)
+    much = whole.even(whole.even(much, 0.5, True), 0.3)
+    on = much > 0.5
+    if on.sum() * whole.step < 0.4:
+        return None
+    if np.median(raised(whole, OTHER[side])[0][on]) > 0.4:  # (who has both hands up talks with them)
+        return None
+    swing = np.degrees(np.stack([(fore * whole.front).sum(1), (fore * whole.left).sum(1)], 1))
+    off = swing - swing[on].mean(0)
+    axis = np.linalg.svd(off[on], full_matrices=False)[2][0]
+    swing = off @ (axis * np.sign(axis[1] * SIDES[side]) if abs(axis[1]) > 0.2 else axis)
+    quick = np.abs(np.diff(whole.soft(swing, 0.08)[on], prepend=swing[on][0])) / whole.step
+    return (much, swing) if np.ptp(np.percentile(swing[on], (5, 95))) > TO_AND_FRO and np.percentile(quick, 80) > 30 else None
+
+
+def palm(whole, side):
+    """The way a palm looks."""
+    return whole.since(side + "Hand") @ whole.hands[side][:, 1]
+
+
+def waves(whole, told, all_found):
+    for side, sign in SIDES.items():
+        found = all_found[side]
+        if not found:
+            continue
+        much, swing = found
+        on, body = much > 0.5, whole.body
+        half = np.ptp(np.percentile(swing[on], (3, 97))) / 2
+        swing = (swing - np.mean(np.percentile(swing[on], (3, 97)))) * np.clip(half, *WIDE) / max(half, 1e-6)
+        swing = whole.soft(swing, 0.08)
+        out = sign * whole.left
+        # The elbow low and out, a little before the trunk; the forearm upright from it, as far aside as hair and head ask for.
+        upper = unit(whole.at(side + "ForeArm") - whole.at(side + "Arm"))
+        ahead, aside = (upper * whole.front).sum(1), (upper * out).sum(1)
+        upper = unit(upper + (np.clip(whole.soft(ahead, 0.5), 0.02, 0.28) - ahead)[:, None] * whole.front + (np.maximum(aside, 0.62) - aside)[:, None] * out)
+        elbow = whole.at(side + "Arm") + upper * body.long(side + "Arm", side + "ForeArm")
+        long = body.long(side + "ForeArm", side + "HandMiddle3")
+        crown = body.points[(body.strong == "Head") & np.isin(body.part, ("skin", "hair")) & (body.points[:, 1] > body.at("Head")[1])]
+        wide = float(np.percentile(np.abs(crown[:, 0]), 99)) if len(crown) else 0.10
+        room = ((elbow - whole.at("Head")) * out).sum(1)
+        needs = np.degrees(np.arcsin(np.clip((wide + OFF + 0.03 - np.median(room[on])) / long, -0.5, 0.7)))
+        middle = max(MIDDLE, needs + np.clip(half, *WIDE))
+        beside = np.radians(middle + swing)
+        way = unit(np.cos(beside)[:, None] * UP + np.sin(beside)[:, None] * out + np.sin(np.radians(LEANS)) * whole.front)
+        after = np.radians(middle + swing + 0.45 * (whole.late(swing, 0.07) - swing) + 0.25 * swing)
+        along = unit(np.cos(after)[:, None] * UP + np.sin(after)[:, None] * out + 0.5 * np.sin(np.radians(LEANS)) * whole.front)
+        new = rest.built(body, side, upper, way, along, -out)
+        whole.put(side, *(part_of(whole.since(side + name), turns, much) for name, turns in zip(("Arm", "ForeArm", "Hand"), new)))
+        shaped(whole, side, OPEN, 0.85 * much)
+        told.setdefault("waves", {})[side] = [round(float(middle)), round(float(np.clip(half, *WIDE)))]
+        whole.busy[side] = np.maximum(whole.busy[side], much)
+
+
+def shaped(whole, side, shape, much):
+    whole.bend(side, {name: turn[0] for name, turn in grip.digits(held.marks_of(whole.worn)["hands"], side, grip.flat(shape)).items()}, much)
+
+
+def points(whole, told):
+    for side in SIDES:
+        bends = {finger: whole.bends(side, finger) for finger in grip.FINGERS}
+        others = np.mean([bends[finger] for finger in ("Middle", "Ring", "Pinky")], axis=0)
+        fore = whole.at(side + "Hand") - whole.at(side + "Arm")
+        out = rising(np.linalg.norm(fore, axis=1) / sum(whole.body.arm[side]), 0.66, 0.82) * rising(unit(fore)[:, 1], -0.62, -0.35)
+        much = rising(others - bends["Index"], *STRAIGHTER) * out * rising(-bends["Index"], -60, -30)
+        held_ = whole.even(whole.even(much, 0.25), 0.1)
+        if (held_ > 0.6).sum() * whole.step < 0.3:
+            continue
+        # One points from the moment the arm is out till it goes down, not only while the recorded fingers were at their best.
+        much = np.clip(whole.even(held_ / held_.max(), 0.45, True), 0, 1) * np.maximum(out, held_ / held_.max())
+        much = whole.even(np.clip(1.3 * much, 0, 1), 0.2)
+        shoulder, wrist = whole.at(side + "Arm"), whole.at(side + "Hand").copy()
+        way = unit(wrist - shoulder)
+        size, full = np.linalg.norm(wrist - shoulder, axis=1), OPENED * sum(whole.body.arm[side])
+        high = np.degrees(np.arcsin(np.clip(way[:, 1], -1, 1)))
+        level = unit(way * (1, 0, 1))
+        new = np.radians(np.where(high > HIGHEST, HIGHEST + 0.35 * (high - HIGHEST), high))
+        goal = shoulder + (np.cos(new)[:, None] * level + np.sin(new)[:, None] * UP) * np.maximum(size, full)[:, None]
+        rest.led(whole, side, wrist + much[:, None] * (goal - wrist), np.zeros(len(much)))
+        fore = unit(whole.at(side + "Hand") - whole.at(side + "ForeArm"))
+        finger = np.einsum("tij,j->ti", whole.since(side + "Hand"), unit(whole.body.at(side + "HandIndex2") - whole.body.at(side + "HandIndex1")))
+        hand = rest.free_least(finger, fore) @ whole.since(side + "Hand")
+        whole.put(side, whole.since(side + "Arm"), whole.since(side + "ForeArm"), part_of(whole.since(side + "Hand"), hand, much))
+        shaped(whole, side, POINTS, much)
+        told.setdefault("points", {})[side] = round(float(much.mean()), 2)
+        whole.busy[side] = np.maximum(whole.busy[side], much)
+
+
+def offers(whole, told):
+    """A palm held out to the sky at the end of a straight arm."""
+    for side, sign in SIDES.items():
+        reach = sum(whole.body.arm[side])
+        shoulder, wrist = whole.at(side + "Arm"), whole.at(side + "Hand").copy()
+        go = wrist - shoulder
+        ahead = (unit(go) * whole.front).sum(1)
+        much = rising(palm(whole, side)[:, 1], 0.25, 0.60) * rising(np.linalg.norm(go, axis=1) / reach, 0.80, 0.92) * rising(-np.abs(go[:, 1]), -0.22, -0.12) * rising(ahead, 0.5, 0.75) * (1 - whole.busy[side])
+        much = whole.even(whole.even(much, 0.35, True), 0.35)
+        if (much > 0.6).sum() * whole.step < 0.3:
+            continue
+        out = sign * whole.left
+        upper, fore = (unit(way[0] * UP + way[1] * whole.front + way[2] * out) for way in (UPPER, FORE))
+        new = rest.built(whole.body, side, upper, fore, unit(fore - 0.10 * UP), unit(out + 0.35 * UP))
+        whole.put(side, *(part_of(whole.since(side + name), turns, much) for name, turns in zip(("Arm", "ForeArm", "Hand"), new)))
+        told.setdefault("offers", {})[side] = round(1000 * float(np.linalg.norm(whole.at(side + "Hand") - wrist, axis=1).max()))
+
+
+def lowered(whole, told):
+    """Both hands beside the face with nobody threatening: who talks has them before the chest, one a little lower than the other. (Arms wholly up are joy, and stay.)"""
+    crown = whole.at("Head")[:, 1] + 0.16
+    up = {side: whole.at(side + "HandMiddle1")[:, 1] - whole.at(side + "Arm")[:, 1] for side in SIDES}
+    fore = {side: unit(whole.at(side + "Hand") - whole.at(side + "ForeArm"))[:, 1] for side in SIDES}
+    joy = rising(np.maximum(whole.at("LeftHand")[:, 1], whole.at("RightHand")[:, 1]) - crown, -0.06, 0.02)
+    both = rising(np.minimum(up["Left"], up["Right"]), -0.06, 0.02) * rising(np.minimum(fore["Left"], fore["Right"]), 0.3, 0.6)
+    for side, sign in SIDES.items():
+        much = both * (1 - joy) * (1 - whole.busy[side]) * (1 - rest.touching(whole, side))
+        much = whole.even(whole.even(much, 0.5, True), 0.4)
+        if (much > 0.6).sum() * whole.step < 0.15:
+            continue
+        keep, kept_ = whole.at(side + "Hand").copy(), LOWER[side]
+        fall = np.maximum(up[side] - kept_, 0) * much
+        fall = whole.soft(fall, 0.25)
+        if fall.max() < 0.01:
+            continue
+        rest.led(whole, side, keep - fall[:, None] * UP + 0.35 * fall[:, None] * whole.front, np.zeros(len(fall)))
+        told.setdefault("lowered", {})[side] = round(1000 * float(fall.max()))
+
+
+def loosened(whole, told):
+    """Fingers in the air."""
+    holds = held.holding(whole.worn, whole.W)
+    for side in SIDES:
+        much, _, _ = raised(whole, side)
+        bends = np.array([whole.bends(side, finger) for finger in grip.FINGERS])
+        fist = rising(bends[1:].mean(0), SHUT - 30, SHUT) + rising(np.ptp(bends, axis=0), 60, 90)
+        much = rising(much, 0.15, 0.45) * (1 - np.clip(whole.even(np.clip(fist, 0, 1), 0.4, True), 0, 1)) * (1 - holds[side]) * (1 - whole.busy[side]) * (1 - 0.5 * rest.touching(whole, side))
+        much = whole.even(much, 0.3) * LOOSE
+        if much.max() < 0.3:
+            continue
+        shaped(whole, side, OPEN, much)
+        told.setdefault("loose", {})[side] = round(float(much.max()), 2)
+
+
+# ---- the trunk
+
+def answers(whole, told):
+    """Trunk, collar bones, weight and the other arm."""
+    body, many = whole.body, len(whole.times)
+    sits = bool(seat.sits(whole.worn, whole.P, whole.W).any())
+    chest = whole.since("Spine2")
+    yaw, acts, out = np.zeros(many), {}, {}
+    for side, sign in SIDES.items():
+        much, ahead, aside = raised(whole, side)
+        acts[side] = whole.soft(much, SLOW)
+        out[side] = much, ahead, aside
+        # (Of the left arm ahead its shoulder comes along: the chest turns to the right.)
+        yaw += sign * much * (aside - np.maximum(ahead, 0))
+    yaw = np.clip(whole.soft(yaw, SLOW), -1, 1)
+    lean = whole.soft(np.maximum(*(out[s][0] * np.maximum(out[s][1], 0) for s in SIDES)), SLOW)
+    # What is there already.
+    flat = chest[:, :, 2]
+    does = np.degrees(np.ptp(np.unwrap(np.arctan2(flat[:, 0], flat[:, 2]))))
+    feet = (whole.at("LeftFoot") + whole.at("RightFoot")) / 2
+    goes = np.ptp(((whole.at("Hips") - feet) * whole.left).sum(1)) / whole.leg
+    turns_, going = 1 - 0.7 * rising(does, 0.4 * TURNS, 2 * TURNS), 1 - 0.8 * rising(goes, 0.5 * GOES, 1.6 * GOES)
+    still = float(np.ptp(whole.P[:, 0][:, [0, 2]], axis=0).max()) < 0.3
+    stoops = np.degrees(np.arccos(np.clip(unit(whole.at("Neck") - whole.at("Hips"))[:, 1], -1, 1)))
+    calm = still and not sits and seat_of_feet(whole) and stoops.max() < 40
+    both = acts["Left"] - acts["Right"]
+    idle = calm and max(out[s][0].max() for s in SIDES) < 0.35 and whole.times[-1] > 4
+    weight = going * whole.late(np.clip(whole.soft(both, 0.3), -1, 1), LATER) * (OVER if calm else 0)
+    if idle:
+        weight = going * STANDS * whole.wave(WEIGHT)
+    air = whole.wave(BREATH, -0.25) if whole.times[-1] > 2.5 else np.zeros(many)
+    turn = (0.6 if sits else 1.0) * turns_ * TURN * yaw
+    tip = (0.5 if sits else 1.0) * turns_ * LEAN * lean - RISES * air
+    share = weight / max(OVER, 1e-9)
+    roll = LIFT * turns_ * both - 0.7 * LIST * share
+    if not idle and max(np.abs(turn).max(), np.abs(share).max() * LIST, np.abs(roll).max()) < 0.5 and not air.any():
+        return
+    spin = lambda a, b, c: about(UP, np.radians(a)) @ about_each(whole.left, np.radians(b)) @ about_each(whole.front, np.radians(c))
+    new = {}
+    if calm:
+        new["Hips"] = spin(0.25 * turn, 0 * turn, LIST * share) @ whole.since("Hips")
+    for name, part in (("Spine", 0.35), ("Spine1", 0.7), ("Spine2", 1.0)):
+        if name in body.of:
+            new[name] = spin(part * turn + (1 - part) * 0.25 * turn * calm, part * tip, part * roll + (1 - part) * LIST * share) @ whole.since(name)
+    new["Neck"] = spin(0.5 * turn, 0.3 * tip, 0.4 * roll) @ whole.since("Neck")
+    turned = new["Spine2"] @ np.swapaxes(chest, 1, 2)
+    for side, sign in SIDES.items():
+        if side + "Shoulder" in body.of:
+            lift = COLLARS * air * (0.4 if sits else 1) + COLLAR * turns_ * acts[side]
+            new[side + "Shoulder"] = about_each(whole.front, np.radians(sign * lift)) @ turned @ whole.since(side + "Shoulder")
+        # A hand that lies on the chest goes with it; an arm that hangs gives way a little.
+        on, much = rest.touching(whole, side), out[side][0]
+        gives = AGAINST * turns_ * whole.late(acts[OTHER[side]], 0.15) * (1 - np.clip(1.6 * acts[side], 0, 1)) * (not sits)
+        for part, bit in (("Arm", 1.0), ("ForeArm", 1.9), ("Hand", 1.9)):
+            new[side + part] = part_of(np.repeat(np.eye(3)[None], many, 0), turned, on * rising(much, 0.1, 0.4)) @ about_each(whole.left, np.radians(-bit * gives)) @ whole.since(side + part)
+        moved = new[side + "Hand"] @ np.swapaxes(whole.since(side + "Hand"), 1, 2)
+        new.update({name: moved @ whole.since(name) for name in whole.fingers[side]})
+    ankles = {side: whole.at(side + "Foot").copy() for side in SIDES}
+    was = {side: (whole.at(side + "UpLeg").copy(), whole.at(side + "Leg").copy(), whole.since(side + "UpLeg").copy(), whole.since(side + "Leg").copy()) for side in SIDES}
+    go = (weight * whole.leg)[:, None] * whole.left if calm else np.zeros((many, 3))
+    whole.moved(new, go)
+    if calm:
+        down = []
+        for side in SIDES:
+            a, b = whole.legs[side]
+            hip, knee, _, _ = was[side]
+            most = np.maximum(np.sqrt(a * a + b * b + 2 * a * b * np.cos(np.radians(KNEE))), 0)
+            far = ankles[side] - whole.at(side + "UpLeg")
+            down.append(-far[:, 1] - np.sqrt(np.maximum(most ** 2 - (far[:, [0, 2]] ** 2).sum(1), 1e-6)))
+        drop = np.maximum(np.maximum(*down), 0)
+        whole.P[:, 0] -= drop[:, None] * UP
+        whole.placed()
+        for side in SIDES:
+            legged(whole, side, *was[side], ankles[side])
+        whole.placed()
+    told["answers"] = dict(turn=round(float(np.abs(turn).max()), 1), weight=round(1000 * float(np.abs(go).max())), breath=bool(air.any()))
+
+
+def about_each(axes, angle):
+    return Rotation.from_rotvec(axes * np.asarray(angle, float)[:, None]).as_matrix()
+
+
+def seat_of_feet(whole):
+    """Whether both feet stand where they stand all the time."""
+    return all(np.ptp(np.percentile(whole.at(side + "Foot"), (2, 98), axis=0), axis=0).max() < 0.03 for side in SIDES)
+
+
+def legged(whole, side, hip, knee, thigh, shin, ankle):
+    """A leg from where the hip is now to where the ankle was, the knee in the plane it had."""
+    a, b = whole.legs[side]
+    now = whole.at(side + "UpLeg")
+    goal = ankle - now
+    far = np.clip(np.linalg.norm(goal, axis=1), abs(a - b) + 1e-4, 0.9998 * (a + b))
+    bend = np.arccos(np.clip((far ** 2 - a * a - b * b) / (2 * a * b), -1, 1))
+    first, second = unit(knee - hip), unit(ankle - knee)
+    had = np.arccos(np.clip((first * second).sum(1), -1, 1))
+    axis = np.cross(first, second)
+    size = np.linalg.norm(axis, axis=1, keepdims=True)
+    axis = np.where(size > 0.03, axis / np.maximum(size, 1e-9), thigh @ ACROSS)
+    more = about_each(axis, bend - had)
+    line = first * a + np.einsum("tij,tj->ti", more, second) * b
+    turn = clear.least(unit(line), unit(goal))
+    row = whole.body.of
+    whole.T[:, row[side + "UpLeg"]], whole.T[:, row[side + "Leg"]] = turn @ thigh, turn @ more @ shin
+    whole.changed |= {side + "UpLeg", side + "Leg"}
+
+
+# ---- who walks
+
+def swings(whole, told):
+    """The arms of who walks, to and fro as they went, as far behind as ahead nearly."""
+    body = whole.body
+    for side, sign in SIDES.items():
+        hangs = free.hanging(whole.P, whole.T, body.of, side, whole.times, whole.loop, (0.45, 0.65))
+        if np.percentile(hangs, 10) < 0.5:   # (it carries something, or talks)
+            continue
+        shoulder, elbow, wrist = (whole.at(side + name) for name in ("Arm", "ForeArm", "Hand"))
+        ways = unit(elbow - shoulder), unit(wrist - elbow)
+        out = sign * whole.left
+        one, two = (angles((way * whole.front).sum(1), (way * out).sum(1), -way[:, 1]) for way in ways)
+        whole_ = angles(((wrist - shoulder) * whole.front).sum(1), 0 * elbow[:, 0], (shoulder - wrist)[:, 1])[0]
+        low, high = np.percentile(whole_, (3, 97))
+        half = (high - low) / 2
+        if half < 5:
+            continue
+        want = max(half, (FRONT + BACK) / 2)
+        if whole.loop:
+            whole_ = np.append(whole_[:-1], whole_[0])
+        share = whole.soft((whole_ - (high + low) / 2) / half, 0.10)                        # from -1, behind, to 1
+        hand = (FRONT - BACK) / 2 + want * share
+        bent = np.interp(share, (-1, 1), ELBOW)
+        ahead = hand - 0.47 * bent
+        aside, fore = (np.median(row[1]) + np.clip(whole.soft(row[1] - np.median(row[1]), 0.1), -4, 4) for row in (one, two))
+        aside, fore = np.clip(aside, 6, 24), np.clip(fore, -6, 10)
+        way = lambda a, o: unit(-UP + np.tan(np.radians(a))[:, None] * whole.front + np.tan(np.radians(o))[:, None] * out)
+        inward = np.radians(rest.THUMB)
+        new = rest.built(body, side, way(ahead, aside), way(ahead + bent, fore), way(ahead + bent + 4, fore - 4), np.cos(inward) * whole.front - np.sin(inward) * out)
+        whole.put(side, *new)
+        shaped(whole, side, rest.LOOSE, np.ones(len(share)))
+        told.setdefault("swings", {})[side] = [round(float(low)), round(float(high)), round(float(hand.min())), round(float(hand.max()))]
+
+
+def repaired(worn, clip, name=""):
+    """The movement with a body that answers, and what was done."""
+    times = np.asarray(clip["times"], float)
+    if len(times) < 10 or times[-1] - times[0] < 0.4:
+        return clip, {}
+    t, own, hips = clear.laid_out(worn.body, clip)
+    clip = {**clip, "times": np.round(t, 5).tolist(), "turns": {bone: held_keys(own[:, worn.body.of[bone]]) if bone in worn.body.of else keys for bone, keys in clip["turns"].items()}, "hips": hips.tolist()} if len(t) != len(times) else clip
+    whole, told = Whole(worn, clip), {}
+    if not whole.whole:
+        return clip, {}
+    whole.hands = held.marks_of(worn)["hands"].hand
+    whole.busy = {side: np.zeros(len(whole.times)) for side in SIDES}
+    if "speed" in clip:
+        if np.linalg.norm(clip["speed"]) < 2.0:
+            swings(whole, told)
+    else:
+        found = {side: waving(whole, side) for side in SIDES}
+        answers(whole, told)
+        waves(whole, told, found)
+        points(whole, told)
+        offers(whole, told)
+        lowered(whole, told)
+        loosened(whole, told)
+    return (whole.written(), told) if told else (clip, {})
+
+
+def held_keys(own):
+    from toon_windows import written
+    return written(own)
+
+
+def main(argv):
+    glb, clips, out, *names = argv
+    source, worn, done = json.loads(Path(clips).read_text(encoding="utf-8"))["clips"], clear.Worn.read(glb), {}
+    for name in names or source:
+        done[name], told = repaired(worn, source[name], name)
+        print(f"  {name:22s}{json.dumps(told) if told else 'as it was'}", flush=True)
+    Path(out).write_text(json.dumps({"clips": done}, separators=(",", ":")), encoding="utf-8")
+
+
+if __name__ == "__main__":
+    main(sys.argv[1:])

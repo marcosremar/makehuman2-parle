@@ -698,6 +698,176 @@ def folded_in(look, top, step, ways, wide=0.10, under=0.0060, by=0.0060, times=1
     return step
 
 
+def half_of(turn):
+    """Half of a turn (3 x 3), as the helper of a shoulder goes."""
+    one, _, two = np.linalg.svd(turn + np.eye(3))
+    return one @ two
+
+
+# How arms go, for `inside_in_every_pose`: where the upper one points to (aside, ahead, up), how far it turns about itself from where it hangs (degrees, inwards), and how far the collar
+# bone goes up and back with it. As one stands and talks they turn in by half a right angle and more, as one walks they go behind one, as one waves they turn out. A collar bone moves the
+# joint of the arm by up to five centimetres, and the hem of a short sleeve over the seam behind it.
+ARMS_GO = ((0.24, 0.0, -0.97, 0, 0, 0), (0.41, 0.25, -0.88, 58, 0, 0), (0.41, 0.22, -0.89, 60, 8, 28), (0.57, 0.15, -0.81, 62, -5, 18), (0.57, 0.02, -0.82, 50, 3, 28), (0.50, -0.35, -0.80, 45, -4, 20),
+           (0.75, 0.33, -0.56, -20, 12, 26), (0.68, 0.58, -0.45, 5, 20, 20), (0.86, 0.50, 0.05, -30, 10, 12), (0.86, 0.50, -0.09, -55, 14, 14), (0.42, 0.91, -0.05, 25, 12, 10), (0.98, 0.05, -0.2, -15, 18, 26),
+           (0.55, 0.20, 0.80, 0, 20, 5))
+
+
+def about(axis, degrees):
+    """The turn about an axis (3 x 3)."""
+    cross = np.cross(np.eye(3), np.asarray(axis, float))
+    return np.eye(3) + np.sin(np.radians(degrees)) * cross + (1 - np.cos(np.radians(degrees))) * cross @ cross
+
+
+def arms_gone(look, go=ARMS_GO):
+    """For each way `go` says, and first as the body is made, how the skin and the cloth go: a function of their weights that gives (turns n x 3 x 3, shifts n x 3). The helper in the shoulder
+    turns half as far as the arm, as the player has it: taken for the collar bone, as in `standing`, it leaves the armpit where no clip has it."""
+    poses, turns = [lambda weights: (np.tile(np.eye(3), (len(weights), 1, 1)), np.zeros((len(weights), 3)))], getattr(look, "turns", None) or {}
+    for aside, ahead, high, twist, up, back in go:
+        bones = []
+        for side, sign in (("Left", 1.0), ("Right", -1.0)):
+            collar, joint = look.joints[side + "Shoulder"], look.joints[side + "Arm"]
+            hangs = turns.get(side + "Shoulder", np.eye(3)) @ turns.get(side + "Arm", np.eye(3))
+            first = about((0, 0, 1), sign * back) @ about((0, 1, 0), -sign * up) @ turns.get(side + "Shoulder", np.eye(3))
+            one, two = unit(np.stack([hangs @ (look.joints[side + "ForeArm"] - joint), (sign * aside, -ahead, high)]))
+            axis = np.cross(one, two)
+            swing = about(unit(axis[None])[0], np.degrees(np.arctan2(np.linalg.norm(axis), one @ two))) if np.linalg.norm(axis) > 1e-6 else np.eye(3)
+            whole = about(two, sign * twist) @ swing @ hangs
+            half = first @ half_of(first.T @ whole)
+            for words, turn in ((("Arm", "ForeArm", "Hand", "Elbow", "Wrist"), whole), (("ShoulderHelper",), half)):
+                bones.append((np.array([bone.startswith(tuple(side + word for word in words)) for bone in look.bones]), turn, collar + first @ (joint - collar) - turn @ joint))
+            bones.append((np.array([bone == side + "Shoulder" for bone in look.bones]), first, collar - first @ collar))
+
+        def pose(weights, bones=bones):
+            shares = np.stack([weights[:, mine].sum(axis=1) for mine, _, _ in bones], axis=1)
+            left = 1 - shares.sum(axis=1)
+            return np.einsum("nb,bij->nij", shares, np.stack([turn for _, turn, _ in bones])) + left[:, None, None] * np.eye(3), shares @ np.stack([shift for _, _, shift in bones])
+        poses.append(pose)
+    return poses
+
+
+def closed_up(faces):
+    """The open edges of a garment from hand to hand, one list for each opening (places, each with the one before it): what `outside_of` shuts them with."""
+    edges = np.concatenate([faces[:, [0, 1]], faces[:, [1, 2]], faces[:, [2, 0]]])
+    edges = edges[edges[:, 0] != edges[:, 1]]
+    there = set(map(tuple, edges))
+    edges = np.array([edge for edge in map(tuple, edges) if edge[::-1] not in there]).reshape(-1, 2)
+    label = {one: one for one in edges.ravel()}
+    for _ in range(len(edges)):
+        before = dict(label)
+        for one, two in edges:
+            label[one] = label[two] = min(label[one], label[two])
+        if label == before:
+            break
+    names = np.array([label[one] for one in edges[:, 0]])
+    return [edges[names == name] for name in np.unique(names)]
+
+
+def lids_of(points, openings):
+    """What a garment is shut with at its openings (`closed_up`): the corners of triangles (n x 3 x 3), from the edge of each to its middle."""
+    return np.concatenate([np.stack([np.broadcast_to(points[edges[:, 1]].mean(axis=0), (len(edges), 3)), points[edges[:, 1]], points[edges[:, 0]]], axis=1) for edges in openings])
+
+
+def outside_of(points, sheet, openings):
+    """Which points are out of a garment shut at its openings (`closed_up`): a line from each to one side goes as often into it as out of it. In a fold the nearest cloth may be that of the
+    other side, and says nothing."""
+    corners = [sheet.points[sheet.triangles], lids_of(sheet.points, openings)]
+    # The line is a little aslant, or it met the edges of cloth that is drawn square to it.
+    slant = lambda places: np.stack([places[..., 1] + 0.0371 * places[..., 0], places[..., 2] - 0.0233 * places[..., 0], places[..., 0]], axis=-1)
+    corners, points, times = slant(np.concatenate(corners)), slant(points), np.zeros(len(points))
+    low, high, order = corners.min(axis=1), corners.max(axis=1), np.argsort(points[:, 1])
+    for start in range(0, len(points), 200):
+        mine = order[start:start + 200]
+        some = points[mine][:, None]
+        beside = np.flatnonzero((high[:, 1] >= some[0, 0, 1]) & (low[:, 1] <= some[-1, 0, 1]))
+        least, most = low[beside], high[beside]
+        one, face = np.nonzero((some[..., 0] >= least[:, 0]) & (some[..., 0] <= most[:, 0]) & (some[..., 1] >= least[:, 1]) & (some[..., 1] <= most[:, 1]) & (some[..., 2] <= most[:, 2]))
+        one, face = mine[one], beside[face]
+        flat = corners[face] - points[one][:, None]
+        turn = np.stack([flat[:, a, 0] * flat[:, b, 1] - flat[:, a, 1] * flat[:, b, 0] for a, b in ((1, 2), (2, 0), (0, 1))], axis=1)
+        whole = turn.sum(axis=1)
+        met = ((turn > 0).all(axis=1) | (turn < 0).all(axis=1)) & ((turn * flat[:, :, 2]).sum(axis=1) * np.sign(whole) > 0)
+        np.add.at(times, one[met], np.sign(whole[met]))
+    return np.abs(times) < 0.5
+
+
+def inside_in_every_pose(look, top, step, ways, wide=0.10, under=0.0015, by=0.004, times=24, most=0.040):
+    """The steps with the skin round the armholes inside of the cloth however the arms go (`ARMS_GO`), not only as one stands (`folded_in`). Under the arm a short sleeve is hardly longer than its
+    hem is wide: there the skin goes from the joint, where `to_the_joints` put it, to the hem in one large face, and as the cloth folds between hem and seam that face lay across the fold, in
+    sight over the trim; and the corners beside the hem were never asked. Here every face is, all over, and where it is out of the cloth its corners go back into it: by the way they
+    are out in that pose, turned back to the one they are made in. Beside the hem, where one looks in, less and less, and nothing at the edge itself."""
+    cut, cloth = top.cut, top.cloth
+    if getattr(cut, "left", None) is None or "left" not in cloth.pieces:
+        return step
+    faces = cloth.triangles("front", "back", "left", "right")
+    openings = closed_up(faces)
+    if len(openings) != 4:
+        # Neck, hem and two sleeves. What is open down the front cannot be shut without going through the body, and has long sleeves or a shirt under it.
+        return step
+    skin, first = look.skin, step
+    away = lambda places, line: np.concatenate([np.sqrt(((some[:, None] - line[None]) ** 2).sum(axis=-1)).min(axis=1) for some in np.array_split(places, len(places) // 500 + 1)])
+    edges = cloth.at[np.concatenate([cut.neck, cut.front[0], cut.back[0], *(cloth.pieces[name].grid[0] for name in ("left", "right"))])]
+    close = away(skin.points, cloth.at[np.concatenate([cut.left, cut.right])]) < wide
+    close &= np.asarray(skin.weights)[:, list(look.bones).index("Head")] < 0.05
+    # Not what is beyond the hem of a sleeve, asked beside that hem: it is cut aslant, and under the arm it is a finger nearer to the trunk or farther out than on top.
+    arm = np.asarray(skin.weights)[:, [any(word in bone for word in ("Arm", "Hand", "Elbow", "Wrist")) for bone in look.bones]].sum(axis=1) > 0.35
+    for name, side, sign in (("left", "Left", 1), ("right", "Right", -1)):
+        hem, mine = cloth.at[cloth.pieces[name].grid[0]], np.flatnonzero(close & arm & (skin.points[:, 0] * sign > 0))
+        beside = np.linalg.norm(skin.points[mine][:, None] - hem[None], axis=2).argmin(axis=1)
+        close[mine] = (skin.points[mine] - hem[beside]) @ (look.joints[side + "ForeArm"] - look.joints[side + "Arm"]) < 0
+    # (A face that goes out over the hem is asked as well, as far as it is under the cloth: what it has inside gives way, not what is in sight.)
+    some = skin.triangles[close[skin.triangles].any(axis=1)]
+    within = np.array([(a, b, 4 - a - b) for a in range(5) for b in range(5 - a)]) / 4
+    spread = lambda values, faces: np.einsum("sk,tkx->tsx", within, values[faces]).reshape(-1, 3)
+    if not len(some):
+        return step
+    asked = (away(spread(skin.points, some), edges) > 0.006).reshape(len(some), -1)
+    place = places_of(skin.points)
+    free = np.zeros(place.max() + 1)
+    free[place[close]] = eased((away(skin.points[close], edges) - 0.004) / 0.008)
+    whole = np.unique(place, return_index=True)[1]
+    at_rest, with_arm = skin.points[whole], eased((ways[whole][:, [any(word in bone for word in ("Arm", "Hand", "Elbow", "Wrist", "ShoulderHelper")) for bone in look.bones]].sum(axis=1) - 0.5) / 0.2)[:, None]
+    joints = np.where(at_rest[:, :1] > 0, look.joints["LeftArm"], look.joints["RightArm"])
+    poses = []
+    for pose in arms_gone(look):
+        (turn, shift), (cloth_turn, cloth_shift) = pose(ways), pose(top.follow)
+        at = np.einsum("nij,nj->ni", cloth_turn, cloth.at) + cloth_shift
+        poses.append((turn, shift, SimpleNamespace(points=at, triangles=faces)))
+    for _ in range(times):
+        total, count = np.zeros((place.max() + 1, 3)), np.zeros(place.max() + 1)
+        for turn, shift, sheet in poses:
+            here = spread(np.einsum("nij,nj->ni", turn, skin.points + step) + shift, some)[asked.ravel()]
+            out = np.flatnonzero(outside_of(here, sheet, openings))
+            if not len(out):
+                continue
+            gap = near(here[out], sheet)[2] - here[out]
+            # What came out through the mouth of a sleeve is an arm, and none of it goes back.
+            lids = lids_of(sheet.points, openings)
+            lid = near(here[out], SimpleNamespace(points=lids.reshape(-1, 3), triangles=np.arange(3 * len(lids)).reshape(-1, 3)))[2] - here[out]
+            through = dot(gap, gap) < dot(lid, lid)
+            out, gap = out[through], gap[through]
+            # Out by next to nothing is still the way it came, a little under the cloth.
+            gap += under * unit(gap)
+            whose, share = np.flatnonzero(asked)[out] // len(within), within[np.flatnonzero(asked)[out] % len(within)]
+            for corner in range(3):
+                points = some[whose, corner]
+                np.add.at(total, place[points], share[:, [corner]] * np.einsum("nji,nj->ni", turn[points], gap))
+                np.add.at(count, place[points], share[:, corner])
+        go = total / np.maximum(count, 1e-9)[:, None]
+        far = np.linalg.norm(go, axis=1)
+        # (What goes with the arm goes to its joint: one pose would have it forwards and the next one back, and it stayed between them. There it is inside in all of them.)
+        go += with_arm * (far[:, None] * unit(joints - at_rest - step[whole]) - go)
+        moves = far * free > 1e-5
+        if not moves.any():
+            break
+        step = step + ((free * np.minimum(1.5, by / np.maximum(far, 1e-9)))[:, None] * go)[place]
+        more = step - first
+        step = first + more * np.minimum(1, most / np.maximum(np.linalg.norm(more, axis=1), 1e-9))[:, None]
+        # The next time only what has moved.
+        again = moves[place[some]].any(axis=1)
+        some, asked = some[again], asked[again]
+    return step
+
+
 def with_their_folds(skin, step, rounds=4):
     """The steps with the small folds of the skin that lie inside of what goes in: before the arm the skin turns in on itself, and what of it looks inwards does not look the way the cloth does and stayed. Its face was then
     in front of those round it, and stood out through the chest of a coat as two pale specks. Skin beside an open edge looks the same way as what goes in next to it, and stays."""
@@ -1276,7 +1446,7 @@ def apply(scene):
     if ways is not None:
         step = to_the_joints(look, made, step, ways)
         if "top" in made:
-            step = folded_in(look, made["top"], step, ways)
+            step = inside_in_every_pose(look, made["top"], folded_in(look, made["top"], step, ways), ways)
     scene.move(scene.body, step + look.eased)
     if ways is not None:
         scene.hung = SimpleNamespace(bones=list(look.bones), weights=np.array(look.skin.weights, float), changed=hang(scene.body, look.bones, look.skin.weights, ways))
