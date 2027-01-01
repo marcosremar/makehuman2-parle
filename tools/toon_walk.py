@@ -362,7 +362,7 @@ def in_legs(b, clip, centre, size, step=2, turn=None):
 
 def walk_carry(b):
     """Walking home with the shopping: the arm with the bag hangs long and hardly swings, the trunk leans a little to the other side, the free arm swings and stands off for balance."""
-    g_ = replace(Gait(), pace=1.02, long=1.22, swing=(-.02, .34)); apart(b, g_); p, speed, told = gait(b, g_); g = grip.handle(b, "Right", HANDLE, 1.12); T = p.t[-1]; w = 2 * np.pi * p.t / T; p.chest[:, 2] = .6 * p.chest[:, 2] - .20; p.chest[:, 0] *= .6; p.pelvis[:, 2] -= .012; p.head[:, 2] = .3 * p.head[:, 2] - .020; p.hips[:, 0] += .018; p.arms["Left"]["out"] = np.full(len(p.t), .07); n = len(p.t); s_ = grip.skin(b, "Right"); wide = float(np.percentile(np.abs(((s_.posed(g.shape) - g.at) @ g.turn)[np.any([s_.of(f + "1") | s_.of(f + "2") for f in grip.FINGERS], 0), 2]), 97))
+    g_ = replace(Gait(), pace=1.02, long=1.22, swing=(-.02, .34)); apart(b, g_); p, speed, told = gait(b, g_); g = grip.handle(b, "Right", HANDLE, 1.12); T = p.t[-1]; w = 2 * np.pi * p.t / T; p.chest[:, 2] = .6 * p.chest[:, 2] - .27; p.chest[:, 0] *= .6; p.pelvis[:, 2] -= .012; p.head[:, 2] = .3 * p.head[:, 2] - .020; p.hips[:, 0] += .026; p.arms["Left"]["out"] = np.full(len(p.t), .07); n = len(p.t); s_ = grip.skin(b, "Right"); wide = float(np.percentile(np.abs(((s_.posed(g.shape) - g.at) @ g.turn)[np.any([s_.of(f + "1") | s_.of(f + "2") for f in grip.FINGERS], 0), 2]), 97))
     sway = .055 * np.sin(w - .5) + .02 * np.sin(2 * w); aside = .012 * np.sin(2 * w + .6); hold = replace(p, shape={**p.shape, "Right": g.shape}, arms={**p.arms, "Right": dict(lift=-.24 + .022 * np.cos(2 * w + .8))}); S = laid(b, hold)["all"][0][:, b.of["RightArm"]]; long = .985 * b.reach
     lean = .9 * np.interp((p.t - .08) % T, p.t, sway); clear_of = False
     for out in np.arange(.0, .34, .012):
@@ -401,7 +401,7 @@ def strap(b, clip, ends, side="Right"):
 
 def walk_beach(b):
     """A seller on the sand: the box hangs at the left hip from a strap over the right shoulder, one hand lies on its lid; heavier steps, the look goes over the people."""
-    g = replace(Gait(), pace=.95, long=1.20, stance=.64, off=-.85, land=.24, sway=.024, roll=.065, lean=.045, swing=(0, .32), lift=.026); apart(b, g); p, speed, told = gait(b, g); T = p.t[-1]; w = 2 * np.pi * p.t / T; n = len(p.t); p.chest[:, 2] += .165; p.chest[:, 0] *= .55; p.head[:, 2] = .3 * p.head[:, 2] + .015; W_, H_, D_ = COOLER; bare = laid(b, p); P, W = bare["all"]; R = W[:, b.of["Hips"]] @ b.world[b.of["Hips"]].T
+    g = replace(Gait(), pace=.95, long=1.20, stance=.64, off=-.85, land=.24, sway=.024, roll=.065, lean=.045, swing=(0, .32), lift=.026); apart(b, g); p, speed, told = gait(b, g); T = p.t[-1]; w = 2 * np.pi * p.t / T; n = len(p.t); p.chest[:, 2] += .24; p.hips[:, 0] -= .014; p.chest[:, 0] *= .55; p.head[:, 2] = .3 * p.head[:, 2] + .015; W_, H_, D_ = COOLER; bare = laid(b, p); P, W = bare["all"]; R = W[:, b.of["Hips"]] @ b.world[b.of["Hips"]].T
     high = b.at("LeftArm")[1] - .74 * b.reach; shake = about(FRONT, .080 * np.sin(w - .8)) @ about(ASIDE, .075 * np.sin(w - .3) + .035 * np.sin(2 * w + .1)); mean = P[:, b.of["Hips"]].mean(0); go = .85 * (P[:, b.of["Hips"]] - mean)
     for x in np.arange(b.side(high - H_, high) - .02, .60, .01):
         lid = np.stack([np.full(n, x + W_ / 2), np.full(n, high), np.full(n, mean[2] + .03)], 1) + np.stack([1.1 * np.interp((p.t - .05) % T, p.t, go[:, 0]), 1.0 * np.interp((p.t - .06) % T, p.t, go[:, 1]), .5 * go[:, 2]], 1); mid = lid + shake @ np.array([0, -H_ / 2, 0])
@@ -498,9 +498,9 @@ def turn(b, side="Left"):
 
 # ---- a chair
 SEAT = .45  # metres: how high it is
-CHAIR = (.46, .40)  # how wide and how deep
+CHAIR = (.46, .37)  # how wide and how deep
 PLANK = .045  # how thick the seat is
-PERCH = .085  # how far the front edge is ahead of the hips, at most
+PERCH = .14  # how far the front edge is ahead of the hips, at most
 PRESSED = .012  # how far the buttocks press into the seat: loose cloth and flesh give way, and the thighs with them at the edge
 TIPPED = -.14  # the pelvis of who sits rolls back on the buttocks: tipped ahead they would hang in the air behind the thighs
 

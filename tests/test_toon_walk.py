@@ -113,7 +113,7 @@ def test_the_seat_is_met_and_kept():
 
 def test_who_sits_is_upright_far_back_on_the_buttocks_and_alive():
     c = made("parleSit"); P, T = c["all"]; tip = lambda bone: np.degrees(np.arcsin((T[:, B.of[bone]] @ B.world[B.of[bone]].T)[:, 1, 2] * -1)); assert tip("Spine2").mean() < 14 and tip("Hips").max() < 0, (tip("Spine2").mean(), tip("Hips").max())  # the pelvis rolls back, the chest stands
-    behind = at(c, "LeftUpLeg")[:, 2] - c["front"]; assert (behind < -.05).all() and np.ptp(at(c, "Neck")[:, 0]) > .03 and np.ptp(at(c, "RightHand")[:, 1]) > .025 and np.ptp(tip("Spine2")) > 2; look = T[:, B.of["Head"]] @ B.world[B.of["Head"]].T @ [0, 0, 1.0]; assert np.degrees(np.ptp(np.arctan2(look[:, 0], look[:, 2]))) > 25
+    behind = at(c, "LeftUpLeg")[:, 2] - c["front"]; assert (behind < -.10).all() and (behind > W.PERCH * -1 - .01).all() and np.ptp(at(c, "Neck")[:, 0]) > .03 and np.ptp(at(c, "RightHand")[:, 1]) > .025 and np.ptp(tip("Spine2")) > 2; look = T[:, B.of["Head"]] @ B.world[B.of["Head"]].T @ [0, 0, 1.0]; assert np.degrees(np.ptp(np.arctan2(look[:, 0], look[:, 2]))) > 25
 
 
 def test_the_hands_lie_on_the_thighs_with_every_finger():
@@ -186,7 +186,7 @@ def test_a_seated_hand_lies_as_much_on_its_first_finger_as_on_its_last():
 def test_a_load_is_seen_in_the_trunk_and_the_shoulder():
     free = made("parleWalk"); lean = lambda c: np.degrees(np.arctan2(*(at(c, "Neck") - at(c, "Hips"))[:, :2].T)); low = lambda c: float((np.einsum("tji,tj->ti", c["all"][1][:, B.of["Spine2"]] @ B.world[B.of["Spine2"]].T, at(c, "RightArm") - at(c, "LeftArm"))[:, 1]).mean())
     for name, away in (("parleWalkCarry", 1), ("parleWalkBeach", -1)):
-        c = made(name); assert (away * lean(c)).mean() > 5, (name, lean(c).mean()); assert c["told"]["stride"] < .95 * free["told"]["stride"], name
+        c = made(name); assert (away * lean(c)).mean() > 7, (name, lean(c).mean()); assert c["told"]["stride"] < .95 * free["told"]["stride"], name
     assert low(made("parleWalkCarry")) < low(free) - .02, (low(made("parleWalkCarry")), low(free))
 
 
