@@ -123,6 +123,10 @@ def test_a_jacket_of_leather_closes_aslant_to_the_right():
             assert np.linalg.norm(cloth.at[some].mean(axis=0) - on, axis=1).min() < 0.020, (sex, name)
         pulls = [name for name in cloth.pieces if "pull" in name]
         assert len(pulls) == 6 and all(name in cloth.hidden and cloth.plain[name] == "buckle" for name in pulls), (sex, pulls, "one on each zip, of metal")
+        # The prong of the buckle lies on the belt and ends on the bar across from where it begins.
+        prong, belt, bars = (cloth.at[np.unique(cloth.triangles(name))] for name in ("buckle prong", "belt", "buckle"))
+        ahead = belt[np.abs(belt[:, 0]) < 0.03]
+        assert prong[:, 1].max() < np.percentile(ahead[:, 1], 30) + 0.006 and np.ptp(prong[:, 0]) > 0.9 * np.ptp(bars[:, 0]) - 0.008, (sex, np.ptp(prong[:, 0]), np.ptp(bars[:, 0]))
 
 
 def test_a_button_of_a_long_coat_stays_round():
