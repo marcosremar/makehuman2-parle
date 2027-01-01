@@ -34,8 +34,10 @@ EDGE, UNDER, MOMENTS = 0.014, 0.0015, 7
 # A patch of bare skin no larger than this (metres) that has garments on so large a share of all its sides is a fold, not a place where skin shows.
 FOLD, ENCLOSED = 0.10, 0.70
 # A finished file has the clips of its person, and the game plays others on it: how both arms are held besides, over the first moment of the first clip (degrees: the shoulder up, the arm out to the side, ahead,
-# across the breast). The armpits came out of a T-shirt as the arms went up in a clip that was in no file.
+# across the breast). The armpits came out of a T-shirt as the arms went up in a clip that was in no file. And how the arms
+# and the neck (turned to the left, leant to the left) are together: a fleck of the shoulder stood in the front of a T-shirt as its owner wiped a table and looked along the arm.
 HELD = ((22, 60, 0, 0), (22, 100, 0, 0), (0, 125, 0, 0), (0, 0, 72, 0), (0, 0, 72, 38), (12, 0, 85, 0))
+WIPES, HEADS = (0, 60, 0, 45), ((-26, -20), (26, 20))
 
 
 def meshes_of(doc):
@@ -192,6 +194,20 @@ def with_the_arms(names, places, bones, held):
     return out
 
 
+def with_the_head(names, places, bones, held):
+    """The matrices `bones` of a pose (as in `with_the_arms`) with the neck held in one of the ways of `HEADS` as well, and the head on it."""
+    from scipy.spatial.transform import Rotation
+
+    out, (left, leant) = np.array(bones, float), held
+    turn, at = np.eye(4), (out[names.index("Neck")] @ np.append(places["Neck"], 1.0))[:3]
+    turn[:3, :3] = (Rotation.from_euler("z", left, degrees=True) * Rotation.from_euler("y", leant, degrees=True)).as_matrix()
+    turn[:3, 3] = at - turn[:3, :3] @ at
+    for number, name in enumerate(names):
+        if name.startswith(("Neck", "Head")):
+            out[number] = turn @ out[number]
+    return out
+
+
 def reader(figure, doc, binary):
     """Two functions: one that reads rows of a part of the file as places and normals (metres, Blender's axes), joints and weights, and one that puts such rows where the matrices of a pose take them."""
     # From the numbers of the file to metres in Blender's axes, where the poses are.
@@ -282,7 +298,7 @@ def up_the_sleeves(figure, doc, binary, part, tops):
 
 
 def comes_out(figure, doc, binary, part, cloths, some, faces=()):
-    """Which of the points `some` of the skin come out through the cloth in a clip of the file or with the arms `HELD`, and those beside them, and which of the triangles `faces` between such points do, at their
+    """Which of the points `some` of the skin come out through the cloth in a clip of the file, with the arms `HELD` or as somebody wipes a table (`WIPES`, `HEADS`), and those beside them, and which of the triangles `faces` between such points do, at their
     corners or between: one face lies right across a fold with all its corners under the cloth. `figure`: the file as `core.toon.figure` reads it."""
     from scipy.spatial import cKDTree
 
@@ -302,6 +318,7 @@ def comes_out(figure, doc, binary, part, cloths, some, faces=()):
     poses = [figure.pose(clip, share * figure.clip(clip).length) for clip in figure.clips for share in np.linspace(0, 1, MOMENTS)]
     names = getattr(first, "names", [])
     poses += [with_the_arms(names, first.places, poses[0], held) for held in HELD if poses and "LeftArm" in names]
+    poses += [with_the_head(names, first.places, with_the_arms(names, first.places, poses[0], WIPES), held) for held in HEADS if poses and {"Neck", "LeftArm"} <= set(names)]
     for bones in poses:
         (at, _), (over, ways) = posed(skin, bones), posed(cloth, bones)
         at = np.concatenate([at, np.einsum("sk,tkx->tsx", within, at[corners]).reshape(-1, 3)])

@@ -516,6 +516,7 @@ CHAIR = (.46, .37)  # how wide and how deep
 PLANK = .045  # how thick the seat is
 PERCH = .14  # how far the front edge is ahead of the hips, at most
 PRESSED = .012  # how far the buttocks press into the seat: loose cloth and flesh give way, and the thighs with them at the edge
+AHEAD = .12  # of how far the trunk leans ahead off the chair, the share the pelvis tips along: with half of it the thighs were bent up so far that they cut through the hem of a shirt
 TIPPED = -.14  # the pelvis of who sits rolls back on the buttocks: tipped ahead they would hang in the air behind the thighs
 
 
@@ -555,6 +556,7 @@ FORE = .20  # radians the shoulders come ahead for the hands to lie on the thigh
 
 OVER, LEVEL = .03, .45  # cloth of a top so far (metres) over the thigh at the most, and that looks up so much, is lap
 
+POINTS, STEEP = .28, 600  # fingers that go down more steeply lean against the belly: what the rest costs
 NEAR, HOVERS = .035, 1500  # a palm farther than that over the thigh itself is on the belly and hovers there: what each metre more costs
 
 
@@ -671,7 +673,7 @@ def lean_of(b):
                 lap = Lap(b, bare, s); d = unit((lap.e - lap.a) * [1, 0, 1]); out = np.array([d[2], 0, -d[0]]) * k; S = P[0, b.of[s + "Arm"]]; best = []
 
                 def tried(at, F, shape, high):
-                    pole = (np.cos(high), np.sin(high), -.6); c = laid(b, replace(q, arms={s: dict(fore=FORE, place=np.repeat(at[None], 2, 0), turn=F, pole=pole, on=np.ones(2))}, shape={s: shape})); A, B = c["all"]; hit = clear.looked(w, A, B, s, [0], (), {}, thin=3).values(); deep = max([float(r[2].max()) for x in hit for r in x], default=0.0); H, E = (A[0, b.of[s + n]] for n in ("Hand", "ForeArm")); bend = float(np.degrees(np.linalg.norm(grip.bend_of(F[None], unit(H - E)[None])[0]))); return 2000 * max(0, deep - .0010) + 9000 * min(.004, max(0, deep - .0027)) + (max(0, bend - 30) / 8) ** 2 + .8 * (high + .7), deep, bend, pole
+                    pole = (np.cos(high), np.sin(high), -.6); c = laid(b, replace(q, arms={s: dict(fore=FORE, place=np.repeat(at[None], 2, 0), turn=F, pole=pole, on=np.ones(2))}, shape={s: shape})); A, B = c["all"]; hit = clear.looked(w, A, B, s, [0], (), {}, thin=3).values(); deep = max([float(r[2].max()) for x in hit for r in x], default=0.0); H, E = (A[0, b.of[s + n]] for n in ("Hand", "ForeArm")); bend = float(np.degrees(np.linalg.norm(grip.bend_of(F[None], unit(H - E)[None])[0]))); return 2000 * max(0, deep - .0010) + 9000 * min(.004, max(0, deep - .0027)) + 9000 * max(0, deep - .020) + (max(0, bend - 30) / 8) ** 2 + .8 * (high + .7), deep, bend, pole
                 for share, aside, turn_in in [(x, y, z) for x in (.42, .50, .58, .66, .74, .82, .90) for y in (-.01, .015, .04, .065, .09, .115, .14, .165) for z in (-.25, .1, .5, 1.0)]:
                     m = lap.a + (lap.e - lap.a) * share + out * aside; f = unit(d - out * turn_in)
                     if np.linalg.norm(m - .75 * b.knuckle * f + [0, .13, 0] - S) > b.reach:
@@ -679,7 +681,7 @@ def lean_of(b):
                     h = let_down(b, s, lap, m[[0, 2]], f)
                     if h is None or np.linalg.norm(h[0] - S) > .985 * b.reach:
                         continue
-                    own = 12 * max(0, .85 + h[1][1, 1]) + HOVERS * max(0, lap.up(h[0] + .75 * b.knuckle * h[1][:, 0]) - NEAR) + 300 * max(0, h[2]) + 6 * abs(share - .62) + 18 * abs(aside - .01) + 1.5 * abs(turn_in - .20); got, high = min((tried(h[0], h[1], "push", x), x) for x in (-.7, 0.0, .5)); best.append((own + got[0], own, high, (share, aside, turn_in), h))
+                    own = 12 * max(0, .85 + h[1][1, 1]) + STEEP * max(0, -h[1][1, 0] - POINTS) + HOVERS * max(0, lap.up(h[0] + .75 * b.knuckle * h[1][:, 0]) - NEAR) + 300 * max(0, h[2]) + 6 * abs(share - .62) + 18 * abs(aside - .01) + 1.5 * abs(turn_in - .20); got, high = min((tried(h[0], h[1], "push", x), x) for x in (-.7, 0.0, .5)); best.append((own + got[0], own, high, (share, aside, turn_in), h))
                 full = []
                 for _, own, high, where, h in sorted(best, key=lambda x: x[0])[:3]:
                     for up in (0, .002, .004, .007, .010):  # no deeper in the cloth than need be
@@ -753,13 +755,13 @@ def chair_path(b, t, back, down, lean, tip, look, sit, on, arms):
 def sit_down(b):
     """A look at the chair, the trunk leans ahead while the hips go back and down, the seat is met softly, only then the back comes up and the hands find the thighs."""
     t = np.arange(int(2.6 * FPS) + 1) / FPS; _, _, tip = seated(b); most = bow(b); one = lambda *k: track(k, t, .06)[:, 0]; L = one((0, 0), (.18, .01), (.95, most), (1.30, most), (1.62, .67 * most), (2.15, lean_of(b) + .03), (2.45, lean_of(b)), (2.6, lean_of(b))); s = one((0, 0), (1.26, 0), (1.50, 1), (2.6, 1))
-    return chair_path(b, t, soft((t - .12) / 1.25), soft((t - .22) / 1.26), L, L * .55 * (1 - s) + (tip + .28 * np.maximum(0, L - lean_of(b) - .05)) * s, one((0, 0), (.06, 0), (.38, .42), (.62, .40), (1.05, .04), (1.4, 0), (2.6, 0)), s, {x: soft((t - .72 - .05 * i) / .95) for i, x in enumerate(SIDES)}, {x: dict(swing=.35 * np.sin(np.pi * np.clip((t - .25) / 1.6, 0, 1)) ** 2, bend=.25 * np.sin(np.pi * np.clip((t - .25) / 1.6, 0, 1)) ** 2) for x in SIDES})
+    return chair_path(b, t, soft((t - .12) / 1.25), soft((t - .22) / 1.26), L, L * AHEAD * (1 - s) + (tip + .28 * np.maximum(0, L - lean_of(b) - .05)) * s, one((0, 0), (.06, 0), (.38, .42), (.62, .40), (1.05, .04), (1.4, 0), (2.6, 0)), s, {x: soft((t - .72 - .05 * i) / .95) for i, x in enumerate(SIDES)}, {x: dict(swing=.35 * np.sin(np.pi * np.clip((t - .25) / 1.6, 0, 1)) ** 2, bend=.25 * np.sin(np.pi * np.clip((t - .25) / 1.6, 0, 1)) ** 2) for x in SIDES})
 
 
 def stand_up(b):
     """The trunk goes ahead till the weight is over the feet, then the legs push, the hands help on the thighs, the back comes up last."""
     t = np.arange(int(2.3 * FPS) + 1) / FPS; _, _, tip = seated(b); most = bow(b); one = lambda *k: track(k, t, .06)[:, 0]; L = one((0, lean_of(b)), (.10, lean_of(b)), (.74, most), (.98, .96 * most), (1.45, .36 * most), (1.85, .02), (2.1, 0), (2.3, 0)); s = one((0, 1), (.64, 1), (.88, 0), (2.3, 0)); up = 1 - soft((t - .68) / 1.16)
-    return chair_path(b, t, 1 - soft((t - .56) / 1.18), up, L, (tip + .28 * np.maximum(0, L - lean_of(b))) * s + L * .55 * (1 - s), 0 * t, s, {x: 1 - soft((t - 1.02 - .04 * i) / .74) for i, x in enumerate(SIDES)}, {x: dict(swing=.10 * np.sin(np.pi * np.clip((t - 1.0) / 1.2, 0, 1)) ** 2) for x in SIDES})
+    return chair_path(b, t, 1 - soft((t - .56) / 1.18), up, L, (tip + .28 * np.maximum(0, L - lean_of(b))) * s + L * AHEAD * (1 - s), 0 * t, s, {x: 1 - soft((t - 1.02 - .04 * i) / .74) for i, x in enumerate(SIDES)}, {x: dict(swing=.10 * np.sin(np.pi * np.clip((t - 1.0) / 1.2, 0, 1)) ** 2) for x in SIDES})
 
 
 def balance(b, clip):
