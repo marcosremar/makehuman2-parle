@@ -926,7 +926,9 @@ def on_the_lap(cloth, m, how, follow, legs, theirs, look):
     spine, lies = bones.index("Spine"), eased(now / 0.06) * front
     rest[:, bones.index("Hips")] += lies * rest[:, spine]
     rest[:, spine] *= 1 - lies
-    rest *= ((1 - now) / np.maximum(rest.sum(axis=1), 1e-9))[:, None]
+    # (What it has less of the legs the hips get: dealt out among the rest, a little of a forearm that hangs beside a broad hip became a third, and the side of the shirt went in with the arm.)
+    rest *= np.minimum(1, (1 - now) / np.maximum(rest.sum(axis=1), 1e-9))[:, None]
+    rest[:, bones.index("Hips")] += 1 - now - rest.sum(axis=1)
     for side, thigh, part in (("Left", ours, share), ("Right", theirs_, 1 - share)):
         rest[:, bones.index(side + "UpLeg")], rest[:, bones.index(side + "Leg")] = thigh, shins * part
     own[some] = strongest(rest)
