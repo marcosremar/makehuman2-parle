@@ -5,7 +5,8 @@
 A finished person keeps all of their skin under what they wear, drawn in a little, for the editor dresses them in something else on it. In a clip that skin turns with the bones and
 the cloth over it a little otherwise: with an arm raised a piece of the breast came out through the T-shirt beside the armpit (drawing it in deeper does not help:
 in an armpit there is nowhere to go). What lies under cloth and farther than KEEP from any place where skin shows is therefore left out of the file for the game: its triangles, its
-points and what the expressions do to them. Nearer than that, up a short sleeve, only what does come out in one of the clips of the file (`comes_out`). The finished file stays as it is.
+points and what the expressions do to them. Nearer than that, up a short sleeve, only what does come out in one of the clips of the file or with the
+arms held in one of the ways of `HELD`, which no clip of the file need show (`comes_out`). The finished file stays as it is.
 Then what the light of the game does not do is written into the file (`toon_lit.py`): shade, relief and colours that hold.
 
 License information: data/licenses/makehuman_license.txt
@@ -27,6 +28,9 @@ CLOTH = ("Outfit_", "Footwear")
 EDGE, UNDER, MOMENTS = 0.014, 0.0015, 7
 # A patch of bare skin no larger than this (metres) that has garments on so large a share of all its sides is a fold, not a place where skin shows.
 FOLD, ENCLOSED = 0.10, 0.70
+# A finished file has the clips of its person, and the game plays others on it: how both arms are held besides, over the first moment of the first clip (degrees: the shoulder up, the arm out to the side, ahead,
+# across the breast). The armpits came out of a T-shirt as the arms went up in a clip that was in no file.
+HELD = ((22, 60, 0, 0), (22, 100, 0, 0), (0, 125, 0, 0), (0, 0, 72, 0), (0, 0, 72, 38), (12, 0, 85, 0))
 
 
 def meshes_of(doc):
@@ -88,8 +92,31 @@ def folds(where, under, edges, garments):
     return out
 
 
-def way_in(points, normals, triangles, corners, garments=()):
-    """How far each point of the skin is, along the skin, from all that is bare: nothing for what is not under cloth (metres, as far as 40 cm). `garments`: the triangles of all but the shoes."""
+def in_sight(points, corners, cell=0.005, behind=0.003):
+    """Which of the places `points` (Blender's axes) are seen past all the triangles `corners` (n x 3 x 3), their own among them, from anywhere round about: from level, from above, and from below up a sleeve."""
+    many, sheet = np.ceil(1.5 * np.linalg.norm(corners - np.roll(corners, 1, axis=1), axis=2).max(axis=1) / cell).astype(int).clip(1), []
+    for parts in np.unique(many):
+        shares = np.array([(a, b, parts - a - b) for a in range(parts + 1) for b in range(parts + 1 - a)]) / parts
+        sheet.append(np.einsum("sk,tkx->tsx", shares, corners[many == parts]).reshape(-1, 3))
+    sheet, seen = np.concatenate(sheet), np.zeros(len(points), bool)
+    for rise in np.radians((-88, -60, -30, 0, 30, 60)):
+        for turn in np.arange(12) * np.pi / 6:
+            way = np.array([np.cos(turn) * np.cos(rise), np.sin(turn) * np.cos(rise), np.sin(rise)])
+            right = np.array([-np.sin(turn), np.cos(turn), 0])
+            axes = np.stack([right, np.cross(way, right)], axis=1)
+            here, there = (np.floor(some @ axes / cell).astype(np.int64) for some in (points, sheet))
+            low = here.min(axis=0)
+            wide = here.max(axis=0) + 1 - low
+            some = ((there >= low) & (there < low + wide)).all(axis=1)
+            first = np.full(wide.prod(), -np.inf)
+            np.maximum.at(first, (there[some] - low) @ (wide[1], 1), sheet[some] @ way)
+            seen |= points @ way > first[(here - low) @ (wide[1], 1)] - behind
+    return seen
+
+
+def way_in(points, normals, triangles, corners, garments=(), hidden=None):
+    """How far each point of the skin is, along the skin, from all that is bare: nothing for what is not under cloth (metres, as far as 40 cm). `garments`: the triangles of all but the shoes. `hidden`: points
+    known to lie out of sight (`in_the_sleeves`), whatever way they look."""
     place = np.unique(np.round(points, 5), axis=0, return_inverse=True)[1].ravel()
     many = place.max() + 1
     where, out = np.zeros((many, 3)), np.zeros((many, 3))
@@ -106,6 +133,8 @@ def way_in(points, normals, triangles, corners, garments=()):
         fellows = np.bincount(edges[:, 0], under[edges[:, 1]], many) + np.bincount(edges[:, 1], under[edges[:, 0]], many)
         under = under | (fellows > 0.70 * np.maximum(beside, 1))
     under |= folds(where, under, edges, np.asarray(garments, np.float32))
+    if hidden is not None:
+        under[np.setdiff1d(place[hidden], place[~hidden])] = True
     far = np.where(under, np.inf, 0.0)
     for _ in range(400):
         before = far.copy()
@@ -116,26 +145,45 @@ def way_in(points, normals, triangles, corners, garments=()):
     return far[place]
 
 
-def comes_out(figure, doc, binary, part, cloths, some):
-    """Which of the points `some` of the skin come out through the cloth in a clip of the file, and those beside them. `figure`: the file as `core.toon.figure` reads it."""
-    from scipy.spatial import cKDTree
+def with_the_arms(names, places, bones, held):
+    """The matrices `bones` (joints x 4 x 4, in Blender's axes) of a pose with both arms `held` in one of the ways of `HELD` as well. `places`: where the joints lie at rest, by name."""
+    from scipy.spatial.transform import Rotation
 
+    out, (up, out_to, ahead, across) = np.array(bones, float), held
+    for side, sign in (("Left", 1.0), ("Right", -1.0)):
+        if side + "Arm" not in names or side + "Shoulder" not in names:
+            continue
+        shoulder = Rotation.from_euler("y", -sign * up, degrees=True)
+        arm = Rotation.from_euler("z", -sign * across, degrees=True) * Rotation.from_euler("x", -ahead, degrees=True) * Rotation.from_euler("y", -sign * out_to, degrees=True)
+        joint = lambda word, by: by[names.index(side + word)] @ np.append(places[side + word], 1.0)
+
+        def about(turn, at):
+            whole = np.eye(4)
+            whole[:3, :3] = turn.as_matrix()
+            whole[:3, 3] = at[:3] - whole[:3, :3] @ at[:3]
+            return whole
+
+        first = about(shoulder, joint("Shoulder", bones))
+        middle = first @ joint("Arm", bones)
+        # (The helper at the shoulder turns by half.)
+        ways = {"Shoulder": first, "ShoulderHelper": about(Rotation.from_rotvec(arm.as_rotvec() / 2), middle) @ first}
+        for number, name in enumerate(names):
+            if name.startswith(side) and (name[len(side):] in ways or any(word in name for word in ("Arm", "Hand", "Elbow", "Wrist"))):
+                out[number] = ways.get(name[len(side):], about(arm, middle) @ first) @ bones[number]
+    return out
+
+
+def reader(figure, doc, binary):
+    """Two functions: one that reads rows of a part of the file as places and normals (metres, Blender's axes), joints and weights, and one that puts such rows where the matrices of a pose take them."""
     # From the numbers of the file to metres in Blender's axes, where the poses are.
-    first = figure.bones
     bind = toon_glb.accessor(doc, binary, doc["skins"][0]["inverseBindMatrices"])[0].reshape(4, 4).T
-    to_rest = first.lying[0] @ bind
+    to_rest = figure.bones.lying[0] @ bind
     out_of = lambda values, one: toon_glb.to_blender(values @ to_rest[:3, :3].T + one * to_rest[:3, 3])
 
     def read(piece, rows=None):
         row = lambda word: toon_glb.accessor(doc, binary, piece["attributes"][word])[slice(None) if rows is None else rows]
         ways = out_of(row("NORMAL").astype(float), 0)
         return out_of(row("POSITION").astype(float), 1), ways / np.maximum(np.linalg.norm(ways, axis=1, keepdims=True), 1e-9), row("JOINTS_0").astype(int), row("WEIGHTS_0").astype(float)
-
-    skin = read(part, some)
-    cloth = [np.concatenate(row) for row in zip(*(read(piece) for piece in cloths))]
-    # The outer side of the cloth alone: its lining looks at the skin.
-    outer = (cloth[1] * skin[1][cKDTree(skin[0]).query(cloth[0])[1]]).sum(axis=1) > 0
-    cloth = [row[outer] for row in cloth]
 
     def posed(what, bones):
         at, turn = np.zeros_like(what[0]), np.zeros_like(what[1])
@@ -145,18 +193,78 @@ def comes_out(figure, doc, binary, part, cloths, some):
             turn += share * np.einsum("vab,vb->va", of[:, :3, :3], what[1])
         return at, turn / np.maximum(np.linalg.norm(turn, axis=1, keepdims=True), 1e-9)
 
-    out = np.zeros(len(some), bool)
-    for clip in figure.clips:
-        for share in np.linspace(0, 1, MOMENTS):
-            bones = figure.pose(clip, share * figure.clip(clip).length)
-            (at, _), (over, ways) = posed(skin, bones), posed(cloth, bones)
-            far, near = cKDTree(over).query(at, distance_upper_bound=0.045)
-            found = np.flatnonzero(np.isfinite(far))
-            out[found] |= ((at[found] - over[near[found]]) * ways[near[found]]).sum(axis=1) > -UNDER
+    return read, posed
+
+
+def in_the_sleeves(figure, doc, binary, part, tops, cloths, near=0.16):
+    """The points of the skin round the armpits, in a top (`tops`) with sleeves, that nobody sees as its owner stands (the first moment of the first clip). The way straight out of an armpit leads
+    down between arm and shirt, or out of a short sleeve, and it passed for bare skin right up to the seam. Round an armhole without a sleeve there is none."""
+    names, places = getattr(figure.bones, "names", []), getattr(figure.bones, "places", {})
+    read, posed = reader(figure, doc, binary)
+    skin = read(part)
+    out, close = np.zeros(len(skin[0]), bool), np.zeros(len(skin[0]), bool)
+    if not tops or not figure.clips:
+        return out
+    top = [np.concatenate(row) for row in zip(*(read(piece) for piece in tops))]
+    for side in ("Left", "Right"):
+        if side + "Arm" not in places or side + "ForeArm" not in places:
+            continue
+        joint, elbow = places[side + "Arm"], places[side + "ForeArm"]
+        along = (elbow - joint) / np.linalg.norm(elbow - joint)
+        mine = (top[3] * np.isin(top[2], [number for number, name in enumerate(names) if name.startswith(side) and any(word in name for word in ("Arm", "Elbow"))])).sum(axis=1) > 0.6
+        way = top[0][mine] - joint
+        way = way[way @ along > 0.03]
+        # (A sleeve has cloth all round the arm: a strap or the edge of an armhole has it on one side.)
+        across = np.cross(along, (0.0, 1.0, 0.0))
+        part_of = lambda ways: np.floor(np.arctan2(ways @ np.cross(along, across), ways @ across) / (np.pi / 4)).astype(int) % 8
+        if len(np.unique(part_of(way))) == 8:
+            # (Not what lies past its end: the bare arm beside the breast is out of sight as well, until it goes up.)
+            end = np.array([(way @ along)[part_of(way) == one].max() for one in range(8)])
+            end = np.min([end, np.roll(end, 1), np.roll(end, -1)], axis=0)
+            aside = skin[0] - joint
+            close |= (np.linalg.norm(aside, axis=1) < near) & (aside @ along < end[part_of(aside)])
+    if not close.any():
+        return out
+    bones, corners = figure.pose(figure.clips[0], 0.0), []
+    for piece in [part, *cloths]:
+        corners.append(posed(read(piece), bones)[0][toon_glb.accessor(doc, binary, piece["indices"]).reshape(-1, 3).astype(int)])
+    out[close] = ~in_sight(posed([row[close] for row in skin], bones)[0], np.concatenate(corners))
+    return out
+
+
+def comes_out(figure, doc, binary, part, cloths, some, faces=()):
+    """Which of the points `some` of the skin come out through the cloth in a clip of the file or with the arms `HELD`, and those beside them, and which of the triangles `faces` between such points do, at their
+    corners or between: one face lies right across a fold with all its corners under the cloth. `figure`: the file as `core.toon.figure` reads it."""
+    from scipy.spatial import cKDTree
+
+    first, (read, posed) = figure.bones, reader(figure, doc, binary)
+    skin = read(part, some)
+    cloth = [np.concatenate(row) for row in zip(*(read(piece) for piece in cloths))]
+    # The outer side of the cloth alone: its lining looks at the skin.
+    outer = (cloth[1] * skin[1][cKDTree(skin[0]).query(cloth[0])[1]]).sum(axis=1) > 0
+    cloth = [row[outer] for row in cloth]
+
+    faces = np.asarray(faces, int).reshape(-1, 3)
+    out, crossed = np.zeros(len(some), bool), np.zeros(len(faces), bool)
+    number = np.zeros(int(some.max()) + 1, int)
+    number[some] = np.arange(len(some))
+    corners, within = number[faces], np.array([(1, 1, 1), (1, 1, 0), (0, 1, 1), (1, 0, 1), (4, 1, 1), (1, 4, 1), (1, 1, 4)], float)
+    within /= within.sum(axis=1, keepdims=True)
+    poses = [figure.pose(clip, share * figure.clip(clip).length) for clip in figure.clips for share in np.linspace(0, 1, MOMENTS)]
+    names = getattr(first, "names", [])
+    poses += [with_the_arms(names, first.places, poses[0], held) for held in HELD if poses and "LeftArm" in names]
+    for bones in poses:
+        (at, _), (over, ways) = posed(skin, bones), posed(cloth, bones)
+        at = np.concatenate([at, np.einsum("sk,tkx->tsx", within, at[corners]).reshape(-1, 3)])
+        far, near = cKDTree(over).query(at, distance_upper_bound=0.045)
+        found, past = np.flatnonzero(np.isfinite(far)), np.zeros(len(at), bool)
+        past[found] = ((at[found] - over[near[found]]) * ways[near[found]]).sum(axis=1) > -UNDER
+        out |= past[:len(some)]
+        crossed |= past[len(some):].reshape(-1, len(within)).any(axis=1)
     if out.any():
         # What lies beside it comes out in some clip that is not in the file.
         out |= cKDTree(skin[0][out]).query(skin[0], distance_upper_bound=0.012)[0] < 0.012
-    return out
+    return out, crossed | out[corners].any(axis=1)
 
 
 def raw(doc, binary, index):
@@ -186,6 +294,7 @@ def for_the_game(doc, binary, figure=None, keep=KEEP):
     cloths = [part for name, mesh in named.items() if name.startswith(CLOTH) for part in mesh["primitives"]]
     corners, garments = map(corners_of, cloths), [corners_of(part) for name, mesh in named.items() if name.startswith(CLOTH[0]) for part in mesh["primitives"]]
     corners, garments = list(corners), np.concatenate(garments) if garments else ()
+    tops = [part for name, mesh in named.items() if name.startswith("Outfit_Top") for part in mesh["primitives"]]
     had = went = 0
     if not corners:
         return binary, had, went
@@ -193,12 +302,15 @@ def for_the_game(doc, binary, figure=None, keep=KEEP):
     for part in named["Body"]["primitives"]:
         points, normals = (toon_glb.accessor(doc, binary, part["attributes"][word]).astype(float) for word in ("POSITION", "NORMAL"))
         triangles = toon_glb.accessor(doc, binary, part["indices"]).reshape(-1, 3).astype(int)
-        far = way_in(points, normals, triangles, corners, garments)
+        hidden = in_the_sleeves(figure, doc, binary, part, tops, cloths) if figure is not None and tops else None
+        far = way_in(points, normals, triangles, corners, garments, hidden)
         gone = (far > keep)[triangles].all(axis=1)
         some = np.flatnonzero((far > EDGE) & (far <= keep + 0.03))
         if figure is not None and figure.clips and len(some):
+            between = np.flatnonzero(np.isin(triangles, some).all(axis=1))
             out = np.zeros(len(points), bool)
-            out[some] = comes_out(figure, doc, binary, part, cloths, some)
+            out[some], crossed = comes_out(figure, doc, binary, part, cloths, some, triangles[between])
+            gone[between[crossed]] = True
             gone |= out[triangles].any(axis=1) & (far > EDGE)[triangles].all(axis=1)
         had, went = had + len(triangles), went + int(gone.sum())
         if not gone.any() or gone.all():

@@ -124,6 +124,44 @@ def test_what_a_clip_pushes_through_the_cloth_goes_too():
     assert other(left["still"]) == other(left["moving"]) > 0, "and all is where it did not"
 
 
+def test_the_arms_go_up_about_their_joints():
+    names = ["Spine", "LeftShoulder", "LeftArm", "LeftForeArm"]
+    places = {"Spine": np.array((0, 0, 1.0)), "LeftShoulder": np.array((0.03, 0, 1.3)), "LeftArm": np.array((0.15, 0, 1.3)), "LeftForeArm": np.array((0.15, 0, 1.0))}
+    still = np.repeat(np.eye(4)[None], 4, axis=0)
+    at = lambda bones, number, place: (bones[number] @ np.append(place, 1.0))[:3]
+    out = toon_game.with_the_arms(names, places, still, (0, 90, 0, 0))
+    assert (out[0] == still[0]).all() and np.allclose(at(out, 2, places["LeftArm"]), places["LeftArm"]) and np.allclose(at(out, 3, places["LeftForeArm"]), (0.45, 0, 1.3)), "a hanging arm goes out to the side"
+    ahead = toon_game.with_the_arms(names, places, still, (0, 0, 90, 0))
+    assert np.allclose(at(ahead, 3, places["LeftForeArm"]), (0.15, -0.3, 1.3)), "and ahead"
+    up = toon_game.with_the_arms(names, places, still, (20, 0, 0, 0))
+    assert np.allclose(at(up, 1, places["LeftArm"]), at(up, 2, places["LeftArm"])) and at(up, 2, places["LeftArm"])[2] > 1.33, "the arm stays on its shoulder"
+
+
+def test_only_skin_in_a_sleeve_is_out_of_sight():
+    """An arm along x, 40 cm long, in a sleeve of 15 cm: what lies deep in it is hidden, never what is past its end; and nothing at all where cloth lies on one side of the arm only, as a strap or the edge of an armhole."""
+    figure = SimpleNamespace(clips=["idle"], pose=lambda name, time: np.repeat(np.eye(4)[None], 2, axis=0),
+                             bones=SimpleNamespace(lying=np.repeat(np.eye(4)[None], 2, axis=0), names=["LeftArm", "LeftForeArm"], places={"LeftArm": np.zeros(3), "LeftForeArm": np.array((0.3, 0, 0))}))
+    hidden = {}
+    for word in ("sleeve", "strap"):
+        doc, binary = small_file(hung=True)
+        parts = [mesh["primitives"][0] for mesh in doc["meshes"]]
+        for part, (points, normals, faces) in zip(parts, (tube(0.05, -0.05, 0.40, 46), tube(0.06, -0.05, 0.15, 21))):
+            if word == "strap" and part is parts[1]:
+                faces = faces[(points[faces][:, :, 0] > 0.01).all(axis=1)]
+                kept = np.unique(faces)
+                points, normals, faces = points[kept], normals[kept], np.searchsorted(kept, faces)
+            joints = np.zeros((len(points), 4))
+            for name, values in (("POSITION", points[:, [1, 2, 0]].astype(np.float32)), ("NORMAL", normals[:, [1, 2, 0]].astype(np.float32)), ("JOINTS_0", joints.astype(np.uint16)), ("WEIGHTS_0", (joints + (np.arange(4) == 0)).astype(np.float32))):
+                toon_game.put(doc, binary, part["attributes"][name], values)
+            toon_game.put(doc, binary, part["indices"], faces.reshape(-1, 1).astype(np.uint16))
+        out = toon_game.in_the_sleeves(figure, doc, binary, parts[0], parts[1:], parts[1:])
+        hidden[word] = toon_glb.accessor(doc, binary, parts[0]["attributes"]["POSITION"])[:, 0], out
+    along, out = hidden["sleeve"]
+    # (A place that a look along the arm just grazes counts as seen, to be on the safe side.)
+    assert out[(along > 0.055) & (along < 0.135)].mean() > 0.8 and not out[along > 0.145].any(), "deep in the sleeve, and not past its end"
+    assert not hidden["strap"][1].any(), "an armhole without a sleeve stays whole"
+
+
 def test_who_wears_nothing_of_ours_keeps_all():
     doc, binary = small_file()
     doc["nodes"][1]["name"] = "Hat"

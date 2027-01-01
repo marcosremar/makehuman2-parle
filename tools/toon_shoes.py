@@ -1580,7 +1580,7 @@ def paint_laced(sheet, cloth, m, places, there, tint, px=0.0010):
     part, shoe = sheet.part("sole"), tint("shoe")
     h, a = height[part.box], share[part.box]
     # Under the foot leather, a good deal paler than what one sees of it from the side; the block of the heel is layers of it on a piece of rubber, and one tells it from the sole by its colour.
-    side, leather = mixed(tint("rubber"), LEATHER, np.float32(0.22)), mixed(tint("sole"), LEATHER, np.float32(0.42))
+    side, leather = mixed(tint("rubber"), LEATHER, np.float32(0.07)), mixed(tint("sole"), LEATHER, np.float32(0.20))
     colour = mixed(np.broadcast_to(side, part.u.shape + (3,)), tint("sole"), cover(h - 0.10 * m.high, px))
     block, low = np.where(there[part.box], cover((a - m.breast - 0.030) * m.long, px), 0), 0.60 * m.high
     colour = mixed(colour, leather, block * cover(h - low, px))
@@ -1589,8 +1589,8 @@ def paint_laced(sheet, cloth, m, places, there, tint, px=0.0010):
     colour = mixed(colour, 0.40 * tint("sole"), block * cover(h - 0.10 * m.high, px))
     colour = mixed(colour, 0.30 * tint("sole"), block * cover(np.abs(h - low) - 0.0008, px))
     # The welt: a pale edge with the stitches that hold the sole, and a line under it.
-    # (A strip of its own, that stands out all round between the upper and the sole, in the tone of the leather the sole is of.)
-    colour = mixed(colour, mixed(shoe, LEATHER, np.float32(0.30)), 0.9 * np.where(there[part.box], cover(0.70 * m.high - h, px), 0))
+    # (A strip of its own, that stands out all round between the upper and the sole, a shade paler than the shoe. As brown as raw leather, under a black shoe, it was the sole of a clog.)
+    colour = mixed(colour, mixed(shoe, LEATHER, np.float32(0.13)), 0.9 * np.where(there[part.box], cover(0.70 * m.high - h, px), 0))
     colour = mixed(colour, 0.30 * tint("sole"), 0.9 * cover(np.abs(h - 0.67 * m.high) - 0.0008, px))
     sheet.colour[part.box] = mixed(colour, 0.40 * shoe, 0.8 * cover(np.abs(h - 0.86 * m.high) - 0.0007, px) * cover(np.abs((part.u % 0.0056) - 0.0028) - 0.0016, px))
     sheet.bump[part.box] += np.where(there[part.box], -0.0016 * ridge(np.abs(h - 0.67 * m.high), 0.0022), 0).astype(np.float32)
@@ -1666,9 +1666,9 @@ def paint_trainer(sheet, cloth, m, places, there, tint, px=0.0012):
     up = np.clip((h - m.high) / (0.17 * m.long), 0, 1)
     end = m.line[share_of(m, m.line) < 0.06]
     middle = float((end[:, :2] @ m.aside).mean() - m.middle) if len(end) else 0.0
-    # A tab over the middle of the heel, that is not the middle of the shoe, to pull it on by.
+    # A tab over the middle of the heel, that is not the middle of the shoe, to pull it on by. (On the flat one a strip down to near the sole: half of a short white one looked out from under the trousers like a rag.)
     narrow = np.abs(b - middle) + 0.10 * around
-    tab = np.where(a < 0.16, np.hypot(np.maximum(narrow - 0.0085, 0), np.maximum(around - 0.0230, 0)) - 0.0040, 1.0)
+    tab = np.where(a < 0.16, np.hypot(np.maximum(narrow - 0.0085, 0), np.maximum(around - (0.0230 if m.panels else 0.0420), 0)) - 0.0040, 1.0)
     # The panel of the holes: from the opening forward past the last lace, its front end round.
     long, wide, round_ = (m.laced + 0.040) * m.long, m.half + 0.0082, 0.0135 if m.panels else 0.0110
     ahead, aside = (a - m.first) * m.long - (long - round_), np.abs(b) - (wide - round_)
@@ -1696,7 +1696,7 @@ def paint_trainer(sheet, cloth, m, places, there, tint, px=0.0012):
         laid(tab, tint("tab"))
         laid(holes, second, white)
         # A cap of rubber over the toes, of one piece with the band round the sole, and behind it the small holes that let air in.
-        cap = (0.880 - 0.12 * (b / (0.18 * m.long)) ** 2 - a) * m.long
+        cap = (0.900 - 0.085 * (b / (0.18 * m.long)) ** 2 - a) * m.long
         foxing = h - m.high - 0.0045 - 0.0035 * eased((a - 0.60) / 0.2)
         net = np.hypot((a - 0.815) * m.long - 0.0075 * np.round((a - 0.815) * m.long / 0.0075), b - 0.0075 * np.round(b / 0.0075))
         net = np.where(here & (np.abs((a - 0.815) * m.long) < 0.011) & (np.abs(b) < 0.0185) & (holes > 0.004) & (cap > 0.004), net, 1.0)
@@ -1838,7 +1838,7 @@ def inks(garment, sex):
     told = {word: colour if word == "sole" else toned(colour, tone) for word, colour in told.items()}
     usual = {"sock": np.array(SOCK, np.float32) / 255} if (garment.get("cut") or {}).get("sock") else {}
     if garment["kind"] == "dress_shoes":
-        usual["lace"] = paler(told["shoe"], 0.24) if float(told["shoe"].mean()) < 0.5 else 0.66 * told["shoe"]
+        usual["lace"] = paler(told["shoe"], 0.07) if float(told["shoe"].mean()) < 0.5 else 0.66 * told["shoe"]
     if garment["kind"] == "boots":
         usual["lace"] = paler(told["shoe"], 0.22) if float(told["shoe"].mean()) < 0.3 else 0.50 * told["shoe"]
     if garment["kind"] == "wellingtons":
