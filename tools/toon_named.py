@@ -76,9 +76,12 @@ def thanks(b):
 
 
 # ---- with a phone
+INDEX = ((-.18, -.26, -.14), (1.32, 1.58, .90), (1.36, 1.60, .92), (1.38, 1.58, .92), (.35, 1.1, .50), (1.1, .38), .6)  # quite straight (more than at rest, where every finger is bent a little), and the others a closed fist under it, the thumb over them
+
+
 def there(b):
-    """`toon_street.point_ahead` a little more to the side: who stands before them sees the finger by itself, and shoulder and chest go with the arm."""
-    return street.point(b, "Right", [-.85, .06, .80])
+    """`toon_street.point_ahead` more to the side: who stands before them sees the whole finger by itself, and shoulder and chest go with the arm. The eyes are on it till the arm comes down."""
+    return street.point(b, "Right", [-1.0, .08, .50], INDEX, (2.95, 3.45), (.999, .993))
 
 
 LYING = (PHONE[2], PHONE[1], PHONE[0])  # the same phone on its long side
@@ -180,7 +183,44 @@ def sit(b):
     return finished(b, laid(b, p), loop=True, sit=np.ones(len(t)), front=front, shape=p.shape, props={"seat": walk.chair(front)}, face=felt(end, mouthSmile=[(0, 0), (2.2, .1), (3.4, .35), (5, .2), (end, 0)]))
 
 
-NAMED = {"parlePointThere": there, "parleNodFirm": nod_firm, "parleGladYes": gladly, "parleShakeNo": shake_no, "parleHandOnHeart": thanks, "parleTextUpright": texting, "parleLookThrough": papers, "parleDrinkLevel": drink, "parleSitBack": sit}
+# ---- who walks: the cycle of `toon_walk`, on a leg that opens as it takes the weight and stays so while it carries
+MANS = walk.Gait(pace=1.25, long=1.42, sway=.018, roll=.055, yaw=.085, counter=.19, lean=.085, swing=(.02, .36), bend=(.26, .17), hand=.16)
+WOMANS = walk.Gait(pace=1.14, long=1.32, sway=.030, roll=.105, yaw=.120, counter=.17, lean=.065, swing=(.01, .32), bend=(.24, .15), hand=.08)
+OPENS, TAKEN, PRESS = 6.0, .9, .0045  # degrees the knee that carries is bent at least, how much of what it has more is taken from it, and metres the thighs of somebody broad may press each other in
+
+
+def knees_open(b, p):
+    """The hips as high over the foot that carries as a leg nearly straight has them, all round and softly (so it is done some times over: each leaves a part of it): they go over it in a bow, and the knee no longer sinks under the weight."""
+    told = walk.laid(b, p); P, _ = told["all"]; rises = []
+    for s in SIDES:
+        up, low = b.long(s + "UpLeg", s + "Leg"), b.long(s + "Leg", s + "Foot"); d = P[:, b.of[s + "Foot"]] - P[:, b.of[s + "UpLeg"]]; long = np.sqrt(up ** 2 + low ** 2 + 2 * up * low * np.cos(np.radians(OPENS))); rises.append(np.sqrt(np.maximum(long ** 2 - d[:, 0] ** 2 - d[:, 2] ** 2, 1e-6)) + d[:, 1])
+    more = np.minimum(*rises)[:-1]; more = gaussian_filter1d(np.minimum(more, gaussian_filter1d(more, 1.5, mode="wrap")), 1.2, mode="wrap"); more = TAKEN * np.append(more, more[0]); go = p.hips.copy(); go[:, 1] += more; return replace(p, hips=go)
+
+
+def half_on(clip):
+    """A cycle that goes round begun at its other heel: from the left of who looks at them the feet are then seen apart at the beginning, and not in one line."""
+    many = len(clip["times"]) - 1; turn = lambda v: np.roll(np.asarray(v, float)[:-1], -(many // 2), 0); close = lambda v: np.concatenate([v, v[:1]]); out = {**clip, "hips": close(turn(clip["hips"])).tolist(), "turns": {}}
+    for bone, q in clip["turns"].items():
+        q = close(turn(q)); q *= np.concatenate([[1.0], np.cumprod(np.where((q[1:] * q[:-1]).sum(1) < 0, -1.0, 1.0))])[:, None]; out["turns"][bone] = q.round(5).tolist()
+    return out
+
+
+def walking(b, manner):
+    """One cycle on the spot in this manner, the feet as near to the line as broad legs pass each other."""
+    told, was = None, getattr(b, "stride_half", None)
+    for half in np.arange(.08, max(.10, b.at("LeftFoot")[0]), .0125) if getattr(b, "worn", None) is not None else [None]:
+        if half is not None:
+            b.stride_half = float(half)
+        p, speed, told = walk.gait(b, manner)
+        if half is None or walk.crossing(b, walk.laid(b, p), 2).max() < PRESS:
+            break
+    b.__dict__.pop("stride_half", None)
+    if was is not None:
+        b.stride_half = was
+    clip = walk.laid(b, walk.aloof(b, knees_open(b, knees_open(b, knees_open(b, p))), True)); clip = half_on({k: clip[k] for k in ("times", "turns", "hips")}); clip.update(speed=[0, 0, round(speed, 4)], loop=True, told=told); return clip
+
+
+NAMED = {"parleWalkMan": lambda b: walking(b, MANS), "parleWalkWoman": lambda b: walking(b, WOMANS), "parlePointThere": there, "parleNodFirm": nod_firm, "parleGladYes": gladly, "parleShakeNo": shake_no, "parleHandOnHeart": thanks, "parleTextUpright": texting, "parleLookThrough": papers, "parleDrinkLevel": drink, "parleSitBack": sit}
 
 
 def main(argv):

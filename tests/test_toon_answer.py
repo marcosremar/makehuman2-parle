@@ -117,6 +117,15 @@ def test_a_hand_that_waves_stands_upright_beside_the_head_and_swings_aside():
     assert palm[:, 2].min() > .75, "and the palm looks ahead"
 
 
+def test_the_elbow_of_a_raised_arm_is_lower_than_the_shoulder():
+    beside = lambda t: between(DOWN, ((1, -.05, .2), (.85, .5, .2), (.85, .5, .2), (-.5, .85, 0)), np.interp(t, [0, 1, 3, 4], [0, 1, 1, 0]))
+    for clip, step in ((moved(right=waves), "waves"), (moved(right=beside), "corners")):
+        new, told = A.repaired(WORN, clip)
+        assert "Right" in told[step], (step, told)
+        up = lambda c, low, high: A.unit(at(c, high) - at(c, low))[:, 1][len(c["times"]) // 2]
+        assert up(new, "RightArm", "RightForeArm") < -.4 and up(new, "RightForeArm", "RightHand") > .5, (step, up(new, "RightArm", "RightForeArm"), up(new, "RightForeArm", "RightHand"))
+
+
 def test_who_talks_with_both_hands_does_not_wave():
     _, told = A.repaired(WORN, moved(left=waves, right=waves))
     assert "waves" not in told
