@@ -19,6 +19,7 @@ from scipy.spatial.transform import Rotation
 
 sys.path[:0] = [str(Path(__file__).resolve().parents[1]), str(Path(__file__).resolve().parent)]
 import toon_clear as clear  # noqa: E402
+import toon_faces as faces  # noqa: E402
 import toon_grip as grip  # noqa: E402
 import toon_shop as shop  # noqa: E402
 import toon_talk as talk  # noqa: E402
@@ -444,7 +445,7 @@ def looked(b, c):
 def main(argv):
     out, glb, *names = argv; worn = clear.Worn.read(glb); b = worn.body; b.worn = worn; shop.at_rest(b); clips = {}
     for n in names or MOODS:
-        c = MOODS[n](b); clips[n] = {k: c[k] for k in KEPT if k in c}; print(Path(glb).stem, n, json.dumps(looked(b, c), default=float), flush=True); Path(out).write_text(json.dumps({"clips": clips}, separators=(",", ":"), default=float))
+        c = MOODS[n](b); told = looked(b, c); c = faces.given(b, c, n); clips[n] = {k: c[k] for k in KEPT if k in c}; print(Path(glb).stem, n, json.dumps(told, default=float), flush=True); Path(out).write_text(json.dumps({"clips": clips}, separators=(",", ":"), default=float))
 
 
 if __name__ == "__main__":
