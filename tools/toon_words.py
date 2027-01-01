@@ -556,6 +556,31 @@ def fallen(outfit):
     return {part: {**one, "cut": {**word(one), **one.get("cut", {})}} if part in ("top", "bottom") and word(one) else one for part, one in outfit.items()}
 
 
+# Looks of Rio (person, look) whose trousers or shorts have their folds in the mesh, as in the other cities (`toon_sculpt`). A trial on four of them: such a garment has some five times the triangles. All others stay as they are.
+SCULPTED = (("marcos", "trabalho"), ("tiao", "casa"))
+
+
+def takes_folds(look, outfit):
+    """Whether the top of an outfit of Rio gets its folds in the mesh (`toon_sculpt_tops`): every tee and shirt that hangs free. Not one with folds of its own that were worked out (`simulated`), one over whose front an apron is
+    tied, one that goes into a skirt, and nothing of another city (`paris_cafe`), that was judged as it is. (Under a jacket there is none: that is one garment with what is under it.)"""
+    top, below = outfit.get("top") or {}, outfit.get("bottom") or {}
+    cut = top.get("cut", {})
+    return "_" not in look and top.get("kind") in ("tee", "shirt") and not cut.get("simulated") and not cut.get("apron") and below.get("kind") != "skirt"
+
+
+def modelled(who, look, outfit):
+    """An outfit with the folds in the mesh: the word in the cut of its top if that `takes_folds`, and in that of what is on the legs, as much of it as its kind takes (`toon_sculpt.MUCH`), if the look is one of SCULPTED."""
+    import toon_sculpt
+
+    if takes_folds(look, outfit):
+        top = outfit["top"]
+        outfit = {**outfit, "top": {**top, "cut": {**top.get("cut", {}), "modelled": 1.0}}}
+    below = outfit.get("bottom")
+    if (who, look) not in SCULPTED or not below or below["kind"] not in toon_sculpt.MUCH:
+        return outfit
+    return toon_sculpt.in_shade({"outfit": {**outfit, "bottom": {**below, "cut": {**below.get("cut", {}), "sculpted": toon_sculpt.MUCH[below["kind"]]}}}})["outfit"]
+
+
 # A dress that is no wear for home (`toon_wardrobe`) is two garments of one cloth: a bodice that ends at the waist and over it a wide skirt to the knee (`toon_skirts`), that has a lining and lies over the thighs of who sits.
 # The bodice is the one tied at the neck (`tied`), or one with short sleeves.
 HOME_DRESS = {"tied": ("dress", dict(hem_at=0.555, low=12)),
