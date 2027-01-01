@@ -1,4 +1,5 @@
 """Walking, stepping, turning and sitting: a sole that carries goes with the floor, knees bend one way, legs keep out of each other, the seat is met, and one movement ends as the next begins: `python tests/test_toon_walk.py`."""
+import copy
 import sys
 from pathlib import Path
 
@@ -126,6 +127,17 @@ def test_the_hands_lie_on_the_thighs_with_every_finger():
     up = made("parleStandUp"); left = np.flatnonzero(up["sit"] < .5)[0]
     for s in W.SIDES:
         own = np.einsum("tji,tj->ti", up["all"][1][:, B.of[s + "UpLeg"]], at(up, s + "Hand") - at(up, s + "UpLeg")); assert np.linalg.norm(own[:left] - own[0], axis=1).max() < .02, s  # they push till the seat is left
+
+
+def test_the_hem_on_the_lap_is_what_the_hand_lies_on():
+    t = np.arange(2) / M.FPS; go, _, tip = W.sat(B, W.TIPPED); two = lambda v: np.array([v] * 2, float); c = W.laid(B, W.Pose(t, two(go), two([0, tip, 0]), np.zeros((2, 3)), np.zeros((2, 3)), W.stood(B, t), {})); bare = W.Lap(B, c, "Left"); P, T = (x[0] for x in c["all"]); w = WORN; of = B.of["LeftUpLeg"]; d = bare.e - bare.a
+    row = np.flatnonzero((w.strong == "LeftUpLeg") & np.isin(w.part, ("skin", "bottom"))); q = w.posed(c["all"][0], c["all"][1], 0, row); along = (q - bare.a) @ d / (d @ d); row = row[(along > .15) & (along < .6) & (q[:, 1] > bare.a[1])]; up = B.world[of] @ T[of].T @ [0, .015, 0]
+    hem = copy.copy(w)  # the same with a hem laid 15 mm over that part of the thigh
+    for name, more in (("points", w.points[row] + up), ("normals", w.normals[row]), ("strong", w.strong[row]), ("part", np.array(["top"] * len(row), object)), ("order", w.order[row]), ("weights", w.weights[row])):
+        setattr(hem, name, np.concatenate([getattr(w, name), more]))
+    b = copy.copy(B); b.worn = hem; lap = W.Lap(b, c, "Left"); q = w.posed(c["all"][0], c["all"][1], 0, row) + [0, .005, 0]; way = (q - bare.a) @ d / (d @ d); mid = (way > .25) & (way < .5) & ((T[of] @ B.world[of].T @ w.normals[row].T)[1] > .7)
+    assert mid.sum() > 2 and (bare.far(q[mid]) > .002).all() and (lap.far(q[mid]) < -.004).all(), (bare.far(q[mid]), lap.far(q[mid]))  # a little over the thigh is under the hem
+    knee = bare.e + [0, .12, 0]; assert abs(lap.far(knee) - bare.far(knee)) < 1e-6
 
 
 def elbow(clip, side):

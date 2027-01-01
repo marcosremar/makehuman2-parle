@@ -553,12 +553,15 @@ FORE = .20  # radians the shoulders come ahead for the hands to lie on the thigh
 
 
 class Lap:
-    """What a hand of who sits lies on: the thigh with what is worn on it, as a surface in the axes of the floor."""
+    """What a hand of who sits lies on: the thigh with what is worn on it, the hem of a top too, as a surface in the axes of the floor."""
 
     def __init__(self, b, clip, side):
         from scipy.spatial import cKDTree
-        w = b.worn; P, W = clip["all"]; rows_ = np.flatnonzero(np.isin(w.strong, (side + "UpLeg", side + "Leg")) & np.isin(w.part, ("skin", "bottom"))); q = w.posed(P, W, 0, rows_); T = W[0] @ np.swapaxes(b.world, 1, 2); n = np.einsum("vij,vj->vi", T[[b.of[x] for x in w.strong[rows_]]], w.normals[rows_]); a, e = P[0, b.of[side + "UpLeg"]], P[0, b.of[side + "Leg"]]
-        d = unit(e - a); away = q - a - np.clip((q - a) @ d, 0, None)[:, None] * d; keep = ((away * n).sum(1) > .3 * np.linalg.norm(away, axis=1)) & (n[:, 1] > -.3) & ((q - a) @ d > -.02); self.q, self.n, self.a, self.e = q[keep], unit(n[keep]), a, e; self.tree = cKDTree(self.q)
+        w = b.worn; P, W = clip["all"]; rows_ = np.flatnonzero(np.isin(w.strong, (side + "UpLeg", side + "Leg")) & np.isin(w.part, ("skin", "bottom", "top"))); q = w.posed(P, W, 0, rows_); T = W[0] @ np.swapaxes(b.world, 1, 2); n = np.einsum("vij,vj->vi", T[[b.of[x] for x in w.strong[rows_]]], w.normals[rows_]); a, e = P[0, b.of[side + "UpLeg"]], P[0, b.of[side + "Leg"]]
+        d = unit(e - a); away = q - a - np.clip((q - a) @ d, 0, None)[:, None] * d; keep = ((away * n).sum(1) > .3 * np.linalg.norm(away, axis=1)) & (n[:, 1] > -.3) & ((q - a) @ d > -.02); top = keep & (w.part[rows_] == "top")
+        if top.any():  # the hem of a top lies over the thigh: what is under it is not touched
+            by, i = cKDTree(q[top][:, [0, 2]]).query(q[:, [0, 2]]); keep &= (w.part[rows_] == "top") | (by > .012) | (q[:, 1] > q[top][i, 1] + .004)
+        self.q, self.n, self.a, self.e = q[keep], unit(n[keep]), a, e; self.tree = cKDTree(self.q)
         rows_ = np.flatnonzero(np.isin(w.strong, ("Hips", "Spine", "Spine1")) & ((w.part == "top") | (w.strong == "Hips") & (w.part == "bottom"))); self.belly = w.posed(P, W, 0, rows_), np.einsum("vij,vj->vi", T[[b.of[x] for x in w.strong[rows_]]], w.normals[rows_]); self.over = cKDTree(self.belly[0])
 
     def far(self, p):
