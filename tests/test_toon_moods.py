@@ -1,4 +1,4 @@
-"""Being glad, typing on a phone, going through papers, drinking and looking about on a chair: the rim is at the lips, two hands hold one phone and the thumbs stay over it, feet stand, nothing is in the body, and what goes round ends as it began: `python tests/test_toon_moods.py`."""
+"""Being glad, typing on a phone, going through papers, drinking and looking about on a chair: the rim is at the lips, the phone lies in the hand whose thumb types, feet stand, nothing is in the body, and what goes round ends as it began: `python tests/test_toon_moods.py`."""
 import sys
 from pathlib import Path
 
@@ -73,25 +73,41 @@ def test_no_wrist_is_broken():
             bend = abs(T.bent(B, made(name), s)).max(0); assert bend[0] < 60 and bend[1] < 40, (name, s, bend)
 
 
-def test_glad_goes_down_first_then_up_on_the_toes_with_the_arms():
-    c = made("parleHappy"); t = np.asarray(c["times"]); hips = at("parleHappy", "Hips")[:, 1]; low, high = int(np.argmin(hips)), int(np.argmax(hips)); assert low < high and hips[0] - hips[low] > .015 and hips[high] - hips[0] > .008, "no run-up"
+def test_glad_goes_down_first_then_up_with_the_arms_the_soles_on_the_floor():
+    c = made("parleHappy"); t = np.asarray(c["times"]); hips = at("parleHappy", "Hips")[:, 1]; low = int(np.argmin(hips)); assert hips[0] - hips[low] > .040, "no run-up"; stands = low + int(np.argmax(hips[low:] > hips[0] - .003)); assert 0 < stands - low < .6 * T.FPS, "does not spring up out of it"; again = hips[stands:] < hips[0] - .012; assert (np.diff(again.astype(int)) == 1).sum() >= 2, "no bounce for joy"
     hands = {s: at("parleHappy", s + "Hand") for s in SIDES}
     for s in SIDES:
-        heel = at("parleHappy", s + "Foot")[:, 1]; assert heel.max() - heel[0] > .015, (s, "never on the toes")
+        for n in ("Foot", "ToeBase"):  # a sole that goes up as one board looks like a fall
+            R = axes("parleHappy", s + n); assert np.degrees(Rotation.from_matrix(R @ R[0].T).magnitude()).max() < 3, (s, n, "the sole leaves the floor")
         up = hands[s][:, 1] > at("parleHappy", s + "Arm")[:, 1]; assert .8 < up.sum() / T.FPS < 3, (s, "up for", up.sum() / T.FPS); assert not up[t < t[low]].any(), "the arms are up before the knees bend"
     a, b = hands["Left"] * [-1, 1, 1], hands["Right"]; assert np.linalg.norm(a - b, axis=1).max() > .02, "the two arms do the very same"
 
 
-def test_both_hands_hold_one_phone_and_the_thumbs_stay_over_it():
-    c = made("parleTexting"); assert c["met"]["both hands on one phone"] < 1, c["met"]; w, _, h = np.array(T.PHONE) / 2; end = c["times"][-1]
-    for s in SIDES:  # by the skin of the thumb, seen from the phone
-        g = c["grips"][s]; k = B.skins[s]; tip = np.flatnonzero(k.of("Thumb3")); q = [k.posed(v) for v in c["shape"][s]]; d = np.array([g.far(x)[tip].min() for x in q]); near = np.array([(x[tip][np.argmin(g.far(x)[tip])] - g.at) @ g.turn for x in q])
-        assert (abs(near[:, 0]) < w + .008).all() and (abs(near[:, 2]) < h).all(), (s, "the thumb leaves the screen", abs(near).max(0)); assert d.min() > -.0015, (s, "the thumb is in the phone", d.min()); assert (near[:, 1] > 0).all(), (s, "the thumb is behind it")
-        taps = c["tapped"][s]; assert len(taps) >= 6 and taps == sorted(taps) and taps[-1] < end - .15, (s, taps)
-        for a in taps:
-            i = then("parleTexting", a); assert d[max(0, i - 1):i + 3].min() < .003, (s, a, "does not reach the glass", d[i - 1:i + 3])
-        assert (d > .006).mean() > .3, (s, "the thumb stays down")
-    both = sorted((a, s) for s in SIDES for a in c["tapped"][s]); assert sum(x[1] != y[1] for x, y in zip(both, both[1:])) > len(both) / 3, "one thumb does it all"
+def test_glad_has_real_fists_beside_the_face_and_the_elbows_lead_down():
+    c = made("parleHappy"); P = c["all"][0]; head = at("parleHappy", "Head")
+    for s in SIDES:
+        k = B.skins[s]; hand = at("parleHappy", s + "Hand"); up = hand[:, 1] > at("parleHappy", s + "Arm")[:, 1]; v = c["shape"][s]; high = np.flatnonzero(up)
+        for i in high[:: max(1, len(high) // 5)]:
+            x = k.posed(v[i]); ends = [x[k.of(f + "3")].mean(0) for f in T.grip.FINGERS]; assert max(e[0] for e in ends) < B.knuckle * 1.15, (s, i, "a claw, not a fist", [e.round(3) for e in ends]); thumb = x[k.of("Thumb3")]; gap = min(np.linalg.norm(thumb[:, None] - x[k.of(f + "2")][None], axis=2).min() for f in ("Index", "Middle")); assert gap < .006, (s, i, "the thumb stands off the fist", gap)
+        R = axes("parleHappy", "Head") @ B.world[B.of["Head"]].T; aside = np.einsum("tji,tj->ti", R, hand - head)[up]; assert (aside[:, 0] * T.SIDES[s]).min() > .10, (s, "the fist is before the face", (aside[:, 0] * T.SIDES[s]).min())
+        fore = T.unit(hand - at("parleHappy", s + "ForeArm")); level = (abs(fore[:, 1]) < .30) & (fore[:, 2] > .85); assert level.mean() < .08, (s, "goes about with the arms held out ahead", level.mean())
+    brow = dict(c["face"])["browInnerUp"] if "browInnerUp" in c["face"] else None; assert brow is not None, "the brows do not go up"
+
+
+def test_the_phone_lies_in_the_hand_and_the_thumb_is_really_on_the_glass():
+    c = made("parleTexting"); assert c["met"]["off its way"] < 1, c["met"]; w, _, h = np.array(T.PHONE) / 2; end = c["times"][-1]; s = "Right"; g = c["grips"][s]; assert g.told["touch"] >= 4 and g.told["poke"] < 2, g.told
+    k = B.skins[s]; tip = np.flatnonzero(k.of("Thumb3")); q = [k.posed(v) for v in c["shape"][s]]; d = np.array([g.far(x)[tip].min() for x in q]); near = np.array([(x[tip][np.argmin(g.far(x)[tip])] - g.at) @ g.turn for x in q])
+    assert (abs(near[:, 0]) < w + .008).all() and (abs(near[:, 2]) < h).all(), ("the thumb leaves the screen", abs(near).max(0)); assert d.min() > -.0015, ("the thumb is in the phone", d.min()); assert (near[:, 1] > 0).all(), "the thumb is behind it"
+    taps = c["tapped"][s]; assert len(taps) >= 12 and taps == sorted(taps) and taps[-1] < end - .15, taps
+    for a in taps:
+        i = then("parleTexting", a); assert d[max(0, i - 1):i + 3].min() < .003, (a, "does not reach the glass", d[i - 1:i + 3])
+    assert (d > .003).mean() > .3, "the thumb stays down"; spots = np.array([near[then("parleTexting", a)][[0, 2]] for a in taps]); assert np.ptp(spots, axis=0).max() > .010, "it is always the same letter"
+
+
+def test_who_types_has_straight_wrists_and_the_elbow_at_the_ribs():
+    for s in SIDES:
+        bend = abs(T.bent(B, made("parleTexting"), s)).max(0); assert bend[0] < 35 and bend[1] < 20, (s, "a folded wrist", bend)
+    out = abs(at("parleTexting", "RightForeArm")[:, 0]) - abs(at("parleTexting", "RightArm")[:, 0]); assert out.max() < .09, ("the elbow is pushed out", out.max())
 
 
 def test_who_types_looks_at_the_phone_and_once_up():
@@ -111,6 +127,19 @@ def test_a_sheet_goes_from_the_top_to_behind_the_others():
     apart = np.linalg.norm(at("parleSortPapers", "LeftHand") - at("parleSortPapers", "RightHand"), axis=1); assert apart.max() < .62, ("hands far apart", apart.max())
 
 
+def test_sheets_lie_between_the_thumb_and_all_the_fingers():
+    c = made("parleSortPapers")
+    for s in SIDES:
+        g = c["grips"][s]; k = B.skins[s]; x = k.posed(g.shape); d = g.far(x); y = (x - g.at) @ g.turn[:, 1]; thumb = k.of("Thumb3"); assert d[thumb].min() < T.grip.TOUCH and np.median(y[thumb]) > 0, (s, "the thumb is not on the sheet", d[thumb].min())
+        for f in T.grip.FINGERS:
+            on = k.of(f + "3"); assert -.0015 < d[on].min() < .003 and np.median(y[on]) < 0, (s, f, "is not on the back of it", d[on].min()); assert d[k.of(f)].min() > -.003, (s, f, "goes through it", d[k.of(f)].min())
+
+
+def test_the_glass_is_in_the_palm_with_the_thumb_round_it_and_goes_straight_up():
+    c = made("parleSitDrink"); g = c["grips"]["Right"]; assert g.told["palm"] and g.told["touch"] >= 4 and g.told["poke"] < 2, g.told; k = B.skins["Right"]; x = (k.posed(g.shape) - g.at) @ g.turn; thumb, fingers = x[k.of("Thumb3")].mean(0), x[k.of("Middle3")].mean(0); assert T.unit(thumb * [1, 0, 1]) @ T.unit(fingers * [1, 0, 1]) < .6, "the thumb lies on the side of the fingers"; assert x[k.of("Thumb3")][:, 1].max() < T.CUP[2] / 2 + .004, "the thumb is over the rim"
+    q, _ = T.held_at(B, c, "Right", g); a, b = (then("parleSitDrink", c["marks"][n]) for n in ("go", "lips")); long = np.linalg.norm(np.diff(q[a:b + 1], axis=0), axis=1).sum(); assert long < 1.25 * np.linalg.norm(q[b] - q[a]), ("a way round to the mouth", long / np.linalg.norm(q[b] - q[a]))
+
+
 def test_who_drinks_has_the_rim_at_the_lips_and_the_nose_free():
     c = made("parleSitDrink"); t = np.asarray(c["times"]); T0 = c["marks"]; i = (t > T0["lips"] + .08) & (t < T0["off"] - .15); far = np.linalg.norm(c["rim"] - c["lips"], axis=1); assert far[i].max() < .004, ("the rim is off the lips", far[i].max()); assert far[0] > .12 and far[-1] > .12, "never put back"
     q, F = T.held_at(B, c, "Right", c["grips"]["Right"]); lean = np.degrees(np.arccos(np.clip(F[:, 1, 1], -1, 1))); assert lean[0] < 12 and lean[i].max() > 30, ("the glass is not tipped", lean[0], lean[i].max()); assert lean[~((t > 1.0) & (t < 4.3))].max() < 14, "it spills"
@@ -125,9 +154,22 @@ def test_who_sits_looks_to_both_sides_the_chest_helping_and_the_hands_resting():
             thigh = np.einsum("tji,tj->ti", axes(name, s + "UpLeg"), at(name, s + "Hand") - at(name, s + "UpLeg")); assert np.ptp(thigh, axis=0).max() < .02, (name, s, "the hand slides on the thigh", np.ptp(thigh, axis=0))
 
 
-def test_hips_stay_on_the_seat():
+def test_hips_stay_on_the_seat_the_thighs_too_and_the_back_near_its_rest():
     for name in SEATED:
-        c = made(name); gap = T.walk.under(B, c, c["front"]); assert abs(gap + T.walk.PRESSED).max() < .004, (name, gap.min(), gap.max())
+        c = made(name); P, W = c["all"]
+        with T.OwnChair(B):
+            gap = T.walk.under(B, c, c["front"]); high = T.walk.SEAT; deep, wide = T.walk.CHAIR[1], T.walk.CHAIR[0]
+        assert abs(gap + T.walk.PRESSED).max() < .004, (name, gap.min(), gap.max()); assert high < at(name, "LeftLeg")[0, 1] + .02, (name, "feet that dangle")
+        for s in SIDES:  # flesh of the thigh over the front half of the seat: on it, not in the air
+            on = np.flatnonzero(B.strong == s + "UpLeg"); r = B.of[s + "UpLeg"]; x = (B.points[on] - B.at(s + "UpLeg")) @ W[0, r].T + P[0, r]; front = x[(x[:, 2] < c["front"] - .01) & (x[:, 2] > c["front"] - .16)]; assert len(front) and front[:, 1].min() - high < .02, (name, s, "the thigh is in the air", front[:, 1].min() - high if len(front) else None)
+        back = P[0, B.of["Spine1"], 2] - (c["front"] - deep); assert .03 < back < .24, (name, "the back from its rest", back)
+
+
+def test_hands_on_the_thighs_lie_flat_and_make_no_ring():
+    c = made("parleSitLook")
+    for s in SIDES:
+        k = B.skins[s]; x = k.posed(c["shape"][s][0]); gap = np.linalg.norm(x[k.of("Thumb3")].mean(0) - x[k.of("Index3")].mean(0)); assert gap > .025, (s, "thumb and first finger make a ring", gap)
+        ends = np.array([x[k.of(f + "3")].mean(0) for f in T.grip.FINGERS]); assert ends[:, 0].min() > B.knuckle * 1.3, (s, "a hooked finger", ends.round(3))
 
 
 if __name__ == "__main__":
