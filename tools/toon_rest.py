@@ -360,6 +360,7 @@ def beside(worn, clip, name="", only=("Left", "Right")):
     for side in only:
         sign = SIDES[side]
         much, swings = hanging(arms, side)
+        swings *= "speed" in clip   # (an arm led out of the cloth here and there goes to and fro as well, and who stands does not swing it)
         down = np.degrees(np.arccos(np.clip(-unit(arms.at(side + "Hand") - arms.at(side + "Arm"))[:, 1], -1, 1)))
         if (much > 0.9).mean() > MOSTLY and much.min() < 0.9 and down.max() < TWITCH and not holds[side].any():
             if arms.whole:

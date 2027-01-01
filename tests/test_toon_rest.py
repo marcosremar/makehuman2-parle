@@ -78,6 +78,22 @@ def test_an_arm_that_jumps_out_for_a_moment_and_back_stays_at_the_side():
     assert np.ptp(bones(jumps)[2], axis=0).max() > .12 and np.ptp(bones(new)[2], axis=0).max() < .05, np.ptp(bones(new)[2], axis=0)
 
 
+def test_who_stands_does_not_swing_an_arm_that_was_led_to_and_fro():
+    """The steps before it lead an arm out of the cloth here and there; what that leaves of a to and fro is no walk."""
+    led = posed((.15, -1, .25), (.1, -1, .5), (.1, -1, .5), AHEAD)
+    arms = R.Carried(WORN, led)
+    turn = R.about(OUT, -.30 * np.sin(2 * np.pi * arms.times / 3))
+    arms.put("Left", *(turn @ arms.since("Left" + name) for name in ("Arm", "ForeArm", "Hand")))
+    led = arms.written()
+    WORN._ruler = measure(WORN)
+    try:
+        stands, walks = (R.beside(WORN, clip, only=("Left",))[0] for clip in (led, {**led, "speed": [0, 0, 1.2]}))
+    finally:
+        del WORN._ruler
+    far = lambda clip: np.ptp((bones(clip)[2] - bones(clip)[0])[:, 2])  # noqa: E731
+    assert far(stands) < .5 * far(led) and far(walks) > .7 * far(led), (far(led), far(stands), far(walks))
+
+
 def test_a_hand_that_went_once_round_hangs_as_before():
     """The end of a loop is its beginning, also where the thumb went a whole round in between."""
     clip = posed((.1, -1, 0), (.1, -1, .1), (.1, -1, .1), AHEAD)
