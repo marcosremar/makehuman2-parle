@@ -156,7 +156,9 @@ def spoken(t, face, speaks):
                     mouth.setdefault(k, np.zeros(n))[i] = v * (.75 if k == "viseme_PP" else 1.25)
         busy = np.maximum(busy, np.clip(np.minimum(t - start, start + speech.length - t) / .15, 0, 1))
         for k, at in enumerate(loud(speech)):
-            beat = np.maximum(beat, (1.0 if k == 0 else .5) * np.exp(-.5 * ((t - start - at + .05) / .13) ** 2))
+            x = t - start - at + .08; beat = np.maximum(beat, (1.0 if k == 0 else .45) * np.exp(-.5 * (x / np.where(x < 0, .10, .30)) ** 2))
+    for s in SIDES:  # the lids tighten a little while one means what one says, and give way where the brows fly up
+        face["eyeSquint" + s] = np.maximum(face.get("eyeSquint" + s, np.zeros(n)), .30 * busy * (1 - beat)); face["cheekSquint" + s] = np.maximum(face.get("cheekSquint" + s, np.zeros(n)), .35 * busy)
     shut = mouth.get("viseme_PP", np.zeros(n))
     for k in list(face):
         if k.startswith("mouthSmile"):

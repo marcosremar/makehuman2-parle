@@ -68,6 +68,13 @@ def test_every_shape_of_the_face_is_between_nothing_and_all():
             assert 0 <= min(v) and max(v) <= 1 and v[0] == v[-1] == 0, (name, n)
 
 
+def test_a_hand_goes_up_and_comes_down_outside_of_the_hip():
+    """Straight up or down before the hip it went as deep as 35 mm through the loose shirts of slim people (`toon_day` tells it on the real ones)."""
+    for name in ("parleThanks", "parleHoldBelly", "parleHoldHead", "parlePointSelf", "parleThink"):
+        for b in (Y.BODY, Y.STOUT):
+            c = Y.made(name, b); h = c["places"]["RightHand"] - c["places"]["Spine2"] + b.at("Spine2"); way = (h[:, 1] < h[0, 1] + .18) & (np.linalg.norm(h - h[0], axis=1) > .10); assert way.any() and (abs(h[way, 0]) - abs(h[0, 0])).min() > 0, (name, b is Y.STOUT, (abs(h[way, 0]) - abs(h[0, 0])).min())
+
+
 def test_two_people_and_two_times_are_not_the_same():
     b = Y.BODY; first = Y.made("parleWave")["places"]["RightHand"]; again = T.wave(b)["places"]["RightHand"]; assert np.allclose(first, again)  # the same take is the same
     b.take = 1
