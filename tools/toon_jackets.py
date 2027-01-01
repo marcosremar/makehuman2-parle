@@ -866,6 +866,9 @@ def worn_under(cloth, m, look, how, base, outside):
         low = np.stack([np.linspace(-0.030, 0.030, 5), np.zeros(5), np.full(5, left[m.first, 2] - 0.030)], axis=1)
     else:
         height = blouse_end(look, how)
+        if how.get("zips"):
+            # (Always down to under where the jacket closes: over a belly that point lies lower than a waist, and there his skin was seen in the opening.)
+            height = min(height, left[m.first, 2] - 0.030)
         sides = left[left[:, 2] > height + 0.015] + (0.034 if not how.get("aslant") else 0.048, 0, 0)
         half_ = np.interp(height, left[:, 2], left[:, 0]) + 0.036
         low = np.stack([np.linspace(-half_, half_, 9), np.zeros(9), np.full(9, height)], axis=1)
