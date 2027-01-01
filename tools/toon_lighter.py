@@ -94,23 +94,25 @@ def lighter(points, faces, uv, weights, many, care=None, longest=LONGEST):
         held = measured(printed[one[rim]], side[:, :, None] * side[:, None], share * long ** 2)
         holds(one[rim], held)
         holds(two[rim], held)
+    first = normal
     for _ in range(400):
         if len(corners) <= many:
             break
-        step = going(at, printed, place, corners, q, longest, kept, max(int((len(corners) - many + 1) // 2), 1))
+        step = going(at, printed, place, corners, first, q, longest, kept, max(int((len(corners) - many + 1) // 2), 1))
         if step is None:
             break
         goes = np.flatnonzero(step != np.arange(m))
         for sums in q:
             np.add.at(sums, step[goes], sums[goes])
         corners = step[corners]
-        corners = corners[(place[corners] != place[np.roll(corners, 1, axis=1)]).all(axis=1)]
+        whole = (place[corners] != place[np.roll(corners, 1, axis=1)]).all(axis=1)
+        corners, first = corners[whole], first[whole]
     used, own = np.unique(corners, return_inverse=True)
     return points[used], own.reshape(-1, 3).tolist(), uv[used], weights[used]
 
 
-def going(at, printed, place, corners, q, longest, care, most):
-    """One step: for each corner the one it becomes, of points that go, none beside another. None when none can go any more."""
+def going(at, printed, place, corners, first, q, longest, care, most):
+    """One step (`first`: which way each triangle looked at first): for each corner the one it becomes, of points that go, none beside another. None when none can go any more."""
     n, m = len(at), len(place)
     faces = place[corners]
     a = corners[:, [0, 1, 1, 2, 2, 0]].ravel()
@@ -152,15 +154,17 @@ def going(at, printed, place, corners, q, longest, care, most):
     keep = rank < 4
     u_, v_, cost = u_[keep], v_[keep], cost[keep]
     # No triangle may turn over, be a splinter, or get too long.
-    about = listed(faces.ravel(), np.repeat(np.arange(len(faces)), 3), n)[u_]
-    three = faces[np.maximum(about, 0)]
-    stays = (about >= 0) & ~(three == v_[:, None, None]).any(axis=2)
+    whose = listed(faces.ravel(), np.repeat(np.arange(len(faces)), 3), n)[u_]
+    three = faces[np.maximum(whose, 0)]
+    stays = (whose >= 0) & ~(three == v_[:, None, None]).any(axis=2)
     was = crossed(at, three)
     now = np.where(three == u_[:, None, None], v_[:, None, None], three)
     then = crossed(at, now)
     ends = at[now]
     long = lengths(ends)
     flat = (was * then).sum(axis=2) < TURNED * np.linalg.norm(was, axis=2) * np.linalg.norm(then, axis=2)
+    # (Nor by little and little away from how it lay at first: at a hem such a one stood out as a torn tooth.)
+    flat |= (first[np.maximum(whose, 0)] * then).sum(axis=2) < 0.60 * np.linalg.norm(then, axis=2)
     thin = np.linalg.norm(then, axis=2) < 0.10 * long ** 2
     was_thin = np.linalg.norm(was, axis=2) < 0.12 * lengths(at[three]) ** 2
     bad = stays & (flat | (thin & ~was_thin) | (long > np.minimum(longest[u_], longest[v_])[:, None]))

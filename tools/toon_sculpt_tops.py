@@ -288,21 +288,30 @@ def mesh_of(cloth, sheet, follow):
     out[some] = on_the_trunk(stood, told)
     net.at[some] = at_rest(stood + out[some][:, None] * way, net.follow[some], told.look)
     apart = SimpleNamespace(at=net.at, pieces=net.pieces)
-    care = with_care(net, told)
+    care = with_care(net)
     points, faces, uv, weights = toon_tailor.mesh_of(apart, SimpleNamespace(uv=lambda name: net.uv[name]), np.concatenate([toon_tailor.strongest(net.follow), out[:, None], care[:, None]], axis=1))
     return toon_lighter.lighter(points, split(faces, weights[:, -2]), uv, weights[:, :-2], MANY, weights[:, -1])
 
 
-def with_care(net, told):
-    """How much a point counts when there are to be fewer: more at the hem, the cuffs and the neck, whose lines are seen, and all of a button."""
+def with_care(net):
+    """How much a point counts when there are to be fewer: more at the hem, the cuffs and the neck, whose lines are seen, and all of a button, and of the hem with the cloth under it: it lies on that by a millimetre, and with other
+    triangles in the one than in the other that came through it as a dark tooth. So may the front under the placket."""
     care = np.ones(len(net.at))
-    care[net.at[:, 2] < told.low + 0.030] = HEMS
-    for name, piece in net.pieces.items():
-        some = piece.grid[piece.grid >= 0]
-        if name.startswith("button"):
+    parts = {name: np.unique(piece.grid[piece.grid >= 0]) for name, piece in net.pieces.items()}
+    for name, some in parts.items():
+        if name not in ("front", "back", "left", "right"):
+            care[some] = HEMS
+    if "placket" in parts:
+        side, high = np.ptp(net.at[parts["placket"]], axis=0)[0] / 2 + 0.008, net.at[parts["placket"]]
+        under = parts["front"][np.abs(net.at[parts["front"], 0] - high[:, 0].mean()) < side]
+        care[under] = care[parts["placket"]] = 3 * HEMS
+    for name, some in parts.items():
+        if name.startswith("button") or name.endswith("hem roll"):
             care[some] = np.inf
-        elif name not in ("front", "back", "left", "right"):
-            care[some] = np.maximum(care[some], HEMS)
+        if name.endswith("hem roll"):
+            # (Up to the first thread of the cloth above it.)
+            over = parts[name.split(" ")[0]]
+            care[over[net.at[over, 2] < net.at[some, 2].max() + 0.002]] = np.inf
     return care
 
 

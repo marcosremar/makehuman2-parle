@@ -94,10 +94,22 @@ def test_the_hem_keeps_its_line():
         finally:
             tops.MANY = many
         light = toon_tailor.mesh_of(top.cloth, top.sheet, top.follow)
-        low = whole[0][whole[0][:, 2] < top.cloth.modelled.low + 0.02]
+        net = tops.finer_net(top.cloth, top.sheet, top.follow)
+        # (Of the strip inside, that nobody sees, it may be off by a little more.)
+        spots = {tuple(spot) for spot in np.round(net.uv["hem"].reshape(-1, 2), 6).tolist()}
+        inside = np.array([tuple(spot) in spots for spot in np.round(whole[2], 6).tolist()])
+        low = whole[0][:, 2] < top.cloth.modelled.low + 0.02
         cover = SimpleNamespace(points=light[0], triangles=np.array(light[1]))
-        off = np.linalg.norm(toon_tailor.near(low, cover)[2] - low, axis=1)
-        assert corners(whole[1]) > 2 * corners(light[1]) and off.max() < 0.003, (kind, sex, off.max())
+        off = np.linalg.norm(toon_tailor.near(whole[0], cover)[2] - whole[0], axis=1)
+        assert corners(whole[1]) > 2 * corners(light[1]) and (low & inside).any() and (low & ~inside).any()
+        assert off[low & ~inside].max() < 0.0005 and off.max() < 0.006, (kind, sex, off[low & ~inside].max(), off.max())
+        # What is turned up lies on the cloth by a millimetre: both keep all their points there, or the one comes through the other.
+        care = tops.with_care(net)
+        for name in ("front", "back"):
+            roll = net.pieces[f"{name} hem roll"].grid
+            under = net.pieces[name].grid
+            under = under[(under >= 0) & (net.at[under, 2] < net.at[roll[roll >= 0], 2].max())]
+            assert len(under) and np.isinf(care[under]).all() and np.isinf(care[roll[roll >= 0]]).all(), (kind, sex, name)
 
 
 def test_a_square_is_cut_along_the_fold():
