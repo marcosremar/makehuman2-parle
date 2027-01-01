@@ -10,11 +10,12 @@ from toon_sculpt import seed_of
 from toon_tailor import blurred, eased, larger, spread, standing
 
 # Where round the body each fold runs down (degrees from the middle in front, how far aside it has gone at the hem), how much of a fold it is, how broad at the hem (degrees), and how far down it begins (share of the
-# way from the waist to the hem). None in front, where the two sides lie one over the other, nor on the slit behind.
+# way from the waist to the hem). Two low ones in front, outside of the buttons: none where the two sides lie one over the other, nor on the slit behind.
 FOLDS = ((40, 5, 0.8, 5.5, 0.10), (59, 5, 1.0, 6.0, 0.0), (80, 2, 0.7, 5.5, 0.25), (101, -3, 1.0, 6.0, 0.0), (123, 4, 0.8, 5.5, 0.15), (145, -3, 1.0, 6.0, 0.0),
-         (-46, -4, 1.0, 6.0, 0.0), (-67, -4, 0.7, 5.5, 0.20), (-88, -2, 1.0, 6.0, 0.05), (-110, 3, 0.8, 5.5, 0.0), (-131, -4, 1.0, 6.0, 0.10), (-152, 3, 0.8, 5.5, 0.0))
+         (-46, -4, 1.0, 6.0, 0.0), (-67, -4, 0.7, 5.5, 0.20), (-88, -2, 1.0, 6.0, 0.05), (-110, 3, 0.8, 5.5, 0.0), (-131, -4, 1.0, 6.0, 0.10), (-152, 3, 0.8, 5.5, 0.0),
+         (25, 3, 0.50, 5.0, 0.15), (-28, -4, 0.60, 5.5, 0.05))
 # How high a ridge stands over the hollows beside it at the hem (metres), and how much darker a hollow is for each metre it lies lower than what is about it.
-HIGH, SHADE = 0.0200, 22.0
+HIGH, SHADE = 0.0300, 18.0
 # How the net of such a coat is parted: also round the body.
 PARTED = {**toon_finer.PARTED, "front": (2, 2), "back": (2, 2)}
 

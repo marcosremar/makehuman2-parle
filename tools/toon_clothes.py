@@ -244,6 +244,8 @@ def hung_on(look):
         elif word == "top" and word in cuts and cuts[word][2].get("slack"):
             toon_slack.loosened(*cuts[word], ways[word], look)
         elif word in cuts and cuts[word][2].get("finer"):
+            if word == "top" and cuts[word][2].get("zips") and "bottom" in cuts and hasattr(cuts["bottom"][1], "left"):
+                toon_outer.over_the_band(cuts[word][0], look, ways[word], cuts["bottom"][0], ways["bottom"])
             if hasattr(cuts[word][0], "hangs"):
                 toon_hang.hung(cuts[word][0], ways[word], look, cuts[word][2])
             else:
