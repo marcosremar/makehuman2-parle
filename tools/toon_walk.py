@@ -555,6 +555,7 @@ FORE = .20  # radians the shoulders come ahead for the hands to lie on the thigh
 
 OVER, LEVEL = .03, .45  # cloth of a top so far (metres) over the thigh at the most, and that looks up so much, is lap
 
+LIES, STEEP = .72, 600  # a palm that looks down less than that, or fingers that go down steeply, lean against the belly: what the rest costs
 NEAR, HOVERS = .035, 1500  # a palm farther than that over the thigh itself is on the belly and hovers there: what each metre more costs
 
 
@@ -679,7 +680,7 @@ def lean_of(b):
                     h = let_down(b, s, lap, m[[0, 2]], f)
                     if h is None or np.linalg.norm(h[0] - S) > .985 * b.reach:
                         continue
-                    own = 12 * max(0, .85 + h[1][1, 1]) + HOVERS * max(0, lap.up(h[0] + .75 * b.knuckle * h[1][:, 0]) - NEAR) + 300 * max(0, h[2]) + 6 * abs(share - .62) + 18 * abs(aside - .01) + 1.5 * abs(turn_in - .20); got, high = min((tried(h[0], h[1], "push", x), x) for x in (-.7, 0.0, .5)); best.append((own + got[0], own, high, (share, aside, turn_in), h))
+                    own = 12 * max(0, .85 + h[1][1, 1]) + STEEP * (max(0, LIES + h[1][1, 1]) + max(0, -h[1][1, 0] - .28)) + HOVERS * max(0, lap.up(h[0] + .75 * b.knuckle * h[1][:, 0]) - NEAR) + 300 * max(0, h[2]) + 6 * abs(share - .62) + 18 * abs(aside - .01) + 1.5 * abs(turn_in - .20); got, high = min((tried(h[0], h[1], "push", x), x) for x in (-.7, 0.0, .5)); best.append((own + got[0], own, high, (share, aside, turn_in), h))
                 full = []
                 for _, own, high, where, h in sorted(best, key=lambda x: x[0])[:3]:
                     for up in (0, .002, .004, .007, .010):  # no deeper in the cloth than need be
