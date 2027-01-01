@@ -445,10 +445,22 @@ def test_the_hem_lies_on_the_lap_of_who_sits():
     look.collar, look.name = toon_clothes.neckline_of(look), "nobody"
     toon_outfits.OUTFITS["nobody"] = {"top": dict(kind="tee", pattern="plain", colours=dict(cloth=(200, 60, 60), trim=(240, 240, 240))),
                                       "bottom": dict(kind="trousers", pattern="plain", colours=dict(cloth=(120, 120, 80)))}
+    hang, gone = toon_tops.on_the_lap, []
+
+    def watched(cloth, m, how, follow, *others):
+        before = toon_tailor.standing(cloth.at, follow, look)
+        own = hang(cloth, m, how, follow, *others)
+        gone.append(np.nanmax(np.abs(toon_tailor.standing(cloth.at, own, look) - before)))
+        return own
+
+    toon_tops.on_the_lap = watched
     try:
         made = toon_clothes.hung_on(look)
     finally:
+        toon_tops.on_the_lap = hang
         del toon_outfits.OUTFITS["nobody"]
+    # Who just stands looks as before: drawn in with the shins as the legs come together, the cloth let the shorts through at the side.
+    assert len(gone) == 1 and gone[0] < 0.0005, gone
     top, legs = made["top"], made["bottom"]
     hem, hip = top.cut.front[0], look.joints["LeftUpLeg"]
     hem = hem[np.abs(top.cloth.at[hem, 0]) < 1.1 * abs(hip[0])]
