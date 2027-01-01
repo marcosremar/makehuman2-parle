@@ -137,6 +137,15 @@ def test_the_arms_go_up_about_their_joints():
     assert np.allclose(at(up, 1, places["LeftArm"]), at(up, 2, places["LeftArm"])) and at(up, 2, places["LeftArm"])[2] > 1.33, "the arm stays on its shoulder"
 
 
+def test_the_head_goes_over_about_the_neck():
+    """With the head held the neck stays where it is and the head goes to the side it leans to; the trunk is left as it was."""
+    names, places = ["Spine2", "Neck", "Head"], {"Spine2": np.array([0, 0, 1.2]), "Neck": np.array([0, 0, 1.4]), "Head": np.array([0, 0, 1.5])}
+    there = toon_game.with_the_head(names, places, [np.eye(4)] * 3, (0, 20))
+    at = [(there[number] @ np.append(places[name], 1))[:3] for number, name in enumerate(names)]
+    assert np.allclose(there[0], np.eye(4)) and np.allclose(at[1], places["Neck"])
+    assert at[2][0] > 0.03 and abs(np.linalg.norm(at[2] - at[1]) - 0.1) < 1e-9
+
+
 def test_only_skin_in_a_sleeve_is_out_of_sight():
     """An arm along x, 40 cm long, in a sleeve of 15 cm: what lies deep in it is hidden, never what is past its end; and nothing at all where cloth lies on one side of the arm only, as a strap or the edge of an armhole."""
     figure = SimpleNamespace(clips=["idle"], pose=lambda name, time: np.repeat(np.eye(4)[None], 2, axis=0),

@@ -516,6 +516,7 @@ CHAIR = (.46, .37)  # how wide and how deep
 PLANK = .045  # how thick the seat is
 PERCH = .14  # how far the front edge is ahead of the hips, at most
 PRESSED = .012  # how far the buttocks press into the seat: loose cloth and flesh give way, and the thighs with them at the edge
+AHEAD = .12  # of how far the trunk leans ahead off the chair, the share the pelvis tips along: with half of it the thighs were bent up so far that they cut through the hem of a shirt
 TIPPED = -.14  # the pelvis of who sits rolls back on the buttocks: tipped ahead they would hang in the air behind the thighs
 
 
@@ -753,13 +754,13 @@ def chair_path(b, t, back, down, lean, tip, look, sit, on, arms):
 def sit_down(b):
     """A look at the chair, the trunk leans ahead while the hips go back and down, the seat is met softly, only then the back comes up and the hands find the thighs."""
     t = np.arange(int(2.6 * FPS) + 1) / FPS; _, _, tip = seated(b); most = bow(b); one = lambda *k: track(k, t, .06)[:, 0]; L = one((0, 0), (.18, .01), (.95, most), (1.30, most), (1.62, .67 * most), (2.15, lean_of(b) + .03), (2.45, lean_of(b)), (2.6, lean_of(b))); s = one((0, 0), (1.26, 0), (1.50, 1), (2.6, 1))
-    return chair_path(b, t, soft((t - .12) / 1.25), soft((t - .22) / 1.26), L, L * .55 * (1 - s) + (tip + .28 * np.maximum(0, L - lean_of(b) - .05)) * s, one((0, 0), (.06, 0), (.38, .42), (.62, .40), (1.05, .04), (1.4, 0), (2.6, 0)), s, {x: soft((t - .72 - .05 * i) / .95) for i, x in enumerate(SIDES)}, {x: dict(swing=.35 * np.sin(np.pi * np.clip((t - .25) / 1.6, 0, 1)) ** 2, bend=.25 * np.sin(np.pi * np.clip((t - .25) / 1.6, 0, 1)) ** 2) for x in SIDES})
+    return chair_path(b, t, soft((t - .12) / 1.25), soft((t - .22) / 1.26), L, L * AHEAD * (1 - s) + (tip + .28 * np.maximum(0, L - lean_of(b) - .05)) * s, one((0, 0), (.06, 0), (.38, .42), (.62, .40), (1.05, .04), (1.4, 0), (2.6, 0)), s, {x: soft((t - .72 - .05 * i) / .95) for i, x in enumerate(SIDES)}, {x: dict(swing=.35 * np.sin(np.pi * np.clip((t - .25) / 1.6, 0, 1)) ** 2, bend=.25 * np.sin(np.pi * np.clip((t - .25) / 1.6, 0, 1)) ** 2) for x in SIDES})
 
 
 def stand_up(b):
     """The trunk goes ahead till the weight is over the feet, then the legs push, the hands help on the thighs, the back comes up last."""
     t = np.arange(int(2.3 * FPS) + 1) / FPS; _, _, tip = seated(b); most = bow(b); one = lambda *k: track(k, t, .06)[:, 0]; L = one((0, lean_of(b)), (.10, lean_of(b)), (.74, most), (.98, .96 * most), (1.45, .36 * most), (1.85, .02), (2.1, 0), (2.3, 0)); s = one((0, 1), (.64, 1), (.88, 0), (2.3, 0)); up = 1 - soft((t - .68) / 1.16)
-    return chair_path(b, t, 1 - soft((t - .56) / 1.18), up, L, (tip + .28 * np.maximum(0, L - lean_of(b))) * s + L * .55 * (1 - s), 0 * t, s, {x: 1 - soft((t - 1.02 - .04 * i) / .74) for i, x in enumerate(SIDES)}, {x: dict(swing=.10 * np.sin(np.pi * np.clip((t - 1.0) / 1.2, 0, 1)) ** 2) for x in SIDES})
+    return chair_path(b, t, 1 - soft((t - .56) / 1.18), up, L, (tip + .28 * np.maximum(0, L - lean_of(b))) * s + L * AHEAD * (1 - s), 0 * t, s, {x: 1 - soft((t - 1.02 - .04 * i) / .74) for i, x in enumerate(SIDES)}, {x: dict(swing=.10 * np.sin(np.pi * np.clip((t - 1.0) / 1.2, 0, 1)) ** 2) for x in SIDES})
 
 
 def balance(b, clip):
