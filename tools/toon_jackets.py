@@ -586,7 +586,7 @@ def lapels_on(cloth, m, how, outside, skin, rows=5):
         ends = np.maximum(dot(roll, up), dot(cloth.at[grid[0]], up)) + 0.0006
         cloth.at[some] -= (held * np.clip(dot(cloth.at[some], up) - ends, 0, None)[..., None]) * up
     # Folded in no deeper than it is wide: at the lower end that came out beyond the edge of the jacket.
-    turned_in(cloth, "lapel edge", grid[0], grid[1], (PRESSED[1] * (1 - 0.50 * crest))[:, None], np.minimum(0.010, 0.5 * wide)[:, None])
+    turned_in(cloth, "lapel edge", grid[0], grid[1], (how.get("lapel_edge", PRESSED[1]) * (1 - 0.50 * crest))[:, None], np.minimum(0.010, 0.5 * wide)[:, None])
     # The whole of it goes as the cloth it is sewn to and lies on: between the two, as far as each place is from them.
     share = np.broadcast_to((np.arange(1, rows + 2) / (rows + 1))[:, None], (rows + 1, len(line)))
     cloth.like.append((grid[1:-1].ravel(), np.stack([np.broadcast_to(grid[0], share.shape), np.broadcast_to(line, share.shape)], axis=-1).reshape(-1, 2),

@@ -25,7 +25,7 @@ from toon_prints import on_the_breast, sewn_on, upon  # noqa: E402
 from toon_skirts import at_rest  # noqa: E402
 from toon_tailor import (  # noqa: E402
     ANGLES, blurred,
-    UP, Rounds, alike, axes_of, cover, dot, eased, far_from, filled, met_from_the_front, mixed, mottled, near, normals_of, off_skin, ridge, rolled, rounds, seam_on, softened, spanned, standing, strongest, turned_in, unit)
+    UP, Rounds, alike, axes_of, cover, dot, eased, far_from, filled, met_from_the_front, mixed, mottled, near, normals_of, off_skin, ridge, rolled, rounds, seam_on, softened, spanned, standing, stitched, strongest, turned_in, unit)
 from toon_tops import ALL_OVER, BAND_LIT, ELBOW_FOLDS, LONG_CREASES, TOPS, banded, button_at, cut_top, ends_of, into_the_armholes, lay_top, level_for, long_sleeves, measured, off_arm, over_all_skin, pressed, pulls, said, settled, taken_in, without_arms  # noqa: E402
 
 # The measures of the short ones, as in `toon_layers.OF`. `quilts`: (how many rows of the grid one of them is high, how far it stands out in metres), `leaf_of`: the collar that is turned down (how broad behind
@@ -53,11 +53,11 @@ def of_a_tee(kind, sex):
 COAT = toon_jackets.A_COAT
 LONG = {
     "overcoat": {sex: {**COAT[sex], "under_hips": 0.225, "low": 20, "turn": 0.016, "closes": 0.70, "gap": ((0.70, -0.004), (0.24, -0.007), (0.0, -0.012)), "lapel": (0.064, 0.038, 0.046), "collar_wide": 0.042,
-                       "aslant": ((0.70, 0.024), (0.0, 0.024)), "buttons": ((0.66, 0.0), (0.50, 0.0), (0.34, 0.0)), "button": 0.0158, "flaps": (0.62, 0.42, 0.056, 0.040), "flap_proud": 0.0060} for sex in COAT},
+                       "aslant": ((0.70, 0.024), (0.0, 0.024)), "buttons": ((0.66, 0.0), (0.50, 0.0), (0.34, 0.0)), "button": 0.0158, "flaps": (0.62, 0.42, 0.056, 0.040), "flap_proud": 0.0060, "proud": 0.0052, "lapel_edge": 0.0038} for sex in COAT},
     "trench": {sex: {**COAT[sex], "fabric": "poplin", "under_hips": 0.205, "low": 20, "turn": 0.014, "closes": 0.88, "gap": ((0.88, -0.004), (0.24, -0.005), (0.0, -0.008)), "lapel": (0.066, 0.036, 0.046), "collar_wide": 0.044,
-                     "buttons": ((0.84, 0.052), (0.84, -0.052), (0.52, 0.056), (0.52, -0.056), (0.30, 0.068), (0.30, -0.068)), "button": 0.0145, "flaps": None, "aslant": ((0.88, 0.072), (0.52, 0.078), (0.0, 0.080)), "belt": (0.680, 0.036), "tabs": True} for sex in COAT},
+                     "buttons": ((0.84, 0.052), (0.84, -0.052), (0.52, 0.056), (0.52, -0.056), (0.30, 0.068), (0.30, -0.068)), "button": 0.0145, "flaps": None, "aslant": ((0.88, 0.072), (0.52, 0.078), (0.0, 0.080)), "belt": (0.680, 0.036), "tabs": True, "proud": 0.0050, "lapel_edge": 0.0034} for sex in COAT},
     "leather": {sex: {**COAT[sex], "under_hips": -0.032, "low": 14, "closes": 0.36, "gap": ((0.36, -0.004), (0.0, -0.004)), "aslant": ((0.36, 0.046), (0.0, 0.030)), "turn": 0.004, "lapel": (0.076, 0.036, 0.046), "collar_wide": 0.040, "over": 0.0065,
-                      "buttons": (), "flaps": None, "welt": None, "thick": 0.0042, "zips": True, "hem_belt": (0.021, 0.026), "vent": None, "sleeve_buttons": None} for sex in COAT},
+                      "buttons": (), "flaps": None, "welt": None, "thick": 0.0042, "zips": True, "hem_belt": (0.021, 0.026), "vent": None, "proud": 0.0050, "lapel_edge": 0.0036, "sleeve_buttons": None} for sex in COAT},
 }
 
 
@@ -1084,7 +1084,14 @@ def belted(cloth, m, how, outside):
     line = np.concatenate([np.linspace(one, two, 5)[:-1] for one, two in zip(corners[:-1], corners[1:])] + [corners[:1]])
     places = around.at(height + line[:, 1], line[:, 0] / float(around.far(height, 0.0)), 0.0125 if how.get("belt") else 0.0066)
     toon_legs.tube(cloth, "buckle", places, np.tile([0.0, -1.0, 0.0], (len(line), 1)), 0.0046 if how.get("belt") else 0.0030)
-    cloth.plain["buckle"] = "buckle"
+    # Its prong, from the one bar over the belt and onto the other.
+    reach = np.array([1.0, 0.45, -0.20, -0.80, -1.06]) * half
+    off = (0.0125 if how.get("belt") else 0.0066) + np.array([0.0010, 0.0014, 0.0006, 0.0022, 0.0038])
+    prong = np.concatenate([around.at(np.full(1, height), np.array([x]) / float(around.far(height, 0.0)), far) for x, far in zip(reach, off)])
+    toon_legs.tube(cloth, "buckle prong", prong, np.tile([0.0, -1.0, 0.0], (len(prong), 1)), 0.0026 if how.get("belt") else 0.0021, sides=4)
+    cloth.at[~np.isfinite(cloth.at).all(axis=1)] = places[0]
+    goes_with(cloth, np.unique(cloth.pieces["buckle prong"].grid), surface)
+    cloth.plain["buckle"] = cloth.plain["buckle prong"] = "buckle"
     # (Each end of a tube is one place: the numbers left over there would have none.)
     cloth.at[~np.isfinite(cloth.at).all(axis=1)] = places[0]
     goes_with(cloth, np.unique(cloth.pieces["buckle"].grid), surface)
@@ -1337,6 +1344,41 @@ def strained(sheet, cloth, m, how, sharp=1.0):
         sheet.bump[part.box] += (high - 0.0022 * deep).astype(np.float32)
 
 
+def top_stitched(sheet, part, line, away, thread):
+    """A row of stitches one sees, beside an edge or a seam of thick cloth or of leather."""
+    far, along = far_from(line, part, away + 0.006)
+    stitched(sheet, part, np.where(np.isfinite(far), far, 1.0), along, away, thread, 0.0050, 0.0022, 0.0013)
+
+
+def finished(sheet, cloth, m, how, ground):
+    """What a tailor does last, and what says leather: two rows of stitches along the belt, a row beside the edges of lapel, cuffs and the seams of the shoulders; and the holes of the belt."""
+    thread = 0.70 * ground + 0.24
+    if "belt" in cloth.pieces:
+        part, uv = sheet.part("belt"), cloth.pieces["belt"].uv
+        (left, low), (right, high) = np.nanmin(uv, axis=(0, 1)), np.nanmax(uv, axis=(0, 1))
+        if not how.get("belt"):
+            for edge in (low, high):
+                top_stitched(sheet, part, np.array([(left, edge), (right, edge)]), 0.17 * (high - low), thread)
+        for number in range(3):
+            far = np.hypot(part.u - 0.5 * (left + right) - 0.046 - 0.019 * number, part.v - 0.5 * (low + high))
+            sheet.colour[part.box] *= (1 - 0.80 * cover(far - 0.0021, part.px))[..., None].astype(np.float32)
+            sheet.bump[part.box] -= (0.0008 * cover(far - 0.0024, part.px)).astype(np.float32)
+    part, flat = sheet.part("lapel"), cloth.pieces["lapel"].uv
+    if not how.get("zips"):
+        # (On wool a seam in its own colour, soft: with a light and a dark line beside it the lapel had a border of another cloth.)
+        seam_on(sheet, part, flat[0] + (0, 0.0070), 0.0006, 0.0016, colour_deep=0.16)
+        return
+    top_stitched(sheet, part, flat[0], 0.0060, thread)
+    for name in ("left", "right"):
+        part, uv = sheet.part(name), cloth.pieces[name].uv
+        top_stitched(sheet, part, uv[0], 0.0070, thread)
+    for name in ("front", "back"):
+        edges = toon_jackets.edges_of(cloth, name, how["low"], how["under"])
+        for word, line in edges.items():
+            if word.startswith("hole"):
+                top_stitched(sheet, sheet.part(name), line, 0.0055, thread)
+
+
 def paint_long(sheet, cloth, m, how, colours):
     """A coat, by the painter of the jackets, in heavy wool or in gabardine; or in leather, that shines on its folds."""
     toon_jackets.paint_jacket(sheet, cloth, m, how, colours)
@@ -1398,6 +1440,7 @@ def paint_long(sheet, cloth, m, how, colours):
             far = np.where(np.isfinite(far), far, 1.0)
             sheet.colour[front.box] *= (1 - 0.52 * np.exp(-(far / 0.0022) ** 2) - 0.26 * np.exp(-((far - 0.0085) / 0.0013) ** 2))[..., None].astype(np.float32)
             sheet.bump[front.box] -= (0.0006 * np.exp(-((far - 0.0085) / 0.0014) ** 2)).astype(np.float32)
+    finished(sheet, cloth, m, how, ground)
     if how.get("zips"):
         def toothed(part, line):
             far, along = far_from(line, part, 0.02)
