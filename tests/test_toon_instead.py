@@ -51,7 +51,7 @@ def test_all_have_their_feet_in_the_same_places_and_all_have_a_face():
     for ours in dict.fromkeys(I.INSTEAD.values()):
         clip = made(ours)
         P, _ = clear.walk(D.B, *clear.laid_out(D.B, clip)[1:])
-        for side in M.SIDES if "speed" not in clip else ():  # (who sits has sat down from there; who walks goes on)
+        for side in M.SIDES if "speed" not in clip and "went" not in clip else ():  # (who sits has sat down from there; who walks goes on; who sets off or comes to rest: `test_who_sets_off_...`)
             assert np.linalg.norm(P[:, D.B.of[side + "Foot"]] - feet[side], axis=1).max() < .004, (ours, side)
         face = clip["face"]
         assert all(len(line) == len(clip["times"]) for line in face.values()) and (ours == I.INSTEAD["shakeNo"] or min(face["mouthSmileLeft"]) > .1), ours
@@ -111,6 +111,47 @@ def test_i_hear_you_is_no_firm_yes_and_a_woman_does_not_walk_as_a_man():
     assert hand("acknowledging") > .15 > 2 * hand("nodYesFirm"), (hand("acknowledging"), hand("nodYesFirm"))
     man, woman = named.MANS, named.WOMANS
     assert woman.long < .9 * man.long and woman.roll > 2 * man.roll and woman.sway > 2 * man.sway and woman.bend[0] > man.bend[0] + .1
+
+
+ENDS = (("maleStartWalk", "maleWalk", 0), ("startWalk", "walkFemale", 0), ("maleStopWalk", "maleWalk", -1), ("stopWalk", "walkFemale", -1))   # (the last: which picture is the standing one)
+
+
+def laid(name):
+    clip = made(I.INSTEAD[name])
+    return (clip, *clear.walk(D.B, *clear.laid_out(D.B, clip)[1:]))
+
+
+def test_who_sets_off_or_comes_to_rest_is_in_the_walk_to_the_picture():
+    """Where they meet: every bone in its place and turned as in the walk, and as fast, the floor of the walk running back."""
+    for name, walk, stands in ENDS:
+        (clip, P, W), (round_, P0, W0) = laid(name), laid(walk)
+        seam, went, pace = -1 - stands, np.array([clip["went"][0], 0, clip["went"][1]]) * (stands == 0), np.array(round_["speed"]) / M.FPS
+        off = np.linalg.norm(P[seam] - went - P0[0], axis=1)
+        turned = np.degrees(Rotation.from_matrix(np.swapaxes(W[seam], 1, 2) @ W0[0]).magnitude())
+        assert off.max() < .005 and turned.max() < 3, (name, off.max(), turned.max())
+        here, there = (P[-1] - P[-2], P0[-1] - P0[-2]) if stands == 0 else (P[1] - P[0], P0[1] - P0[0])
+        assert np.linalg.norm(here - there - pace, axis=1).max() < .005, (name, "as fast", np.linalg.norm(here - there - pace, axis=1).max())
+
+
+def test_who_sets_off_or_comes_to_rest_stands_as_everybody_and_slides_on_no_foot():
+    for name, _, stands in ENDS:
+        clip, P, _ = laid(name)
+        went = np.array([clip["went"][0], 0, clip["went"][1]]) * (stands == -1)
+        for side in M.SIDES:
+            foot, ball = P[:, D.B.of[side + "Foot"]], P[:, D.B.of[side + "ToeBase"]]
+            assert np.linalg.norm(foot[stands] - went - D.B.stand(side + "Foot")) < .004, (name, side)
+            low = ball[:, 1] < ball[:, 1].min() + .004
+            on = low[1:] & low[:-1] & (np.abs(np.diff(foot[:, 1])) < .002)   # (flat on the floor, and not rolling)
+            slid = np.linalg.norm(np.diff(ball, axis=0)[:, [0, 2]], axis=1)[on]
+            assert on.sum() > 10 and slid.max() < .004, (name, side, on.sum(), slid.max())
+        ahead = np.diff(P[:, 0, 2])
+        assert ahead.min() > -.002, (name, "never goes back", ahead.min())
+        assert clip["went"][1] > .3
+
+
+def test_the_back_of_a_phone_is_seen_broad_from_the_front_all_the_time():
+    back = -Rotation.from_quat(np.asarray(made(I.INSTEAD["textingStanding"])["props"]["phone"]["track"], float)[:, 3:7]).as_matrix()[:, :, 1]
+    assert back[:, 2].min() > .78 and np.abs(back[:, 0]).max() < .25, (back[:, 2].min(), np.abs(back[:, 0]).max())
 
 
 def test_the_glass_of_a_phone_looks_at_the_eyes():

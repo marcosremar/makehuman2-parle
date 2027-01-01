@@ -11,7 +11,7 @@ from dataclasses import replace
 from pathlib import Path
 
 import numpy as np
-from scipy.ndimage import gaussian_filter1d
+from scipy.ndimage import gaussian_filter1d, maximum_filter1d
 from scipy.spatial.transform import Rotation
 
 sys.path[:0] = [str(Path(__file__).resolve().parents[1]), str(Path(__file__).resolve().parent)]
@@ -88,15 +88,15 @@ def there(b):
 
 
 def texting(b):
-    """Types on a phone: it stands upright before the breast, over the belly and not under the chin, its glass to the eyes and its back to who looks at them, the elbow at the ribs, the thumb of the same hand going from letter to letter, head and eyes down on it; once the eyes go up, as one who thinks what to say. Goes round. (`toon_moods.texting`, with the phone nearer to the middle and upright. Lying between both hands it is a line from the front, and they seem to carry a tray.)"""
+    """Types on a phone: it stands upright before the breast, over the belly and not under the chin, its glass to the eyes and its back, broad, to who looks at them all the time (high enough for that, and it does not lie down when the eyes leave it), the elbow at the ribs, the thumb of the same hand going from letter to letter, head and eyes down on it; once the eyes go up, as one who thinks what to say. Goes round. (`toon_moods.texting`, with the phone nearer to the middle and upright. Lying between both hands it is a line from the front, and they seem to carry a tray.)"""
     end = 6.6; t = clock(end); w = one(t, (0, .25), (1.2, .30), (2.6, .25), (4.0, -.60), (5.2, -.55), (6.3, .2), (end, .25), even=.16); w += (.25 - w[0]) * soft(1 - t / .4) + (.25 - w[-1]) * soft(1 - (end - t) / .4); up = one(t, (0, 0), (3.10, 0), (3.50, 1), (4.00, .95), (4.35, 0), (end, 0), even=.07); air = breath(t, 3.3); q = waves(t, 31, 4, True)
     bend = .06 + .02 * one(t, (0, 0), (1.4, 1), (2.8, 0), (3.6, -1.6), (4.6, 0), (5.5, 1), (end, 0)); base = trunk(b, t, w, np.zeros((len(t), 3)), bend, .03 + .02 * q[:, 0], 33); own = laid(b, base); chest, P2 = turned(b, own, "Spine2"), own["all"][0][:, b.of["Spine2"]]; S = b.at("RightArm"); reach = b.reach
 
     def way(x, y, z, back):
-        at = np.array([S[0] * x, S[1] - y * reach, 0]); at[2] = max(S[2] + z * reach, b.front(at[1]) + .055); lies = shown(at, eyes_of(b) + [.6 * at[0], -.03, .02], 0, back)
-        at = off_body(b, at, lies, PHONE, .045); half = Rotation.from_rotvec(.6 * Rotation.from_matrix(chest).as_rotvec()).as_matrix(); place = P2 + np.einsum("tij,j->ti", half, at - b.at("Spine2")) + np.stack([.008 * q[:, 1], .004 * air + .008 * q[:, 2] - .030 * up, .006 * q[:, 3]], 1); return place, half @ about([1.0, 0, 0], .05 * q[:, 1] + .28 * up) @ about(UP, .07 * q[:, 2]) @ lies
+        at = np.array([S[0] * x, S[1] - y * reach, 0]); at[2] = max(S[2] + z * reach, b.front(at[1]) + .055); eyes = eyes_of(b) + [.6 * at[0], -.03, .02]; high = float(np.arcsin(unit(eyes - at)[1])); lies = shown(at, eyes, 0, float(np.clip(back - high, -.70, 0)))  # `back`: so far (radians) it lies back from upright, whatever the eyes ask, or its back is a dark edge from the front
+        at = off_body(b, at, lies, PHONE, .045); half = Rotation.from_rotvec(.6 * Rotation.from_matrix(chest).as_rotvec()).as_matrix(); place = P2 + np.einsum("tij,j->ti", half, at - b.at("Spine2")) + np.stack([.008 * q[:, 1], .004 * air + .008 * q[:, 2] - .030 * up, .006 * q[:, 3]], 1); return place, half @ about([1.0, 0, 0], .03 * q[:, 1] - .04 * up) @ about(UP, .07 * q[:, 2]) @ lies
     slants = sorted((.8, 1.0, 1.2, .6), key=lambda x: round(max(0, typing(b, x).told["poke"] - .4) + .3 * max(0, 12 - typing(b, x).told["apart"])))[:3]
-    few = [0, len(t) // 2]; ways = [((x, y, z, back, slant), 4 * (y - .26) ** 2 + 1.2 * (back + .35) ** 2 + 1.5 * (z - .62) ** 2 + 1.2 * (x - .25) ** 2) for x in (.10, .30) for y in (.20, .28) for z in (.54, .64) for back in (-.30, -.22) for slant in slants]
+    few = [0, len(t) // 2]; ways = [((x, y, z, back, slant), 4 * (y - .10) ** 2 + 1.2 * (back - .52) ** 2 + 1.5 * (z - .78) ** 2 + 1.2 * (x - .25) ** 2) for x in (.10, .30) for y in (.08, .15) for z in (.68, .78) for back in (.50, .58) for slant in slants]
 
     def put(what):
         return {"Right": tuple(x[few] for x in holding(b, typing(b, what[4]), *way(*what[:4])))}
@@ -194,8 +194,11 @@ def half_on(clip):
     return out
 
 
-def walking(b, manner):
-    """One cycle on the spot in this manner, the feet as near to the line as broad legs pass each other."""
+def strolled(b, manner):
+    """One cycle of this manner from the strike of the left heel, the feet as near to the line as broad legs pass each other: (Pose, speed, told). Made once for a body."""
+    kept = b.__dict__.setdefault("strolls", {})
+    if str(manner) in kept:
+        return kept[str(manner)]
     told, was = None, getattr(b, "stride_half", None)
     for half in np.arange(.08, max(.10, b.at("LeftFoot")[0]), .0125) if getattr(b, "worn", None) is not None else [None]:
         if half is not None:
@@ -206,10 +209,61 @@ def walking(b, manner):
     b.__dict__.pop("stride_half", None)
     if was is not None:
         b.stride_half = was
-    p = one_after_another(p); clip = walk.laid(b, walk.aloof(b, knees_open(b, knees_open(b, knees_open(b, p))), True)); clip = half_on({k: clip[k] for k in ("times", "turns", "hips")}); clip.update(speed=[0, 0, round(speed, 4)], loop=True, told=told); return clip
+    p = one_after_another(p); kept[str(manner)] = walk.aloof(b, knees_open(b, knees_open(b, knees_open(b, p))), True), speed, told; return kept[str(manner)]
 
 
-NAMED = {"parleWalkMan": lambda b: walking(b, MANS), "parleWalkWoman": lambda b: walking(b, WOMANS), "parlePointThere": there, "parleNodFirm": nod_firm, "parleGladYes": gladly, "parleShakeNo": shake_no, "parleHandOnHeart": thanks, "parleTextUpright": texting, "parleLookThrough": papers, "parleDrinkLevel": drink, "parleSitBack": sit}
+def walking(b, manner):
+    """One cycle on the spot in this manner."""
+    p, speed, told = strolled(b, manner); clip = walk.laid(b, p); clip = half_on({k: clip[k] for k in ("times", "turns", "hips")}); clip.update(speed=[0, 0, round(speed, 4)], loop=True, told=told); return clip
+
+
+# ---- the beginning and the end of a walk. Both really go over the floor (`went`: metres to the left and ahead); where they meet the cycle they are it, to the picture.
+FIRST, SETS_OFF, LEAVES, LANDS = .36, .10, .44, .86    # the first step in strides (a whole one is half a stride), and when (s) the hips set off, the left foot leaves the floor and comes down
+BRAKES, CLOSES, AT_REST, STOPS = .30, .13, 1.28, 1.60  # the last step in strides; the other foot leaves so long after it and closes up; when the hips are at rest; and how long it all lasts
+
+
+def quintic(t, a, z, one_, two):
+    """From (place, speed, pull) at `a` to the same at `z`."""
+    w = z - a; u = np.clip((t - a) / w, 0, 1); (p0, v0, a0), (p1, v1, a1) = ((p, v * w, q * w * w) for p, v, q in (one_, two)); d = p1 - p0
+    return p0 + u * (v0 + u * (.5 * a0 + u * (10 * d - 6 * v0 - 4 * v1 - 1.5 * a0 + .5 * a1 + u * (-15 * d + 8 * v0 + 7 * v1 + 1.5 * a0 - a1 + u * (6 * d - 3 * (v0 + v1) - .5 * (a0 - a1))))))
+
+
+def set_off(b, manner, ends=False):
+    """Who stands sets off: the weight goes over to the right leg, the body falls ahead and the left foot catches it, then the right one, and with its heel on the floor the walk is there as it goes on. With `ends` the other way: from that heel on a shorter step that brakes, the other foot closes up, and the arms come to rest after the hips."""
+    p, speed, told = strolled(b, manner); N = len(p.t) - 1; T = N / FPS; stride = told["stride"]; half = told["half"]; v = told["fit"]; g = manner; carry = v[8:12].reshape(2, 2); hip = b.at("LeftUpLeg")[2]
+    down = int(round(LANDS * FPS)); seam = 0 if ends else down + N // 2; n = int(round(STOPS * FPS)) if ends else seam; t = np.arange(n + 1) / FPS; fine = np.arange(n * walk.FINE + 1) / FPS / walk.FINE; zero = -T / 2 if ends else down / FPS   # the strike of the left heel the cycle counts from
+    ankle = {s: b.soles[s].A for s in SIDES}; strike = lambda s, i: (SIDES[s] * half - ankle[s][0], v[7] - ankle[s][2] + hip + stride * i); carries = lambda s, i: walk.Stand(zero + i * T, zero + (i + g.stance) * T, strike(s, i), 0.0, g.land, g.off, g.flat * T, g.heel * T)
+    if ends:
+        rest = strike("Right", .5)[1] + BRAKES * stride; lands = zero + T; leaves = lands + CLOSES
+        stands = {"Right": [carries("Right", -.5), replace(carries("Right", .5), z=leaves, off=-.62, heel=.26), walk.Stand(leaves + .40, n / FPS + 1, (0, rest), 0, -.10, 0, .12)], "Left": [carries("Left", 0), walk.Stand(lands, n / FPS + 1, (0, rest), 0, .16, 0, .14)]}
+    else:
+        rest = strike("Left", 0)[1] - FIRST * stride
+        stands = {"Left": [walk.Stand(-1, LEAVES, (0, rest), 0, 0, -.72, .1, .24), carries("Left", 0), carries("Left", 1)], "Right": [walk.Stand(-1, zero + (g.stance - .5) * T, (0, rest), 0, 0, g.off, .1, g.heel * T), carries("Right", .5)]}
+    feet = {s: tuple(q[::walk.FINE] for q in walk.stepping(b.soles[s], stands[s], fine, g.lift, carry)) for s in SIDES}
+    at = (np.round((t - zero) * FPS).astype(int)) % N; whole = lambda row: np.asarray(row, float)[at]; x = (t - zero) / T
+    # How much of it is the walk: of the trunk, and of the arms, that begin later and end later.
+    much = lambda a, z: soft((t - a) / (z - a)); trunk_, arms_ = (1 - much(.25, 1.25), 1 - much(.20, 1.50)) if ends else (much(.10, LANDS + .12), much(.20, LANDS + .22)); mix = lambda row, k: whole(row) * (k[:, None] if np.ndim(row) > 1 else k)
+    pelvis, chest, head = (mix(row, trunk_) for row in (p.pelvis, p.chest, p.head)); go = mix(p.hips, trunk_)
+    along = p.hips[:-1, 2]; z_of = lambda i: along[i % N] + stride * i / N; k0 = (N // 2 + 3) if ends else int(round(.24 * N)); rate = (z_of(k0 + 1) - z_of(k0 - 1)) * FPS / 2; pull = (z_of(k0 + 1) - 2 * z_of(k0) + z_of(k0 - 1)) * FPS ** 2; when = zero + k0 / FPS
+    path = np.array([z_of(i) for i in np.round((t - zero) * FPS).astype(int)]); here = (z_of(k0), rate, pull); go[:, 2] = np.where(t < when, path, quintic(t, when, AT_REST, here, (rest, 0, 0))) if ends else np.where(t > when, path, quintic(t, SETS_OFF, when, (rest, 0, 0), here))
+    if ends:
+        go[:, 0] += .022 * one(t, (0, 0), (.55, 0), (.85, 1), (1.25, 0), (STOPS, 0), even=.05); chest[:, 1] -= .05 * one(t, (0, 0), (.25, 0), (.70, 1), (1.10, -.25), (1.45, 0), (STOPS, 0), even=.06); head[:, 1] += .05 * one(t, (0, 0), (.4, 0), (.95, 1), (1.45, 0), (STOPS, 0), even=.06)
+    else:
+        go[:, 0] += one(t, (0, 0), (.08, 0), (.20, .010), (.48, -.030), (.80, 0), (n / FPS, 0), even=.04); chest[:, 1] += .05 * one(t, (0, 0), (.06, 0), (.45, 1), (1.0, 0), (n / FPS, 0), even=.05)
+    # No higher than the legs reach.
+    R = walk.turn_of(*pelvis.T); hung = walk.hanging(b)["hips"]; free = soft((1 - trunk_) / .2); knees = np.radians(4)
+    for _ in range(3):
+        high = np.full(len(t), np.inf)
+        for s in SIDES:
+            up, low = b.long(s + "UpLeg", s + "Leg"), b.long(s + "Leg", s + "Foot"); far = np.sqrt(up ** 2 + low ** 2 + 2 * up * low * np.cos(knees)); d = feet[s][0] - (b.at("Hips") + hung + go + np.einsum("tij,j->ti", R, b.at(s + "UpLeg") - b.at("Hips"))); high = np.minimum(high, d[:, 1] + np.sqrt(np.maximum(far ** 2 - d[:, 0] ** 2 - d[:, 2] ** 2, .25 * far ** 2)))
+        over = maximum_filter1d(np.maximum(-high, 0), 5, mode="nearest"); go[:, 1] -= free * gaussian_filter1d(over, 1.5, mode="nearest")
+    arms = {s: {key: mix(row, arms_) for key, row in p.arms[s].items()} for s in SIDES}; loose = {s: np.broadcast_to(walk.easy(1, 0), (len(t), np.shape(p.shape[s])[1])) for s in SIDES}; shape = {s: loose[s] + arms_[:, None] * (whole(p.shape[s]) - loose[s]) for s in SIDES}
+    new = walk.Pose(t, go, pelvis, chest, head, feet, arms, shape); led = walk.aloof(b, new, False, rest=True); new = replace(new, arms={s: {**arms[s], "out": arms[s]["out"] + (1 - arms_) * (np.asarray(led.arms[s].get("out", 0.0)) - arms[s]["out"])} for s in SIDES})
+    first = stride / 2 if ends else rest; new.hips[:, 2] -= first; new = replace(new, feet={s: (f[0] - [0, 0, first], *f[1:]) for s, f in new.feet.items()}); clip = walk.laid(b, new)
+    clip.update(went=[0.0, round(float(rest - stride / 2 if ends else stride / 2 - rest), 4)], rests=(1 - arms_).round(4).tolist(), speed_then=round(speed, 4), pose=new); return clip
+
+
+NAMED = {"parleWalkMan": lambda b: walking(b, MANS), "parleWalkWoman": lambda b: walking(b, WOMANS), "parleSetOffMan": lambda b: set_off(b, MANS), "parleSetOffWoman": lambda b: set_off(b, WOMANS), "parleComeToRestMan": lambda b: set_off(b, MANS, True), "parleComeToRestWoman": lambda b: set_off(b, WOMANS, True), "parlePointThere": there, "parleNodFirm": nod_firm, "parleGladYes": gladly, "parleShakeNo": shake_no, "parleHandOnHeart": thanks, "parleTextUpright": texting, "parleLookThrough": papers, "parleDrinkLevel": drink, "parleSitBack": sit}
 
 
 def main(argv):

@@ -26,8 +26,8 @@ MOODS = {
     "no": {"browInnerUp": .70, "browOuterUp": .30},
 }
 # The mood of a movement by its name in the game; any other is at ease.
-OF = {"waving": "glad", "happyGesture": "glad", "thankful": "glad", "talking": "warm", "talkConversation": "warm", "talkArmSide": "warm", "talkHandsForward": "warm", "talkQuestionOneHand": "asks", "walkFemale": "warm", "shakeNo": "no", "acknowledging": "warm"}
-STAYS = ("waving", "walkFemale")
+OF = {"waving": "glad", "happyGesture": "glad", "thankful": "glad", "talking": "warm", "talkConversation": "warm", "talkArmSide": "warm", "talkHandsForward": "warm", "talkQuestionOneHand": "asks", "walkFemale": "warm", "startWalk": "warm", "stopWalk": "warm", "shakeNo": "no", "acknowledging": "warm"}
+STAYS = ("waving", "walkFemale", "startWalk", "stopWalk")
 TWICE = ("mouthSmile", "cheekSquint", "browOuterUp", "eyeBlink", "eyeLookDown", "eyeLookUp")   # told once for both sides
 # Who talks moves the mouth: so many syllables a second, no two alike, in words with a breath between them. (The game's own mouth, where it has the sound, goes before this.)
 TALKS, SYLLABLES, WORDS = ("talking", "talkConversation", "talkArmSide", "talkHandsForward", "talkQuestionOneHand"), 4.6, (1.7, .22)
