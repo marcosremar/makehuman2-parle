@@ -937,9 +937,7 @@ def with_the_arm(cloth, how, follow, stiff=0.024):
         most = whole.max(axis=1)
         whole = whole[most >= np.quantile(most, 0.5)].mean(axis=0)
         gone = np.concatenate([np.zeros((1, grid.shape[1])), np.cumsum(np.linalg.norm(np.diff(cloth.at[grid], axis=0), axis=2), axis=0)])
-        # (Never as far as the seam: where the sleeve is but two fingers long it went with the arm as well, a place of it beside one that stayed, and the side of the shirt was pulled up to the very trim, with a slit beside it.)
-        stiff_ = np.minimum(stiff, 0.65 * gone[-1])
-        share = 1 - eased((gone - stiff_) / np.maximum(gone[-1] - stiff_, 1e-6))[..., None]
+        share = 1 - eased((gone - stiff) / np.maximum(gone[-1] - stiff, 0.010))[..., None]
         out[grid] = share * whole + (1 - share) * out[grid]
         for name, piece in cloth.pieces.items():
             if name.startswith(side + " ") and name not in cloth.upon:

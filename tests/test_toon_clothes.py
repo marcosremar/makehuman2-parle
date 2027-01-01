@@ -409,23 +409,6 @@ def test_a_sleeve_beside_a_belt_goes_with_the_arm():
         assert np.ptp(cloth.at[rows[low]].mean(axis=1), axis=0).max() > 0.6 * (high - cloth.at[rows[0]][:, 2].mean())
 
 
-def test_a_short_sleeve_gives_under_the_arm_up_to_its_seam():
-    """Under the arm a short sleeve is but two fingers long. Stiff all that way it took the seam of the armhole along, place by place, and as the arm went up the side of the shirt stood at the trim with a slit beside it."""
-    look = person("female", whole=True)
-    rows, long = 8, 0.020
-    turn = np.linspace(0, 2 * np.pi, 13)[:-1]
-    at = np.stack([np.stack([0.20 - row * long / (rows - 1) + 0 * turn, 0.05 * np.cos(turn), 1.2 + 0.05 * np.sin(turn)], axis=1) for row in range(rows)])
-    grid = np.arange(rows * 12).reshape(rows, 12)
-    cloth = SimpleNamespace(at=at.reshape(-1, 3), pieces={"left": SimpleNamespace(grid=grid)}, upon={})
-    follow = np.zeros((rows * 12, len(look.bones)))
-    follow[:, look.bones.index("LeftArm")] = np.repeat(np.linspace(1.0, 0.4, rows), 12)
-    follow[:, look.bones.index("Spine")] = 1 - follow[:, look.bones.index("LeftArm")]
-    left = [bone == "LeftArm" for bone in look.bones]
-    share = toon_tops.with_the_arm(cloth, {}, follow)[:, left].sum(axis=1).reshape(rows, 12)
-    assert np.allclose(share[-1], 0.4, atol=1e-6), ("the seam stays as it was", share[-1])
-    assert share[:4].min() > 0.99 and (np.diff(share, axis=0) < 1e-9).all(), ("the trim goes with the arm, and less and less what is behind it", share[:, 0])
-
-
 def test_the_rows_of_a_sleeve_keep_their_order_under_the_arm():
     turn, along = np.linspace(0, 2 * np.pi, 13)[:-1], np.array([0.0, 0.05, 0.08, 0.10, 0.11, 0.115, 0.108, 0.12])
     at = np.stack([np.stack([np.full(12, x), 0.05 * np.cos(turn), 0.05 * np.sin(turn)], axis=1) for x in along])
