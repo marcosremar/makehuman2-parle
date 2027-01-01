@@ -5,8 +5,8 @@
 A finished person keeps all of their skin under what they wear, drawn in a little, for the editor dresses them in something else on it. In a clip that skin turns with the bones and
 the cloth over it a little otherwise: with an arm raised a piece of the breast came out through the T-shirt beside the armpit (drawing it in deeper does not help:
 in an armpit there is nowhere to go). What lies under cloth and farther than KEEP from any place where skin shows is therefore left out of the file for the game: its triangles, its
-points and what the expressions do to them. Nearer than that, up a short sleeve, only what does come out in one of the clips of the file (or with the arms held
-in one of the ways of `HELD` (`comes_out`), which no clip of the file need show. The finished file stays as it is.
+points and what the expressions do to them. Nearer than that, up a short sleeve, only what does come out in one of the clips of the file or with the
+arms held in one of the ways of `HELD`, which no clip of the file need show (`comes_out`). The finished file stays as it is.
 Then what the light of the game does not do is written into the file (`toon_lit.py`): shade, relief and colours that hold.
 
 License information: data/licenses/makehuman_license.txt
