@@ -530,18 +530,22 @@ def read_menu(b):
                                                 [(0, g["Right"].shape), (T["free"] - .15, g["Right"].shape), (T["free"] + .10, wide), (T["free"] + .28, wide), (T["free"] + .55, POINT), (T["off"] + .15, POINT), (T["again"] - .30, wide), (T["again"] + .03, wide), (T["again"] + .26, g["Right"].shape), (end, g["Right"].shape)])},
                              [(0, (0, .20, 0)), (.15, (0, .22, 0)), (.6, ("at", high)), (1.5, ("at", page(.0, -.08))), (2.2, ("at", page(.03, LINES[1]))), (2.8, ("at", page(.03, LINES[2]))), (3.3, ("at", page(.03, LINES[3]))), (3.45, ("at", page(.03, LINES[3]))), (3.80, ("at", face, .05)), (4.45, ("at", face, .03)), (4.95, ("at", high)), (5.4, ("at", high)), (end, (0, .20, 0))], low_, elbow=elbow, twist=.05, hips=.05, after=.05), b, ("Left", "Right"))
         more = np.zeros((n, 3)); on = np.r_[0:int(T["free"] * FPS), int((T["again"] + .10) * FPS):n]
-        for turn_ in range(1 if quick else 10):  # the right hand goes where the left one really has the menu
+        best = None
+        for turn_ in range(1 if quick else 12):  # the right hand goes where the left one really has the menu; the best round is kept, as they can sway about it
             c = grown(make, [("left", T["touch"] + .3, "Left", g["Left"].at, high), *([] if own else [("right", T["touch"] + .1, "Right", g["Right"].at, high), ("line", T["line"] + .06, "Right", pad, page(.045, LINES[1]))])], quick=quick); p, W = with_hand(b, c, "Left", g["Left"]); q, Q = with_hand(b, c, "Right", g["Right"]); u, U = c["at"]["Right"]; miss = p + np.einsum("tij,tj->ti", W, onto) - u - U @ pad; worst = float(np.linalg.norm(miss, axis=1)[x0:x1 + 1].max())
-            if quick or turn_ and np.linalg.norm(q - p, axis=1)[on].max() < .0015 and worst < .0006:
+            apart = float(np.linalg.norm(q - p, axis=1)[on].max()); best = (worst + apart / 2, c, p, W, q, Q, worst) if quick or best is None or turn_ and worst + apart / 2 < best[0] else best
+            if quick or turn_ and apart < .0015 and worst < .0006:
                 break
             miss[:x0], miss[x1:] = miss[x0].copy(), miss[x1].copy(); own["fine"] = own.get("fine", 0) + gaussian_filter1d(miss, 1.0, axis=0, mode="nearest") if own else c["off"]["line"] + miss
             if own:
                 gone = p - q; x, y, z = (int(k * FPS) for k in (T["free"], T["stop"], T["again"] + .10)); gone[x:y], gone[y:z] = gone[x - 1].copy(), gone[z].copy(); more = more + gone
             own.update(p0=p, W=W, p=p + more, F=W @ g["Right"].turn.T)
+        _, c, p, W, q, Q, worst = best
         c["props"] = {"menu": {"pieces": menu(), "track": things.rows(p, W), "flat": MENU, "held": [[0, end, "left"]]}}
         c["apart"] = round(1000 * float(np.linalg.norm(q - p, axis=1)[on].max()), 1); c["turned"] = round(float(np.degrees(Rotation.from_matrix(np.einsum("tij,tkj->tik", W[on], Q[on])).magnitude()).max()), 1)
-        c["far"] = grip.leaf(grip.skin(b, "Left"), MENU, np.zeros(3), np.eye(3)); c["grips"] = [("Left", "menu", g["Left"], 0, end)]; c["marks"] = T; c["leans"] = [0 if quick else round(max(0, c["apart"] - 1.5), 1), round(max(0, off_by(W, R1, T["touch"] + .1, T["low"]) - 12), 1), 0 if quick else round(max(0, deep_in(b, c, "menu", MENU, "Right") - 1.5), 1), round(max(0, through(b, c, "menu", MENU, "Right", T["line"], T["off"]) - .4), 1), 0 if quick else round(max(0, in_body(b, c, "menu", "Left", 0, end) - .6), 1)]; c["missed"]["line"] = round(1000 * worst, 2); c["met"] = {"finger on the lines": [T["line"], c["missed"]["line"]], "through the page": [T["stop"], round(max(0, through(b, c, "menu", MENU, "Right", T["line"], T["off"])), 1)], "the right hand on it": [0, c["apart"]]}; return c
-    return chosen([(w_, o, d) for w_ in ((.5, .87), (.7, .71)) for o in (.23, .28) for d in ((.68, .0),)], one, ("Left", "Right"), T["go"], end)
+        h = c["places"]; aside = max(float(np.degrees(np.arcsin(np.abs(unit(h[k + "ForeArm"] - h[k + "Arm"])[int(T["free"] * FPS):int(T["free"] * FPS) + 17, 0]))).max()) for k in SIDES)  # an elbow hangs, and does not stand off like a wing
+        c["far"] = grip.leaf(grip.skin(b, "Left"), MENU, np.zeros(3), np.eye(3)); c["grips"] = [("Left", "menu", g["Left"], 0, end)]; c["marks"] = T; c["leans"] = [0 if quick else round(max(0, c["apart"] - 1.5), 1), round(max(0, off_by(W, R1, T["touch"] + .1, T["low"]) - 12), 1), 0 if quick else round(max(0, deep_in(b, c, "menu", MENU, "Right") - 1.5), 1), round(max(0, through(b, c, "menu", MENU, "Right", T["line"], T["off"]) - .4), 1), 0 if quick else round(max(0, in_body(b, c, "menu", "Left", 0, end) - .6), 1), round(max(0, aside - 31.6) / 4, 1)]; c["missed"]["line"] = round(1000 * worst, 2); c["met"] = {"finger on the lines": [T["line"], c["missed"]["line"]], "through the page": [T["stop"], round(max(0, through(b, c, "menu", MENU, "Right", T["line"], T["off"])), 1)], "the right hand on it": [0, c["apart"]]}; return c
+    return chosen([(w_, o, d) for w_ in ((.5, .87), (.7, .71)) for o in (.23, .28) for d in ((.64, .0),)], one, ("Left", "Right"), T["go"], end)
 
 
 ORANGE = .036
