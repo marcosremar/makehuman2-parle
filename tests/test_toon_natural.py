@@ -96,6 +96,12 @@ def test_a_head_that_a_game_turns_is_carried_slowly_by_who_listens():
     p = T.listen(Y.BODY, led=True)["places"]["Head"][:, [0, 2]]; fast = np.hypot(*np.diff(np.r_[p, p[1:2]], axis=0).T).max() * 30; assert fast < .060, fast  # metres a second
 
 
+def test_a_brief_greeting_is_over_when_a_game_wants_the_hand():
+    """A game whose greeting lasts 3 seconds sent the hand to work while it was still up, and it fell at 2 metres a second."""
+    c = T.wave(Y.BODY, brief=True); p = c["places"]["RightHand"]; t = np.array(c["times"]); fall = -np.diff(p[:, 1]) * 30; assert abs(t[-1] - 3.0) < .02 and np.ptp(p[t > 2.7], axis=0).max() < .03 and p[:, 1].max() > p[0, 1] + .45 and fall.max() < 1.05, (t[-1], np.ptp(p[t > 2.7], axis=0).max(), fall.max())
+    swing = (c["places"]["RightHand"] - c["places"]["RightForeArm"])[(t > .8) & (t < 1.9), 0]; assert Y.swings(swing, .03) >= 2  # and it has waved
+
+
 def test_two_people_and_two_times_are_not_the_same():
     b = Y.BODY; first = Y.made("parleWave")["places"]["RightHand"]; again = T.wave(b)["places"]["RightHand"]; assert np.allclose(first, again)  # the same take is the same
     b.take = 1
