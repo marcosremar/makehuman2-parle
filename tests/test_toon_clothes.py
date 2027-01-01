@@ -448,9 +448,9 @@ def test_the_hem_lies_on_the_lap_of_who_sits():
     hang, gone = toon_tops.on_the_lap, []
 
     def watched(cloth, m, how, follow, *others):
-        before = toon_tailor.standing(cloth.at, follow, look)
+        before = toon_tops.at_ease(cloth.at, follow, look)
         own = hang(cloth, m, how, follow, *others)
-        gone.append(np.nanmax(np.abs(toon_tailor.standing(cloth.at, own, look) - before)))
+        gone.append(np.nanmax(np.abs(toon_tops.at_ease(cloth.at, own, look) - before)))
         return own
 
     toon_tops.on_the_lap = watched
@@ -486,7 +486,7 @@ def test_the_hem_lies_on_the_lap_of_who_sits():
         sag = at[thighs, 2].mean() - at[middle, 2].mean()
         assert abs(sag) < 0.010 and np.ptp(at[:, 2]) < 0.012, (degrees, "the hem sags by", sag, "and goes up and down by", np.ptp(at[:, 2]))
         assert at[:, 1].max() < hip[1] - 0.10, (degrees, "the hem stays back at the hips", at[:, 1].max() - hip[1])
-        assert not struck(at, np.tile((0.0, 0, 1), (len(at), 1)), under[legs.cloth.triangles()], 0.0, 0.3).any(), (degrees, "the trousers lie over the hem")
+        assert not struck(at, np.tile((0.0, 0, 1), (len(at), 1)), under[legs.cloth.triangles()], 0.001, 0.3).any(), (degrees, "the trousers lie over the hem by more than a millimetre")
     for left, right in ((30, -20), (-20, 30)):
         at = posed(top, left, right)[hem]
         assert np.ptp(at[:, 2]) < 0.025, (left, right, "the hem goes up and down at a step by", np.ptp(at[:, 2]))

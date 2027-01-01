@@ -918,12 +918,33 @@ def on_the_lap(cloth, m, how, follow, legs, theirs, look):
     faces = cloth.triangles("front", "back")
     triangle, shares, _ = near(cloth.at[rest], SimpleNamespace(points=cloth.at, triangles=faces))
     own[rest] = strongest((shares[:, :, None] * own[faces[triangle]]).sum(axis=1))
-    # And who stands looks as before: the legs come together from how they are at rest, the shins by more than the thighs, and the cloth that goes with them was drawn in at the sides, where the shorts came through it.
+    # And who stands looks as before: the legs come together from how they are at rest, the shins otherwise than the thighs, and the cloth that goes with them was drawn in and back, and the shorts came through it.
     sound = np.isfinite(cloth.at).all(axis=1) & (np.abs(own - follow).sum(axis=1) > 1e-6)
-    stood = standing(cloth.at[sound], follow[sound], look)
+    stood = at_ease(cloth.at[sound], follow[sound], look)
     for _ in range(3):
-        cloth.at[sound] += stood - standing(cloth.at[sound], own[sound], look)
+        cloth.at[sound] += stood - at_ease(cloth.at[sound], own[sound], look)
     return own
+
+
+def at_ease(points, follow, look, back=(1.4, 2.2), less=0.55):
+    """Places of the clothes on somebody who just stands, with the thighs and the shins each by themselves (`standing` turns a leg as one): the thighs come together and lean `back` a little (degrees), the knees with
+    them, and the shins are turned in by so much `less` and lean as well. Measured on the movement in which they stand."""
+    bones, out, taken = list(look.bones), np.zeros(points.shape), np.zeros(len(points))
+    for side, sign in (("Left", 1.0), ("Right", -1.0)):
+        hip, knee = look.joints[side + "UpLeg"], look.joints[side + "Leg"]
+        inward = np.arctan2(sign * (knee - hip)[0], -(knee - hip)[2])
+
+        def turned(much, tilt):
+            a, b = sign * much, -np.radians(tilt)
+            return np.array([[1, 0, 0], [0, np.cos(b), np.sin(b)], [0, -np.sin(b), np.cos(b)]]) @ np.array([[np.cos(a), 0, np.sin(a)], [0, 1, 0], [-np.sin(a), 0, np.cos(a)]])
+
+        thigh, shin = turned(inward, back[0]), turned(less * inward, -back[1])
+        for number, bone in enumerate(bones):
+            if bone.startswith(side) and any(word in bone for word in ("Leg", "Foot", "Toe")):
+                share = follow[:, number]
+                out += share[:, None] * (hip + (points - hip) @ thigh.T if bone == side + "UpLeg" else hip + thigh @ (knee - hip) + (points - knee) @ shin.T)
+                taken += share
+    return out + (1 - taken)[:, None] * points
 
 
 def in_a_step(points, follow, look, left, right):
