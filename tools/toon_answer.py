@@ -539,12 +539,12 @@ def carried(thing, went):
 def loosened(whole, told):
     """Fingers in the air."""
     holds = held.holding(whole.worn, whole.W)
-    # (Two hands that talk before the chest are no fists, whatever the recorded fingers did on their way.)
+    # (Two hands that talk before the chest are no fists, whatever the recorded fingers did on their way, and none for a moment before and after.)
     talk = np.min([rising(raised(whole, side)[0], 0.20, 0.40) * rising(whole.at(side + "Arm")[:, 1] - whole.at(side + "Hand")[:, 1], 0.0, 0.06) for side in SIDES], axis=0)
     for side in SIDES:
         much, _, _ = raised(whole, side)
         bends = np.array([whole.bends(side, finger) for finger in grip.FINGERS])
-        fist = (1 - whole.even(talk, 0.3, True)) * (rising(bends[1:].mean(0), SHUT - 30, SHUT) + rising(np.ptp(bends, axis=0), 60, 90))
+        fist = (1 - whole.even(talk, 1.2, True)) * (rising(bends[1:].mean(0), SHUT - 30, SHUT) + rising(np.ptp(bends, axis=0), 60, 90))
         # (On the way up and down too, but not where the movement begins and ends: there it goes over into others.)
         ends = 1.0 if whole.loop else rising(np.minimum(whole.times - whole.times[0], whole.times[-1] - whole.times), 0.2, 0.8)
         much = np.maximum(rising(much, 0.15, 0.45), rising(much, 0.06, 0.28) * ends) * (1 - np.clip(whole.even(np.clip(fist, 0, 1), 0.4, True), 0, 1)) * (1 - holds[side]) * (1 - whole.busy[side]) * (1 - 0.5 * rest.touching(whole, side))

@@ -8,6 +8,7 @@ from scipy.spatial.transform import Rotation
 sys.path[:0] = [str(Path(__file__).resolve().parent), str(Path(__file__).resolve().parents[1] / "tools"), str(Path(__file__).resolve().parents[1])]
 import test_toon_walk as D  # noqa: E402
 import toon_moods as T  # noqa: E402
+import toon_named  # noqa: E402
 from toon_dressed import run_all  # noqa: E402
 from toon_moves import SIDES  # noqa: E402
 
@@ -103,6 +104,17 @@ def test_the_phone_lies_in_the_hand_and_the_thumb_is_really_on_the_glass():
     for a in taps:
         i = then("parleTexting", a); assert d[max(0, i - 1):i + 3].min() < .003, (a, "does not reach the glass", d[i - 1:i + 3])
     assert (d > .003).mean() > .3, "the thumb stays down"; spots = np.array([near[then("parleTexting", a)][[0, 2]] for a in taps]); assert np.ptp(spots, axis=0).max() > .010, "it is always the same letter"
+
+
+def test_a_phone_in_both_hands_is_typed_on_by_both_thumbs_by_turns():
+    c = toon_named.texting(B); t = np.asarray(c["times"]); P, W = c["all"]; assert c["met"]["hands apart from it"] < 1, c["met"]; assert np.linalg.norm(P[0] - P[-1], axis=1).max() < .002, "does not go round"
+    lies = np.array(c["props"]["phone"]["track"], float); glass = Rotation.from_quat(lies[:, 3:]).as_matrix()[:, :, 1]; assert glass[:, 1].min() > .6, "who stands before them does not see the thumbs over it"
+    for s in SIDES:
+        g = c["grips"][s]; k = T.grip.skin(B, s); tip = k.of("Thumb3"); d = np.array([g.far(k.posed(v))[tip].min() for v in c["shape"][s]]); assert g.told["poke"] < 1 and d.min() > -.0015, (s, "in the phone", g.told, d.min()); assert len(c["tapped"][s]) >= 6, (s, "does not type")
+        for a in c["tapped"][s]:
+            i = int(np.argmin(abs(t - a))); assert d[max(0, i - 1):i + 3].min() < .004, (s, a, "does not reach the glass")
+        assert (d > .010).mean() > .4, (s, "the thumb is not seen to go up and down"); assert abs(T.bent(B, c, s)).max() < 1.1, (s, abs(T.bent(B, c, s)).max(0))
+    firsts = sorted((a, s) for s in SIDES for a in c["tapped"][s]); assert sum(x[1] != y[1] for x, y in zip(firsts, firsts[1:])) > .6 * len(firsts), "one thumb does it all"
 
 
 def test_who_types_has_straight_wrists_and_the_elbow_at_the_ribs():
