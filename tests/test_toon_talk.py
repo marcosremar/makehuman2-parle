@@ -91,6 +91,7 @@ def palm(b, c, side):
 def test_the_palms_meet_at_every_clap():
     for b in (BODY, STOUT):  # the whole palms, face to face, not an edge or the tips of the fingers, and long enough to be seen
         c = made("parleClap", b); (p, n), (q, m) = (palm(b, c, s) for s in SIDES); gap = np.linalg.norm(p - q, axis=1); met = np.flatnonzero(gap < .02); starts = met[np.diff(met, prepend=-9) > 3]; assert len(starts) == 6, gap[25:110:3]
+        assert all((gap[i - 1:i + 2] < gap[i] + .009).all() for i in range(29, 29 + 14 * 6, 14)), [gap[i - 1:i + 2].round(4) for i in range(29, 29 + 14 * 6, 14)]  # on each beat they are together for three pictures, not for one
         facing = np.degrees(np.arccos(np.clip(-(n * m).sum(1), -1, 1))); assert facing[met].max() < 20 and gap[met].min() < .015, (facing[met].max(), gap[met])
         assert all(np.isin([i, i + 1], met).all() for i in starts), met
         assert max(np.degrees(np.arccos(np.clip(-T.unit(c["places"][s + "ForeArm"] - c["places"][s + "Arm"])[met, 1], -1, 1))).max() for s in SIDES) < 62  # upper arms low
@@ -200,6 +201,7 @@ def test_the_face_goes_along_and_comes_back():
     for name in T.TALK:
         c = made(name); face = c["face"]; assert max(max(v) for v in face.values()) > .3 and all(len(v) == len(c["times"]) and v[0] == v[-1] == 0 and 0 <= min(v) and max(v) <= 1 for v in face.values()), name
     assert max(made("parleWave")["face"]["mouthSmileLeft"]) > .5 and max(made("parleHoldBelly")["face"]["browDownRight"]) > .4
+    assert {name for name in T.TALK if max(made(name)["face"].get("browDownLeft", [0])) > .1} == {"parleNo", "parleHoldBelly", "parleHoldHead"}, "a frown where nobody means one"
 
 
 if __name__ == "__main__":

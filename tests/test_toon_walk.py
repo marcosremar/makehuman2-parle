@@ -138,6 +138,13 @@ def test_the_hem_on_the_lap_is_what_the_hand_lies_on():
     b = copy.copy(B); b.worn = hem; lap = W.Lap(b, c, "Left"); q = w.posed(c["all"][0], c["all"][1], 0, row) + [0, .005, 0]; way = (q - bare.a) @ d / (d @ d); mid = (way > .25) & (way < .5) & ((T[of] @ B.world[of].T @ w.normals[row].T)[1] > .7)
     assert mid.sum() > 2 and (bare.far(q[mid]) > .002).all() and (lap.far(q[mid]) < -.004).all(), (bare.far(q[mid]), lap.far(q[mid]))  # a little over the thigh is under the hem
     knee = bare.e + [0, .12, 0]; assert abs(lap.far(knee) - bare.far(knee)) < 1e-6
+    n = len(row); j = B.of["Hips"]; rest = lambda q, turn: (q - c["all"][0][0, j]) @ turn + B.place[j]; R = T[j] @ B.world[j].T; over = w.posed(c["all"][0], c["all"][1], 0, row) + [0, .015, 0]; looks = (T[of] @ B.world[of].T @ w.normals[row].T).T; deep = {}
+    for name, look, high in (("hem", looks, 0), ("front", np.array([[0, .15, .99]] * n), 0), ("belly", looks, .06)):  # the same cloth hung on the hips: it is lap where it lies over the thigh and looks up, not as the steep front of a belly, nor high over it
+        hem = copy.copy(w)
+        for key, more in (("points", rest(over + [0, high, 0], R)), ("normals", look @ R), ("strong", np.array(["Hips"] * n, object)), ("part", np.array(["top"] * n, object)), ("order", np.full_like(w.order[row], j)), ("weights", np.eye(w.weights.shape[1])[np.zeros(n, int)])):
+            setattr(hem, key, np.concatenate([getattr(w, key), more]))
+        b = copy.copy(B); b.worn = hem; lap = W.Lap(b, c, "Left"); deep[name] = lap.far(q[mid]); spot = q[mid][0]; assert abs(lap.up(spot) - bare.up(spot)) < 1e-6, "how high over the thigh says nothing of the cloth"
+    assert (deep["hem"] < -.004).all() and (deep["front"] > .002).all() and (deep["belly"] > .002).all(), deep
 
 
 def elbow(clip, side):

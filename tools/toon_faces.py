@@ -17,6 +17,7 @@ import toon_clear as clear  # noqa: E402
 SIDES = ("Left", "Right")
 # At ease: what nobody notices, but without it the brows of many people look angry. It is there all the time, at both ends too, so that one movement goes over into the next.
 EASE = {"browInnerUp": .55, "browOuterUp": .30, "mouthSmile": .32}
+FROWNS = .30   # brows that are drawn down so far, or corners of the mouth, are meant to be
 # The moods: the weights at their height. A mood comes and goes with what the arms do, or is there all the time (`STAYS`).
 MOODS = {
     "glad": {"mouthSmile": .95, "cheekSquint": .45, "browInnerUp": .60, "browOuterUp": .50},
@@ -101,7 +102,9 @@ def given(body, clip, name="", mood=None, on=None):
     face = {key: line for key, line in face.items() if len(line) == many}
     fresh, mood = not face, mood or OF.get(name)
     shut = np.maximum(face.get("eyeBlinkLeft", 0), 0)
-    put(face, many, **EASE, cheekSquint=0)
+    told = lambda key: np.max([face.get(key + side, np.zeros(many)) for side in SIDES], 0)   # (a frown that is meant stays one: nothing is at ease over it)
+    brows, mouth = 1 - np.clip(told("browDown") / FROWNS, 0, 1), 1 - np.clip(told("mouthFrown") / FROWNS, 0, 1)
+    put(face, many, **{key: top * (mouth if key == "mouthSmile" else brows) for key, top in EASE.items()}, cheekSquint=0)
     _, own, hips = clear.laid_out(body, clip)
     P, W = clear.walk(body, own, hips)
     level = np.linspace(0, times[-1], len(P))
@@ -116,7 +119,7 @@ def given(body, clip, name="", mood=None, on=None):
     if on is not None and len(P) == many:
         eyes_on(body, P, W, face, *on)
     low = np.interp(times, level, bowed(body, W))
-    put(face, many, browInnerUp=EASE["browInnerUp"] + .40 * low, browOuterUp=EASE["browOuterUp"] + .15 * low)
+    put(face, many, browInnerUp=(EASE["browInnerUp"] + .40 * low) * brows, browOuterUp=(EASE["browOuterUp"] + .15 * low) * brows)
     if on is None:   # (who nods does not look up from under the brows)
         put(face, many, eyeLookDown=.45 * low, eyeBlink=.35 * low)
     if name in TALKS:
