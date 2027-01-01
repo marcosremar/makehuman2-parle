@@ -558,16 +558,22 @@ def fallen(outfit):
 
 # Looks of Rio (person, look) whose trousers or shorts have their folds in the mesh, as in the other cities (`toon_sculpt`). A trial on four of them: such a garment has some five times the triangles. All others stay as they are.
 SCULPTED = (("marcos", "trabalho"), ("tiao", "casa"))
-# And those whose tee or shirt has them (`toon_sculpt_tops`).
-MODELLED = (("marcos", "trabalho"), ("tiao", "casa"), ("katia", "trabalho"), ("camila", "esporte"))
+
+
+def takes_folds(look, outfit):
+    """Whether the top of an outfit of Rio gets its folds in the mesh (`toon_sculpt_tops`): every tee and shirt that hangs free. Not one with folds of its own that were worked out (`simulated`), one over whose front an apron is
+    tied, one that goes into a skirt, and nothing of another city (`paris_cafe`), that was judged as it is. (Under a jacket there is none: that is one garment with what is under it.)"""
+    top, below = outfit.get("top") or {}, outfit.get("bottom") or {}
+    cut = top.get("cut", {})
+    return "_" not in look and top.get("kind") in ("tee", "shirt") and not cut.get("simulated") and not cut.get("apron") and below.get("kind") != "skirt"
 
 
 def modelled(who, look, outfit):
-    """An outfit with that word in the cut of what is on the legs, as much of it as its kind takes (`toon_sculpt.MUCH`), if the look is one of SCULPTED; any other as it came."""
+    """An outfit with the folds in the mesh: the word in the cut of its top if that `takes_folds`, and in that of what is on the legs, as much of it as its kind takes (`toon_sculpt.MUCH`), if the look is one of SCULPTED."""
     import toon_sculpt
 
-    top = outfit.get("top")
-    if (who, look) in MODELLED and top and top["kind"] in ("tee", "shirt"):
+    if takes_folds(look, outfit):
+        top = outfit["top"]
         outfit = {**outfit, "top": {**top, "cut": {**top.get("cut", {}), "modelled": 1.0}}}
     below = outfit.get("bottom")
     if (who, look) not in SCULPTED or not below or below["kind"] not in toon_sculpt.MUCH:

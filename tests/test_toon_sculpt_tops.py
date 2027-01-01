@@ -68,9 +68,10 @@ def test_nothing_moves_at_the_neck_and_at_the_seam_of_a_sleeve():
 def test_the_mesh_is_whole_and_light_enough():
     for kind, sex in KINDS:
         _, _, (points, faces, uv, weights) = worn(kind, sex, 1.0)
-        assert corners(worn(kind, sex)[2][1]) < corners(faces) < 21500, (kind, sex, corners(faces))
+        # (Above 4500 the packer of the game cuts it down itself, and chips the hem.)
+        assert 4000 < corners(faces) <= tops.MANY <= 4500, (kind, sex, corners(faces))
         assert len(points) == len(uv) == len(weights) and np.isfinite(uv).all() and np.abs(weights.sum(axis=1) - 1).max() < 1e-4 and ((weights > 0).sum(axis=1) <= 4).all()
-        # Where the garment is open it has as many open edges as with the plain net, twice as fine: none more, or there is a slit.
+        # Where the garment is open its open edges are as long as with the plain net: longer, and there is a slit.
         def rims(points, faces):
             _, same = np.unique(np.round(points, 5), axis=0, return_inverse=True)
             pairs = np.sort(np.array([(a, b) for face in faces for a, b in zip(same.ravel()[face], np.roll(same.ravel()[face], -1))]), axis=1)
@@ -80,6 +81,23 @@ def test_the_mesh_is_whole_and_light_enough():
             return np.linalg.norm(ends[pairs[times == 1, 0]] - ends[pairs[times == 1, 1]], axis=1).sum()
         plain = worn(kind, sex)[2]
         assert rims(points, faces) < 1.10 * rims(plain[0], plain[1]) + 0.05, (kind, sex, rims(points, faces), rims(plain[0], plain[1]))
+
+
+def test_the_hem_keeps_its_line():
+    """With so few triangles it lies where it lay with all of them."""
+    many = tops.MANY
+    for kind, sex in KINDS:
+        _, top, (points, _, _, _) = worn(kind, sex, 1.0)
+        try:
+            tops.MANY = 10 ** 6
+            whole = toon_tailor.mesh_of(top.cloth, top.sheet, top.follow)
+        finally:
+            tops.MANY = many
+        light = toon_tailor.mesh_of(top.cloth, top.sheet, top.follow)
+        low = whole[0][whole[0][:, 2] < top.cloth.modelled.low + 0.02]
+        cover = SimpleNamespace(points=light[0], triangles=np.array(light[1]))
+        off = np.linalg.norm(toon_tailor.near(low, cover)[2] - low, axis=1)
+        assert corners(whole[1]) > 2 * corners(light[1]) and off.max() < 0.003, (kind, sex, off.max())
 
 
 def test_a_square_is_cut_along_the_fold():

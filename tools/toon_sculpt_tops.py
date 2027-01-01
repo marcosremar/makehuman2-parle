@@ -9,6 +9,7 @@ from types import SimpleNamespace
 import numpy as np
 
 import toon_finer
+import toon_lighter
 import toon_tailor
 from toon_sculpt import lies_at, seed_of
 from toon_tailor import bent, blurred, eased, larger, spread, standing, unit
@@ -18,6 +19,10 @@ from toon_tailor import bent, blurred, eased, larger, spread, standing, unit
 NET = {**toon_finer.PARTED, "front": (2, 2), "back": (2, 2), "front hem roll": (1, 2), "back hem roll": (1, 2), "placket": (2, 1)}
 # How far the hollows may go in under where the cloth lay (metres), on the chest and from the waist down, where it lies on what the legs wear; how far a fold may stand out, and how much looser all of it hangs, so that a hollow has somewhere to go.
 INTO, OUT, AIR = (0.0030, 0.0012), 0.0190, 0.0040
+# How many triangles are left of it in the end: above 4500 the packer of the game would cut it down itself, and has no eye for a hem.
+MANY = 4450
+# How much more than the rest of it the hems, the cuffs and the neck count then.
+HEMS = 4.0
 PULLED, LIES = True, False
 # One side of the trunk, by the place a fold belongs to: some ways each, of which a side gets one. Its places are degrees from the middle in front (90 the side, 180 the middle behind) and heights: 0 the hem, 1 the waist,
 # 2 under the arm, 3 the pit of the neck. How high and how broad it is (millimetres), how sharp (0 a soft roll, 1 a pinch), and whether something pulls it: then it begins narrow and is lost, broad, at its end.
@@ -32,14 +37,14 @@ TRUNK = {
         [([(100, 1.98), (118, 1.90), (140, 1.92), (160, 2.00)], 7.0, 10, 0.75, PULLED), ([(100, 1.76), (118, 1.58), (138, 1.48)], 4.5, 11, 0.5, PULLED)],
         [([(100, 1.94), (116, 1.74), (134, 1.54), (154, 1.42)], 8.0, 12, 0.6, PULLED), ([(106, 2.24), (122, 2.12), (140, 2.08)], 3.5, 9, 0.7, PULLED)],
         [([(104, 2.18), (120, 2.02), (140, 1.94), (158, 1.94)], 7.0, 11, 0.7, PULLED), ([(100, 1.86), (112, 1.64), (124, 1.36)], 5.0, 11, 0.5, PULLED)]],
-    # The slack over the waist: from the side seam it falls aslant to the middle. (Level, one over the other, they were the rolls of a belly.)
+    # The slack over the waist: from the side seam it falls aslant to the middle. (Level, one over the other, they were the rolls of a belly; one that began low at the seam and rose was a dent.)
     "waist": [
-        [([(94, 1.42), (76, 1.14), (56, 0.92), (32, 0.80)], 6.5, 12, 0.60, PULLED), ([(90, 0.72), (74, 0.58), (56, 0.50)], 3.5, 12, 0.4, PULLED)],
-        [([(92, 0.62), (72, 0.70), (48, 0.90), (28, 1.16)], 6.5, 13, 0.50, LIES)],
+        [([(94, 1.42), (76, 1.14), (56, 0.92), (32, 0.80)], 6.5, 12, 0.60, PULLED)],
+        [([(94, 1.58), (78, 1.32), (58, 1.12), (36, 1.02)], 6.0, 13, 0.55, PULLED)],
         [([(94, 1.20), (78, 0.92), (62, 0.66), (50, 0.38)], 7.0, 13, 0.55, PULLED)]],
     "small": [
-        [([(96, 1.40), (114, 1.10), (138, 0.90), (162, 0.84)], 7.0, 12, 0.60, PULLED), ([(96, 0.74), (116, 0.60), (136, 0.54)], 4.0, 12, 0.4, PULLED)],
-        [([(98, 0.66), (118, 0.78), (142, 0.98), (160, 1.22)], 6.5, 13, 0.50, LIES)],
+        [([(96, 1.40), (114, 1.10), (138, 0.90), (162, 0.84)], 7.0, 12, 0.60, PULLED)],
+        [([(96, 1.62), (114, 1.34), (138, 1.16), (160, 1.10)], 6.5, 13, 0.55, PULLED)],
         [([(94, 1.22), (112, 0.94), (128, 0.66), (138, 0.36)], 7.0, 13, 0.55, PULLED)]],
     # What hangs from the bust or beside a belly, and from the blade, soft and broad, down to the hem and out of it.
     "falls": [
@@ -64,14 +69,14 @@ LONG = {
     "elbow": [
         [([(200, 1.12), (150, 1.04), (105, 1.06)], 5.0, 10, 0.6, LIES)], [([(195, 0.92), (150, 0.86), (100, 0.92)], 5.0, 10, 0.6, LIES)]],
 }
-# One that ends over it hangs from the shoulder: a pull from the armpit, and one or two broad ones that break at its end.
+# One that ends over it hangs from the shoulder: a pull from the armpit, and a broad one down it. None goes out of its end: the cuff flared to a point there.
 SHORT = {
     "pit": [
         [([(-80, 1.80), (-35, 1.45), (10, 1.22), (45, 1.12)], 6.0, 10, 0.65, PULLED)], [([(-80, 1.55), (-40, 1.10), (-5, 0.70), (15, 0.35)], 6.0, 11, 0.5, PULLED)]],
     "behind": [
         [([(-100, 1.80), (-145, 1.45), (-190, 1.20)], 5.5, 10, 0.65, PULLED)], [([(-100, 1.50), (-140, 1.05), (-170, 0.65), (-185, 0.30)], 5.5, 11, 0.5, PULLED)]],
     "end": [
-        [([(60, 1.35), (68, 0.80), (74, 0.30), (77, -0.40)], 4.0, 13, 0.15, LIES)], [([(125, 1.45), (118, 0.90), (112, 0.35), (108, -0.40)], 4.0, 13, 0.15, LIES)]],
+        [([(60, 1.60), (68, 1.10), (74, 0.60), (77, 0.10)], 4.0, 13, 0.15, LIES)], [([(125, 1.65), (118, 1.15), (112, 0.60), (108, 0.10)], 4.0, 13, 0.15, LIES)]],
 }
 # How much higher and broader all of them are than told: our own figures have few folds and large ones.
 LOUD = 2.7, 1.10
@@ -103,17 +108,17 @@ def chosen(seed, much, long, belly, bust=False):
     kinds, table = LONG if long else SHORT, {**TRUNK, "chest": OVER_A_BUST if bust or belly else TRUNK["chest"]}
     if belly:
         # (One long one a side, round the upper half of it: on the slope between that and the neck all were lumps.)
-        table["chest"] = [OVER_A_BUST[0][:1], [([(82, 1.52), (68, 1.36), (50, 1.26), (24, 1.28)], 6.5, 13, 0.50, PULLED)], OVER_A_BUST[2]]
+        table["chest"] = [OVER_A_BUST[0][:1], [([(82, 1.66), (70, 1.56), (58, 1.52), (46, 1.56)], 5.0, 13, 0.40, PULLED)], OVER_A_BUST[2]]
     # (Both sides never go the same way.)
     order = {place: chance.permutation(len(ways)) for place, ways in {**TRUNK, **{f"arm {place}": ways for place, ways in kinds.items()}}.items()}
     for side in (0, 1):
         # On the one side the cloth is pulled more, on the other it hangs.
-        share = {"chest": (1.0, 0.70), "blade": (0.70, 1.0), "waist": (0.65, 1.0), "small": (1.0, 0.75), "falls": (1.0, 0.75), "drops": (0.75, 1.0)}
+        share = {"chest": (1.0, 0.70), "blade": (0.70, 1.0), "waist": (0.65, 1.0), "small": (1.0, 0.75), "falls": (1.0, 0.40), "drops": (0.45, 1.0)}
         told = {place: two[side ^ more] for place, two in share.items()}
         told["ways"] = {place: int(order[place][side]) for place in TRUNK}
         if belly:
             # A belly holds the cloth taut before it: there is no slack on it, and what falls beside it falls from there.
-            told["chest"], told["waist"], told["falls"], told["ways"]["falls"] = 0.80 * told["chest"], 0.45 * told["waist"], 1.0 if side == more else 0.35, 1
+            told["chest"], told["waist"], told["falls"], told["ways"]["falls"] = 0.45 * told["chest"], 0.0, 1.0 if side == more else 0.35, 1
         for line, *rest in side_of(chance, table, much, told):
             trunk.append((line * ((-1, 1) if side else (1, 1)), *rest))
         told = {"ways": {place: int(order[f"arm {place}"][side]) for place in kinds}}
@@ -217,10 +222,12 @@ def on_the_trunk(at, told):
     out = stands(told.trunk, turn, up, told.wide, told.heights)
     # None at the seam of a sleeve and at the neck, less down the middle of a shirt, where its buttons are.
     # (And in the outline, at the side seams, all the breaks of the waist one over the other were a crumpled bag.)
-    out = out * (1 - 0.60 * eased((22 - np.abs(np.abs(turn) - 90)) / 16) * eased((told.pit - up - 0.02) / 0.06)) * (told.calm + (1 - told.calm) * eased((np.abs(turn) - 5) / 14))
+    out = out * (1 - 0.90 * eased((32 - np.abs(np.abs(turn) - 90)) / 18) * eased((told.pit - up) / 0.05)) * (told.calm + (1 - told.calm) * eased((np.abs(turn) - 5) / 14))
     free, waist = eased((away(at, told.held) - 0.004) / 0.030), told.heights[1][1]
     chest = eased((up - waist) / 0.10)
-    return free * held_in(out, told.into[1] + (told.into[0] - told.into[1]) * chest)
+    out = held_in(out, told.into[1] + (told.into[0] - told.into[1]) * chest)
+    # (At the hem not in at all: there it lies close on what the legs wear, and that came through as a nick.)
+    return free * np.where(out < 0, out * eased((up - told.low - 0.02) / 0.05), out)
 
 
 def on_an_arm(at, told, side):
@@ -228,7 +235,9 @@ def on_an_arm(at, told, side):
     arm = told.arms[side]
     turn, up, ways, _ = round_the_arm(at, arm)
     out = stands(arm.folds, turn, up, arm.wide, arm.heights)
-    return eased((away(at, arm.held) - 0.004) / 0.028) * held_in(out, told.into[1]), ways
+    # (Flat at its end too, when it is short.)
+    ends = eased((up - arm.end - 0.005) / 0.080) if arm.end > -0.03 else 1.0
+    return ends * eased((away(at, arm.held) - 0.004) / 0.028) * held_in(out, told.into[1]), ways
 
 
 # ---- the finer net
@@ -279,8 +288,22 @@ def mesh_of(cloth, sheet, follow):
     out[some] = on_the_trunk(stood, told)
     net.at[some] = at_rest(stood + out[some][:, None] * way, net.follow[some], told.look)
     apart = SimpleNamespace(at=net.at, pieces=net.pieces)
-    points, faces, uv, weights = toon_tailor.mesh_of(apart, SimpleNamespace(uv=lambda name: net.uv[name]), np.concatenate([toon_tailor.strongest(net.follow), out[:, None]], axis=1))
-    return points, split(faces, weights[:, -1]), uv, weights[:, :-1]
+    care = with_care(net, told)
+    points, faces, uv, weights = toon_tailor.mesh_of(apart, SimpleNamespace(uv=lambda name: net.uv[name]), np.concatenate([toon_tailor.strongest(net.follow), out[:, None], care[:, None]], axis=1))
+    return toon_lighter.lighter(points, split(faces, weights[:, -2]), uv, weights[:, :-2], MANY, weights[:, -1])
+
+
+def with_care(net, told):
+    """How much a point counts when there are to be fewer: more at the hem, the cuffs and the neck, whose lines are seen, and all of a button."""
+    care = np.ones(len(net.at))
+    care[net.at[:, 2] < told.low + 0.030] = HEMS
+    for name, piece in net.pieces.items():
+        some = piece.grid[piece.grid >= 0]
+        if name.startswith("button"):
+            care[some] = np.inf
+        elif name not in ("front", "back", "left", "right"):
+            care[some] = np.maximum(care[some], HEMS)
+    return care
 
 
 def split(faces, out):
