@@ -24,6 +24,11 @@ KEEP = 0.055
 # How far out over the skin cloth may lie and still cover it, and how far in through it skin may stand.
 OVER, THROUGH = 0.16, 0.004
 CLOTH = ("Outfit_", "Footwear")
+# What lies inside a skirt stays farther in than that (metres): its mouth is wide, and of who sits with the knees apart one sees a hand's length of the thighs. And a point lies inside one that meets it on so
+# large a share of the level ways round it.
+MOUTH, ROUND = 0.15, 0.95
+# So far in from the end of a sleeve (metres) skin goes that comes out through it.
+BRIM = 0.004
 # So near to skin that shows nothing is left out (metres), or one looks into a hole at the hem; and so near under the cloth (metres) in one of so many moments of each clip counts as out of it.
 EDGE, UNDER, MOMENTS = 0.014, 0.0015, 7
 # A patch of bare skin no larger than this (metres) that has garments on so large a share of all its sides is a fold, not a place where skin shows.
@@ -92,6 +97,18 @@ def folds(where, under, edges, garments):
     return out
 
 
+def in_the_skirt(points, bottoms, ways=16, over=0.45):
+    """The points that have a garment of the legs (`bottoms`, its corners) round about them at their own height. A skirt has a lining that looks at the skin: straight out from a thigh one meets that first, and by the side it
+    shows the thighs passed for bare right up to the waist. All of their skin stayed in the file, and of who sat a spot of it came out through the cloth in the fold over the hip. `points` with the height second."""
+    out, turn = np.zeros(len(points), bool), np.arange(ways) * 2 * np.pi / ways
+    some = np.flatnonzero((points[:, 1] > bottoms[..., 1].min()) & (points[:, 1] < bottoms[..., 1].max()))
+    if len(some):
+        level = np.stack([np.cos(turn), 0 * turn, np.sin(turn)], axis=1).astype(np.float32)
+        met = covered(np.repeat(points[some], ways, axis=0), np.tile(level, (len(some), 1)), bottoms, over=over, faced=True)[1]
+        out[some] = met.reshape(-1, ways).mean(axis=1) >= ROUND
+    return out
+
+
 def in_sight(points, corners, cell=0.005, behind=0.003):
     """Which of the places `points` (Blender's axes) are seen past all the triangles `corners` (n x 3 x 3), their own among them, from anywhere round about: from level, from above, and from below up a sleeve."""
     many, sheet = np.ceil(1.5 * np.linalg.norm(corners - np.roll(corners, 1, axis=1), axis=2).max(axis=1) / cell).astype(int).clip(1), []
@@ -114,9 +131,9 @@ def in_sight(points, corners, cell=0.005, behind=0.003):
     return seen
 
 
-def way_in(points, normals, triangles, corners, garments=(), hidden=None):
+def way_in(points, normals, triangles, corners, garments=(), hidden=None, inside=None):
     """How far each point of the skin is, along the skin, from all that is bare: nothing for what is not under cloth (metres, as far as 40 cm). `garments`: the triangles of all but the shoes. `hidden`: points
-    known to lie out of sight (`in_the_sleeves`), whatever way they look."""
+    known to lie out of sight (`in_the_sleeves`), whatever way they look. `inside`: points known to lie in a skirt (`in_the_skirt`)."""
     place = np.unique(np.round(points, 5), axis=0, return_inverse=True)[1].ravel()
     many = place.max() + 1
     where, out = np.zeros((many, 3)), np.zeros((many, 3))
@@ -135,6 +152,8 @@ def way_in(points, normals, triangles, corners, garments=(), hidden=None):
     under |= folds(where, under, edges, np.asarray(garments, np.float32))
     if hidden is not None:
         under[np.setdiff1d(place[hidden], place[~hidden])] = True
+    if inside is not None:
+        under[place[inside]] = True
     far = np.where(under, np.inf, 0.0)
     for _ in range(400):
         before = far.copy()
@@ -232,6 +251,36 @@ def in_the_sleeves(figure, doc, binary, part, tops, cloths, near=0.16):
     return out
 
 
+def up_the_sleeves(figure, doc, binary, part, tops):
+    """The points of the upper arms that lie in a sleeve of the `tops`, farther in than `BRIM`. Under the arm a short sleeve is but two fingers long: all the skin in it is so near to its end that it stayed whatever
+    it did, and as the arm went up two bits of it came out through the cloth beside the trim."""
+    names, places = getattr(figure.bones, "names", []), getattr(figure.bones, "places", {})
+    read = reader(figure, doc, binary)[0]
+    skin = read(part)
+    out, parts = np.zeros(len(skin[0]), bool), 24
+    if not tops:
+        return out
+    top = [np.concatenate(row) for row in zip(*(read(piece) for piece in tops))]
+    for side in ("Left", "Right"):
+        if side + "Arm" not in places or side + "ForeArm" not in places:
+            continue
+        joint, elbow = places[side + "Arm"], places[side + "ForeArm"]
+        along = (elbow - joint) / np.linalg.norm(elbow - joint)
+        own = np.array([name.startswith(side) and any(word in name for word in ("Arm", "Elbow")) for name in names])
+        across = np.cross(along, (0.0, 1.0, 0.0))
+        across /= np.linalg.norm(across)
+        part_of = lambda ways: np.floor(np.arctan2(ways @ np.cross(along, across), ways @ across) / (2 * np.pi / parts)).astype(int) % parts
+        sleeve, arm = (row[0][(row[3] * own[row[2]]).sum(axis=1) > 0.6] - joint for row in (top, skin))
+        sleeve = sleeve[sleeve @ along > 0.03]
+        end = np.full(parts, -np.inf)
+        np.maximum.at(end, part_of(sleeve), sleeve @ along)
+        # (A part without a thread of the cloth in it, as there are in a coarse one, goes by those beside it.)
+        beside = np.array([end, np.roll(end, 1), np.roll(end, -1)])
+        end = np.where(np.isfinite(beside).any(axis=0), np.where(np.isfinite(beside), beside, np.inf).min(axis=0), -np.inf)
+        out[(skin[3] * own[skin[2]]).sum(axis=1) > 0.6] |= (arm @ along > 0.03) & (arm @ along < end[part_of(arm)] - BRIM)
+    return out
+
+
 def comes_out(figure, doc, binary, part, cloths, some, faces=()):
     """Which of the points `some` of the skin come out through the cloth in a clip of the file or with the arms `HELD`, and those beside them, and which of the triangles `faces` between such points do, at their
     corners or between: one face lies right across a fold with all its corners under the cloth. `figure`: the file as `core.toon.figure` reads it."""
@@ -295,6 +344,8 @@ def for_the_game(doc, binary, figure=None, keep=KEEP):
     corners, garments = map(corners_of, cloths), [corners_of(part) for name, mesh in named.items() if name.startswith(CLOTH[0]) for part in mesh["primitives"]]
     corners, garments = list(corners), np.concatenate(garments) if garments else ()
     tops = [part for name, mesh in named.items() if name.startswith("Outfit_Top") for part in mesh["primitives"]]
+    bottoms = [corners_of(part) for name, mesh in named.items() if name.startswith("Outfit_Bottom") for part in mesh["primitives"]]
+    bottoms = np.concatenate(bottoms).astype(np.float32) if bottoms else ()
     had = went = 0
     if not corners:
         return binary, had, went
@@ -304,14 +355,23 @@ def for_the_game(doc, binary, figure=None, keep=KEEP):
         triangles = toon_glb.accessor(doc, binary, part["indices"]).reshape(-1, 3).astype(int)
         hidden = in_the_sleeves(figure, doc, binary, part, tops, cloths) if figure is not None and tops else None
         far = way_in(points, normals, triangles, corners, garments, hidden)
-        gone = (far > keep)[triangles].all(axis=1)
-        some = np.flatnonzero((far > EDGE) & (far <= keep + 0.03))
+        inside = far == 0
+        if len(bottoms) and inside.any():
+            inside[inside] = in_the_skirt(points[inside].astype(np.float32), bottoms)
+            if inside.any():
+                far = way_in(points, normals, triangles, corners, garments, hidden, inside)
+        gone = (far > np.where(inside, max(keep, MOUTH), keep))[triangles].all(axis=1)
+        # (Not in a skirt: of who sits the skin nearest to its hem lies out before that, and there it is right.)
+        loose = (far > EDGE) & ~inside
+        if figure is not None:
+            loose |= up_the_sleeves(figure, doc, binary, part, tops)
+        some = np.flatnonzero(loose & (far <= keep + 0.03))
         if figure is not None and figure.clips and len(some):
             between = np.flatnonzero(np.isin(triangles, some).all(axis=1))
             out = np.zeros(len(points), bool)
             out[some], crossed = comes_out(figure, doc, binary, part, cloths, some, triangles[between])
             gone[between[crossed]] = True
-            gone |= out[triangles].any(axis=1) & (far > EDGE)[triangles].all(axis=1)
+            gone |= out[triangles].any(axis=1) & loose[triangles].all(axis=1)
         had, went = had + len(triangles), went + int(gone.sum())
         if not gone.any() or gone.all():
             continue
