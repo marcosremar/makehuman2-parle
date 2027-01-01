@@ -984,6 +984,8 @@ def on_the_lap(cloth, m, how, follow, legs, theirs, look):
         rest[:, bones.index(side + "UpLeg")], rest[:, bones.index(side + "Leg")] = thigh, shins * part
     own[some] = strongest(rest)
     own[some] = strongest(front[:, None] * own[some] + (1 - front)[:, None] * clear_in_a_step(cloth, some, own, legs, theirs, look)[some])
+    # (And as somebody sits, where it goes over the seat: there the trousers came through it, for they are thicker than shorts.)
+    own[some] = strongest((1 - seat) * own[some] + seat * clear_in_a_step(cloth, some, own, legs, theirs, look, step=(82, 82))[some])
     # And the edge that is folded in and what is sewn on go as the cloth they lie on: evened out each by itself, the strip with the buttons sank into the shirt at a step.
     rest = np.setdiff1d(np.concatenate([some, cloth.pieces["hem"].grid[cloth.pieces["hem"].grid >= 0]]), np.concatenate([m.front.ravel(), m.back.ravel()]))
     faces = cloth.triangles("front", "back")
