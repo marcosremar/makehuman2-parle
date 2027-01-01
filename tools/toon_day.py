@@ -89,7 +89,7 @@ def walked(b, clip):
     """`toon_walk.looked`, and what of it is not good: an arm deeper than the loose cloth gives way, a leg in the other, one too short for its foot, a jerk, a seat not met."""
     import toon_walk as walk
     told = walk.looked(b, clip); seat = told.get("seat", {}); bag = told.get("told", {}).get("bag in legs", 0)
-    wrong = [f"{s} arm {v} mm in" for s, v in told.get("arms", {}).items() if v > 1000 * walk.LIES] + [f"legs {told['legs']} mm in each other"] * (told.get("legs", 0) > 1.5) + [f"leg {told['over']} mm short"] * (told["over"] > 2) + [f"{n} pull {v}" for n, v in told["pull"].items() if "Foot" not in n and v > PULL] + [f"bag {bag} in the legs"] * (bag > 1)
+    wrong = [f"{s} arm {v} mm in" for s, v in told.get("arms", {}).items() if v > 1000 * walk.LIES] + [f"legs {told['legs']} mm in each other"] * bool(told.get("legs", 0) > 1.5) + [f"leg {told['over']} mm short"] * bool(told["over"] > 2) + [f"{n} pull {v}" for n, v in told["pull"].items() if "Foot" not in n and v > PULL] + [f"bag {bag} in the legs"] * bool(bag > 1)
     wrong += [f"seat {v}" for v in seat.get("on it", ()) if abs(v + 1000 * walk.PRESSED) > 3] + [f"in the seat {-v}" for v in [seat.get("off it") or 0] if v < -1]; return told, wrong
 
 
