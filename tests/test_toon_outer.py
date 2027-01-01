@@ -117,9 +117,12 @@ def test_a_jacket_of_leather_closes_aslant_to_the_right():
         assert (left[:, 0] < -0.015).all() and left[-1, 0] < left[0, 0] - 0.005, (sex, left[:, 0])
         assert (over > 0.002).all() and (left[:, 1] < right[:, 1]).all(), (sex, over, "the left one lies over the right")
         leather = cloth.at[np.unique(cloth.triangles("lapel", "front"))]
-        for name in [name for name in cloth.pieces if name.startswith(("button", "pull"))]:
+        for name in [name for name in cloth.pieces if name.startswith("button") or "pull" in name]:
             some = np.unique(cloth.triangles(name))
-            assert np.linalg.norm(cloth.at[some].mean(axis=0) - leather, axis=1).min() < 0.020, (sex, name)
+            on = cloth.at[np.unique(cloth.triangles(name.split()[0]))] if name in ("left pull", "right pull") else leather
+            assert np.linalg.norm(cloth.at[some].mean(axis=0) - on, axis=1).min() < 0.020, (sex, name)
+        pulls = [name for name in cloth.pieces if "pull" in name]
+        assert len(pulls) == 6 and all(name in cloth.hidden and cloth.plain[name] == "buckle" for name in pulls), (sex, pulls, "one on each zip, of metal")
 
 
 def test_a_button_of_a_long_coat_stays_round():

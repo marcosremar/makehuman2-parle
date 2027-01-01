@@ -995,19 +995,25 @@ def flaps_on(cloth, m, how, normals):
     height = m.low + share * (m.hole[0][2] - m.low)
     front = cloth.at[m.front[m.front >= 0]]
     aside = aside * np.abs(front[np.abs(front[:, 2] - height) < 0.03][:, 0]).max()
+    proud = how.get("flap_proud")
     across, down = np.array([-1.0, -0.985, -0.5, 0.0, 0.5, 0.985, 1.0]) * half_, np.array([-deep, -0.980 * deep, 0.0, 0.0012])
+    if proud:
+        # (Of thick cloth: it lies close under its seam, fills out over what is under it and stands off at its lower edge, that is round.)
+        across, down = np.array([-1.0, -0.960, -0.80, -0.55, -0.28, 0.0, 0.28, 0.55, 0.80, 0.960, 1.0]) * half_, np.array([-deep - 0.0006, -deep, -0.925 * deep, -0.66 * deep, -0.30 * deep, 0.0, 0.0012])
     for name, side in (("flap left", 1.0), ("flap right", -1.0)):
         at = on_the_map(cloth, m, np.array([side * aside]), np.array([height]))[0]
         flat = np.stack(np.broadcast_arrays(across[None], down[:, None]), axis=-1).copy()
-        # Its two lower corners are round.
-        flat[0, (0, -1), 1], flat[1, (0, -1), 1], flat[1, (1, -2), 1] = -0.93 * deep, -0.90 * deep, -0.955 * deep
-        flat[..., 1] -= 0.07 * side * flat[..., 0]
         high = np.full(flat.shape[:2], -0.0012)
-        high[1:3, 1:-1] = 0.0030
-        if how.get("flap_proud"):
-            # (Of thick cloth: it lies close under its seam and stands off at its lower edge, that is round: upright it had the breadth of one point of the map, and its shade on it was a saw.)
-            flat[1, :, 1] += 0.075 * deep
-            high[1, 1:-1], high[2, 1:-1] = how["flap_proud"], 0.45 * how["flap_proud"]
+        if proud:
+            # Its two lower corners are round, and its sides stand off as its lower edge does.
+            corner = 0.0085 * (1 - np.sqrt(np.clip(1 - np.clip((np.abs(across) - half_ + 0.0085) / 0.0085, 0, 1) ** 2, 0, 1)))
+            flat[:3, :, 1] += corner
+            high[1:6, 1:-1] = proud * np.array([0.62, 1.0, 0.95, 0.78, 0.42])[:, None]
+            high[1:6, (1, -2)] *= 0.80
+        else:
+            flat[0, (0, -1), 1], flat[1, (0, -1), 1], flat[1, (1, -2), 1] = -0.93 * deep, -0.90 * deep, -0.955 * deep
+            high[1:3, 1:-1] = 0.0030
+        flat[..., 1] -= 0.07 * side * flat[..., 0]
         sewn_on(cloth, name, "front", flat + at, high, normals)
 
 
@@ -1236,7 +1242,9 @@ def under_it(sheet, part, line, wide, much):
     line = line[order]
     down = np.interp(part.u, line[:, 0], line[:, 1]) - part.v
     aside = np.maximum(line[0, 0] - part.u, part.u - line[-1, 0])
-    sheet.colour[part.box] *= (1 - much * (down > -0.0006) * np.exp(-np.maximum(down, 0) / (0.45 * wide)) * eased(0.5 - aside / 0.004))[..., None].astype(np.float32)
+    # (Cut off within one point of the map it was a saw along every edge that slants.)
+    from_it = eased(0.5 + (down + 0.0006) / (2.5 * part.px))
+    sheet.colour[part.box] *= (1 - much * from_it * np.exp(-np.maximum(down, 0) / (0.45 * wide)) * eased(0.5 - aside / 0.004))[..., None].astype(np.float32)
 
 
 def sewn_line(sheet, part, line, much=1.0, side=0.0040):
@@ -1306,8 +1314,10 @@ def paint_jacket(sheet, cloth, m, how, colours):
         height, half_ = lambda share: np.array([m.low + share * way]), (0.60 if how["blouse"] is None else 0.92) * how["flaps"][0]
         front = cloth.at[m.front[m.front >= 0]]
         out = half_ * np.abs(front[np.abs(front[:, 2] - height(0.6)[0]) < 0.03][:, 0]).max()
+        # (It goes into the mouth of the pocket: on over the flap it was a line drawn across that.)
+        ends = max(0.375, how["flaps"][1] + 0.35 * np.sin(np.deg2rad(4.0)) * how["flaps"][2] / way) if how.get("flap_proud") else 0.375
         for side in (1, -1):
-            line = np.stack([on_the_map(cloth, m, np.array([side * (out + more)]), height(share))[0] for share, more in ((0.80, 0.004), (0.60, 0.0), (0.375, 0.002))])
+            line = np.stack([on_the_map(cloth, m, np.array([side * (out + more)]), height(share))[0] for share, more in ((0.80, 0.004), (0.60, 0.0), (ends, 0.002))])
             sewn_line(sheet, part, bent(line, 8), 0.55)
     if how["blouse"] is not None and not how.get("aslant"):
         # The buttonholes on the other side of an open jacket.

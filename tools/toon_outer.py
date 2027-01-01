@@ -368,7 +368,7 @@ def zip_lines(cloth, m, how):
     uv, low = cloth.pieces["front"].uv, how["low"]
     middle, half = uv.shape[1] // 2, np.nanmax(uv[low // 2, :, 0])
     rise = uv[low, middle, 1] if np.isfinite(uv[low, middle, 1]) else np.nanmax(uv[low, :, 1])
-    return [np.array(line) for line in (((0.66 * half, 0.26 * rise), (0.46 * half, 0.52 * rise)), ((-0.66 * half, 0.26 * rise), (-0.46 * half, 0.52 * rise)), ((0.40 * half, 0.78 * rise), (0.74 * half, 0.90 * rise)))]
+    return [np.array(line) for line in (((0.66 * half, 0.26 * rise), (0.46 * half, 0.52 * rise)), ((-0.66 * half, 0.26 * rise), (-0.46 * half, 0.52 * rise)), ((0.34 * half, 0.77 * rise), (0.66 * half, 0.88 * rise)))]
 
 
 def studded(cloth, m, look, how, outside):
@@ -383,14 +383,44 @@ def studded(cloth, m, look, how, outside):
             button_at(cloth, f"button {side} {number}", place, lapel, 0.0058, 0.0004, plain="buckle", sewn=False)
     for number, line in enumerate(zip_lines(cloth, m, how)):
         way = unit(line[0] - line[1])
-        off = np.array([way[1], -way[0]])
-        along, across = np.array([-0.002, -0.001, 0.004, 0.019, 0.022, 0.023]), np.array([-1, -0.72, 0.72, 1])
-        wide = np.array([0.0026, 0.0026, 0.0026, 0.0040, 0.0040, 0.0034])
-        flat = line[1] + along[:, None, None] * way + (wide[:, None] * across[None])[..., None] * off
-        tall = np.zeros(flat.shape[:2])
-        tall[1:-1, 1:3] = 0.0032
-        sewn_on(cloth, f"pull {number}", "front", flat, tall, outside.normals)
-        cloth.plain[f"pull {number}"] = "buckle"
+        pull_at(cloth, f"pull {number}", "front", line[1], way, outside.normals)
+    line = closing_zip(cloth, m)
+    if len(line) > 1:
+        pull_at(cloth, "pull closing", "front", line[-1], unit(line[0] - line[-1]), outside.normals)
+    for name in ("left", "right"):
+        line = cuff_zip(cloth, name)
+        # (The surface told is the trunk alone: a sleeve has its own. Named after it, as all that goes with a sleeve is.)
+        pull_at(cloth, f"{name} pull", name, line[-1], unit(line[0] - line[-1]), normals_of(cloth.at, cloth.triangles(name)))
+
+
+def closing_zip(cloth, m):
+    """Where the zip a jacket of leather is closed with runs on the map of its front, from the hem up, beside the edge that lies over the other."""
+    place = {number: spot for number, spot in zip(cloth.pieces["front"].grid.ravel(), cloth.pieces["front"].uv.reshape(-1, 2))}
+    return np.array([place[number] for number in m.left_edge[1:m.first + 1] if number in place]).reshape(-1, 2) + (0.0070, 0)
+
+
+def cuff_zip(cloth, name):
+    """Where the zip of a sleeve runs on the map of that, from its lower end up."""
+    # (In metres, not in rows: with a finer mesh as many rows were half as long, and the pull hung beside it.)
+    low, high = np.nanmin(cloth.pieces[name].uv, axis=(0, 1)), np.nanmax(cloth.pieces[name].uv, axis=(0, 1))
+    u = low[0] + (0.25 if name == "left" else 0.75) * (high[0] - low[0])
+    return np.stack([np.full(6, u), low[1] + np.linspace(0.008, 0.088, 6)], axis=1)
+
+
+def pull_at(cloth, name, host, at, way, normals):
+    """The slider of a zip and the tongue of metal that hangs from it, `way` down on the map: narrow where it hangs, broad and round at its end."""
+    off = np.array([way[1], -way[0]])
+    along = np.array([-0.0050, -0.0046, 0.0036, 0.0040, 0.0075, 0.0200, 0.0262, 0.0285, 0.0288]) * 0.84
+    wide = np.array([0.0040, 0.0040, 0.0036, 0.0018, 0.0021, 0.0040, 0.0042, 0.0026, 0.0026]) * 0.84
+    high = np.array([0.0000, 0.0042, 0.0046, 0.0030, 0.0028, 0.0034, 0.0036, 0.0034, 0.0000])
+    across = np.array([-1, -0.80, 0.80, 1])
+    flat = at + along[:, None, None] * way + (wide[:, None] * across[None])[..., None] * off
+    tall = np.zeros(flat.shape[:2])
+    tall[:, 1:3] = high[:, None]
+    sewn_on(cloth, name, host, flat, tall, normals)
+    cloth.plain[name] = "buckle"
+    # (Of its own colour: with a place on the map of the leather it was of leather, with the teeth of the zip on it.)
+    cloth.hidden.add(name)
 
 
 # The straps on the shoulders of a trench coat: how long, half as wide as they are; those round its sleeves: how far over the hem, half as high as they are, how far they stand off (metres).
@@ -1380,14 +1410,11 @@ def paint_long(sheet, cloth, m, how, colours):
         for line in zip_lines(cloth, m, how):
             toothed(front, line)
         for name in ("left", "right"):
-            part, grid = sheet.part(name), cloth.pieces[name].uv
-            column = grid.shape[1] // 4 if name == "left" else 3 * grid.shape[1] // 4
-            toothed(part, grid[1:7, column])
+            toothed(sheet.part(name), cuff_zip(cloth, name))
         # The zip it is closed with, along the edge that lies over the other and on up beside the fold of the lapel.
-        place = {number: spot for number, spot in zip(cloth.pieces["front"].grid.ravel(), uv.reshape(-1, 2))}
-        line = np.array([place[number] for number in m.left_edge[1:m.first + 1] if number in place])
+        line = closing_zip(cloth, m)
         if len(line) > 1:
-            toothed(front, line + (0.0070, 0))
+            toothed(front, line)
 
 
 # ---- the words
