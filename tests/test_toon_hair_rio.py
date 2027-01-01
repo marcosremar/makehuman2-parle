@@ -328,6 +328,30 @@ def test_long_hair_is_no_helmet():
         assert np.quantile(step, 0.99) < 0.40, (style, np.quantile(step, 0.99))
 
 
+def test_long_hair_falls_when_the_head_goes_down():
+    """The key `hairFalls`: with a bowed head the ends behind come near to the nape and the back, and do not stand out level; nothing goes into the neck, what lies on the skull and before the ears stays."""
+    for style, nearer in (("curls", 0.75), ("waves", 0.85), ("ponytail", 0.75)):
+        shares, points, far, scalp, _, parts = borne(style, LOOKS[style]["long"])
+        joints = {"Neck": np.array([scalp.x0, scalp.depths[1] + 2 * scalp.cm, scalp.shoulders + 4 * scalp.cm])}
+        joints["Head"] = joints["Neck"] + (0, 0, 7 * scalp.cm)
+        high = scalps.ramp(scalp.shoulders, scalp.head.ear_low, POINTS[:, 2])
+        solid = (POINTS, FACES, {"Head": np.maximum(2 * high - 1, 0), "Neck": 1 - np.abs(2 * high - 1), "Spine2": np.maximum(1 - 2 * high, 0)})
+        look = {"style": style, **LOOKS[style]}
+        step = rio.falls(points, shares, scalp, joints, solid, far, rio.tie_of(scalp, look))
+        turns = rio.bones_bowed(joints)
+        body, ways = scalp.solid_points(rio.carried_to(POINTS, solid[2], turns)[0], FACES)
+        body = scalp.middle + body * scalp.cm
+        def off(places):
+            beside = scalps.nearest(body, places)[0][:, 0]
+            return np.linalg.norm(places - body[beside], axis=1) / scalp.cm, ((places - body[beside]) * ways[beside]).sum(axis=1) / scalp.cm
+        before, after = (off(rio.carried_to(places, shares, turns)[0]) for places in (points, points + step))
+        ends = (far > 4) & (points[:, 1] > np.mean(scalp.depths[1:])) & (points[:, 2] < scalp.middle[2])
+        assert after[0][ends].mean() < nearer * before[0][ends].mean(), (style, after[0][ends].mean(), before[0][ends].mean())
+        assert np.quantile(after[1][ends], 0.02) > -0.5, (style, np.quantile(after[1][ends], 0.02))
+        still = (far < 0.6) | (points[:, 1] < scalp.depths[1] - 0.5 * (scalp.depths[2] - scalp.depths[1]))
+        assert np.abs(step[still]).max() < 1e-9, style
+
+
 def test_short_hair_stays_with_the_head():
     """What is not long goes as it always went, whatever it is combed like."""
     shares, points, far, scalp, _, parts = borne("curls", 8.5)
