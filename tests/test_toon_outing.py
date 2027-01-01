@@ -159,7 +159,7 @@ def test_the_hand_stays_on_the_pole_while_the_body_gives_way():
 
 def test_the_card_is_held_over_the_reader_and_never_in_it():
     c = made("parleTurnstile"); p, W = laid(c, "card"); at = np.array(c["props"]["machine"]["track"][0][:3]); n = O.about([1, 0, 0], np.array([-O.READER]))[0] @ [0, 1.0, 0]; w, t, h = np.array(O.grip.CARD) / 2
-    high = np.stack([(p + W @ np.array([x * w, 0, z * h]) - at) @ n for x in (-1, 1) for z in (-1, 1)]); a = slice(int(c["marks"]["touch"] * 30) + 3, int(c["marks"]["off"] * 30) - 1); assert high.min() > .008 and high[:, a].max() < .028 and off(W[a, :, 1], n).max() < 12  # flat on it, all four corners
+    high = np.stack([(p + W @ np.array([x * w, 0, z * h]) - at) @ n for x in (-1, 1) for z in (-1, 1)]); a = slice(int(c["marks"]["touch"] * 30) + 3, int(c["marks"]["off"] * 30) - 1); own = np.stack([(p + W @ np.array([x * w, 0, z * h]) - at) @ O.about([1, 0, 0], np.array([-O.READER]))[0] for x in np.linspace(-1, 1, 9) for z in np.linspace(-1, 1, 13)]); over = (abs(own[..., 0]) < .0525) & (own[..., 2] > -.051) & (own[..., 2] < .033); assert over.any() and own[over][:, 1].min() > O.PAD - .0005 and high[:, a].max() < O.PAD + .0195 and off(W[a, :, 1], n).max() < 12  # flat on it, all four corners
     turn = c["turned_by"]; assert turn[0] == 0 and abs(turn[-1] - 2 * np.pi / 3) < .01 and np.diff(turn).min() >= 0 and c["went"][1] > .5 and turn[int(c["marks"]["walk"] * 30)] < .05
 
 
@@ -195,6 +195,29 @@ def test_the_code_is_seen_from_both_sides():
 
 def test_the_phone_of_a_selfie_is_no_lower_than_the_eyes():
     c = made("parleSelfie"); p, _ = laid(c, "phone"); assert (p[50:100, 1] > eyes(c)[50:100, 1] - .02).all()
+
+
+def test_a_wrist_is_straight_on_its_way_and_no_hand_hangs_hooked():
+    for name, side, a, z in (("parleVoiceNote", "Right", 5.70, 5.95), ("parleSelfie", "Right", 5.30, 5.55), ("parlePixScan", "Right", .70, .95), ("parlePixScan", "Right", 4.0, 4.35), ("parlePickFruit", "Right", .70, 1.0), ("parlePhoneCall", "Right", 5.5, 5.75)):
+        c = made(name); F = c["at"][side][1]; f = O.unit(c["places"][side + "Hand"] - c["places"][side + "ForeArm"]); i = slice(int(a * 30), int(z * 30) + 1); assert off(F[i, :, 0], f[i]).max() < 20, (name, a, off(F[i, :, 0], f[i]).max().round())
+    c = made("parlePickFruit"); f = O.unit(c["places"]["LeftHand"] - c["places"]["LeftForeArm"]); down = c["at"]["Left"][1][:, 1, 0] - f[:, 1]; assert abs(down[10:90]).max() < .35, abs(down[10:90]).max()  # the hand with the bag goes on as its forearm comes
+
+
+def test_at_an_ear_the_index_lies_along_the_back_of_the_phone():
+    g = O.phone_grip(B, .35, low=.034); s = O.grip.skin(B, "Right"); v = O.along_back(B, g); p = (s.posed(v) - g.at) @ g.turn; tip, root = p[s.of("Index3")].mean(0), p[s.of("Index1")].mean(0); assert off(O.unit((tip - root) * [1, 0, 1]), np.array([0, 0, -1.0])) < 30 and abs(tip[0]) < O.PHONE[0] / 2
+    gap = -p[s.of("Index3"), 1].max() - O.PHONE[1] / 2; assert -.001 < gap < .002, gap
+    way = [g.out, g.off, g.near, v]; deep = max(-1000 * float(g.far(s.posed(a + (b - a) * u))[s.of("Index")].min()) for a, b in zip(way, way[1:]) for u in np.linspace(0, 1, 9)); assert deep < 1, deep  # over the edge, not through the phone
+    a = np.random.default_rng(3).normal(size=(6000, 3)); head_ = a / np.linalg.norm(a, axis=1)[:, None] * [.075, .12, .105] + [0, 1.6, 0]; b = SimpleNamespace(points=head_, strong=np.array(["Head"] * 6000), part=np.array(["skin"] * 6000), mouth=np.array([0, 1.55, .09])); W = O.ear_lies(.7, .1); top = SIDE(b, W) - W[:, 2] * (O.PHONE[2] / 2 - .031); assert top[2] < -.005  # the upper end behind the middle of the head, where an ear is
+
+
+def test_the_card_hand_comes_down_on_the_last_step_and_the_fingers_stay_before_the_reader():
+    c = made("parleTurnstile"); p, _ = c["at"]["Right"]; assert p[-1, 1] < p[85, 1] - .15 and abs(p[-1, 1] - p[0, 1]) < .02
+    g = c["grips"][0][2]; s = O.grip.skin(B, "Right"); i = 48; q, F = (x[i] for x in c["at"]["Right"]); hand = s.posed(g.shape) @ F.T + q; at = np.array(c["props"]["machine"]["track"][0][:3]); own = (hand - at) @ O.about([1, 0, 0], np.array([-O.READER]))[0]; low = own[own[:, 1] < .008]; assert low[:, 2].max() < -.049, low[:, 2].max()
+
+
+def test_the_thumb_is_closed_round_the_pole_beside_the_index():
+    g = O.pole_grip(B); s = O.grip.skin(B, "Right"); q = (s.posed(g.shape) - g.at) @ g.turn; end = q[s.of("Thumb3")]; assert (np.hypot(end[:, 0], end[:, 2]) - O.POLE).mean() < .014 and abs(abs(end[:, 1].mean()) - abs(q[s.of("Index3"), 1].mean())) < .035
+
 
 if __name__ == "__main__":
     run_all(globals(), "phone, food, fruit, menu, pole and card are where they belong")

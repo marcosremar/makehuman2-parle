@@ -75,6 +75,23 @@ def test_a_hand_laid_on_the_body_lies_on_it():
             assert -.3 <= min(t.values()) < 2, (name, t)  # millimetres from the skin of the hand to what it lies on
 
 
+def in_a_shirt(wide=.16, deep=.115):
+    """The same person in a shirt: a tube that bends with the trunk."""
+    import toon_clear
+    import toon_shop
+    from test_toon_clear import tube
+    b = somebody(); p, f = tube(wide, deep, .88, 1.40); n = len(b.points); names = list(b.names); own = [names.index("Hips" if y < 1.0 else "Spine" if y < 1.1 else "Spine1" if y < 1.2 else "Spine2") for y in p[:, 1]]
+    points = np.concatenate([b.points, p]); skin = np.array([names.index(x) if x in names else 0 for x in b.strong]); b.worn = toon_clear.Worn(b, points, np.zeros_like(points), f + n, np.concatenate([b.part, np.array(["top"] * len(p), object)]), np.concatenate([skin, own])[:, None], np.ones((len(points), 1)), names); toon_shop.at_rest(b); return b
+
+
+def test_hands_on_a_dressed_belly_touch_it_through_every_cramp_and_pass_beside_the_shirt():
+    b = in_a_shirt(); c = T.hold_belly(b); c["bones"] = T.bones(b, c); t = np.asarray(c["times"])
+    for s in ("Right", "Left"):
+        r = np.flatnonzero(np.char.startswith(b.strong.astype(str), s + "Hand") & (b.part == "skin")); far = {round(float(t[i]), 2): float(T.shell_far(b, c, i, s)(T.as_posed(b, c, i, r)[0]).min()) for i in range(0, len(t), 4)}
+        assert max(d for x, d in far.items() if 1.3 < x < 3.6) < .006, (s, far)  # before, a hand stood up to two centimetres off in every cramp
+        assert min(far.values()) > -.006, (s, far)
+
+
 def test_the_hand_on_the_heart_is_over_the_bust_and_the_hands_on_the_belly_are_at_its_middle():
     for b in (BODY, STOUT):
         def on(name, bone, side):  # where the knuckles are on a bone as the body stands
