@@ -221,6 +221,7 @@ class Hand:
     lift: float = 1.0  # how much the collar bone goes along with a high or far hand
     aside: object = None  # frame by frame: how much farther from the body the arm hangs that does nothing (metres)
     down: object = None  # frame by frame: how far (0 to 1) the arm hangs at rest, where its elbow has nothing to give way to
+    sure: bool = False  # the hand stays turned as told: who tells it has seen to its wrist
     tuck: float = None  # the elbow is carried low and near the trunk, so far (metres) off it, instead of by `elbow`: see `tucked`
 
     def own(self):
@@ -326,7 +327,7 @@ def solve(body, length, hands, bend=((0, 0),), twist=((0, 0),), tilt=((0, 0),), 
                 pole = tucked(body, side, S, d, goal, up, c, chest, P[of["Spine2"]], h.tuck, pole, h.down, turn @ body.hand[s]); swing = np.zeros(1); cost = [np.zeros(many)]
             ends = "wrap" if loop else "nearest"; a = swing[np.argmin(cost, 0)] * np.clip(on[:, 0] * 1.5, 0, 1) * (1 if h.down is None else 1 - h.down); a = gaussian_filter1d(np.maximum(a, gaussian_filter1d(a, 4, mode=ends)), 4, mode=ends)
             pole = np.einsum("tij,tj->ti", Rotation.from_rotvec(side * a[:, None] * d).as_matrix(), pole); E = S + d * (up * c)[:, None] + pole * (up * np.sqrt(1 - c ** 2))[:, None]; u, f = unit(E - S), unit(goal - E); hinge = unit(np.cross(u, f))
-            if turn_ < 3:  # the wrist bends no more than a wrist does: the hand turns back round what it holds, and what it holds comes along
+            if turn_ < 3 and not h.sure:  # the wrist bends no more than a wrist does: the hand turns back round what it holds, and what it holds comes along
                 now = turn @ body.hand[s]; new = grip.eased(now, f); wrist = wrist + np.einsum("tij,tj->ti", now - new, held); turn = new @ body.hand[s].T
         u0, f0 = unit(body.at(s + "ForeArm") - body.at(s + "Arm")), unit(body.at(s + "Hand") - body.at(s + "ForeArm")); h0 = unit(np.cross(u0, f0))
         a, e, w = of[s + "Arm"], of[s + "ForeArm"], of[s + "Hand"]
@@ -362,7 +363,7 @@ def solve(body, length, hands, bend=((0, 0),), twist=((0, 0),), tilt=((0, 0),), 
     for i, name in enumerate(body.names):
         if name in done:
             q = Rotation.from_matrix(L[i]).as_quat(); flip = np.where((q[1:] * q[:-1]).sum(1) < 0, -1.0, 1.0); q *= np.concatenate([[1.0], np.cumprod(flip)])[:, None]; turns[name] = np.round(q, 5).tolist()
-    return {"times": np.round(t, 4).tolist(), "turns": turns, "hips": np.round(P[of["Hips"]], 5).tolist(), "places": {n: P[of[n]] for n in SEEN if n in of}, "world": {n: W[of[n]] for n in SEEN if n in of},
+    return {"times": np.round(t, 4).tolist(), "turns": turns, "hips": np.round(P[of["Hips"]], 5).tolist(), "places": {n: P[of[n]] for n in SEEN if n in of}, "world": {n: W[of[n]] for n in SEEN if n in of}, **({"feet": {s: [tuple(k) for k in feet[s]] for s in SIDES}} if feet else {}),
             "short": short, "wrist": bents, "shape": shapes}
 
 
