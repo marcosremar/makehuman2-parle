@@ -3,9 +3,11 @@ import sys
 from pathlib import Path
 
 import numpy as np
+from scipy.spatial.transform import Rotation
 
 sys.path[:0] = [str(Path(__file__).resolve().parent), str(Path(__file__).resolve().parents[1] / "tools"), str(Path(__file__).resolve().parents[1])]
 import test_toon_talk as Y  # noqa: E402
+import toon_moves as moves  # noqa: E402
 import toon_natural as N  # noqa: E402
 import toon_talk as T  # noqa: E402
 from toon_dressed import run_all  # noqa: E402
@@ -80,6 +82,18 @@ def test_a_hand_at_the_chin_stays_below_the_mouth_of_a_head_that_another_turns()
     for b in (Y.BODY, Y.STOUT):
         c = T.think(b, led=True); on = slice(45, 93); mouth = c["places"]["Head"][on] + b.mouth - b.at("Head"); p, F = T.hand_at(b, c, "Right"); sk = T.grip.skin(b, "Right"); top = np.array([(sk.posed(np.asarray(c["shape"]["Right"][i])) @ F[i].T + p[i])[:, 1].max() for i in range(on.start, on.stop)])
         assert (mouth[:, 1] - top).min() > 0, (b is Y.STOUT, (mouth[:, 1] - top).min()); nod = Y.head(c); assert max(np.ptp(nod[0][on]), np.ptp(nod[1][on])) < np.radians(12), np.degrees([np.ptp(x[on]) for x in nod])
+
+
+def test_what_goes_round_has_no_seam():
+    """Smoothed up to its ends and not across them, listening jumped the head by 4.5 mm every 8 seconds in a game, and what was evened out of the way of broad clothes closed 17 degrees off."""
+    x = np.r_[np.linspace(0, 1, 30), np.linspace(1, 0, 91)]; out = moves.evened(x, 3, True); step = np.diff(np.r_[out, out[1:4]]); assert out[0] == out[-1] and abs(np.diff(step)).max() < .02, abs(np.diff(step)).max()
+    for c in (Y.made("parleTalk"), Y.made("parleListen"), T.listen(Y.BODY, led=True)):
+        for n in ("Spine2", "Head", "RightArm", "LeftArm"):
+            W = c["world"][n]; off = np.degrees((Rotation.from_matrix(W[0]).inv() * Rotation.from_matrix(W[-1])).magnitude()); assert off < .05, (n, off)
+
+
+def test_a_head_that_a_game_turns_is_carried_slowly_by_who_listens():
+    p = T.listen(Y.BODY, led=True)["places"]["Head"][:, [0, 2]]; fast = np.hypot(*np.diff(np.r_[p, p[1:2]], axis=0).T).max() * 30; assert fast < .060, fast  # metres a second
 
 
 def test_two_people_and_two_times_are_not_the_same():

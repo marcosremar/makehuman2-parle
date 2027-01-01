@@ -10,7 +10,7 @@ import toon_day as day  # noqa: E402
 import toon_shop as shop  # noqa: E402
 import toon_talk as talk  # noqa: E402
 
-CAST = {"parleTalk": talk.talk, "parleListen": talk.listen, "parleWave": talk.wave, "parleThink": lambda b: talk.think(b, led=True)}
+CAST = {"parleTalk": talk.talk, "parleListen": lambda b: talk.listen(b, led=True), "parleWave": talk.wave, "parleThink": lambda b: talk.think(b, led=True)}
 
 
 def cast(path):

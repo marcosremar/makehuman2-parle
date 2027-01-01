@@ -75,13 +75,20 @@ def frame(first, second):
     return np.stack([a, b, np.cross(a, b)], axis=-1)
 
 
-def track(keys, t, soft=0.05):
-    """A value through its keys [(second, value)]: it comes to rest where it turns back, passes the others without stopping, and has no corner."""
+def evened(x, width, loop=False):
+    """A line over time without corners; of what goes round, `loop`, the end and the beginning are evened as one, so that it closes."""
+    if not loop or len(x) < 3:
+        return gaussian_filter1d(x, width, axis=0, mode="nearest")
+    out = gaussian_filter1d(x[:-1], width, axis=0, mode="wrap"); return np.concatenate([out, out[:1]])
+
+
+def track(keys, t, soft=0.05, loop=False):
+    """A value through its keys [(second, value)]: it comes to rest where it turns back, passes the others without stopping, and has no corner, nor, going round, where it begins anew."""
     at = np.array([k for k, _ in keys], float); v = np.array([np.atleast_1d(x) for _, x in keys], float)
     if len(keys) == 1:
         return np.repeat(v, len(t), 0)
     out = PchipInterpolator(at, v, axis=0)(np.clip(t, at[0], at[-1]))
-    return gaussian_filter1d(out, soft / (t[1] - t[0]), axis=0, mode="nearest")
+    return evened(out, soft / (t[1] - t[0]), loop)
 
 
 @dataclass
@@ -259,24 +266,24 @@ def solve(body, length, hands, bend=((0, 0),), twist=((0, 0),), tilt=((0, 0),), 
     way = {}
     for s, side in SIDES.items():
         h = hands.get(s) or Hand([(0, None)], [(0, "loose")]); keys = h.keys; there = [k for k in keys if k[1] is not None]
-        on = track([(k[0], 0.0 if k[1] is None else 1.0) for k in keys], t, .06)[:, :1]; hang = frame([.12 * side, -1, .1], [-side, -.12, -.12]); hands_turn = [hang if k[1] is None else frame(k[2], k[3]) for k in keys]
+        on = track([(k[0], 0.0 if k[1] is None else 1.0) for k in keys], t, .06, loop)[:, :1]; hang = frame([.12 * side, -1, .1], [-side, -.12, -.12]); hands_turn = [hang if k[1] is None else frame(k[2], k[3]) for k in keys]
         if there:
             if h.own():
-                size = body.knuckle / .096; grips = [np.array(k[4], float) if len(k) > 4 else np.array([*h.grip, 0]) * size for k in there]; place = track([(k[0], np.array(k[1]) - frame(k[2], k[3]) @ g) for k, g in zip(there, grips)], t, .05); held = track([(k[0], g) for k, g in zip(there, grips)], t, .05)
+                size = body.knuckle / .096; grips = [np.array(k[4], float) if len(k) > 4 else np.array([*h.grip, 0]) * size for k in there]; place = track([(k[0], np.array(k[1]) - frame(k[2], k[3]) @ g) for k, g in zip(there, grips)], t, .05, loop); held = track([(k[0], g) for k, g in zip(there, grips)], t, .05, loop)
             else:
-                place = track([(k[0], k[1]) for k in there], t, .05); held = np.array([*h.grip, 0])[None].repeat(many, 0) * body.knuckle / .096
+                place = track([(k[0], k[1]) for k in there], t, .05, loop); held = np.array([*h.grip, 0])[None].repeat(many, 0) * body.knuckle / .096
             q = Rotation.from_matrix(np.array([x @ body.hand[s].T for x in hands_turn])).as_quat()
             for i in range(1, len(q)):
                 q[i] *= 1 if q[i] @ q[i - 1] >= 0 else -1
-            q = track([(k[0], x) for k, x in zip(keys, q)], t, .06) if len(keys) > 1 else q.repeat(many, 0); turn = Rotation.from_quat(q).as_matrix()
+            q = track([(k[0], x) for k, x in zip(keys, q)], t, .06, loop) if len(keys) > 1 else q.repeat(many, 0); turn = Rotation.from_quat(q).as_matrix()
         else:
             place = held = np.zeros((many, 3)); turn = (hang @ body.hand[s].T)[None].repeat(many, 0)
         way[s] = (h, on, place, turn, held)
     lead = {s: np.roll(way[s][1][:, 0], -2) if loop else np.concatenate([way[s][1][2:, 0], way[s][1][-1:, 0].repeat(2)]) for s in SIDES}
     # hips, trunk and head
-    hx = track([(k, v) for k, v in hips], t, .12); shift = np.stack([hx[:, 0] + sway * .006 * wave(.12, .31) * calm, hx[:, 1] - .008 + 0 * t, hx[:, 2] + sway * .003 * wave(.17, .4) * calm], 1)
+    hx = track([(k, v) for k, v in hips], t, .12, loop); shift = np.stack([hx[:, 0] + sway * .006 * wave(.12, .31) * calm, hx[:, 1] - .008 + 0 * t, hx[:, 2] + sway * .003 * wave(.17, .4) * calm], 1)
     P[of["Hips"]] = body.at("Hips") + shift; roll = -shift[:, 0] * (.25 if upright else 1.3)
-    b, tw, ti, st = (track(list(k), t, .1)[:, 0] for k in (bend, twist, tilt, stoop)); gone = {}
+    b, tw, ti, st = (track(list(k), t, .1, loop)[:, 0] for k in (bend, twist, tilt, stoop)); gone = {}
     for s, side in SIDES.items():
         far = np.linalg.norm(way[s][2] - body.at(s + "Arm"), axis=1) / body.reach; gone[s] = lead[s] * np.clip(far - .45, 0, 1)
     tw = tw + after * (gone["Right"] - gone["Left"]); b = b + .35 * after * (gone["Right"] + gone["Left"]); b = b + sway * .006 * wave(.2, .45) * calm
@@ -298,7 +305,7 @@ def solve(body, length, hands, bend=((0, 0),), twist=((0, 0),), tilt=((0, 0),), 
             i = min(many - 1, int(round(second * FPS))); chest = W[of["Spine2"]][i] @ body.world[of["Spine2"]].T; d = np.array(what[1]) - P[of["Spine2"]][i] - chest @ (body.at("Head") + [0, .07, .06] - body.at("Spine2")); tipped = float(st[i] + b[i])
             what = (float(np.clip(.9 * np.arctan2(d[0], max(d[2], .05)), -1.1, 1.1)), float(np.clip(-.88 * np.arctan2(d[1], np.hypot(d[0], d[2])), -.4, .55 + .8 * tipped)), what[2] if len(what) > 2 else 0.0)
         keyed.append((second, what))
-    lk = track(keyed, t, .07); yaw, down, lean = (lk[:, i] + sway * .012 * wave(.25 + .1 * i, .6) * calm for i in range(3))
+    lk = track(keyed, t, .07, loop); yaw, down, lean = (lk[:, i] + sway * .012 * wave(.25 + .1 * i, .6) * calm for i in range(3))
     turned = about(UP, yaw) @ about([1, 0, 0], down) @ about(FRONT, lean); chest = W[of["Spine2"]] @ body.world[of["Spine2"]].T
     half = Rotation.from_matrix(chest).as_rotvec() * .5 + Rotation.from_matrix(turned).as_rotvec() * .5
     W[of["Neck"]] = Rotation.from_rotvec(half).as_matrix() @ body.world[of["Neck"]]; W[of["Head"]] = turned @ body.world[of["Head"]]
@@ -339,7 +346,7 @@ def solve(body, length, hands, bend=((0, 0),), twist=((0, 0),), tilt=((0, 0),), 
         rel = np.swapaxes(bent, 1, 2) @ turn; q = Rotation.from_matrix(rel).as_quat(); spin = 2 * np.arctan2(q[:, :3] @ f0, q[:, 3]); spin = (spin + np.pi) % (2 * np.pi) - np.pi
         spin = np.unwrap(spin); W[e] = bent @ about(f0, .6 * spin) @ body.world[e]; W[w] = turn @ body.world[w]; P[e], P[w] = E, goal; done |= {s + "Arm", s + "ForeArm", s + "Hand"}; bents[s] = grip.bend_of(turn @ body.hand[s], f)
         # fingers
-        v = track([(k, grip.flat(SHAPES[x] if isinstance(x, str) else x)) for k, x in h.shape], t, .05)
+        v = track([(k, grip.flat(SHAPES[x] if isinstance(x, str) else x)) for k, x in h.shape], t, .05, loop)
         if h.chain is not None:
             v = alive.chained(v, t, h.chain, loop)
         if h.play is not None:

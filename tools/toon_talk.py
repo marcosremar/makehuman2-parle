@@ -20,7 +20,7 @@ from scipy.spatial.transform import Rotation
 sys.path[:0] = [str(Path(__file__).resolve().parents[1]), str(Path(__file__).resolve().parent)]
 import toon_alive as alive  # noqa: E402
 import toon_grip as grip  # noqa: E402
-from toon_moves import FPS, FRONT, SIDES, UP, Hand, about, frame, gripped, solve, track, unit  # noqa: E402
+from toon_moves import FPS, FRONT, SIDES, UP, Hand, about, evened, frame, gripped, solve, track, unit  # noqa: E402
 from toon_outing import felt  # noqa: E402
 from toon_shop import hand_at, soft  # noqa: E402
 
@@ -68,12 +68,12 @@ def handed(f, palm, bend, k):
 def act(b, end, arms, look, hips=((0, (0, 0, 0)),), weight=((0, 0),), lifted=None, loop=False, seed=201, rounds=3, aside=.030, tip=.045, **more):
     """The body doing what the arms do. `weight`: [(second, -1 on the right leg .. 1 on the left)]; `lifted`: {side: [(second, radians)]}, the collar bone raised, the arm going up with it; the rest as in `toon_moves.solve`.
     The upper arm leads, the forearm comes after it (`FORE`), the hand and its fingers after that; nothing that is held is held quite still; and each person does it a little their own way, every `b.take` another (`toon_alive`)."""
-    n = int(round(end * FPS)) + 1; t = np.arange(n) / FPS; rest = hung(b); c = None; w = track(list(weight), t, .16)[:, 0]; h = track(list(hips), t, .10); lean = track(list(more.pop("tilt", [(0, 0)])), t, .10)[:, 0]; ends = "wrap" if loop else "nearest"
+    n = int(round(end * FPS)) + 1; t = np.arange(n) / FPS; rest = hung(b); c = None; w = track(list(weight), t, .16, loop)[:, 0]; h = track(list(hips), t, .10, loop); lean = track(list(more.pop("tilt", [(0, 0)])), t, .10, loop)[:, 0]; ends = "wrap" if loop else "nearest"
     line = lambda v: list(zip(t, v)); own = {s: alive.someone(b, seed, s) for s in SIDES}; stir = {s: min(1, a.own / .022) for s, a in arms.items()}; drift = {s: stir.get(s, 1) * alive.slow(own[s], t, .30, 6, loop) for s in SIDES}; gift = {s: [own[s].normal(0, a.own * (.3 if a.lies else 1), (2, 3)) for _ in a.keys] for s, a in arms.items()}; free_ = {s: np.zeros(n) for s in SIDES}; waits = {s: alive.delays(own[s], a.chain) for s, a in arms.items()}; idle = {s: alive.restless(own[s], t, np.ones(n), loop) for s in SIDES}
     give = {s: np.zeros(n) for s in SIDES}; best, pace = None, 1.0
     for turn in range(rounds + 8):
         if turn >= rounds:  # an arm that does nothing hangs as far off, and one that does something has its elbow as far out, as the trunk asks for that comes to it
-            meets = [a.lies for a in arms.values() if isinstance(a.lies, Claps)][:1]; [m.now(b, c, "Right") for m in meets]; deep = {s: sunk(b, c, s, bool(meets)) for s in SIDES} if getattr(b, "worn", None) else {}
+            meets = [a.lies for a in arms.values() if isinstance(a.lies, Claps)][:1]; [m.now(b, c, "Right") for m in meets]; deep = {s: sunk(b, c, s, bool(meets), loop) for s in SIDES} if getattr(b, "worn", None) else {}
             for m in meets:  # where the hands meet the arms go as it was found best for both: only the way there and back is seen to
                 away = lambda x: 1 - soft((x - m.a + .16) / .10) * (1 - soft((x - m.z - .05) / .10)); deep = {s: (d[0], d[1] * away(d[0]), .5 * float((d[1] * away(d[0])).max()), 0.0) for s, d in deep.items()}
             cost = max([3 * d[2] + d[3] for d in deep.values()] or [0]) + max([2 * m.off for m in meets if deep] or [0])
@@ -106,7 +106,7 @@ def act(b, end, arms, look, hips=((0, (0, 0, 0)),), weight=((0, 0),), lifted=Non
             up = free[:, 0]; free_[s] = up * (1 - lies.stays(t)) if lies else up; bent_ = of(4, fore + a.late)[:, 0]
             told[s] = Hand([(t[i], p[i], F[i][:, 0], F[i][:, 1], np.zeros(3)) for i in range(n)], [(x[0] + 1.6 * a.late * (0 < x[0] < end), lies.shape if isinstance(x[1], str) and x[1] == "lies" else x[1]) for x in a.shape], elbow=u * m, bulge=0, lift=gaussian_filter1d(up, 2, mode=ends), down=np.ones(n), sure=isinstance(lies, Claps), chain=None if isinstance(lies, Claps) else waits[s], play=None if isinstance(lies, Claps) else (idle[s] * (stir[s] > .5) + tenon(bent_ - bent_[0])) * calm[:, None] + (trailing(after) if a.sway else 0) + (a.does(t) if a.does else 0))  # the elbow is where it is told
         told.update({s: Hand([(0, None)], [(0, "loose")], aside=give[s]) for s in SIDES if s not in arms}); c = solve(b, end, told, look=look, hips=[(x, (q[0] + aside * v, q[1] - .006 * v * v, q[2])) for x, q, v in zip(t, h, w)], tilt=line(lean + tip * w), seed=seed, loop=loop, after=0, **more)
-        raised(b, c, {s: (track(lifted[s], t, .06)[:, 0] if lifted and s in lifted else 0) + (collar(b, c, s, loop) * free_[s] if s in arms else 0) for s in SIDES if s in arms or lifted and s in lifted})
+        raised(b, c, {s: (track(lifted[s], t, .06, loop)[:, 0] if lifted and s in lifted else 0) + (collar(b, c, s, loop) * free_[s] if s in arms else 0) for s in SIDES if s in arms or lifted and s in lifted})
     if not loop and not any(isinstance(a.lies, Claps) for a in arms.values()):
         c = alive.at_times(c, t, alive.other_time(alive.someone(b, seed, "time"), t))
     c["seed"] = seed; c["body"] = b; c["at"] = {s: hand_at(b, c, s) for s in arms}; c["props"], c["met"], c["missed"] = {}, {}, {}; return helped(b, c)
@@ -308,11 +308,11 @@ def beside(sk, v, far, ways):
     return best[1]
 
 
-def sunk(b, c, side, meets=False):
+def sunk(b, c, side, meets=False, loop=False):
     """How deep (metres) an arm is in what is worn, over time: (seconds, depth evened out, the deepest, and how far the upper arm presses on the clothes more than when it hangs). `meets`: the hands are meant to be on each other, which is seen to elsewhere, and with both arms before the chest the pressing counts for no more than 2 cm: a wide shirt never lets go of them."""
     import toon_clear as clear
     P, W = c["bones"] = bones(b, c); at = list(range(0, len(P), 2)); hit = clear.looked(b.worn, P, W, side, at); d = np.array([max([float(r[2].max()) for r in hit.get(i, []) if not (meets and r[0] == "other arm")] or [0.0]) for i in at]); press = np.interp(at, at[::3], [min(pressed(b, c, i, side), .02 if meets else 1) for i in at[::3]])
-    return np.array(at) / FPS, gaussian_filter1d(maximum_filter1d(np.maximum(d, press), 9, mode="nearest"), 3, mode="nearest"), float(d.max()), float(press.max())
+    return np.array(at) / FPS, evened(maximum_filter1d(np.maximum(d, press), 9, mode="wrap" if loop else "nearest"), 3, loop), float(d.max()), float(press.max())
 
 
 def pressed(b, c, i, side, free=None):
@@ -757,10 +757,12 @@ def talk(b):
     return feel(c, said="talk", speaks=speeches, mouthSmile=[(0, 0), (.6, .10), (2.1, .25), (2.6, .15), (4.2, .45), (4.8, .25), (5.9, .85), (6.5, .65), (7.2, .1), (end, 0)], browInnerUp=[(0, 0), (.5, 0), (.9, .30), (2.3, .1), (2.9, .35), (4.3, .05), (4.9, .3), (6.0, .35), (7.0, 0), (end, 0)], browOuterUp=[(0, 0), (.5, 0), (.9, .2), (2.3, 0), (2.9, .25), (4.3, 0), (4.9, .25), (6.0, .25), (7.0, 0), (end, 0)])
 
 
-def listen(b):
-    """Listens: leans in to the other with the head well aside, an ear to them, the brows up, nods twice, smiles, the weight and the head over to the other side, a slow deep nod more, back. Goes round."""
-    end = 8.0
-    c = act(b, end, {s: living(b, s, end, [(.6, 0, 0), (1.5, .05, .04), (2.6, .03, .06), (3.6, .01, .02), (4.6, .05, .05), (5.6, .03, .03), (6.8, 0, 0)]) for s in SIDES}, [(0, (0, 0, 0)), (.4, (.04, .01, .06)), (1.05, (.13, -.04, .22)), (1.35, (.13, -.08, .22)), (1.82, (.13, .38, .20)), (2.22, (.13, -.04, .19)), (2.56, (.12, .22, .18)), (2.88, (.11, .02, .16)), (3.14, (.10, .12, .15)), (3.5, (.07, .02, .12)), (4.5, (-.05, .05, -.05)), (4.95, (-.10, -.08, -.10)), (5.48, (-.09, .30, -.10)), (5.90, (-.07, .0, -.08)), (6.20, (-.06, .13, -.07)), (6.8, (-.02, .02, -.02)), (7.5, (0, 0, 0)), (end, (0, 0, 0))], weight=[(0, 0), (.3, 0), (1.4, 1.0), (2.9, .8), (4.5, -1.0), (6.0, -.8), (7.5, 0), (end, 0)], lifted={"Left": [(0, 0), (.5, 0), (1.4, -.07), (3.0, -.05), (3.7, .07), (4.6, .09), (6.1, .03), (7.4, 0), (end, 0)], "Right": [(0, 0), (.5, 0), (1.3, .10), (3.1, .06), (3.7, .04), (4.5, -.07), (6.0, -.03), (7.4, 0), (end, 0)]}, twist=[(0, 0), (1.4, .06), (3.0, .04), (4.5, -.06), (6.0, -.04), (7.5, 0), (end, 0)], bend=[(0, 0), (1.2, .24), (1.85, .30), (2.3, .25), (2.75, .29), (3.2, .22), (3.8, .15), (4.7, .24), (5.5, .31), (6.4, .16), (7.5, 0), (end, 0)], aside=.012, tip=.0, loop=True, seed=233)  # the trunk goes to the other and not to the sides, so that both arms hang
+def listen(b, led=False):
+    """Listens: leans in to the other with the head well aside, an ear to them, the brows up, nods twice, smiles, the weight and the head over to the other side, a slow deep nod more, back. Goes round. `led`: for a game that turns the head itself: the trunk leans half as far, the weight goes over less and the head is left to the game, so that it goes no faster than 7 cm a second."""
+    end = 8.0; look = [(0, (0, 0, 0)), (.4, (.04, .01, .06)), (1.05, (.13, -.04, .22)), (1.35, (.13, -.08, .22)), (1.82, (.13, .38, .20)), (2.22, (.13, -.04, .19)), (2.56, (.12, .22, .18)), (2.88, (.11, .02, .16)), (3.14, (.10, .12, .15)), (3.5, (.07, .02, .12)), (4.5, (-.05, .05, -.05)), (4.95, (-.10, -.08, -.10)), (5.48, (-.09, .30, -.10)), (5.90, (-.07, .0, -.08)), (6.20, (-.06, .13, -.07)), (6.8, (-.02, .02, -.02)), (7.5, (0, 0, 0)), (end, (0, 0, 0))]
+    if led:
+        look = [(t, tuple(.25 * x for x in v)) for t, v in look]
+    c = act(b, end, {s: living(b, s, end, [(.6, 0, 0), (1.5, .05, .04), (2.6, .03, .06), (3.6, .01, .02), (4.6, .05, .05), (5.6, .03, .03), (6.8, 0, 0)]) for s in SIDES}, look, weight=[(x, v * (.7 if led else 1)) for x, v in [(0, 0), (.3, 0), (1.4, 1.0), (2.9, .8), (4.5, -1.0), (6.0, -.8), (7.5, 0), (end, 0)]], lifted={"Left": [(0, 0), (.5, 0), (1.4, -.07), (3.0, -.05), (3.7, .07), (4.6, .09), (6.1, .03), (7.4, 0), (end, 0)], "Right": [(0, 0), (.5, 0), (1.3, .10), (3.1, .06), (3.7, .04), (4.5, -.07), (6.0, -.03), (7.4, 0), (end, 0)]}, twist=[(0, 0), (1.4, .06), (3.0, .04), (4.5, -.06), (6.0, -.04), (7.5, 0), (end, 0)], bend=[(x, v * (.5 if led else 1)) for x, v in [(0, 0), (1.2, .24), (1.85, .30), (2.3, .25), (2.75, .29), (3.2, .22), (3.8, .15), (4.7, .24), (5.5, .31), (6.4, .16), (7.5, 0), (end, 0)]], aside=.012, tip=.0, loop=True, seed=233)  # the trunk goes to the other and not to the sides, so that both arms hang
     return feel(c, said="listen", browInnerUp=[(0, 0), (.4, .1), (1.1, .65), (1.8, .35), (2.8, .5), (3.6, .1), (4.5, .55), (5.4, .3), (6.2, .4), (7.2, 0), (end, 0)], browOuterUp=[(0, 0), (.4, .1), (1.1, .65), (1.8, .3), (2.8, .4), (3.6, 0), (4.5, .5), (5.4, .2), (6.2, .3), (7.2, 0), (end, 0)], mouthSmile=[(0, 0), (1.4, .05), (2.15, .70), (3.1, .60), (4.1, .38), (4.9, .30), (5.75, .85), (6.7, .6), (7.5, .1), (end, 0)], jawOpen=[(0, 0), (5.5, 0), (5.9, .14), (6.6, .08), (7.1, 0), (end, 0)])
 
 
