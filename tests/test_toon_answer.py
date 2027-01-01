@@ -78,6 +78,23 @@ def test_who_only_stands_breathes_and_shifts_the_weight_and_goes_round():
     assert np.linalg.norm(P[0] - P[-1], axis=1).max() < .002
 
 
+def test_a_foot_that_slides_off_and_back_stays():
+    clip = moved(seconds=3.0)
+    turns = dict(clip["turns"])
+    many = len(clip["times"])
+    off = np.radians(8) * np.sin(np.pi * np.linspace(0, 1, many)) ** 2
+    row = OF["LeftUpLeg"]
+    above = BODY.world[BODY.parent[row]]
+    turns["LeftUpLeg"] = A.held_keys(np.swapaxes(np.repeat(above[None], many, 0), 1, 2) @ A.about(AHEAD, off) @ BODY.world[row])
+    clip = {**clip, "turns": turns}
+    was = at(clip, "LeftFoot")
+    assert np.ptp(was[:, 0]) > .05, "it slides"
+    new, told = A.repaired(WORN, clip)
+    assert list(told["planted"]) == ["Left"]
+    for side in A.SIDES:
+        assert np.linalg.norm(at(new, side + "Foot") - at(clip, side + "Foot")[0], axis=1).max() < .003, side
+
+
 def waves(t):
     """The forearm falls to and fro before the face, as a salute."""
     fall = .5 + .45 * np.sin(2 * np.pi * 1.5 * t)
@@ -118,6 +135,28 @@ def test_a_hand_that_points_closes_the_other_fingers():
     arm = A.unit(at(new, "RightHand") - at(new, "RightArm"))[middle]
     assert index is None or index @ arm > np.cos(np.radians(22)), "the finger goes on the line of the arm"
     assert np.linalg.norm(at(new, "RightHand") - at(new, "RightArm"), axis=1)[middle] > .95 * sum(BODY.arm["Right"])
+
+
+def test_both_arms_held_far_ahead_come_to_the_waist_with_the_palms_to_each_other():
+    out = (.1, -.25, 1), (.05, .05, 1), (.05, .05, 1), (-1, 0, 0)
+    clip = moved(*[lambda t: between(DOWN, out, LOOP(t))] * 2)
+    new, told = A.repaired(WORN, clip)
+    assert set(told["nearer"]) == {"Left", "Right"}, told
+    middle = len(new["times"]) // 2
+    far = lambda one: (at(one, "LeftHand") - at(one, "LeftArm"))[middle, 2]  # noqa: E731
+    assert far(new) < .8 * far(clip), (far(clip), far(new))
+    assert at(new, "LeftForeArm")[middle, 1] < at(clip, "LeftForeArm")[middle, 1], "the elbow goes down"
+
+
+def test_arms_that_do_nothing_hang_each_in_its_own_way_and_drift():
+    clip = moved()
+    new = A.eased(WORN, clip)
+    left, right = (at(new, side + "Hand") - at(new, side + "Arm") for side in ("Left", "Right"))
+    middle = slice(len(left) // 4, -len(left) // 4)
+    assert np.abs(left[middle, 2] - right[middle, 2]).mean() > .01
+    assert .001 < np.ptp(left[middle, 2]) < .08, "slowly and little"
+    assert np.abs(np.diff(left, 2, axis=0)).max() < .001
+    assert np.allclose(at(new, "Head"), at(clip, "Head"))
 
 
 def test_an_open_palm_comes_to_the_waist():

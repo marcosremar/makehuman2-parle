@@ -311,6 +311,14 @@ def test_the_hand_of_who_sits_lies_flat_on_the_thigh():
     assert toon_held.on_thighs(WORN, clip) == (clip, {})
 
 
+def test_a_hem_on_a_thigh_is_what_a_hand_lies_on_and_a_belly_over_it_is_not():
+    flat = np.array([(x, 0, z) for x in np.linspace(-.06, .06, 9) for z in np.linspace(0, .3, 21)])
+    hem, belly, aside = (.0, .012, .05), (.0, .10, .05), (.2, .012, .05)
+    found = toon_held.hem_on(flat, np.array([hem, belly, aside]), np.array((0, 1.0, 0)))
+    assert np.allclose(found, [hem])
+    assert not len(toon_held.hem_on(flat, np.zeros((0, 3)), np.array((0, 1.0, 0))))
+
+
 def test_a_cup_is_known_by_the_fingers_and_stays_level_when_the_arm_is_led_out():
     clip = T.gesture(-.03)
     P, W = places(clip)
