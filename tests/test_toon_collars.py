@@ -56,6 +56,18 @@ def test_an_arm_held_high_keeps_more_of_it():
     assert up(high, "Left")[0][middle] > up(low, "Left")[0][middle] + 6, "straight up the shoulder goes along"
 
 
+def test_a_shoulder_rises_under_an_arm_held_high():
+    """A hand that waved hung on a shoulder that lay still, and the sleeve met the trunk in a square corner."""
+    clip = moved(left=lambda t: between(DOWN, HIGH, LOOP(t)))
+    new, told = C.repaired(WORN, clip)
+    (was, _), (now, lifted) = up(clip, "Left"), up(new, "Left")
+    top = lifted.argmax()
+    assert lifted[top] > 110 and was[top] < 5 and now[top] > 15, (lifted[top], was[top], now[top])
+    assert (now < np.interp(lifted, C.LIFTED, C.FREE) + C.MORE + .5).all() and np.abs(now[lifted < 40]).max() < 1, "an arm that hangs asks for nothing"
+    assert np.linalg.norm(at(new, "LeftHand") - at(clip, "LeftHand"), axis=1).max() < .003 and told["Left"]["up"] > 10
+    assert np.abs(np.diff(now, 2)).max() < 1.2 * np.abs(np.diff(lifted, 2)).max(), "softly, as the arm goes"
+
+
 def test_who_does_not_shrug_is_left_alone():
     clip = moved(left=lambda t: between(DOWN, ASKS, LOOP(t)))
     new, told = C.repaired(WORN, clip)

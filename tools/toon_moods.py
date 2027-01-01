@@ -19,6 +19,7 @@ from scipy.spatial.transform import Rotation
 
 sys.path[:0] = [str(Path(__file__).resolve().parents[1]), str(Path(__file__).resolve().parent)]
 import toon_clear as clear  # noqa: E402
+import toon_faces as faces  # noqa: E402
 import toon_grip as grip  # noqa: E402
 import toon_shop as shop  # noqa: E402
 import toon_talk as talk  # noqa: E402
@@ -181,11 +182,11 @@ def happy(b):
     lean = one(t, (0, 0), (.6, 0), (1.05, .10), (1.68, -.09), (2.16, .11), (2.89, .10), (3.69, 0), (end, 0)); go = np.stack([.034 * w, 0 * t, -.05 * np.maximum(bend, 0)], 1); go[:, 1] = risen(b, go, pelvis, feet, dip); arms = {s: dict(lift=(.13 if s == "Right" else .11) * one(t, (0, 0), (.62, 0), (.95 + d, 1), (1.62 + d, .78), (1.86 + d, .95), (2.10 + d, .72), (2.34, .75), (2.94, 0), (end, 0), even=.05)) for s, d in (("Right", 0), ("Left", .05))}
     p = Pose(t, go, pelvis, chest, np.stack([yaw, down, lean], 1), feet, arms); keys = {}; shape = {}
     for s, d, high in (("Right", 0, 1.0), ("Left", .15, -1.0)):
-        x = lambda v, d=d: v + d; belly = b.belly(); top = (unit([.74, -.60 + .14 * high, .14]), unit([.20 - .06 * high, .96, .18 - .12 * high]), [-.80, -.10, .55], (0, 0)); low = (unit([.60, -.86 + .05 * high, .16]), unit([.26, .86, .46]), [-.80, -.20, .50], (.03, .02)); gather = ([.52, -.84, .06], unit([-.02 + .3 * belly, .66, .74]), [-.85, -.30, .30], (.10, 0))
-        keys[s] = [(0, HANGS), (x(.12), HANGS), (x(.50), *gather), (x(.60), *gather), (x(.90), *top), (x(1.14), *top), (x(1.63), *low), (x(1.86), *top), (x(2.10), *low), (x(2.28), *top), (x(2.52), [.46 + .5 * belly, -.88, -.02], [.40, .84, .36], [-.80, -.20, .50], (.04, 0)), (x(2.73), [.36 + .5 * belly, -.92, -.04], [.62, .02, .74], [-.80, -.45, .30], (.02, 0)), (x(2.93), [.30 + .5 * belly, -.95, .02], unit([.34 + .6 * belly, -.86, .34]), [-.90, -.20, .20], (.04, 0)), (x(3.35), HANGS), (end, HANGS)]
+        x = lambda v, d=d: v + d * float(np.interp(v, (1.6, 2.28), (1, .2))); belly = b.belly(); top = (unit([.74, -.60 + .14 * high, .14]), unit([.20 - .06 * high, .96, .18 - .12 * high]), [-.80, -.10, .55], (0, 0)); low = (unit([.60, -.86 + .05 * high, .16]), unit([.26, .86, .46]), [-.80, -.20, .50], (.03, .02)); gather = ([.52, -.84, .06], unit([-.02 + .3 * belly, .66, .74]), [-.85, -.30, .30], (.10, 0))
+        keys[s] = [(0, HANGS), (x(.12), HANGS), (x(.50), *gather), (x(.60), *gather), (x(.90), *top), (x(1.14), *top), (x(1.63), *low), (x(1.86), *top), (x(2.10), *low), (x(2.28), *top), (x(2.48), [.46 + .5 * belly, -.88, -.02], [.34, .80, .50], [-.80, -.20, .50], (.04, 0)), (x(2.64), [.36 + .5 * belly, -.92, -.04], unit([.26 + .6 * belly, -.02, .96]), [-.80, -.45, .30], (.02, 0)), (x(2.80), [.30 + .5 * belly, -.95, .02], unit([.34 + .6 * belly, -.86, .34]), [-.90, -.20, .20], (.04, 0)), (x(3.20), HANGS), (end, HANGS)]
         shape[s] = track([(c, grip.flat(SHAPES[v] if isinstance(v, str) else v)) for f_ in [fist(b, s)] for c, v in ((0, "loose"), (x(.20), "loose"), (x(.52), f_), (x(2.52), f_), (x(2.94), talk.SOFT), (x(3.60), "loose"), (end, "loose"))], t, .05)
     p = freed(b, by_ways(b, replace(p, shape=shape), keys), ("Left", "Right"), loop=False, wide=(1.2, .1, .1)); clip = laid(b, p)
-    return finished(b, clip, face=felt(end, mouthSmile=[(0, 0), (.25, .15), (.60, .35), (.92, 1), (2.62, .95), (3.52, .6), (end, 0)], cheekSquint=[(0, 0), (.6, 0), (1.0, .7), (2.52, .7), (3.35, .2), (end, 0)], browInnerUp=[(0, 0), (.22, .6), (.6, .5), (.95, 1), (2.62, .9), (3.52, .4), (end, 0)], browOuterUp=[(0, 0), (.22, .4), (.6, .3), (.95, .7), (2.62, .6), (3.35, .1), (end, 0)], jawOpen=[(0, 0), (.62, 0), (.92, .34), (2.16, .28), (2.71, .05), (end, 0)]), marks={"up": .92, "down": 2.52, "end": end})
+    return finished(b, clip, face=felt(end, mouthSmile=[(0, 0), (.25, .15), (.60, .35), (.92, 1), (2.62, 1), (3.60, .85), (end, .55)], cheekSquint=[(0, 0), (.6, 0), (1.0, .7), (2.52, .7), (3.35, .2), (end, 0)], browInnerUp=[(0, 0), (.22, .6), (.6, .5), (.95, 1), (2.62, .9), (3.52, .4), (end, 0)], browOuterUp=[(0, 0), (.22, .4), (.6, .3), (.95, .7), (2.62, .6), (3.35, .1), (end, 0)], jawOpen=[(0, 0), (.62, 0), (.92, .34), (2.16, .28), (2.71, .05), (end, 0)]), marks={"up": .92, "down": 2.52, "end": end})
 
 
 # ---- a phone in both hands
@@ -203,14 +204,14 @@ def typing(b, slant):
     """A phone in the palm and the bent fingers of the right hand, the thumb free to type: `rests` lies on the glass, `taps` are places on it, each as (over it, on it)."""
     def make():
         g = phone_grip(b, slant); s, _, face, up, aside = g.ways; g = grip.Grip(g.shape, g.at, g.turn, g.far, dict(g.told)); g.rests = g.shape; g.taps = []
-        for x, z in ((-.006, -.022), (-.032, -.028), (-.017, .007)):
-            down = moved(s, g, g.shape, face + aside * x + up * z, .0002); g.taps.append((moved(s, g, down, face + aside * x + up * z, .014), down))
+        for x, z in ((-.004, -.022), (-.031, -.027), (-.016, .008)):
+            down = moved(s, g, g.shape, face + aside * x + up * z, .0002); g.taps.append((moved(s, g, down, face + aside * x + up * z, .016), down))
         g.told["taps"] = [[round(1000 * float(g.far(s.posed(v))[s.of("Thumb")].min()), 1) for v in x] for x in g.taps]; end = s.of("Thumb3"); spots = [(lambda p: p[end][np.argmin(g.far(p)[end])] @ g.turn)(s.posed(down)) for _, down in g.taps]; g.told["apart"] = round(1000 * float(np.ptp(spots, axis=0)[[0, 2]].max()), 1); return g
     return kept(b, ("typing", slant), make)
 
 
-TYPED = ((.30, 8), (1.95, 6), (4.70, 8))  # bursts: when they begin, and how many letters
-PACE = .185
+TYPED = ((.30, 6), (2.05, 4), (4.65, 6))  # bursts: when they begin, and how many letters
+PACE = .26
 
 
 def texting(b):
@@ -362,8 +363,8 @@ def off_back(b, clip, front):
 def on_seat(b, t, look, over, bend, twist, seed):
     """Who sits with the hands on the thighs, the weight going a little from side to side (`over`): the pose, the clip without hands, and what is under them."""
     look, over, bend, twist = (round_(v) for v in (look, over, bend, twist))
-    go, front, tip = walk.seated(b); n = len(t); air = breath(t, 4.0); q = waves(t, seed, 6, True); pelvis = np.stack([.12 * twist + .015 * over, tip + .008 * q[:, 0], .020 * over], 1); chest = np.stack([twist + .005 * q[:, 2], walk.lean_of(b) + bend + .020 * air, -.032 * np.interp(t - .2, t, over)], 1); head = look + np.stack([.008 * q[:, 3], .008 * q[:, 4], .010 * q[:, 5]], 1)
-    p = Pose(t, np.repeat(go[None], n, 0) + np.stack([.011 * over, 0 * t, 0 * t], 1), pelvis, chest, head, stood(b, t), {s: dict(lift=.010 * air) for s in SIDES})
+    go, front, tip = walk.seated(b); n = len(t); air = breath(t, 4.0); q = waves(t, seed, 6, True); pelvis = np.stack([.12 * twist + .015 * over, tip + .008 * q[:, 0], .020 * over], 1); chest = np.stack([twist + .005 * q[:, 2], walk.lean_of(b) + bend - .042 * air, -.032 * np.interp(t - .2, t, over)], 1); head = look + np.stack([.008 * q[:, 3], .008 * q[:, 4], .010 * q[:, 5]], 1)
+    p = Pose(t, np.repeat(go[None], n, 0) + np.stack([.011 * over, 0 * t, 0 * t], 1), pelvis, chest, head, stood(b, t), {s: dict(lift=.060 * air) for s in SIDES})
     for _ in range(3):
         c = laid(b, p); front = min(front, front - float(off_back(b, c, front).max()) - .004); gap = walk.under(b, c, front); hips = p.hips.copy(); hips[:, 1] -= (gap + walk.PRESSED) * (gap < .5); p = replace(p, hips=hips)
     return p, laid(b, p), front
@@ -386,7 +387,7 @@ def at_rest(b, p, c, sides=("Left", "Right")):
 @seated_on
 def sit_look(b):
     """Sits and looks about: calmly to the left, stays there, to the right, stays, and ahead again; the eyes and the head first, the chest after them by a third of it, the hands on the thighs. Goes round."""
-    end = 7.6; t = clock(end); side = lambda d, much: much * one(t, (0, 0), (.5 + d, 0), (1.45 + d, 1), (2.6 + d, .94), (4.05 + d, -1), (5.3 + d, -.95), (6.5 + d, 0), (end, 0), even=.10); yaw, chest = side(0, .80), side(.12, .215); down = one(t, (0, .02), (.8, .05), (1.5, -.02), (2.6, .02), (3.3, .07), (4.1, -.03), (5.3, .02), (5.9, .06), (6.9, .02), (end, .02)); look = np.stack([yaw, down, -.07 * yaw], 1)
+    end = 7.6; t = clock(end); side = lambda d, much: much * one(t, (0, 0), (.5 + d, 0), (1.45 + d, 1), (2.6 + d, .94), (4.05 + d, -1), (5.3 + d, -.95), (6.5 + d, 0), (end, 0), even=.10); yaw, chest = side(0, .80), side(.12, .30); down = one(t, (0, .02), (.8, .05), (1.5, -.02), (2.6, .02), (3.3, .07), (4.1, -.03), (5.3, .02), (5.9, .06), (6.9, .02), (end, .02)); look = np.stack([yaw, down, -.07 * yaw], 1)
     p, c, front = on_seat(b, t, look, one(t, (0, 0), (.6, 0), (1.7, .8), (2.7, .7), (4.3, -.8), (5.4, -.7), (6.9, 0), (end, 0), even=.16), .015 * np.abs(yaw), chest, 51); p = at_rest(b, p, c); clip = laid(b, p)
     clip = finished(b, clip, loop=True, sit=np.ones(len(t)), front=front, shape=p.shape, marks={"left": 1.9, "right": 4.6}, props={"seat": walk.chair(front)}, face=felt(end, mouthSmile=[(0, 0), (1.5, .1), (2.3, .3), (3.4, .1), (4.8, .25), (6.2, .05), (end, 0)])); clip["resting"] = {s: b.laps[s][:2] for s in SIDES}; return clip
 
@@ -415,7 +416,7 @@ def sit_drink(b):
 
     def way(spot, round0, round1):
         """The glass from where it is held to the lips and back, turned so far about its own height there and at the lips."""
-        stands = np.repeat(rests[spot][0][None], len(t), 0) + (O - O[0]); G = about([1.0, 0, 0], -tipped) @ about(UP, round0 * (1 - near) + round1 * near); up = about([1.0, 0, 0], -tipped); drink = lips + np.array([0, -.010, .016]) * (1 - at_lips[:, None]) - np.einsum("tij,j->ti", up, np.array([0, high / 2, -wide]))
+        stands = np.repeat(rests[spot][0][None], len(t), 0) + (O - O[0]); G = about([1.0, 0, 0], -tipped) @ about(UP, round0 * (1 - near) + round1 * near); up = about([1.0, 0, 0], -tipped); drink = lips + np.array([0, -.010, .016]) * (1 - at_lips[:, None]) + np.array([0, .001, -.0032]) * at_lips[:, None] - np.einsum("tij,j->ti", up, np.array([0, high / 2, -wide]))
         out = stands * (1 - near[:, None]) + drink * near[:, None] + np.stack([-.015 + 0 * t, .02 + 0 * t, .012 + .12 * b.belly() + 0 * t], 1) * (4 * near * (1 - near))[:, None]; return out, G
     few = [int(x * FPS) for x in (0, 1.2, 2.35, 3.05, 4.4)]; ways = [((n, r0, r1, slant), dislike + .15 * (r1 - r0) ** 2) for n, (_, dislike) in enumerate(rests) if dislike < 3 for r0 in (-.6, -.2, .2, .6, 1.0) for r1 in (-.2, .2, .6, 1.0, 1.4) for slant in (.38, .10)]
 
@@ -424,7 +425,7 @@ def sit_drink(b):
     low_, out_ = (.35, -1, -.25), (1, -.7, -.1); best = chosen(b, p, few, ways, put, out_, low_); g = held(best[0][3])
     place, G = way(*best[0][:3]); a, F = holding(b, g, place, G); p = replace(p, arms={**p.arms, "Left": whole.arms["Left"]}, shape={"Left": whole.shape["Left"], "Right": np.repeat(grip.flat(g.shape)[None], len(t), 0)}); p = given(p, "Right", a, F, spread(best[1], low_, out_)); p = freed(b, p, ("Right",), wide=out_); clip = finished(b, laid(b, p), loop=True, sit=np.ones(len(t)), front=front, shape=p.shape, marks=T); at, W = held_at(b, clip, "Right", g); R = turned(b, clip, "Head"); lips = clip["all"][0][:, b.of["Head"]] + np.einsum("tij,j->ti", R, b.mouth + LOWER - b.at("Head"))
     tilt = W[:, :, 1]; toward = lips - at; rim = at + tilt * high / 2 + wide * unit(toward - (toward * tilt).sum(1, keepdims=True) * tilt); i = slice(int(T["lips"] * FPS) + 2, int((T["off"] - .12) * FPS)); clip.update(props={"seat": walk.chair(front), "glass": {"pieces": things.glass(CUP, .62, "#c98a2f"), "track": things.rows(at, W), "held": [[0, end, "right"]]}}, grips={"Right": g}, met={"rim at the lips": round(1000 * float(np.linalg.norm(rim - lips, axis=1)[i].max()), 2), "way": best, "held at": ((rests[best[0][0]][0] - S) / b.reach).round(2).tolist()}, rim=rim, lips=lips)
-    clip["face"] = felt(end, mouthPucker=[(0, 0), (1.5, 0), (1.75, .35), (3.5, .35), (3.7, 0), (end, 0)], jawOpen=[(0, 0), (1.5, 0), (1.75, .10), (3.5, .10), (3.65, 0), (end, 0)], mouthSmile=[(0, 0), (3.8, 0), (4.2, .5), (5.6, .5), (6.6, .1), (end, 0)], eyeBlink=[(0, 0), (2.2, 0), (2.5, .55), (3.2, .6), (3.6, 0), (end, 0)]); return clip
+    clip["face"] = felt(end, mouthPucker=[(0, 0), (1.5, 0), (1.75, .35), (3.5, .35), (3.7, 0), (end, 0)], jawOpen=[(0, 0), (1.5, 0), (1.75, .20), (3.5, .20), (3.65, 0), (end, 0)], mouthSmile=[(0, 0), (3.8, 0), (4.2, .5), (5.6, .5), (6.6, .1), (end, 0)], eyeBlink=[(0, 0), (2.2, 0), (2.5, .55), (3.2, .6), (3.6, 0), (end, 0)]); return clip
 
 
 MOODS = {"parleHappy": happy, "parleTexting": texting, "parleSortPapers": sort_papers, "parleSitDrink": sit_drink, "parleSitLook": sit_look}
@@ -444,7 +445,7 @@ def looked(b, c):
 def main(argv):
     out, glb, *names = argv; worn = clear.Worn.read(glb); b = worn.body; b.worn = worn; shop.at_rest(b); clips = {}
     for n in names or MOODS:
-        c = MOODS[n](b); clips[n] = {k: c[k] for k in KEPT if k in c}; print(Path(glb).stem, n, json.dumps(looked(b, c), default=float), flush=True); Path(out).write_text(json.dumps({"clips": clips}, separators=(",", ":"), default=float))
+        c = MOODS[n](b); told = looked(b, c); c = faces.given(b, c, n); clips[n] = {k: c[k] for k in KEPT if k in c}; print(Path(glb).stem, n, json.dumps(told, default=float), flush=True); Path(out).write_text(json.dumps({"clips": clips}, separators=(",", ":"), default=float))
 
 
 if __name__ == "__main__":

@@ -23,7 +23,7 @@ from toon_day import weighed  # noqa: E402
 from toon_moves import FPS, SIDES, UP, about, frame, track, unit, with_hand  # noqa: E402
 from toon_house import forearm, lofty  # noqa: E402
 from toon_serve import kept, mouth_of, tidy  # noqa: E402
-from toon_shop import CARRY, TOP, Piece, done, grown, hand_at, hanging, opened, soft  # noqa: E402
+from toon_shop import CARRY, TOP, Piece, along, grown, hand_at, hanging, opened, soft  # noqa: E402
 from toon_till import BACK, counter  # noqa: E402
 
 PHONE = grip.PHONE
@@ -98,6 +98,24 @@ def at_edge(b, g, side="Right"):
     if not hasattr(g, "edge"):
         s, v, face, up, aside = g.ways; g.out = thumbed(s, g, g.over, face - aside * (PHONE[0] / 2 + .010) + g.turn[:, 1] * .010, .012, True); g.edge = thumbed(s, g, g.out, face - aside * (PHONE[0] / 2 + .004) - up * .004 - g.turn[:, 1] * .005, .0004, True)
     return g.edge
+
+
+def along_back(b, g, side="Right"):
+    """The same hand with the index laid out along the back of the phone, as one has it at an ear: it lies there from root to tip, points to the upper end and stays beside the others."""
+    if not hasattr(g, "laid"):
+        s = grip.skin(b, side); v = grip.flat(at_edge(b, g, side)).copy(); on = s.of("Index"); near = alone(s, on); joints = [s.of("Index" + j)[on] for j in "123"]; mate = s.posed(v)[s.of("Middle")]; t = PHONE[1] / 2; best = None
+
+        def cost(x):
+            v[[0, 1, 2, 22]] = x; p = near.posed(v); q = (p - g.at) @ g.turn; gap = [float((-q[j, 1] - t).min()) for j in joints]; tip, root = q[joints[2]].mean(0), q[joints[0]].mean(0); way = unit(tip - root); close = float(np.linalg.norm(p[joints[1] | joints[2]][:, None] - mate[None, ::3], axis=2).min())
+            return sum((min(0, d) / .0005) ** 2 for d in gap) + sum((max(0, d - .0006) / f) ** 2 for d, f in zip(gap[1:], (.012, .0015))) + (way[0] / .20) ** 2 + (max(0, .0015 - close) / .001) ** 2 + 2 * (x[3] / .3) ** 2 + 400 * (np.minimum(0, x[1:3] - .08) ** 2).sum() + 1.5 * ((x[:3] - [.5, .2, .12]) ** 2).sum()
+        for start in ([.5, .25, .15, 0], [.3, .2, .1, .1], [.7, .3, .2, .2]):
+            r = minimize(cost, start, method="Nelder-Mead", options={"maxiter": 260, "xatol": 1e-3, "fatol": 1e-3}); best = r if best is None or r.fun < best.fun else best
+        v[[0, 1, 2, 22]] = best.x; g.laid = v; g.told["laid"] = round(float(best.fun), 2); g.near = v.copy(); g.near[0] -= .3; deep = lambda a, z: max(-float(g.far(s.posed(a + (z - a) * u))[on].min()) for u in np.linspace(0, 1, 9))
+        for up in np.arange(.3, 1.5, .1):  # from round the edge to the back it goes over the edge and not through the phone
+            g.off = at_edge(b, g, side).copy(); g.off[0] -= up; g.off[12:18] = v[12:18]
+            if deep(g.off, g.near) < .0002:
+                break
+    return g.laid
 
 
 def thumbed(s, g, v, target, gap, below=False):
@@ -180,6 +198,30 @@ SIGN = .42  # how far it leans back (radians)
 
 
 # ---- movements
+FREE, FAR = np.radians(9.0), .12  # how far a wrist is bent at most in the middle of a way, and how long (metres) such a way is at least
+
+
+def loose(pieces, t):
+    """How far on its way (0 to 1) a hand is between two places where it has something to do: nought at either, one in between."""
+    w = np.zeros(len(t))
+    for x in pieces:
+        if isinstance(x, Piece) and np.linalg.norm(x.at(np.array([x.a]))[0] - x.at(np.array([x.z]))[0]) > FAR:
+            u = (t - x.a) / (x.z - x.a); w = np.maximum(w, np.where((u > 0) & (u < 1), soft(np.minimum(u, 1 - u) / .30), 0))
+    return w
+
+
+def done(b, end, hands, look, low=0.0, **keys):
+    """`shop.done`, the hands in line with their forearms on the way: a wrist at its limit under fingers that are closed on a thing looks hooked, so only the places themselves may ask that of it."""
+    c = shop.done(b, end, hands, look, low, **keys); t = np.arange(int(round(end * FPS)) + 1) / FPS; w = {s: loose(x[0], t) for s, x in hands.items()}
+    for _ in range(2 if max(x.max() for x in w.values()) > 0 else 0):  # a hand that turns takes its elbow along a little
+        fix = {}
+        for s, (pieces, _shape) in hands.items():
+            _, now = hand_at(b, c, s); fore = unit(c["places"][s + "Hand"] - c["places"][s + "ForeArm"]); far = np.linalg.norm(grip.bend_of(now, fore), axis=1); most = FREE + (np.pi - FREE) * (1 - w[s]) ** 2; ax = unit(np.cross(now[:, :, 0], fore) + 1e-9); back = Rotation.from_rotvec(ax * (np.maximum(0, far - most) * (w[s] > 0))[:, None]); told = along(pieces, t)[1]
+            turn = (back * Rotation.from_matrix(now @ np.swapaxes(told, 1, 2))).as_rotvec() * np.minimum(1, 4 * w[s])[:, None]; fix[s] = np.zeros((len(t), 3)), Rotation.from_rotvec(gaussian_filter1d(turn, 1.5, axis=0, mode="nearest")).as_matrix()
+        c = shop.done(b, end, hands, look, low, fix=fix, **keys)
+    return c
+
+
 def pressed(b, clip, side):
     """`shop.idle_by`, with all of the skin and at every other picture: (seconds, depth, the worst)."""
     import toon_clear as clear
@@ -253,7 +295,7 @@ def besides(call, b, end, side, ways, low):
     """`call()`, one hand doing something, with the other one doing what `ways` (pieces, shapes) say, its elbow low: trunk and shoulders go with the first alone. `low`: from when to when the elbow of the first points where (the rest of the time as told for all of it)."""
     old, more = shop.solve, {}
     try:
-        shop.solve = lambda b_, length, hands, **k: more.update(hands) or {}; done(b, end, {side: ways}, [(0, (0, 0, 0)), (end, (0, 0, 0))], elbow=.075)
+        shop.solve = lambda b_, length, hands, **k: more.update(hands) or old(b_, length, hands, **k); done(b, end, {side: ways}, [(0, (0, 0, 0)), (end, (0, 0, 0))], elbow=.075)
         a, z, way = low; first = next(s for s in SIDES if s != side)
 
         def solve(b_, length, hands, **k):
@@ -278,7 +320,7 @@ def pix_scan(b):
     _, near, k = counter(b); eyes = eyes_of(b); foot = np.array([-.04 - .6 * b.belly(), TOP, near + .24 * k + .06]); sign = foot + [0, .07, .02]; T = {"go": .35, "touch": 1.30, "found": 2.35, "tap": 2.95, "off": 3.60, "back": 4.75, "end": 5.4}; end = T["end"]; face = np.array([0, b.high + .15, near + .9]); way = unit(.52 * unit(eyes - sign) + .48 * np.array([0, np.sin(SIGN), -np.cos(SIGN)])); spot = sign + way * next((q for q in np.arange(.16, .32, .01) if np.linalg.norm(sign + way * q - b.at("RightArm")) < .92 * b.reach + .09), .32); ease = np.linspace(0, 1, 17) ** 2 * (3 - 2 * np.linspace(0, 1, 17))
 
     def one(slant, aside, x, how, quick=False):
-        elbow, arc = how; up = round_(b, arc) * [1, 1, .1] + [0, .16, 0]; g = phone_grip(b, slant); rest, H = at_side(b, g); held = before(b, TOP + .11, .40, .13); at = spot + [x, 0, 0]; here, there = at + [-.045, .030, .030], at + [.050, .006, .012]; S = shown(at, at + way, aside); F = S @ g.turn.T; closer = at - way * .050; W2 = S @ about([0, 0, 1.0], np.array([.03]))[0] @ g.turn.T
+        elbow, arc = how; up = round_(b, arc) * [.35, 1, .1] + [0, .16, 0]; g = phone_grip(b, slant); rest, H = at_side(b, g); held = before(b, TOP + .11, .40, .13); at = spot + [x, 0, 0]; here, there = at + [-.045, .030, .030], at + [.050, .006, .012]; S = shown(at, at + way, aside); F = S @ g.turn.T; closer = at - way * .050; W2 = S @ about([0, 0, 1.0], np.array([.03]))[0] @ g.turn.T
 
         def make(low, off):
             q, q2, r = here + off["hold"], there + off["hold"], closer + off["hold"]
@@ -316,7 +358,7 @@ def eat(b):
 
         def make(low, off):
             m = lips[key] + off["eat"] - E @ M; pull = m + [-.004, -.012, .012]
-            return tidy(weighed([(0, 0), (.6, 0), (1.5, .35), (2.4, .2), (3.3, -.9), (4.2, -.8), (end, 0)], lambda: done(b, end, {"Right": ([Piece(T["go"], T["touch"], held, m, F, G, [-.02, .05, .08], [0, .03, -.08], g.at, CARRY, (.05, .92)), Piece(T["off"] - .12, T["off"] + .02, m, pull, G, G, spot=g.at, curve=[0, .1, .5, .9, 1]), Piece(T["off"] + .02, T["have"], pull, held + [0, .03, 0], G, K, [0, -.03, .05], [0, -.05, -.02], g.at, CARRY), Piece(T["have"] + .10, T["see"], held + [0, .03, 0], seen, K, about(UP, np.array([-.30]))[0] @ K, [0, .02, .02], [0, .03, 0], g.at, CARRY), Piece(T["see"] + .45, T["low"], seen, held, about(UP, np.array([-.30]))[0] @ K, F, [0, -.02, .02], [0, -.04, 0], g.at, CARRY)], [(0, g.shape), (end, g.shape)])},
+            return tidy(weighed([(0, 0), (.6, 0), (1.5, .35), (2.4, .2), (3.3, -.9), (4.2, -.8), (end, 0)], lambda: shop.done(b, end, {"Right": ([Piece(T["go"], T["touch"], held, m, F, G, [-.02, .05, .08], [0, .03, -.08], g.at, CARRY, (.05, .92)), Piece(T["off"] - .12, T["off"] + .02, m, pull, G, G, spot=g.at, curve=[0, .1, .5, .9, 1]), Piece(T["off"] + .02, T["have"], pull, held + [0, .03, 0], G, K, [0, -.03, .05], [0, -.05, -.02], g.at, CARRY), Piece(T["have"] + .10, T["see"], held + [0, .03, 0], seen, K, about(UP, np.array([-.30]))[0] @ K, [0, .02, .02], [0, .03, 0], g.at, CARRY), Piece(T["see"] + .45, T["low"], seen, held, about(UP, np.array([-.30]))[0] @ K, F, [0, -.02, .02], [0, -.04, 0], g.at, CARRY)], [(0, g.shape), (end, g.shape)])},
                              [(0, (0, .14, 0)), (.15, (0, .20, 0)), (.55, ("at", held)), (1.0, (0, .16, .02)), (1.38, (0, .10, .05)), (1.60, (0, .17, .06)), (1.80, (0, .04, .05)), (2.15, (0, .10, .02)), (2.45, (.10, .04, .03)), (2.75, (.16, .09, .05)), (3.0, (.10, .05, .03)), (3.3, ("at", seen)), (3.75, ("at", seen, .06)), (4.05, (-.16, -.02, -.05)), (4.3, (-.18, .10, -.06)), (4.5, (-.17, -.01, -.05)), (4.72, (-.12, .08, -.02)), (end, (0, .14, 0))], low, elbow=elbow, twist=.08, hips=.04), aside=.028, tilt=.03), b)
         for _ in range(1 if quick else 4):  # the head is not where it was: again with the mouth where it now is; open, its middle is lower than the lips are shut
             c = grown(make, [("eat", 1.52, "Right", spot, lips[key])], quick=quick); m, n = mouth_of(b, c, bite); new = m - n * .0160 - [0, .007, 0]; gone = float(np.linalg.norm(new - lips[key])); lips[key] = new
@@ -342,7 +384,7 @@ class Riding:
 
 def voice_note(b):
     """Takes the phone up flat before the mouth, holds the button and talks into its lower end, lets go, holds it off, looks whether it went, and lowers it."""
-    T = {"go": .25, "look": 1.10, "touch": 2.00, "off": 4.10, "see": 4.75, "low": 5.45, "back": 6.15, "end": 6.5}; end = T["end"]; eyes = eyes_of(b); at = b.mouth + [-.012, -.084, .040]; ahead = np.array([.03, b.high + .13, 1.6]); ease = np.linspace(0, 1, 17) ** 2 * (3 - 2 * np.linspace(0, 1, 17))
+    T = {"go": .25, "look": 1.10, "touch": 2.00, "off": 4.10, "see": 4.75, "low": 5.45, "back": 6.15, "end": 6.5}; end = T["end"]; eyes = eyes_of(b); at = b.mouth + [-.012, -.080, .056]; ahead = np.array([.03, b.high + .13, 1.6]); ease = np.linspace(0, 1, 17) ** 2 * (3 - 2 * np.linspace(0, 1, 17))
 
     def one(slant, aside, dip, how, quick=False):
         elbow, arc = how; g = phone_grip(b, slant); rest, H = at_side(b, g); up = unit([np.sin(aside), -np.sin(dip), np.cos(aside)]); S = grip.axes(y=unit([-.08, 1, -.30]), z=-up); G = S @ g.turn.T; low = np.array([0, 0, PHONE[2] / 2]); seen = b.before(-.09 - .6 * b.belly(), .80 + .5 * b.belly(), .16 + .1 * b.belly()); K = shown(seen, eyes, 0, 0) @ g.turn.T
@@ -363,7 +405,7 @@ def ear_lies(lean, turn, off=.03):
 
 def ear_side(b, S):
     """A phone laid at the right side of the head: its upper end at the ear, its lower one on the way to the mouth, just off hair and skin."""
-    n, up = S[:, 1], -S[:, 2]; head = b.points[(b.strong == "Head") & (b.points[:, 0] < 0)]; skin = b.points[(b.strong == "Head") & (b.part == "skin")]; y = b.mouth[1] + .035; q = skin[(abs(skin[:, 1] - y) < .02)]; ear = np.array([0, y, .5 * (q[:, 2].min() + q[:, 2].max()) - .018])
+    n, up = S[:, 1], -S[:, 2]; head = b.points[(b.strong == "Head") & (b.points[:, 0] < 0)]; skin = b.points[(b.strong == "Head") & (b.part == "skin")]; q = skin[abs(skin[:, 1] - b.mouth[1] - .08) < .03]; ear = np.array([0, b.mouth[1] + .038, q[:, 2].min() + .38 * np.ptp(q[:, 2])])
     at = ear - up * (PHONE[2] / 2 - .031); w, t, h = np.array(PHONE) / 2; x = (head - at) @ S; on = (abs(x[:, 0]) < w + .002) & (abs(x[:, 2]) < h + .002); hair = (b.part[(b.strong == "Head") & (b.points[:, 0] < 0)] == "hair") & on; firm = on & ~hair; return at - n * (max(float(-x[firm, 1].min()), float(-x[hair, 1].min(initial=9)) - HAIR) + t + .002)
 
 
@@ -373,12 +415,12 @@ def phone_call(b):
     other = ([Piece(1.85, 2.55, hang, word, L, M, round_(b, (.02, .10, .06), -1), [0, .05, .02], curve=CARRY), Piece(2.55, 2.98, word, say, M, N, [0, .02, .02], [.02, 0, 0], curve=EASE), Piece(2.95, 3.40, say, word + [.01, .005, 0], N, M, curve=EASE), Piece(3.70, 4.70, word + [.01, .005, 0], hang, M, L, [.03, -.02, .02], -round_(b, (.02, .10, .06), -1), curve=CARRY)], [(0, "loose"), (2.0, "loose"), (2.6, "open"), (3.0, "wide"), (3.5, "open"), (4.2, "loose"), (end, "loose")])
 
     def one(slant, lean, turn, how, quick=False):
-        elbow, arc = how; up = round_(b, arc); elbow = (.40 + 3 * elbow, -1, -.7); g = phone_grip(b, slant, low=.034); rest, H = at_side(b, g); seen = b.before(-.09 - .3 * b.belly(), .80 + .3 * b.belly(), .15 + .30 * b.belly()); K = shown(seen, eyes) @ g.turn.T; edge = at_edge(b, g); key = (lean, turn); S = ear_lies(lean, turn); at = ear_side(b, S); still = (np.tile(at, (n, 1)), np.tile(S, (n, 1, 1)), np.zeros((n, 3))); ways.setdefault((slant, *key), still)
+        elbow, arc = how; up = round_(b, arc); elbow = (.40 + 3 * elbow, -1, -.7); g = phone_grip(b, slant, low=.034); rest, H = at_side(b, g); seen = b.before(-.09 - .3 * b.belly(), .80 + .3 * b.belly(), .15 + .30 * b.belly()); K = shown(seen, eyes) @ g.turn.T; edge = along_back(b, g); key = (lean, turn); S = ear_lies(lean, turn); at = ear_side(b, S); still = (np.tile(at, (n, 1)), np.tile(S, (n, 1, 1)), np.zeros((n, 3))); ways.setdefault((slant, *key), still)
 
         def make(low, off):
             p, W, more = ways[(slant, *key)]; F = W @ g.turn.T; w = p + more + off["ear"] - F @ g.at; i, j = (int(round(T[x] * FPS)) for x in ("touch", "off"))
             return tidy(besides(lambda: done(b, end, {"Right": ([Piece(T["go"], T["see"], rest, seen, H, K, up, [0, .05, -.01], g.at, CARRY, (.0, .9)), Piece(T["see"] + .08, T["touch"], seen - K @ g.at, w[i], K, F[i], [-.04, .03, .02], [.10, .02, -.05], curve=EASE), Riding(T["touch"], T["off"], w, F), Piece(T["off"], T["again"], w[j], seen - K @ g.at, F[j], K, [-.14, -.02, .10], [.04, -.03, -.02], curve=EASE), Piece(T["again"] + .08, T["back"], seen, rest, K, H, [0, -.05, .01], -up, g.at, CARRY, (.1, 1))],
-                                                [(0, g.shape), (T["see"] + .05, g.shape), (T["see"] + .18, g.over), (T["see"] + .32, g.out), (T["see"] + .48, edge), (T["off"] + .30, edge), (T["off"] + .50, g.out), (T["again"] + .15, g.over), (T["again"] + .28, g.shape), (end, g.shape)])},
+                                                [(0, g.shape), (T["see"] - .05, g.shape), (T["see"] + .05, g.over), (T["see"] + .17, g.out), (T["see"] + .27, g.off), (T["see"] + .36, g.near), (T["see"] + .46, edge), (T["off"] + .20, edge), (T["off"] + .30, g.near), (T["off"] + .39, g.off), (T["off"] + .50, g.out), (T["again"] + .15, g.over), (T["again"] + .28, g.shape), (end, g.shape)])},
 
                              [(0, (0, .14, 0)), (.15, (0, .20, 0)), (.45, ("at", seen)), (1.02, ("at", seen)), (1.5, (.02, .04, .07)), (2.0, (.05, .09, .07)), (2.3, (.06, .03, .06)), (2.8, (.12, .05, .08)), (3.2, (.08, .11, .07)), (3.5, (.05, .04, .05)), (4.1, (.04, .08, .04)), (4.5, (.03, .05, .04)), (5.3, ("at", seen)), (5.65, (0, .20, .01)), (end, (0, .14, 0))], low, elbow=elbow, twist=.08, hips=.04), b, end, "Left", other, (T["touch"], T["off"], (.25 + 3 * how[0], -.8, 1.0))), b)
         for go in range(1 if quick else 10):  # the phone goes where the head has gone, and lies there as the wrist can have it
@@ -390,7 +432,7 @@ def phone_call(b):
                 S = Rotation.from_matrix(turned).mean().as_matrix(); at = ear_side(b, S); goal = c["places"]["Head"] + np.einsum("tij,j->ti", R, at - b.at("Head")), R @ S; more = np.zeros((n, 3))
             ways[(slant, *key)] = (*goal, more)
         p, W = with_hand(b, c, "Right", g); c["face"] = felt(end, jawOpen=talk((1.75, 3.05), (3.75, 4.35)), mouthSmile=[(0, 0), (1.4, .05), (1.8, .35), (3.2, .25), (3.6, .55), (4.4, .5), (5.4, .15), (end, 0)], browInnerUp=[(0, 0), (2.4, 0), (2.8, .5), (3.2, .1), (end, 0)]); c = with_phone(b, c, g, end, T, {"phone at the ear": [3.0, round(1000 * gone, 1)]}, max(off, float(np.degrees(Rotation.from_matrix(S @ ear_lies(lean, turn).T).magnitude()))), 28); c["leans"] += [0 if quick else round(max(0, in_body(b, c, "phone", "Right", 1.1, 5.0) - .6), 1), 0 if quick else round(max(0, 1000 * gone - 1.5), 1)]; return c
-    return chosen([(a, l, t) for a in (.6, .75) for l in (.5, .7, 1.0) for t in (.1, .25)], one, ("Right", "Left"), T["go"], T["back"])
+    return chosen([(a, l, t) for a in (.35,) for l in (.5, .7, 1.0) for t in (.1, .25)], one, ("Right", "Left"), T["go"], T["back"])
 
 
 def selfie(b):
@@ -526,7 +568,7 @@ def read_menu(b):
 
         def make(low_, off):
             Fs = (own["W"] if own else np.tile(R1, (n, 1, 1))) @ R1.T @ P; ws = (own["p0"] if own else np.tile(high, (n, 1))) + np.einsum("tij,tj->ti", own["W"] if own else np.tile(R1, (n, 1, 1)), onto) - Fs @ pad + (own["fine"] if own else off["line"]); rides = lambda a_, z_: Riding(a_, z_, own["p"] - own["F"] @ g["Right"].at, own["F"]) if own else Carried(a_, z_, goes, g["Right"], off["right"]); let = T["free"] + .10; hold = rides(0, let); a, F0 = (x[0] for x in hold.at(np.array([let]))); H = rides(T["again"], end); z, F1 = (x[0] for x in H.at(np.array([T["again"]]))); clear = R1 @ np.array([.088, -.003, .060])
-            return tidy(done(b, end, {"Left": ([Carried(0, end, goes, g["Left"], off["left"])], [(0, g["Left"].shape), (end, g["Left"].shape)]),
+            return tidy(shop.done(b, end, {"Left": ([Carried(0, end, goes, g["Left"], off["left"])], [(0, g["Left"].shape), (end, g["Left"].shape)]),
                                       "Right": ([hold, Piece(let, T["line"], a, ws[x0], F0, Fs[x0], clear, R1 @ [-.01, -.045, 0], curve=CARRY, when=(.15, .9)), Riding(T["line"], T["off"], ws, Fs), Piece(T["off"], T["again"], ws[x1], z, Fs[x1], F1, R1 @ [.12, .045, .04], -1.4 * clear, curve=CARRY, when=(.05, .75)), H],
                                                 [(0, g["Right"].shape), (T["free"] - .15, g["Right"].shape), (T["free"] + .10, wide), (T["free"] + .28, wide), (T["free"] + .55, POINT), (T["off"] + .15, POINT), (T["again"] - .30, wide), (T["again"] + .03, wide), (T["again"] + .26, g["Right"].shape), (end, g["Right"].shape)])},
                              [(0, (0, .20, 0)), (.15, (0, .22, 0)), (.6, ("at", high)), (1.5, ("at", page(.0, -.08))), (2.2, ("at", page(.03, LINES[1]))), (2.8, ("at", page(.03, LINES[2]))), (3.3, ("at", page(.03, LINES[3]))), (3.45, ("at", page(.03, LINES[3]))), (3.80, ("at", face, .05)), (4.45, ("at", face, .03)), (4.95, ("at", high)), (5.4, ("at", high)), (end, (0, .20, 0))], low_, elbow=elbow, twist=.05, hips=.05, after=.05), b, ("Left", "Right"))
@@ -574,25 +616,28 @@ def pick_fruit(b):
     """Looks over the crate, takes an orange, turns it before the eyes, and lets it down into the bag that the other hand holds open."""
     top = .90; near = max(b.front(top), b.front(top + .1)) + .05 + .3 * b.belly(); r = ORANGE + .0004; mid = np.array([-.31, top, near + .19]); spot = mid + [1.5 * r, .012 + (1 + (8 / 3) ** .5) * r, -3 ** .5 / 6 * r]; T = {"go": .40, "touch": 1.30, "lift": 1.60, "look": 2.35, "leave": 3.25, "down": 4.15, "off": 4.25, "back": 5.25, "end": 5.6}; end = T["end"]; hang, H = hanging(b); eyes = eyes_of(b); g = kept(b, "orange", lambda: grip.round_(b, "Right", ORANGE + .0015, .92)); wide, come = opened(b, "Right", g, (ORANGE, ORANGE, 2 * ORANGE))
     x = .205 + .5 * b.belly(); fist = np.array([x, b.high - .20, max(b.front(b.high - .5, .25), b.front(b.high - .6, .25)) + BAG[2] / 2 + .09]); hold = kept(b, "handles", lambda: grip.handle(b, "Left", HANDLES));
-    def level_(at):
-        """The fist with the handles level in it, pitched as the forearm comes."""
-        d = forearm(b, "Left", at[None] - [0, 0, .09], .6)[0]; rise = float(np.clip(d[1] / np.hypot(d[0], d[2]), -.5, .7)); L = frame([-.10, rise, 1], [0, -1, rise]); y = L @ hold.turn[:, 1]; n = np.cross(y, [1.0 if y[0] > 0 else -1.0, 0, 0]); return about(n, np.array([np.arcsin(np.linalg.norm(n))]))[0] @ L
+    def level_(at, d=None):
+        """The fist with the handles level in it, in line with the forearm: as that is thought to come, or as it was seen to (`d`), the bag turning a little with it."""
+        across = -.10 if d is None else float(np.clip(d[0] / d[2], -.40, .25)); d = forearm(b, "Left", at[None] - [0, 0, .09], .6)[0] if d is None else d; rise = float(np.clip(d[1] / np.hypot(d[0], d[2]), -.5, .7)); L = frame([across, rise, 1], [0, -1, rise]); y = L @ hold.turn[:, 1]; n = np.cross(y, [1.0 if y[0] > 0 else -1.0, 0, 0]); return about(n, np.array([np.arcsin(np.linalg.norm(n))]))[0] @ L
 
-    L = level_(fist)  # the handles lie level in the fist
+    L, ways = level_(fist), {}  # the handles lie level in the fist
     before_ = b.before(-.08, .70, .19); bust = max(0.0, max(b.front(b.high - x) for x in (.15, .22, .30)) - max(b.front(b.high - .5, .25), b.front(b.high - .6, .25)))  # the arm that goes across to the bag passes before it
 
     def one(yaw, steep, down, ahead, how, quick=False):
-        elbow, arc = how; brought = fist + [-.19, .090, .050 + ahead + bust]; M_ = level_(brought); rim = brought - [0, STRAP, 0]; put = rim + [-.060, .050, .0]; floor = rim[1] - .150 + .003 + ORANGE; Y = about(UP, np.array([yaw]))[0]; F = Y @ frame([0, -steep, 1], [0, -1, -steep]); G = frame([.45, .35, .8], [.55, .75, -.35]); K = about(G[:, 0], np.array([-.75]))[0] @ G; D = frame([.95, -down, .20], [-down, -1, 0.0])
+        elbow, arc = how; key = (yaw, steep, down, ahead, how); brought = fist + [-.19, .045 + min(.045, bust), .050 + ahead + bust]; rim = brought - [0, STRAP, 0]; put = rim + [-.060, .050, .0]; floor = rim[1] - .150 + .003 + ORANGE; Y = about(UP, np.array([yaw]))[0]; F = Y @ frame([0, -steep, 1], [0, -1, -steep]); G = frame([.45, .35, .8], [.55, .75, -.35]); K = about(G[:, 0], np.array([-.75]))[0] @ G; D = frame([.95, -down, .20], [-down, -1, 0.0])
 
         def make(low, off):
-            p, q, m = spot + off["take"], before_, put + off["put"]; w = p - F @ g.at; last = m - D @ g.at; up = np.array([0, .10, 0])
+            L, M_ = ways.get(key) or (level_(fist), level_(brought)); p, q, m = spot + off["take"], before_, put + off["put"]; w = p - F @ g.at; last = m - D @ g.at; up = np.array([0, .10, 0])
             return tidy(done(b, end, {"Right": ([Piece(T["go"], T["touch"], hang, w, H, F, [-arc[0] - .3 * b.belly(), arc[1] + .06, arc[2]], F @ come * .10 + [0, -.05, 0], when=(.05, .70)), Piece(T["lift"], T["look"], p, q, F, G, up, [0, .02, -.05], g.at, CARRY, (.10, 1)), Piece(T["look"] + .12, T["leave"] - .12, q, q + [.012, .010, 0], G, K, [0, .004, 0], [0, .004, 0], spot=g.at, curve=soft(np.linspace(0, 1, 21))), Piece(T["leave"], T["down"], q + [.012, .010, 0], m, K, D, [-.02, .03, .02], [.07, -.03, 0], g.at, CARRY, (.05, .85)), Piece(T["off"], T["back"], last, hang, D, H, [-.10, .06, .0], [arc[0] + .3 * b.belly(), -arc[1] - .06, -arc[2]], curve=BACK, when=(.25, 1))],
                                                 [(0, "loose"), (T["go"] + .1, "loose"), (T["go"] + .55, wide), (T["touch"] - .01, wide), (T["touch"] + .14, g.shape), (T["down"] + .02, g.shape), (T["off"] + .06, wide), (T["off"] + .30, wide), (T["off"] + .75, "loose"), (end, "loose")]),
                                       "Left": ([Piece(T["leave"] - .15, T["down"] - .10, fist + off["bag"], brought + off["near"], L, M_, [0, .01, .01], [0, 0, 0], hold.at), Piece(T["off"] + .10, T["back"] + .05, brought + off["near"], fist + off["bag"], M_, L, spot=hold.at)], [(0, hold.shape), (end, hold.shape)])},
                              [(0, (0, .05, 0)), (.12, (-.05, .10, 0)), (.45, ("at", spot)), (T["lift"], ("at", spot)), (1.95, ("at", before_)), (2.6, ("at", before_, .06)), (3.1, ("at", before_, .08)), (3.45, ("at", put)), (T["off"] + .25, ("at", put)), (4.9, (0, .06, .02)), (end, (0, .05, 0))], low, elbow=elbow, twist=.30, hips=.10, after=.08), b, ("Left", "Right"))
+        seen = lambda c: [level_(at, unit(c["places"]["LeftHand"][i] - c["places"]["LeftForeArm"][i])) for at, i in ((fist, 60), (brought, int((T["down"] + .03) * FPS)))]
+        for low in ((.12,) if quick else ()) * 2:  # the forearm comes otherwise than was thought: once more as it does
+            ways[key] = seen(make(low, dict.fromkeys(("bag", "near", "take", "put"), np.zeros(3))))
         c = grown(make, [("bag", 2.5, "Left", hold.at, fist), ("near", T["down"] + .03, "Left", hold.at, brought), ("take", T["touch"] + .14, "Right", g.at, spot), ("put", T["down"] + .04, "Right", g.at, put)], quick=quick); a, z = T["touch"] + .14, T["down"] + .06; c["missed"].pop("bag"); p, W = shop.going(b, c, "Right", g, a, z); i = int(round(z * FPS)); late = np.maximum(0, np.arange(len(p) - i) - 1) / FPS; p[i:, 1] = np.maximum(floor, p[i, 1] - 4.9 * late ** 2); B, V = with_hand(b, c, "Left", hold); p[i:] += (B[i:] - B[i]) * soft(np.minimum(1, late / .12))[:, None]; tilt = V[:, :, 1]; level = float(np.degrees(np.arcsin(np.abs(tilt[:, 1]).max())))
         stand = {"pieces": [things.box((.47, .03, .42), (0, -.015, .21), "#7c5a3c"), things.box((.43, top - .03, .36), (0, -.03 - (top - .03) / 2, .22), "#4f7a58")] + [{**q, "points": (np.array(q["points"]) + [0, 0, mid[2] - near]).round(5).tolist()} for q in crate(top)], "track": things.rows([[mid[0], top, near]], np.eye(3))}
-        c["props"] = {"orange": {"pieces": orange(), "track": things.rows(p, W), "held": [[a, z, "right"]]}, "bag": {"pieces": carrier(), "track": things.rows(B, np.eye(3))}, "table": stand}; c["far"] = grip.ball(ORANGE); c["grips"] = [("Right", "orange", g, a, z)]; c["marks"] = T; c["leans"] = [round(max(0, level - 8), 1), 0 if quick else round(max(0, max(in_body(b, c, "bag", s, 0, end - .1) for s in SIDES) - .6), 1)]; c["apart"] = c.get("apart", 0) + .4 * lofty(b, c, ("Right",)); c["met"] = {"taken": [T["touch"], c["missed"]["take"]], "over the bag": [T["down"], c["missed"]["put"]]}; return c
+        c["props"] = {"orange": {"pieces": orange(), "track": things.rows(p, W), "held": [[a, z, "right"]]}, "bag": {"pieces": carrier(), "track": things.rows(B, about(UP, np.arctan2(-tilt[:, 2] * np.sign(tilt[:, 0]), abs(tilt[:, 0]))))}, "table": stand}; c["far"] = grip.ball(ORANGE); c["grips"] = [("Right", "orange", g, a, z)]; c["marks"] = T; c["leans"] = [round(max(0, level - 8), 1), 0 if quick else round(max(0, max(in_body(b, c, "bag", s, 0, end - .1) for s in SIDES) - .6), 1)]; c["apart"] = c.get("apart", 0) + .4 * lofty(b, c, ("Right",)); c["met"] = {"taken": [T["touch"], c["missed"]["take"]], "over the bag": [T["down"], c["missed"]["put"]]}; return c
     return chosen([(y, s_, r_, a_) for y in (-.3, .3) for s_ in (.1, .35) for r_ in (1.2, 2.2) for a_ in (.0, .05)], one, ("Right", "Left"), T["touch"], T["down"])
 
 
@@ -629,7 +674,20 @@ def pole_grip(b, side="Right"):
                     least, good = cost, v[3 * g:3 * g + 3].copy()
         v[3 * g:3 * g + 3] = good
     p = s.posed(v); index = (p[s.of("Index2") | s.of("Index3")] - at) @ turn; root = (p[s.of("Thumb1")].mean(0) - at) @ turn; up = np.sign(root[1]) or 1.0; high = (index[:, 1] * up).max() * up + up * .004; aim = turn @ (np.array([0, high, 0])) + unit([-.35, 1.0, 0]) * POLE
-    v = grip.oppose(s, v, far, at + aim, (.35, .6, .75, .2, .4)); g = grip.Grip(v, at, turn, far, grip.judged(s, v, far)); g.told["how"] = round(bad, 1); return g
+    v = hugged(s, grip.oppose(s, v, far, at + aim, (.35, .6, .75, .2, .4)), at, turn, abs(((p[s.of("Index3")] - at) @ turn)[:, 1].mean())); g = grip.Grip(v, at, turn, far, grip.judged(s, v, far)); g.told["how"] = round(bad, 1); return g
+
+
+def hugged(s, v, at, turn, index, room=.014):
+    """The thumb closed round the same bar: all of its end near to it, as far round as it goes, and next to the index, whose end is `index` along the bar."""
+    from scipy.spatial import cKDTree
+    one = alone(s, s.of("Thumb")); end = s.of("Thumb3")[s.of("Thumb")]; rest = cKDTree(s.posed(v)[~s.of("Thumb")]); own = one.strong > s.bones.index(s.side + "HandThumb1"); v = v.copy(); was = v[12:17].copy(); best = None
+
+    def cost(x):
+        v[12:17] = x; p = one.posed(v); q = (p - at) @ turn; d = np.hypot(q[:, 0], q[:, 2]) - POLE; near = rest.query(p[own][::2])[0].min(); c = (p[end] - at).mean(0)
+        return 3 * (max(0, -.0002 - d.min()) / .0008) ** 2 + (d[end].mean() / .006) ** 2 + ((d[end].min() - .0003) / .001) ** 2 + 1.5 * (max(0, .004 - near) / .0015) ** 2 + ((abs(q[end, 1].mean()) - index - room) / .006) ** 2 - 9 * np.arctan2(c[1], -c[0]) + 20 * (np.maximum(0, x[3:] - 1.25) ** 2 + np.maximum(0, -.1 - x[3:]) ** 2).sum() + 2 * (np.linalg.norm(x[:3]) - 1.05) ** 2 + .3 * ((x[3:] - .5) ** 2).sum()
+    for start in (was, [.35, .6, .75, .2, .4], [.3, .1, .9, .6, 1.0], [.1, .3, .9, .9, .9]):
+        r = minimize(cost, start, method="Nelder-Mead", options={"maxiter": 500}); best = r if best is None or r.fun < best.fun else best
+    v[12:17] = best.x; return v
 
 
 def swayed(call, hips, twist, tilt, feet, bend=None):
@@ -660,8 +718,8 @@ def hold_bar(b):
     def jolt(at, rise=.20, fall=.75):
         """A push that comes at once and dies away with one swing back; round with the clip."""
         u = (ts - at) % end; return np.where(u < rise, soft(u / rise), np.exp(-(u - rise) / fall * 1.6) * np.cos((u - rise) / fall * 2.2) * soft((end - .3 - u) / .8))
-    brake, off_, bump = jolt(1.5), jolt(4.3), jolt(3.1, .16, .45); x = .056 * np.cos(k * ts) + .030 * bump; z = .010 * np.cos(2 * k * ts) + .060 * brake - .044 * off_; hips = [(t, (give * u, -.004 - .018 * v, give * w)) for t, u, v, w in zip(ts, x, abs(brake) + abs(off_), z)]
-    late = lambda v, by: np.interp((ts - by) % end, ts, v); twist = [(t, v) for t, v in zip(ts, .085 * np.cos(k * ts) + .12 * late(brake, .08) - .08 * late(off_, .08))]; tilt = [(t, v) for t, v in zip(ts, .055 * np.cos(k * ts) + .050 * late(bump, .06))]; nod = .12 * late(brake, .10) - .085 * late(off_, .10); hang, L = hanging(b, "Left"); arm = hang + np.stack([give * np.maximum(x, .3 * x) + .018 + .035 * late(abs(brake) + .6 * abs(off_), .12), .012 * abs(late(brake, .12)), .10 * late(brake, .16) - .06 * late(off_, .16) + .010 * np.sin(k * ts)], 1); arm = arm[0] + (arm - arm[0]) * soft(np.minimum(ts, end - ts) / .5)[:, None]; feet = {s: [(0, (.020 * m, -.05 * m), .10 * m)] for s, m in SIDES.items()}
+    brake, off_, bump = jolt(1.5), jolt(4.3), jolt(3.1, .16, .45); x = .064 * np.cos(k * ts) + .034 * bump; z = .012 * np.cos(2 * k * ts) + .067 * brake - .050 * off_; hips = [(t, (give * u, -.004 - .018 * v, give * w)) for t, u, v, w in zip(ts, x, abs(brake) + abs(off_), z)]
+    late = lambda v, by: np.interp((ts - by) % end, ts, v); twist = [(t, v) for t, v in zip(ts, .105 * np.cos(k * ts) + .14 * late(brake, .08) - .10 * late(off_, .08))]; tilt = [(t, v) for t, v in zip(ts, .066 * np.cos(k * ts) + .060 * late(bump, .06))]; nod = .12 * late(brake, .10) - .085 * late(off_, .10); hang, L = hanging(b, "Left"); arm = hang + np.stack([give * np.maximum(x, .3 * x) + .018 + .035 * late(abs(brake) + .6 * abs(off_), .12), .012 * abs(late(brake, .12)), .10 * late(brake, .16) - .06 * late(off_, .16) + .010 * np.sin(k * ts)], 1); arm = arm[0] + (arm - arm[0]) * soft(np.minimum(ts, end - ts) / .5)[:, None]; feet = {s: [(0, (.020 * m, -.05 * m), .10 * m)] for s, m in SIDES.items()}
 
     def one(yaw, low_, far, how, quick=False):
         elbow, arc = how; elbow = (.10 + 3 * elbow, -1, -.3); g = kept(b, "pole", lambda: pole_grip(b)); at = place + [0, -low_, far]; s = grip.skin(b, "Right"); q = s.posed(g.shape) @ g.turn[:, 1]; own = g.turn if q[s.of("Index2")].mean() > q[s.of("Pinky2")].mean() else g.turn * [-1, -1, 1]; ahead_ = about(UP, np.array([yaw]))[0] @ own.T; F = ahead_
@@ -673,6 +731,7 @@ def hold_bar(b):
     return chosen([(y, l, f) for y in (-.3, -.15, 0.0) for l in (.0, .05) for f in (0, .04)], one, ("Right", "Left"), 0, end)
 
 
+PAD = .019  # how high the plate a card is laid on stands over the middle of the reader: the fingers under the card have room before it
 READER = .27  # how far the reader leans to whoever comes (radians)
 
 
@@ -687,7 +746,7 @@ def spokes(angle):
 def gate(c):
     """The turnstile of a bus or the metro: a post with the reader on it, and the hub of its three arms. `c`: the middle of the reader."""
     y = c[1]; back = about([1, 0, 0], np.array([-READER]))[0]; tip = lambda q: {**q, "points": (np.array(q["points"]) @ back.T).round(5).tolist()}
-    return {"pieces": [tip(things.plate((.105, .016, .100), "#22262b", .010, (0, 0, -.017))), tip(things.box((.080, .001, .056), (0, .0085, -.030), "#2f8fd0")), tip(things.box((.085, .034, .068), (0, -.024, -.004), "#39424a")), things.box((.06, .05, .05), (0, -.056, .01), "#39424a"), things.box((.14, .022, .05), (-.05, -.070, .01), "#39424a"), things.box((.13, y - .10, .34), (-.162, -.10 - (y - .10) / 2, .13), "#5d6a73"), things.box((.14, .018, .36), (-.162, -.091, .13), "#aeb6bc"), things.tube(.045, .030, HUB - [.012, 0, 0], "#39424a", axis="x")], "track": things.rows([c], np.eye(3))}
+    return {"pieces": [tip(things.plate((.105, .016, .082), "#22262b", .010, (0, 0, -.008))), tip(things.plate((.084, PAD - .008, .052), "#39424a", .006, (0, .008 + (PAD - .008) / 2, -.025))), tip(things.box((.074, .001, .044), (0, PAD + .0002, -.025), "#2f8fd0")), tip(things.box((.085, .034, .068), (0, -.024, -.004), "#39424a")), things.box((.06, .05, .05), (0, -.056, .01), "#39424a"), things.box((.14, .022, .05), (-.05, -.070, .01), "#39424a"), things.box((.13, y - .10, .34), (-.162, -.10 - (y - .10) / 2, .13), "#5d6a73"), things.box((.14, .018, .36), (-.162, -.091, .13), "#aeb6bc"), things.tube(.045, .030, HUB - [.012, 0, 0], "#39424a", axis="x")], "track": things.rows([c], np.eye(3))}
 
 
 BAR = .014  # how thick one of its arms is (radius)
@@ -761,7 +820,7 @@ def travelled(call, pose):
 def turnstile(b):
     """Before the turnstile: looks at the reader beside the hip, lays the card flat on it, sees the light turn, takes the card back to the chest, looks ahead and goes through, the arm giving way before the hips, the next one coming up behind."""
     from toon_walk import Stand, moved
-    g = kept(b, "card", lambda: grip.card(b, inside=.026)); y = 1.06; wide = b.side(.55, .97); front = max(b.front(y), b.front(y + .1)); c = np.array([-wide - .06, y, front + .165]); tilted = about([1, 0, 0], np.array([-READER]))[0]; n = tilted @ UP; over = c + tilted @ [.004, .0146, -.062]; held = b.before(-.15, .62, .15); held[1] = max(held[1], y + .13); T = {"go": .35, "touch": 1.25, "off": 1.95, "back": 2.65, "walk": 2.45, "end": 5.1}; end = T["end"]; ahead = np.array([.05, b.high + .10, 2.5]); hang, L = hanging(b, "Left")
+    g = kept(b, "card", lambda: grip.card(b, inside=.026)); H = about(UP, np.array([-.30]))[0] @ hanging(b)[1]; rest = hanging(b)[0] - [.018, 0, 0] + H @ g.at; y = 1.06; wide = b.side(.55, .97); front = max(b.front(y), b.front(y + .1)); c = np.array([-wide - .06, y, front + .165]); tilted = about([1, 0, 0], np.array([-READER]))[0]; n = tilted @ UP; over = c + tilted @ [.004, PAD + .0072, -.062]; held = b.before(-.15, .62, .15); held[1] = max(held[1], y + .13); T = {"go": .35, "touch": 1.25, "off": 1.95, "back": 2.65, "walk": 2.45, "end": 5.1}; end = T["end"]; ahead = np.array([.05, b.high + .10, 2.5]); hang, L = hanging(b, "Left")
     trunk = b.trunk[(b.trunk[:, 1] > .75) & (b.trunk[:, 1] < 1.0)]; far = c[2] + HUB[2] - float(trunk[:, 2].min()) + .07; aside = .05 + .1 * b.belly(); w0 = T["walk"]; stands = {"Left": [Stand(-1, w0, off=-.45, heel=.24), Stand(w0 + .46, w0 + 1.22, (max(.02, aside - .07), .52 * far), land=.16, off=-.40, flat=.10, heel=.22), Stand(w0 + 1.70, end + 1, (aside, far), land=.06, flat=.10)], "Right": [Stand(-1, w0 + .60, off=-.60, heel=.28), Stand(w0 + 1.12, end + 1, (aside, far), land=.18, flat=.12)]}
     worn, b.worn = getattr(b, "worn", None), None
     try:
@@ -775,7 +834,7 @@ def turnstile(b):
 
         def make(low, off):
             q = over + off["tap"] - G @ g.turn @ edge; near = q + n * .004
-            return travelled(lambda: tidy(done(b, end, {"Right": ([Piece(T["go"], T["touch"], held, q, F, G, [-.02, .03, .05], -n * .06, g.at, CARRY, (.05, .85)), Piece(T["off"], T["back"], q, held, G, F, n * .06, [.01, -.01, -.05], g.at, CARRY)], [(0, g.shape), (end, g.shape)]), "Left": (swing, [(0, "loose"), (end, "loose")])},
+            return travelled(lambda: tidy(done(b, end, {"Right": ([Piece(T["go"], T["touch"], rest, q, H, G, [-.02 - arc[0] - .3 * b.belly(), .05 + .5 * arc[1], .04 + .2 * arc[2]], tilted @ [0, -.12, .10], g.at, CARRY, (.05, .85)), Piece(T["off"], T["back"], q, held, G, F, n * .06, [.01, -.01, -.05], g.at, CARRY), Piece(w0 + 1.0, w0 + 1.95, held, rest, F, H, [-.03, -.01, .05], [.02 + arc[0] + .3 * b.belly(), -.05 - .3 * arc[1], -.03], g.at, CARRY)], [(0, g.shape), (end, g.shape)]), "Left": (swing, [(0, "loose"), (end, "loose")])},
                              [(0, (0, .08, 0)), (.10, (0, .06, 0)), (.40, ("at", c)), (1.55, ("at", c)), (1.90, ("at", c)), (2.25, ("at", ahead)), (2.75, ("at", c + [.25, -.25, .15])), (3.05, ("at", c + [.25, -.25, .15])), (3.45, ("at", ahead)), (end, (0, .08, 0))], low, elbow=elbow, twist=.25, hips=.05), b, ("Left", "Right")), pose)
         c_ = grown(make, [("tap", (T["touch"] + T["off"]) / 2, "Right", g.at + g.turn @ edge, over)], quick=quick); p, W = with_hand(b, c_, "Right", g); m = slice(int(T["touch"] * FPS) + 2, int(T["off"] * FPS)); flat = float(np.degrees(np.arccos(np.clip(W[m, :, 1] @ n, -1, 1))).max()); lit = int(1.62 * FPS); lamp = np.where(np.arange(len(p))[:, None] < lit, c - n * .02, c); c_["props"] = {"card": {"pieces": things.card(), "track": things.rows(p, W), "held": [[0, end, "right"]]}, "machine": gate(c), "lamp": {"pieces": [things.box((.060, .0012, .012), (0, .0086, .016), "#48c774")], "track": things.rows(lamp, tilted)}}
         hub = c + HUB; turned, inside = (np.zeros(len(p)), 0.0) if quick else gone_through(b, c_, hub, w0, end - .3); R0 = np.array([np.linalg.lstsq(spokes(0.0), spokes(x), rcond=None)[0].T for x in turned]); c_["props"]["arms"] = {"pieces": [things.pipe([s * .02, s * ARM / 2, s * ARM], .014, "#cfd4d8", 12) for s in spokes(0.0)], "track": things.rows(np.tile(hub, (len(p), 1)), R0)}; c_["turned_by"] = turned; c_["stands"] = {s: [(x.a + x.flat, x.z - x.heel) for x in v] for s, v in stands.items()}; c_["went"] = [round(float(aside), 4), round(float(far), 4)]

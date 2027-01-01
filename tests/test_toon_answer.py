@@ -244,5 +244,35 @@ def test_the_steps_of_who_walks_get_shorter_and_the_floor_slower():
     assert np.abs(at(new, "LeftFoot")[:, 1] - at(clip, "LeftFoot")[:, 1]).max() < .004, "no foot leaves the floor for it"
 
 
+def test_who_stands_has_the_knees_nearly_straight_and_a_dip_that_is_meant_stays():
+    def stands(down):
+        clip = clip_of(3.0)
+        whole = A.Whole(WORN, clip)
+        legs = {s: [whole.at(s + "UpLeg").copy(), whole.at(s + "Leg").copy(), whole.since(s + "UpLeg").copy(), whole.since(s + "Leg").copy(), whole.at(s + "Foot").copy()] for s in A.SIDES}
+        whole.P += (-down(whole.times))[:, None, None] * UP
+        whole.changed.add("Hips")
+        for s in A.SIDES:
+            A.legged(whole, s, *legs[s])
+        whole.placed()
+        return whole
+    def knees(whole):
+        return np.max([np.degrees(np.arccos(np.clip((unit(whole.at(s + "Leg") - whole.at(s + "UpLeg")) * unit(whole.at(s + "Foot") - whole.at(s + "Leg"))).sum(1), -1, 1))) for s in A.SIDES], axis=0)
+    some = stands(lambda t: .010 + 0 * t)
+    feet, before = some.at("LeftFoot").copy(), knees(some)
+    A.upright(some, {})
+    assert before.min() > 12 and knees(some).max() < 8, (before.min(), knees(some).max())
+    assert np.linalg.norm(some.at("LeftFoot") - feet, axis=1).max() < .002
+    deep = stands(lambda t: .010 + .06 * np.sin(np.pi * t / 3) ** 2)
+    low = knees(deep).max()
+    A.upright(deep, {})
+    assert abs(knees(deep).max() - low) < 4, "who bends the knees for something goes on doing it"
+
+
+def test_the_feet_of_who_walks_do_not_go_through_each_other():
+    leg = lambda k: lambda t: (np.radians(22) * np.sin(2 * np.pi * (t + k)), 0, 0)  # noqa: E731
+    new, _ = A.repaired(WORN, {**clip_of(1, LeftUpLeg=leg(0), RightUpLeg=leg(.5)), "speed": [0, 0, 1.2]})
+    assert (at(new, "LeftFoot") - at(new, "RightFoot"))[:, 0].min() > .15
+
+
 if __name__ == "__main__":
     run_all(globals(), "the answers of the body")

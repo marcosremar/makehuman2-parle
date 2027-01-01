@@ -231,5 +231,33 @@ def test_the_spoon_is_taken_and_left_at_its_upper_end():
         p, F = c["at"]["Right"]; far = (p[i] + F[i] @ [.08, .02, 0] - q[i]) @ T[i, :, 1]; assert far > .23, far
 
 
+def test_a_hand_comes_open_and_closes_when_it_is_there():
+    for name, thing in (("parleOpenFridge", "handle"), ("parleOpenDrawer", "handle"), ("parleStirPot", "spoon")):
+        c = made(name); T = c["marks"]; v = np.asarray(c["shape"]["Right"])[:, :12].reshape(-1, 4, 3).sum(2); at = lambda x: int(round(x * 30)); before, held, after = v[at(T["touch"] - .12)], v[at(T["touch"] + .20)], v[at(T["off"] + .12)]
+        assert max(before.max(), after.max()) < .55 * held[:3].min() and (held[:3] > before[:3] + .5).all() and (held[:3] > after[:3] + .5).all(), (name, before.round(2), held.round(2), after.round(2))
+        p, F = c["at"]["Right"]; q, R = track(c, thing); i, j = at(T["touch"] - .2), at(T["touch"] + .1); spot = F[j].T @ (q[j] - p[j]); far = p[i] + F[i] @ spot - q[i]; along = R[i][:, 0 if name == "parleOpenDrawer" else 1]; assert np.linalg.norm(far - (far @ along) * along) > .025, (name, far)
+
+
+def test_the_spoon_lies_still_unless_it_is_held():
+    c = made("parleStirPot"); q, _ = track(c, "spoon"); T = c["marks"]; a, z = int(T["touch"] * 30), int(round(T["off"] * 30)); assert np.linalg.norm(q[:a + 2] - q[0], axis=1).max() < .002 and np.linalg.norm(q[z:] - q[-1], axis=1).max() < .002
+
+
+def test_the_hand_that_holds_what_is_cut_comes_nearer_to_the_knife():
+    c = made("parleChop"); x = c["at"]["Left"][0]; i = [int(round((c["marks"]["go"] + .5 * (k + .55)) * 30)) for k in range(6)]; assert .015 < np.linalg.norm(x[i[-1]] - x[i[0]]) < .05 and all(np.linalg.norm(x[b] - x[a]) > .002 for a, b in zip(i, i[1:]))
+
+
+def test_the_trunk_goes_the_way_of_the_cloth():
+    c = made("parleWipeTable"); i = between(c, "loop", "round"); x = track(c, "cloth")[0][i, 0]; assert np.ptp(x) > .26 and np.corrcoef(x, place(c, "RightArm")[i, 0])[0, 1] > .6 and np.ptp(place(c, "RightArm")[i, 0]) > .05
+
+
+def test_the_bristles_stay_a_shoe_before_the_feet():
+    c = made("parleSweep"); b = M.BODY; q, _ = track(c, "broom"); toe = float(b.points[b.points[:, 1] < .10][:, 2].max()) - b.at("RightFoot")[2]; front = np.max([place(c, s + "Foot")[:, 2] for s in H.SIDES], axis=0) + toe; assert (q[:, 2] - .035 - front).min() > .05, (q[:, 2] - .035 - front).min()
+
+
+def test_the_arm_without_work_stays_calm_beside_the_can_and_the_trunk_knocks_along():
+    p = place(made("parleWaterPlant"), "LeftHand"); assert np.linalg.norm(p - p[0], axis=1).max() < .09
+    c = made("parleKnock"); z = place(c, "RightArm")[:, 2]; hit = [int(round(c["met"][f"knock {i}"][0] * 30)) for i in (1, 2, 3)]; assert z[hit[2]] - z[hit[0]] > .008 and z[hit[2]] - z[hit[2] + 9] > .008  # into the blows and back
+
+
 if __name__ == "__main__":
     run_all(globals(), "doors and tools at home")
