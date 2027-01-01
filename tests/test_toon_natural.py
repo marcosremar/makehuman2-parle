@@ -75,6 +75,13 @@ def test_a_hand_goes_up_and_comes_down_outside_of_the_hip():
             c = Y.made(name, b); h = c["places"]["RightHand"] - c["places"]["Spine2"] + b.at("Spine2"); way = (h[:, 1] < h[0, 1] + .18) & (np.linalg.norm(h - h[0], axis=1) > .10); assert way.any() and (abs(h[way, 0]) - abs(h[0, 0])).min() > 0, (name, b is Y.STOUT, (abs(h[way, 0]) - abs(h[0, 0])).min())
 
 
+def test_a_hand_at_the_chin_stays_below_the_mouth_of_a_head_that_another_turns():
+    """A game that looks with the head of its people holds it upright: a hand that went to where the nod of the clip took the chin was at the nose there. Who thinks with `led` keeps the head near still and the hand lower."""
+    for b in (Y.BODY, Y.STOUT):
+        c = T.think(b, led=True); on = slice(45, 93); mouth = c["places"]["Head"][on] + b.mouth - b.at("Head"); p, F = T.hand_at(b, c, "Right"); sk = T.grip.skin(b, "Right"); top = np.array([(sk.posed(np.asarray(c["shape"]["Right"][i])) @ F[i].T + p[i])[:, 1].max() for i in range(on.start, on.stop)])
+        assert (mouth[:, 1] - top).min() > 0, (b is Y.STOUT, (mouth[:, 1] - top).min()); nod = Y.head(c); assert max(np.ptp(nod[0][on]), np.ptp(nod[1][on])) < np.radians(12), np.degrees([np.ptp(x[on]) for x in nod])
+
+
 def test_two_people_and_two_times_are_not_the_same():
     b = Y.BODY; first = Y.made("parleWave")["places"]["RightHand"]; again = T.wave(b)["places"]["RightHand"]; assert np.allclose(first, again)  # the same take is the same
     b.take = 1
