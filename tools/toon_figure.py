@@ -516,6 +516,44 @@ def calmed(points, joints, weights):
     return out
 
 
+# How far (shares of the way from the hips to the neck) the blades of a man stand behind the root of his nape, and what is left of more than that.
+BLADES, OVER_BLADES = 0.055, 0.25
+
+
+def blades_of(points, joints, weights):
+    """How far the back at the blades lies behind the root of the nape, as a share of the way from the hips to the neck."""
+    import toon_start as start
+
+    hip, long = joints["LeftUpLeg"][1], joints["Neck"][1] - joints["LeftUpLeg"][1]
+    arms = weights[:SKIN, [number for number, bone in enumerate(start.NAMES) if any(word in bone for word in ("Arm", "Hand", "Wrist", "Elbow"))]].sum(axis=1)
+    skin = points[:SKIN][(arms < 0.3) & (np.abs(points[:SKIN, 0]) < 0.3 * long)]
+    back = [skin[np.abs((skin[:, 1] - hip) / long - level) < 0.03, 2].min() for level in np.linspace(0.65, 1.0, 15)]
+    return (back[-1] - min(back)) / long
+
+
+def flat_behind(points, sex, name):
+    """A flatter upper back: the blades of our men stood out behind the nape by a twelfth of the trunk, and in a shirt that is a hump. Drawn in where they are, until only `OVER_BLADES` of what was more than `BLADES`
+    is left, most at the blades and nothing at the small of the back, at the nape and on the shoulders; the front stays, and so does whoever has less. The last of all, for the nape is as the head and `hollowed` leave it."""
+    import toon_start as start
+
+    if sex != "male" or name == sex:
+        return points
+    joints = start.joints_of(points)
+    weights = start.weights_of(points, joints)
+
+    hip, long = joints["LeftUpLeg"][1], joints["Neck"][1] - joints["LeftUpLeg"][1]
+    level = (points[:, 1] - hip) / long
+    trunk = np.clip(weights[:, [start.NUMBER[bone] for bone in ("Hips", "Spine", "Spine1", "Spine2", "Neck")]].sum(axis=1), 0, 1)
+    where = smooth(0.40, 0.72, level) * (1 - smooth(0.80, 1.02, level)) * trunk * (1 - smooth(0.60, 1.0, np.abs(points[:, 0]) / abs(joints["LeftArm"][0]))) * (1 - smooth(-0.06, 0.06, points[:, 2] - joints["Spine2"][2]))
+    out, goal = points.copy(), BLADES + OVER_BLADES * max(blades_of(points, joints, weights) - BLADES, 0)
+    for _ in range(4):
+        much = blades_of(out, joints, weights) - goal
+        if much < 0.001:
+            break
+        out[:, 2] += long * much * where
+    return out
+
+
 def rounded_off(skin, chest, hip, long, middle, wide):
     """How far ahead each point of the skin lies once the breasts are round forms and no cones: over the whole front it is what lies within `wide` (a share of the way from the hips to the neck) of it on the
     average, by place and not by the net, which is so dense at the tip that no evening from point to point ever moved it."""

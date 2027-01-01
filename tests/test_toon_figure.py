@@ -121,13 +121,18 @@ def test_the_shoulders_of_a_woman_have_a_point():
 def test_a_skull_is_a_ball_on_a_neck():
     """Seen from the side the nape goes in under the skull on everybody, by a tenth of a head and more against the line from the skull to the back between the shoulders: on the heavy men it was a straight line from the
     crown to the collar (0.06 to 0.075). It is drawn in there alone: throat, shoulders and back stay to a hundredth of a millimetre, a neck is as long as it was, and who has a nape is left alone."""
-    before, raised = {}, toon_figure.raised
+    before, raised, flat = {}, toon_figure.raised, toon_figure.flat_behind
 
     def seen(points, under, long):
         before["it"] = raised(points, under, long)
         return before["it"]
 
-    toon_figure.raised = seen
+    def drawn_in(points, sex, name):
+        """(The upper back of a man is the next step, and has a test of its own.)"""
+        before["drawn in"] = points
+        return flat(points, sex, name)
+
+    toon_figure.raised, toon_figure.flat_behind = seen, drawn_in
     try:
         for name, sex in {"tiao": "male", "manoel": "male", "valdir": "male", "beto": "male", "pedro": "male", "katia": "female", "larissa": "female"}.items():
             now = toon_start.shaped.__wrapped__(sex, True, name)  # (Anew: what is kept from before knows nothing of the step between.)
@@ -140,13 +145,13 @@ def test_a_skull_is_a_ball_on_a_neck():
             hollow = (depth[some] - np.interp(levels[some], levels[[back, skull]], depth[[back, skull]])).max()
             print(f"    {name}: a hollow of {hollow:.3f} of a head")
             assert hollow > 0.10, (name, hollow)
-            was, step = before["it"], np.abs(now - before["it"]).max(axis=1)
+            was, step = before["it"], np.abs(before["drawn in"] - before["it"]).max(axis=1)
             up = (was[:, 1] - at.middle[2] - foot[2] * at.unit) / (high * at.unit)
             ahead = was[:, 2] > toon_start.joints_of(was)["Neck"][2]
             assert step[(up < -0.50) | ahead].max() < 1e-5 and np.allclose(toon_figure.throat_of(was, at, foot), (_, pit, high)), name
             assert name not in ("katia", "larissa") or step.max() == 0, (name, step.max())
     finally:
-        toon_figure.raised = raised
+        toon_figure.raised, toon_figure.flat_behind = raised, flat
 
 
 def test_nobody_stands_swaybacked():
@@ -190,6 +195,29 @@ def test_a_back_that_stands_is_not_tipped_over():
         for bones, much in wanted.items():
             assert abs(lean(joints, *bones) - much) < 0.5, (name, bones, lean(joints, *bones))
         assert all(np.allclose(joints[bone][:2], raw[bone][:2]) for bone in ("Spine", "Spine1", "Spine2")) and np.allclose(joints["Neck"], raw["Neck"]), name
+
+
+def test_a_man_has_no_hump_under_the_nape():
+    """The blades stood out behind the nape by a twelfth of the trunk. Only the upper back moves, forwards, by a centimetre and a half at the most, and who has less than that of a hump stays as he is."""
+    at = lambda points: (lambda joints: (joints, toon_start.weights_of(points, joints)))(toon_start.joints_of(points))
+    flat, names = toon_figure.flat_behind, ("tiao", "carlos", "ze", "manoel")
+    try:
+        toon_figure.flat_behind = lambda points, *_: points
+        before = {name: toon_start.shaped.__wrapped__("male", True, name) for name in names}
+    finally:
+        toon_figure.flat_behind = flat
+    for name in names[:3]:
+        joints, weights = at(before[name])
+        after = flat(before[name], "male", name)
+        was, now = (toon_figure.blades_of(points, joints, weights) for points in (before[name], after))
+        print(f"    {name}: {was:.3f} -> {now:.3f} of the trunk, by {1000 * (after - before[name])[:, 2].max():.0f} mm")
+        assert was > 0.07 and now < 0.068, (name, was, now)
+        moved, level = after - before[name], (before[name][:, 1] - joints["LeftUpLeg"][1]) / (joints["Neck"][1] - joints["LeftUpLeg"][1])
+        assert np.abs(moved[:, :2]).max() == 0 and moved[:, 2].min() >= 0 and moved[:, 2].max() < 0.02, name
+        assert np.abs(moved[(level < 0.40) | (level > 1.02)]).max() == 0, name
+        made = toon_start.shaped("male", variant=name)
+        assert abs(toon_figure.blades_of(made, *at(made)) - now) < 0.005, "and so he is made"
+    assert np.abs(flat(before["manoel"], "male", "manoel") - before["manoel"]).max() == 0
 
 
 def test_a_limb_tapers():
