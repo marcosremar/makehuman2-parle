@@ -19,6 +19,8 @@ def test_who_talks_moves_the_mouth_and_is_silent_at_both_ends():
     assert says.max() > .25 and max(says[0], says[-1]) < .02
     opens = (np.diff((says > .12).astype(int)) > 0).sum()
     assert opens >= 5, opens
+    inside = says[len(says) // 5: -len(says) // 3]
+    assert np.mean(inside > .08) > .7, "the lips meet at every syllable"
     assert np.max(face("idle").get("jawOpen", 0)) < .05, "who only stands says nothing"
 
 

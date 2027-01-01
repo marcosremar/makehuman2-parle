@@ -29,7 +29,9 @@ OF = {"waving": "glad", "happyGesture": "glad", "thankful": "glad", "talking": "
 STAYS = ("waving", "walkFemale")
 TWICE = ("mouthSmile", "cheekSquint", "browOuterUp", "eyeBlink", "eyeLookDown", "eyeLookUp")   # told once for both sides
 # Who talks moves the mouth: so many syllables a second, no two alike, in words with a breath between them. (The game's own mouth, where it has the sound, goes before this.)
-TALKS, SYLLABLES, WORDS = ("talking", "talkConversation", "talkArmSide", "talkHandsForward", "talkQuestionOneHand"), 4.6, (1.3, .28)
+TALKS, SYLLABLES, WORDS = ("talking", "talkConversation", "talkArmSide", "talkHandsForward", "talkQuestionOneHand"), 4.6, (1.7, .22)
+# So much of it stays open between two syllables.
+PARTED = .35
 # A head that goes down shows the brows from above, and they look angry: from so far down to so far (degrees) they go up and the lids come down with it.
 BOWS = (6.0, 26.0)
 # What the keys of the gaze do at their full weight (radians), and how far the lids come down with eyes that look down.
@@ -58,11 +60,12 @@ def blinks(times):
 def spoken(times):
     """{key: its weight} of a mouth that says something, shut at both ends."""
     beat = times * SYLLABLES + .35 * np.sin(2.1 * times) + .25 * np.sin(5.3 * times + 1)
-    word = np.clip(np.minimum((times + .5) % sum(WORDS), (-times - .5) % sum(WORDS) + .0) / .12, 0, 1) * ((times + .5) % sum(WORDS) < WORDS[0])
+    within = times % sum(WORDS)
+    word = np.clip(np.minimum(within, WORDS[0] - within) / .12, 0, 1)
     on = word * np.clip(np.minimum(times - .15, times[-1] - .45 - times) / .2, 0, 1)
     number = np.floor(beat)
-    loud, wide = .55 + .45 * np.sin(2.4 * number + .6), np.sin(1.7 * number)
-    opens = on * np.sin(np.pi * (beat - number)) ** 1.2
+    loud, wide = .65 + .35 * np.sin(2.4 * number + .6), np.sin(1.7 * number)
+    opens = on * (PARTED + (1 - PARTED) * np.sin(np.pi * (beat - number)) ** 1.2)   # (within a word the lips do not meet at every syllable)
     return {"jawOpen": opens * (.16 + .26 * loud), "mouthFunnel": opens * np.clip(wide, 0, 1) * .45, "mouthStretchLeft": opens * np.clip(-wide, 0, 1) * .30, "mouthStretchRight": opens * np.clip(-wide, 0, 1) * .30}
 
 

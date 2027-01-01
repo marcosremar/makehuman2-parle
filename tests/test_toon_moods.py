@@ -79,6 +79,7 @@ def test_glad_goes_down_first_then_up_with_the_arms_the_soles_on_the_floor():
     for s in SIDES:
         for n in ("Foot", "ToeBase"):  # a sole that goes up as one board looks like a fall
             R = axes("parleHappy", s + n); assert np.degrees(Rotation.from_matrix(R @ R[0].T).magnitude()).max() < 3, (s, n, "the sole leaves the floor")
+        k = lambda x: hands[s][int(np.argmin(abs(t - x))), 1]; assert min(k(1.0), k(1.87)) - k(1.64) > .05, (s, "the fists stand still while the knees bounce")
         up = hands[s][:, 1] > at("parleHappy", s + "Arm")[:, 1]; assert .8 < up.sum() / T.FPS < 3, (s, "up for", up.sum() / T.FPS); assert not up[t < t[low]].any(), "the arms are up before the knees bend"
     a, b = hands["Left"] * [-1, 1, 1], hands["Right"]; assert np.linalg.norm(a - b, axis=1).max() > .02, "the two arms do the very same"
 
