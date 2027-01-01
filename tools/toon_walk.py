@@ -452,8 +452,8 @@ def stand(b):
     clip = laid(b, aloof(b, Pose(t, go, pelvis, chest, head, feet, arms, {s: at_ease for s in SIDES}), True, rest=True)); clip["loop"] = True; return clip
 
 
-def moved(b, length, stands, weight, face, ahead=.0, lean=.03, dip=.008, early=.10, along=.55, bow=.03, lift=.012):
-    """A few steps: `stands` of both feet; `weight` [(second, from -1, the right foot, to 1, the left)]; `face` [(second, radians)]: where the eyes go, before the chest and the pelvis; the chest goes `along` with them, the head bows by `bow`."""
+def moved(b, length, stands, weight, face, ahead=.0, lean=.03, dip=.008, early=.10, along=.55, bow=.03, lift=.012, over=.33, tall=.007, side=.10):
+    """A few steps: `stands` of both feet; `weight` [(second, from -1, the right foot, to 1, the left)]; `face` [(second, radians)]: where the eyes go, before the chest and the pelvis; the chest goes `along` with them, the head bows by `bow`. `over`: how far the hips go over the foot that carries (half is all the way), `tall`: how much (metres) a leg is straighter than in standing, `side`: how much the chest leans to where they go."""
     b.soles = getattr(b, "soles", None) or {s: Foot(b, s) for s in SIDES}; n = int(round(length * FPS)); t = np.arange(n + 1) / FPS; fine = np.arange(n * FINE + 1) / FPS / FINE; feet = {s: tuple(q[::FINE] for q in stepping(b.soles[s], stands[s], fine, lift)) for s in SIDES}; w = track(weight, t, .07)[:, 0]
     spot, yaw = {}, {}
     for s in SIDES:  # where each foot is going, a little before it is there
@@ -461,10 +461,10 @@ def moved(b, length, stands, weight, face, ahead=.0, lean=.03, dip=.008, early=.
         for (_, p), (_, q) in zip(k, k[1:]):
             ends += [(p.z - early, p), (q.a + early, q)]
         ends.append((length, k[-1][1])); f = b.soles[s]; r = [(at, about(UP, np.array([x.yaw]))[0] @ (f.A - f.B) + f.B + [x.at[0], 0, x.at[1]]) for at, x in ends]; r = [p for i, p in enumerate(r) if i == 0 or p[0] > r[i - 1][0]]; spot[s] = track(r, t, .06); yaw[s] = track([(at, x.yaw) for at, x in ends], t, .06)[:, 0]
-    L, R = spot["Left"], spot["Right"]; mid = (L + R) / 2; turned = (yaw["Left"] + yaw["Right"]) / 2; back = np.array([0, 0, 1.0]) * float((b.soles["Left"].A[2] + b.soles["Right"].A[2]) / 2); go = mid - np.einsum("tij,j->ti", about(UP, turned), back) - (mid[0] - back) * 0 + .33 * w[:, None] * (L - R); go[:, 1] = 0
+    L, R = spot["Left"], spot["Right"]; mid = (L + R) / 2; turned = (yaw["Left"] + yaw["Right"]) / 2; back = np.array([0, 0, 1.0]) * float((b.soles["Left"].A[2] + b.soles["Right"].A[2]) / 2); go = mid - np.einsum("tij,j->ti", about(UP, turned), back) - (mid[0] - back) * 0 + over * w[:, None] * (L - R); go[:, 1] = 0
     speed = np.gradient(gaussian_filter1d(go, 2, axis=0, mode="nearest"), t, axis=0); look = track(face, t, .08)[:, 0]; chest_yaw = along * np.interp(t - .10, t, look) + (1 - along) * turned; slow = np.interp(t - .12, t, chest_yaw); local = np.einsum("tji,tj->ti", about(UP, turned), speed)
-    up = np.abs(w); pelvis = np.stack([turned, .2 * lean * np.minimum(up, 1), .070 * w], 1); rush = np.clip(local, -1, 1); chest = np.stack([chest_yaw, lean * np.minimum(up, 1) + ahead * rush[:, 2], -.050 * np.interp(t - .08, t, w) - .10 * rush[:, 0]], 1); bump = np.sin(np.pi * np.clip(t / length, 0, 1)) ** 2
-    head = np.stack([look, bow * bump, .3 * chest[:, 2]], 1); go[:, 1] = level(b, go, pelvis, feet, -dip * bump, tall={s: .007 * bump for s in SIDES}); spin = np.gradient(slow, t); arms = {}; rest = soft(np.minimum(t / .1, (length - t) / .22))
+    up = np.abs(w); pelvis = np.stack([turned, .2 * lean * np.minimum(up, 1), .070 * w], 1); rush = np.clip(local, -1, 1); chest = np.stack([chest_yaw, lean * np.minimum(up, 1) + ahead * rush[:, 2], -.050 * np.interp(t - .08, t, w) - side * rush[:, 0]], 1); bump = np.sin(np.pi * np.clip(t / length, 0, 1)) ** 2
+    head = np.stack([look, bow * bump, .3 * chest[:, 2]], 1); go[:, 1] = level(b, go, pelvis, feet, -dip * bump, tall={s: tall * bump for s in SIDES}); spin = np.gradient(slow, t); arms = {}; rest = soft(np.minimum(t / .1, (length - t) / .22))
     for i, (s, k) in enumerate(SIDES.items()):
         lag = gaussian_filter1d(np.interp(t - .06, t, -.38 * np.maximum(local[:, 2], 0) - .13 * np.minimum(local[:, 2], 0) - .085 * k * spin - .10 * k * w + .22 * k * local[:, 0]), 3, mode="nearest") * rest; arms[s] = dict(swing=lag, bend=.16 * bump + .4 * np.maximum(lag, 0), wrist=.4 * np.gradient(lag, t) * .1, out=rest * (.26 * np.maximum(0, -k * np.interp(t - .13, t, local[:, 0])) + .07 * np.abs(np.interp(t - .10, t, local[:, 0]))) - .8 * k * chest[:, 2])
     p = Pose(t, go, pelvis, chest, head, feet, arms, {s: easy(len(t), soft(np.minimum(t, length - t) / .5)) for s in SIDES}); clip = laid(b, aloof(b, p, False, rest=True)); clip["pose"] = p; return clip
@@ -477,9 +477,9 @@ def on_floor(b, side, yaw, about_=(0.0, 0.0)):
 
 def step_aside(b, side="Left"):
     """One step to a side: the weight goes to the other leg, the near foot opens, the far one closes up."""
-    k, o = SIDES[side], OTHER[side]; far = .16 * b.at("LeftUpLeg")[1] / .85; end = (k * far, 0.0); L = 1.7
-    stands = {side: [Stand(-1, .36, off=-.14, heel=.12), Stand(.74, L + 1, end, land=-.06, flat=.10)], o: [Stand(-1, .84, off=-.75, heel=.30), Stand(1.26, L + 1, end, land=-.18, flat=.14)]}  # the heel leaves long before the toes, so the knee bends and the leg comes along by itself
-    c = moved(b, L, stands, [(0, 0), (.06, 0), (.40, -.80 * k), (.60, -.45 * k), (.96, .85 * k), (1.12, .78 * k), (1.52, 0), (L, 0)], [(0, 0), (.08, 0), (.34, .22 * k), (.8, .20 * k), (1.35, 0), (L, 0)], dip=.028, lift=.014); c["went"] = [round(v, 4) for v in end]; return c
+    k, o = SIDES[side], OTHER[side]; far = .15 * b.at("LeftUpLeg")[1] / .85; end = (k * far, 0.0); L = 1.7
+    stands = {side: [Stand(-1, .36, off=-.14, heel=.12), Stand(.72, L + 1, end, land=-.06, flat=.10)], o: [Stand(-1, .76, off=-.70, heel=.32), Stand(1.13, L + 1, end, land=-.16, flat=.14)]}  # the heel leaves before the toes, so the knee bends and the leg comes along by itself
+    c = moved(b, L, stands, [(0, 0), (.06, 0), (.36, -.66 * k), (.56, -.30 * k), (.90, 1.0 * k), (1.06, .90 * k), (1.46, 0), (L, 0)], [(0, 0), (.08, 0), (.34, .22 * k), (.8, .20 * k), (1.35, 0), (L, 0)], dip=.002, lift=.014, over=.42, tall=.0085, side=.12); c["went"] = [round(v, 4) for v in end]; return c
 
 
 def step_back(b):

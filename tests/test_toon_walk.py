@@ -198,6 +198,12 @@ def test_in_a_turn_the_shoes_keep_their_distance_and_a_leg_that_follows_bends():
         bent = [b for b, _ in bends(made(name))][side]; assert bent.max() > bent[0] + 22, (name, bent.max(), bent[0])
 
 
+def test_who_steps_aside_stands_on_a_straight_leg_with_the_trunk_over_it():
+    for name, side in (("parleStepLeft", 0), ("parleStepRight", 1)):
+        c = made(name); bent = [q for q, _ in bends(c)][side]; near, far = (at(c, s + "Foot")[:, 0] for s in (("Left", "Right") if side == 0 else ("Right", "Left"))); share = lambda bone: (at(c, bone)[:, 0] - far) / (near - far); alone = np.flatnonzero(share("Hips") > .8)
+        assert bent[alone].max() < bent[0] + 8, (name, bent[alone].round()); assert share("Hips").max() > .85 and share("Neck").max() > .85, (name, share("Neck").max()); assert np.ptp(at(c, "Hips")[:, 1]) < .012, (name, np.ptp(at(c, "Hips")[:, 1]))  # no squat
+
+
 def test_a_step_back_throws_no_hand_ahead():
     c = made("parleStepBack"); T = c["all"][1]
     for s in W.SIDES:
