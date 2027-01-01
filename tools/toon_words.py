@@ -556,8 +556,9 @@ def fallen(outfit):
     return {part: {**one, "cut": {**word(one), **one.get("cut", {})}} if part in ("top", "bottom") and word(one) else one for part, one in outfit.items()}
 
 
-# Looks of Rio (person, look) whose trousers or shorts have their folds in the mesh, as in the other cities (`toon_sculpt`). A trial on four of them: such a garment has some five times the triangles. All others stay as they are.
-SCULPTED = (("marcos", "trabalho"), ("tiao", "casa"))
+# What is worn on the legs in Rio with its folds in the mesh, by its kind, as in the other cities (`toon_sculpt`). Not the trousers of a suit, which lost their crease by it, nor short ones: on the plain shorts a pinch stood at the
+# fork, and under a pattern or on denim nobody saw a difference.
+SCULPTED = ("trousers", "jeans")
 
 
 def takes_folds(look, outfit):
@@ -569,14 +570,15 @@ def takes_folds(look, outfit):
 
 
 def modelled(who, look, outfit):
-    """An outfit with the folds in the mesh: the word in the cut of its top if that `takes_folds`, and in that of what is on the legs, as much of it as its kind takes (`toon_sculpt.MUCH`), if the look is one of SCULPTED."""
+    """An outfit with the folds in the mesh: the word in the cut of its top if that `takes_folds`, and in that of what is on the legs, as much of it as its kind takes (`toon_sculpt.MUCH`), if that is one of SCULPTED."""
     import toon_sculpt
 
     if takes_folds(look, outfit):
         top = outfit["top"]
         outfit = {**outfit, "top": {**top, "cut": {**top.get("cut", {}), "modelled": 1.0}}}
     below = outfit.get("bottom")
-    if (who, look) not in SCULPTED or not below or below["kind"] not in toon_sculpt.MUCH:
+    if "_" in look or not below or below["kind"] not in SCULPTED:
+        # (A look of another city, `paris_cafe`, says it itself.)
         return outfit
     return toon_sculpt.in_shade({"outfit": {**outfit, "bottom": {**below, "cut": {**below.get("cut", {}), "sculpted": toon_sculpt.MUCH[below["kind"]]}}}})["outfit"]
 
