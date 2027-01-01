@@ -557,13 +557,18 @@ def fallen(outfit):
 
 
 # Looks of Rio (person, look) whose trousers or shorts have their folds in the mesh, as in the other cities (`toon_sculpt`). A trial on four of them: such a garment has some five times the triangles. All others stay as they are.
-SCULPTED = (("marcos", "trabalho"), ("tiao", "casa"), ("katia", "trabalho"), ("camila", "trabalho"))
+SCULPTED = (("marcos", "trabalho"), ("tiao", "casa"))
+# And those whose tee or shirt has them (`toon_sculpt_tops`).
+MODELLED = (("marcos", "trabalho"), ("tiao", "casa"), ("katia", "trabalho"), ("camila", "esporte"))
 
 
 def modelled(who, look, outfit):
     """An outfit with that word in the cut of what is on the legs, as much of it as its kind takes (`toon_sculpt.MUCH`), if the look is one of SCULPTED; any other as it came."""
     import toon_sculpt
 
+    top = outfit.get("top")
+    if (who, look) in MODELLED and top and top["kind"] in ("tee", "shirt"):
+        outfit = {**outfit, "top": {**top, "cut": {**top.get("cut", {}), "modelled": 1.0}}}
     below = outfit.get("bottom")
     if (who, look) not in SCULPTED or not below or below["kind"] not in toon_sculpt.MUCH:
         return outfit
