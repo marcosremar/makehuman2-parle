@@ -168,7 +168,7 @@ def risen(b, go, pelvis, feet, dip):
     """How high the pelvis is over the feet: as high as the legs carry it at the length they have in standing."""
     hung = hanging(b)["hips"]; R = walk.turn_of(*pelvis.T); high = []
     for s in SIDES:
-        rest = float(np.linalg.norm(b.at(s + "UpLeg") + hung - b.at(s + "Foot"))); top = b.at("Hips") + hung + np.einsum("tij,j->ti", R, b.at(s + "UpLeg") - b.at("Hips")) + go * [1, 0, 1]; d = feet[s][0] - top; high.append(d[:, 1] + np.sqrt(np.maximum(rest ** 2 - d[:, 0] ** 2 - d[:, 2] ** 2, .3 * rest ** 2)))
+        rest = float(np.linalg.norm(b.at(s + "UpLeg") + hung - b.stand(s + "Foot"))); top = b.at("Hips") + hung + np.einsum("tij,j->ti", R, b.at(s + "UpLeg") - b.at("Hips")) + go * [1, 0, 1]; d = feet[s][0] - top; high.append(d[:, 1] + np.sqrt(np.maximum(rest ** 2 - d[:, 0] ** 2 - d[:, 2] ** 2, .3 * rest ** 2)))
     return gaussian_filter1d(np.minimum(*high), 1.2, mode="nearest") + dip
 
 

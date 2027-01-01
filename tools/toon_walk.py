@@ -16,7 +16,7 @@ import numpy as np
 from scipy.interpolate import PchipInterpolator
 from scipy.ndimage import gaussian_filter1d, maximum_filter1d
 from scipy.optimize import least_squares, minimize
-from scipy.spatial import ConvexHull
+from scipy.spatial import ConvexHull, cKDTree
 from scipy.spatial.transform import Rotation
 
 sys.path[:0] = [str(Path(__file__).resolve().parents[1]), str(Path(__file__).resolve().parent)]
@@ -62,7 +62,7 @@ class Foot:
     def __init__(self, b, side):
         self.A, self.B = b.at(side + "Foot"), b.at(side + "ToeBase"); d = self.B - self.A; self.d = unit(d * [1, 0, 1]); self.across = np.cross(UP, self.d)
         whole = b.points[np.isin(b.strong, (side + "Foot", side + "ToeBase"))]; toes = whole[(whole - self.B) @ self.d > -.004]; self.foot, self.toes = self.rolling(whole - self.A), self.rolling(toes - self.B); rear = whole[(whole - self.B) @ self.d <= .004]
-        self.rear, self.fore = (np.stack([q @ self.d, q[:, 1]], 1)[ConvexHull(np.stack([q @ self.d, q[:, 1]], 1)).vertices] for q in (rear - self.A, toes - self.B))
+        self.rear, self.fore = (np.stack([q @ self.d, q[:, 1]], 1)[ConvexHull(np.stack([q @ self.d, q[:, 1]], 1)).vertices] for q in (rear - self.A, toes - self.B)); self.A, self.B = b.stand(side + "Foot"), b.stand(side + "ToeBase")
 
     def rolling(self, p):
         """How far the joint goes (ahead, up) while what is under it rolls without slipping: for angles from -1.2 to 1.2."""
@@ -303,7 +303,6 @@ def crossing(b, clip, step=2):
         b.leg_sets = {}
         for s in SIDES:
             i = np.flatnonzero(np.isin(w.strong, [s + "UpLeg", s + "Leg", s + "Foot", s + "ToeBase"]) & (w.points[:, 1] < b.at(s + "UpLeg")[1] - .16)); b.leg_sets[s] = i
-    from scipy.spatial import cKDTree
     for i in range(0, len(P), step):
         got = 0.0; q = {s: w.posed(P, W, i, b.leg_sets[s]) for s in SIDES}
         l, r = q["Left"], q["Right"]; far, at = cKDTree(l).query(r, distance_upper_bound=.12); ok = np.isfinite(far)
@@ -424,7 +423,7 @@ def level(b, go, pelvis, feet, dip=0.0, tall=None):
     """How high the pelvis is: as high as the legs carry it at the length they have in standing, never higher than there. `tall`: {side: metres a leg is straighter than that}."""
     hung = hanging(b)["hips"]; R = turn_of(*pelvis.T); high = [np.zeros(len(go)) + (0 if tall is None else .004)]
     for s in SIDES:
-        rest = float(np.linalg.norm(b.at(s + "UpLeg") + hung - b.at(s + "Foot"))) + (tall[s] if tall else 0.0); top = b.at("Hips") + hung + np.einsum("tij,j->ti", R, b.at(s + "UpLeg") - b.at("Hips")) + go * [1, 0, 1]; d = feet[s][0] - top; high.append(d[:, 1] + np.sqrt(np.maximum(rest ** 2 - d[:, 0] ** 2 - d[:, 2] ** 2, .3 * rest ** 2)))
+        rest = float(np.linalg.norm(b.at(s + "UpLeg") + hung - b.stand(s + "Foot"))) + (tall[s] if tall else 0.0); top = b.at("Hips") + hung + np.einsum("tij,j->ti", R, b.at(s + "UpLeg") - b.at("Hips")) + go * [1, 0, 1]; d = feet[s][0] - top; high.append(d[:, 1] + np.sqrt(np.maximum(rest ** 2 - d[:, 0] ** 2 - d[:, 2] ** 2, .3 * rest ** 2)))
     h = np.array(high); k = .003; low = -k * np.log(np.exp(-(h - h.min(0)) / k).sum(0)) + h.min(0) + k * np.log(3) * np.exp(-np.ptp(h, axis=0) / .006); return gaussian_filter1d(np.minimum(low, high[0]), 1.5, mode="nearest") + dip
 
 
@@ -489,11 +488,25 @@ def step_back(b):
     c = moved(b, L, stands, [(0, 0), (.04, 0), (.36, .85), (.66, .50), (1.06, -.90), (1.26, -.75), (1.62, 0), (L, 0)], [(0, 0), (.06, 0), (.42, -.85), (.80, -.78), (1.30, 0), (L, 0)], ahead=-.05, lean=.10, along=.34, bow=.10); c["went"] = [round(v, 4) for v in end]; return c
 
 
-def turn(b, side="Left"):
-    """A quarter turn: the eyes, the near foot opens, the far one comes round before it, the near one closes up."""
-    k, o = SIDES[side], OTHER[side]; q = np.pi / 2 * k; L = 2.1; b.soles = getattr(b, "soles", None) or {s: Foot(b, s) for s in SIDES}; mid = on_floor(b, side, .56 * q); own = b.soles[side].B; near = tuple(v - .05 * (v + o) for v, o in zip(mid, (own[0], own[2] - b.soles[side].A[2])))  # drawn in, or the legs would stand wide apart in the middle
-    stands = {side: [Stand(-1, .38, off=-.20, heel=.14), Stand(.74, 1.38, near, .56 * q, .08, -.34, .08, .20), Stand(1.72, L + 1, on_floor(b, side, q), q, -.08, 0, .08)], o: [Stand(-1, .82, off=-.34, heel=.22), Stand(1.28, L + 1, on_floor(b, o, q), q, .10, 0, .10)]}
-    c = moved(b, L, stands, [(0, 0), (.08, 0), (.42, -.70 * k), (.60, -.45 * k), (.96, .72 * k), (1.16, .40 * k), (1.48, -.70 * k), (1.66, -.55 * k), (1.96, 0), (L, 0)], [(0, 0), (.10, 0), (.62, .72 * q), (1.15, 1.06 * q), (1.6, q), (L, q)], lift=.011); c["went"], c["turned"] = [0.0, 0.0], round(q, 5); return c
+def sole(b, side, at, yaw):
+    """The shoe of a side from above, moved by `at` (`Stand.at`) and turned by `yaw`."""
+    own = b.points[np.isin(b.strong, (side + "Foot", side + "ToeBase"))] - b.at(side + "ToeBase"); return (own @ about(UP, np.array([yaw]))[0].T + b.soles[side].B)[:, [0, 2]] + at
+
+
+def turn(b, side="Left", room=.036, opens=.66):
+    """A quarter turn: the eyes, the near foot opens, the far one comes round before it, the near one closes up. In the middle the near foot stands as near the middle of the stand as leaves `room` (metres) between the shoes, and the legs out of each other."""
+    k, o = SIDES[side], OTHER[side]; q = np.pi / 2 * k; L = 2.1; b.soles = getattr(b, "soles", None) or {s: Foot(b, s) for s in SIDES}; mid = on_floor(b, side, opens * q); own = b.soles[side].B; there = cKDTree(sole(b, o, on_floor(b, o, q), q)); best = None
+    for far in np.arange(-.05, .7, .1):
+        near = tuple(v + far * (v + x) for v, x in zip(mid, (own[0], own[2] - b.soles[side].A[2])))
+        if there.query(sole(b, side, near, opens * q))[0].min() < room:
+            continue
+        stands = {side: [Stand(-1, .38, off=-.20, heel=.14), Stand(.74, 1.38, near, opens * q, .08, -.34, .08, .20), Stand(1.72, L + 1, on_floor(b, side, q), q, -.08, 0, .08)], o: [Stand(-1, .82, off=-.34, heel=.22), Stand(1.28, L + 1, on_floor(b, o, q), q, .10, 0, .10)]}
+        c = moved(b, L, stands, [(0, 0), (.08, 0), (.42, -.70 * k), (.60, -.45 * k), (.96, .72 * k), (1.16, .40 * k), (1.48, -.70 * k), (1.66, -.55 * k), (1.96, 0), (L, 0)], [(0, 0), (.10, 0), (.62, .72 * q), (1.15, 1.06 * q), (1.6, q), (L, q)], lift=.011); deep = float(crossing(b, c).max()) if getattr(b, "worn", None) is not None else 0.0
+        if best is None or deep < best[0] - .0005:
+            best = (deep, c)
+        if deep < .0015:
+            break
+    c = best[1]; c["went"], c["turned"] = [0.0, 0.0], round(q, 5); return c
 
 
 # ---- a chair
@@ -527,7 +540,7 @@ def under(b, clip, front, buttocks=False):
 
 def sat(b, tip):
     """How a body sits with the pelvis tipped so far: where the pelvis is (as `Pose.hips`), where the front edge of the chair comes, how far it tips. Who has short legs sits on the front half, so that the soles reach the floor and the edge does not cut into the thighs."""
-    t = np.arange(2) / FPS; feet = stood(b, t); hung = hanging(b)["hips"]; hip, knee, foot = (b.at("Left" + x) for x in ("UpLeg", "Leg", "Foot")); up, low = np.linalg.norm(knee - hip), np.linalg.norm(foot - knee); go = np.array([0, SEAT + .09 - hip[1], -.35]); front = 0.0
+    t = np.arange(2) / FPS; feet = stood(b, t); hung = hanging(b)["hips"]; hip, knee, foot = b.at("LeftUpLeg"), b.at("LeftLeg"), b.stand("LeftFoot"); up, low = b.long("LeftUpLeg", "LeftLeg"), b.long("LeftLeg", "LeftFoot"); go = np.array([0, SEAT + .09 - hip[1], -.35]); front = 0.0
     for _ in range(7):
         aside = .55 * (foot[0] - hip[0]); y = foot[1] + np.sqrt(low ** 2 - .055 ** 2 - (foot[0] - hip[0] - aside) ** 2); z = foot[2] + .055; h = b.at("Hips") + hung + go + turn_of(0, tip, 0) @ (hip - b.at("Hips")); go[2] += z - np.sqrt(max(up ** 2 - (y - h[1]) ** 2 - aside ** 2, .01)) - h[2]
         clip = laid(b, Pose(t, np.repeat(go[None], 2, 0), np.array([[0, tip, 0]] * 2), np.array([[0, .02, 0]] * 2), np.zeros((2, 3)), feet, {})); P, W = clip["all"]; w = b.worn; i = np.flatnonzero(np.isin(w.strong, ("LeftLeg", "RightLeg")) & (w.part != "top")); q = w.posed(P, W, 0, i); calf = q[(q[:, 1] < SEAT - .02) & (q[:, 1] > SEAT - .16)]
