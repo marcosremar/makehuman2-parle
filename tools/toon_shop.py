@@ -231,6 +231,9 @@ def chosen(ways, make, sides, a, z, few=3):
     _, c, w, e = min(done_, key=lambda x: (not clean(x[1]), x[0])); c["way"] = [*w, HOW.index(e)]; b_of(c).idle = {}; return c
 
 
+DEARER = .25  # one stands wider only for legs that come so much (of the way) farther out of each other by it: the legs of shorts touch in the fork however one stands
+
+
 def standing(b):
     """The body as it stands, for who asks for all its bones."""
     import toon_clear as clear
@@ -238,14 +241,15 @@ def standing(b):
 
 
 def at_rest(b):
-    """Fits how one stands to what is worn: the feet as near under the hips as thighs and trousers let each other, then the hanging arms as near to the body as leaves hands and elbows outside of it."""
+    """Fits how one stands to what is worn: the feet under the hips, or wider where that leads thighs and trousers out of each other, then the hanging arms as near to the body as leaves hands and elbows outside of it."""
     if getattr(b, "worn", None) is not None:
         import toon_walk as walk
-        hip, wide = UNDER * abs(b.at("LeftUpLeg")[0]), abs(b.at("LeftFoot")[0]); [b.__dict__.pop(k, None) for k in ("hung", "hung_walk", "soles")]
+        hip, wide = UNDER * abs(b.at("LeftUpLeg")[0]), abs(b.at("LeftFoot")[0]); [b.__dict__.pop(k, None) for k in ("hung", "hung_walk", "soles")]; asked = []
         for half in np.arange(hip, max(wide, hip + 1e-6), .0125):
-            b.half = float(half)
-            if walk.crossing(b, standing(b)).max() < .0015:
+            b.half = float(half); deep = float(walk.crossing(b, standing(b)).max()); asked.append((max(0.0, deep - .0015) + DEARER * (half - hip), b.half))
+            if deep < .0015:
                 break
+        b.half = min(asked)[1]
     told = []
     for rest in sorted(((round(a, 3), e, .035) for a in np.arange(-.04, .085, .004) for e in (0, .35, .9, 1.6, 2.5)), key=lambda x: x[0] + .012 * x[1]):
         b.rest = rest; c = solve(b, 1.0, {}); deep = into(b, c, 3); full = into(b, c, 40) if deep < .2 else 0; told.append((full if full > .8 else deep, rest))  # a quick look, and a full one before it is said to be clear
