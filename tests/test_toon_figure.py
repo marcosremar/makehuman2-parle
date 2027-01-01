@@ -178,14 +178,15 @@ def test_nobody_stands_swaybacked():
 
 
 def test_a_back_that_stands_is_not_tipped_over():
-    """A movement lays each bone of the back as it leans on whoever it was made for: 15 degrees ahead over the hips. The joints of a woman lay on a plumb line, so it tipped her waist and chest over the seat by as much."""
+    """A movement lays each bone of the back as it leans on whoever it was made for: 15 degrees ahead over the hips. The joints of a woman lay on a plumb line, so it tipped her waist and chest over the seat by as much. A man's too: the stripes of his
+    shirt climbed behind and the upper back was a hump."""
     lean = lambda joints, low, high: np.degrees(np.arctan2(joints[high][2] - joints[low][2], joints[high][1] - joints[low][1]))
     for name, sex in PEOPLE.items():
         if name == "gabriela":
             continue
         raw = toon_start.joints_of(made[name])
         joints = toon_start.upright(raw, sex, name)
-        wanted = {("Spine", "Spine1"): 6, ("Spine1", "Spine2"): -2, ("Spine2", "Neck"): -10} if sex == "female" else {("Spine", "Spine1"): 0, ("Spine1", "Spine2"): 0}
+        wanted = {("Spine", "Spine1"): 6, ("Spine1", "Spine2"): -2, ("Spine2", "Neck"): -10}
         for bones, much in wanted.items():
             assert abs(lean(joints, *bones) - much) < 0.5, (name, bones, lean(joints, *bones))
         assert all(np.allclose(joints[bone][:2], raw[bone][:2]) for bone in ("Spine", "Spine1", "Spine2")) and np.allclose(joints["Neck"], raw["Neck"]), name
