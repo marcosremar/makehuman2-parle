@@ -21,6 +21,7 @@ from scipy.spatial.transform import Rotation
 
 sys.path[:0] = [str(Path(__file__).resolve().parents[1]), str(Path(__file__).resolve().parent)]
 import toon_clear as clear  # noqa: E402
+import toon_faces as faces  # noqa: E402
 import toon_grip as grip  # noqa: E402
 import toon_shop as shop  # noqa: E402
 import toon_things as things  # noqa: E402
@@ -322,7 +323,7 @@ def apart(b, g):
             break
 
 
-KEPT = ("times", "turns", "hips", "props", "speed", "went", "turned", "loop", "step")
+KEPT = ("times", "turns", "hips", "props", "speed", "went", "turned", "loop", "step", "face")
 
 
 def walk(b, g=Gait()):
@@ -776,7 +777,7 @@ WALK = {"parleStand": stand, "parleWalk": walk, "parleHurry": hurry, "parleWalkC
 def main(argv):
     out, glb, *names = argv; worn = clear.Worn.read(glb); b = worn.body; b.worn = worn; shop.at_rest(b); clips = {}
     for n in names or WALK:
-        c = WALK[n](b); clips[n] = {k: c[k] for k in KEPT if k in c}; told = looked(b, c); print(Path(glb).stem, n, json.dumps(told), flush=True); Path(out).write_text(json.dumps({"clips": clips}, separators=(",", ":"), default=float))
+        c = WALK[n](b); told = looked(b, c); c = faces.given(b, c); clips[n] = {k: c[k] for k in KEPT if k in c}; print(Path(glb).stem, n, json.dumps(told), flush=True); Path(out).write_text(json.dumps({"clips": clips}, separators=(",", ":"), default=float))
 
 
 def looked(b, c):

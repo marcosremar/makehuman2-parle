@@ -91,6 +91,7 @@ def shop(out, glb, mate=None, part=(0, 1), only=()):
                 told, wrong = toon_day.checked(worn, n, clip)
             else:
                 told = toon_sure.sure(worn, clip, pair); wrong = toon_sure.wrong(told)
+            clip = toon_day.faced(worn.body, clip)
             written(path, json.loads(json.dumps({**told, "wrong": wrong}, default=lambda o: o.tolist())), json.loads(json.dumps({k: clip[k] for k in kept(n) if k in clip}, default=lambda o: o.tolist())))
         bad[n] = json.loads(path.read_text())["told"]["wrong"]; print(name, n, "; ".join(bad[n]) or "good", flush=True)
     return bad

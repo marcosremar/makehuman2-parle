@@ -34,7 +34,7 @@ def test_a_name_that_nothing_makes_is_told():
 
 def test_every_kind_is_looked_at_in_its_way_and_keeps_what_it_carries():
     seen = []; body = SimpleNamespace(); clip = lambda **k: lambda b: {"times": [0], "turns": {}, "hips": [[0, 0, 0]], "grips": [], **k}
-    here = [(A.clear.Worn, "read", staticmethod(lambda glb: SimpleNamespace(body=body))), (toon_shop, "at_rest", lambda b: None), (toon_day, "looked", lambda worn, c: (seen.append("day"), ({"feet": np.float64(0)}, []))[1]), (toon_walk, "looked", lambda b, c: (seen.append("walk"), {"over": 0, "pull": {}, "legs": np.float64(4), "arms": {"Left": 9.0}})[1])]
+    here = [(A.clear.Worn, "read", staticmethod(lambda glb: SimpleNamespace(body=body))), (toon_shop, "at_rest", lambda b: None), (toon_day, "looked", lambda worn, c: (seen.append("day"), ({"feet": np.float64(0)}, []))[1]), (toon_walk, "looked", lambda b, c: (seen.append("walk"), {"over": 0, "pull": {}, "legs": np.float64(4), "arms": {"Left": 9.0}})[1]), (toon_day, "faced", lambda b, c: (seen.append("face"), c)[1])]
     old = [(o, n, o.__dict__[n]) for o, n, _ in here]; moves = [(toon_talk.TALK, "parleWave", clip()), (toon_outing.OUTING, "parleEat", clip(face={"jawOpen": [.5]}, turned=3.0, props={"a": {}})), (toon_walk.WALK, "parleWalk", clip(speed=np.array([0, 0, 1.2]), loop=True, all=0))]; was = [(d, n, d[n]) for d, n, _ in moves]
     try:
         [setattr(*x) for x in here]; [d.__setitem__(n, f) for d, n, f in moves]
@@ -42,7 +42,7 @@ def test_every_kind_is_looked_at_in_its_way_and_keeps_what_it_carries():
             bad = A.shop(out, "somebody-home.glb", only=[n for _, n, _ in moves]); got = {n: json.loads((Path(out) / "somebody" / "own" / f"{n}.json").read_text())["clip"] for _, n, _ in moves}
     finally:
         [setattr(*x) for x in old]; [d.__setitem__(n, f) for d, n, f in was]
-    assert sorted(seen) == ["day", "day", "walk"] and bad["parleWave"] == [] and len(bad["parleWalk"]) == 2, (seen, bad)
+    assert sorted(seen) == ["day", "day", "face", "face", "face", "walk"] and bad["parleWave"] == [] and len(bad["parleWalk"]) == 2, (seen, bad)
     assert got["parleEat"]["face"] == {"jawOpen": [.5]} and got["parleEat"]["props"] == {"a": {}} and "turned" not in got["parleEat"], "that is a measure there, no turn of the person"
     assert got["parleWalk"]["speed"] == [0, 0, 1.2] and got["parleWalk"]["loop"] is True
 
