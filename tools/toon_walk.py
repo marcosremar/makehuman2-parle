@@ -4,8 +4,8 @@ of the pelvis, counter-swing of the arms), and feet and pelvis are worked out on
 
     python tools/toon_walk.py OUT.json BODY.glb [NAME ...]          all of them, or those named: made, checked, written
 
-A foot is a list of `Stand`s, places where it carries, in the axes of the floor; between two of them it swings. Of a movement that goes round on the spot the floor runs back under it at `speed` (m/s, the clip says
-it), so the game moves the person on by just that. A step or a turn says where it ends: `went` (metres to the left and ahead) and `turned` (radians to the left). Axes as in `toon_moves`: y up, z ahead, left at +x.
+A foot is a list of `Stand`s, places where it carries, in the axes of the floor; between two of them it swings. Of a movement that goes round on the spot the floor runs back under it at `speed` ([x, y, z] in
+m/s, the clip says it, as in `toon_steps`), so the game moves the person on by just that. A step or a turn says where it ends: `went` (metres to the left and ahead) and `turned` (radians to the left). Axes as in `toon_moves`: y up, z ahead, left at +x.
 """
 import json
 import sys
@@ -126,7 +126,7 @@ def stepping(foot, stands, t, lift=.02, carry=None):
 @dataclass
 class Pose:
     """What the body does, picture by picture. `hips`: where the pelvis is, away from where the body has it; `pelvis`, `chest`, `head`: (turned left, tipped to the front, leant with the left side up);
-    `feet`: {side: (ankle, turn of the foot, of the toes, yaw)}; `arms`: {side: dict(swing=, out=, bend=, spin=, wrist=)} radians added to the hanging arm (ahead, out, elbow, forearm, hand),
+    `feet`: {side: (ankle, turn of the foot, of the toes, yaw)}; `arms`: {side: dict(swing=, out=, bend=, spin=, wrist=, lift=, fore=)} radians added to the hanging arm (ahead, out, elbow, forearm, hand, shoulder up and ahead),
     or dict(place=, turn=, pole=, on=) for a hand that goes to a place."""
     t: np.ndarray
     hips: np.ndarray
@@ -167,7 +167,7 @@ def laid(b, p):
     for s, k in SIDES.items():
         x = p.arms.get(s, {}); r, hinge, fore = hung[s]; get = lambda w: full(x.get(w, 0.0)); lift = get("lift")
         swing = about(ASIDE, -get("swing")) @ about(FRONT, k * get("out")); elbow = Rotation.from_rotvec(hinge * get("bend")[:, None]).as_matrix(); spin = Rotation.from_rotvec(fore * (k * get("spin"))[:, None]).as_matrix()
-        W[:, of[s + "Shoulder"]] = chest @ about(FRONT, k * lift) @ about(UP, -k * .10 * get("swing")) @ r["Shoulder"] @ b.world[of[s + "Shoulder"]]; arm = chest @ swing; low = arm @ elbow @ spin; W[:, of[s + "Arm"]] = arm @ r["Arm"] @ b.world[of[s + "Arm"]]; W[:, of[s + "ForeArm"]] = low @ r["ForeArm"] @ b.world[of[s + "ForeArm"]]
+        W[:, of[s + "Shoulder"]] = chest @ about(FRONT, k * lift) @ about(UP, -k * (.10 * get("swing") + get("fore"))) @ r["Shoulder"] @ b.world[of[s + "Shoulder"]]; arm = chest @ swing; low = arm @ elbow @ spin; W[:, of[s + "Arm"]] = arm @ r["Arm"] @ b.world[of[s + "Arm"]]; W[:, of[s + "ForeArm"]] = low @ r["ForeArm"] @ b.world[of[s + "ForeArm"]]
         turn = low @ Rotation.from_rotvec(hinge * get("wrist")[:, None]).as_matrix() @ r["Hand"]; [put(s + w) for w in ("Shoulder", "Arm", "ForeArm", "Hand")]
         if "place" in x:  # the wrist goes from where it hangs to a place, the elbow towards `pole`
             on = np.asarray(x["on"], float)[:, None]; S = P[:, of[s + "Arm"]]; hung_at, elbow_at = P[:, of[s + "Hand"]].copy(), P[:, of[s + "ForeArm"]]; goal = hung_at * (1 - on) + x["place"] * on + 4 * on * (1 - on) * np.asarray(x.get("bow", (0, 0, 0)), float) * [k, 1, 1]
@@ -256,7 +256,8 @@ class Gait:
     swing: tuple = (-.02, .38)   # of the arms: middle and half the way, radians
     bend: tuple = (.10, .16)    # of the elbows: middle and half
     lift: float = .018
-    hand: float = .45       # how far the hands are closed, from loose to half a fist
+    hand: float = .33       # how far the hands are closed, from loose to half a fist
+    wrist: float = 0.0      # radians the hands are held up in the line of the forearms, or they would droop from a bent elbow
     wide: float = 0.0       # the feet farther apart than the legs ask for
 
 
@@ -290,9 +291,9 @@ def gait(b, g):
         now, over = bends(v); return np.concatenate([(now - knee)[::FINE] / 6 * np.where(x[::FINE] < .97, 1, .6), 400 * over[::FINE], 25 * v[1:5] * [1, 1, 3, 3], 250 * v[5:7], [6 * (v[0] + .02)], v[8:12] * [30, 60, 30, 120]])
     v = least_squares(cost, np.array([-.03, -.015, 0, 0, 0, 0, 0, .27 * stride, 0, 0, 0, 0]), diff_step=1e-3, max_nfev=40).x; go, feet = parts(v); now, over = bends(v); i = slice(None, None, FINE); t, w = t[i], w[i]; feet = {s: tuple(q[i] for q in f) for s, f in feet.items()}; arms = {}
     for s, k in SIDES.items():
-        q = w + (0 if k > 0 else np.pi); arms[s] = dict(swing=g.swing[0] - g.swing[1] * np.cos(q - .20), bend=g.bend[0] - g.bend[1] * np.cos(q - .45), wrist=.07 * np.sin(q - .3), out=np.full(len(t), .0))
+        q = w + (0 if k > 0 else np.pi); arms[s] = dict(swing=g.swing[0] - g.swing[1] * np.cos(q - .20), bend=g.bend[0] - g.bend[1] * np.cos(q - .45), wrist=g.wrist + .07 * np.sin(q - .3), out=np.full(len(t), .0))
     chest = np.stack([g.counter * np.cos(w - .25), g.lean + .020 * np.cos(2 * w - .6), -.030 * np.sin(w - .1)], 1); head = np.stack([.22 * g.counter * np.cos(w - .55), .01 + .3 * max(0, g.lean - .03) + .020 * np.cos(2 * w - .9), .4 * -.030 * np.sin(w - .5)], 1)
-    hands = {s: easy(len(t), .85 + .15 * np.cos(w + (0 if k > 0 else np.pi) - .7), g.hand) for s, k in SIDES.items()}; return Pose(t, go[i], pelvis[i], chest, head, feet, arms, hands), speed, {"knee": now[i], "over": float(over.max()), "fit": v, "stride": stride, "half": half}
+    hands = {s: easy(len(t), .96 + .04 * np.cos(w + (0 if k > 0 else np.pi) - .7), g.hand) for s, k in SIDES.items()}; return Pose(t, go[i], pelvis[i], chest, head, feet, arms, hands), speed, {"knee": now[i], "over": float(over.max()), "fit": v, "stride": stride, "half": half}
 
 
 def crossing(b, clip, step=2):
@@ -327,74 +328,84 @@ KEPT = ("times", "turns", "hips", "props", "speed", "went", "turned", "loop", "s
 
 def walk(b, g=Gait()):
     """One cycle on the spot, from the strike of the left heel."""
-    apart(b, g); p, speed, told = gait(b, g); p = aloof(b, p, True); clip = laid(b, p); clip.update(speed=round(speed, 4), loop=True, told=told); return clip
+    apart(b, g); p, speed, told = gait(b, g); p = aloof(b, p, True); clip = laid(b, p); clip.update(speed=[0, 0, round(speed, 4)], loop=True, told=told); return clip
 
 
 def hurry(b):
     """In a hurry: longer and quicker steps, the trunk a little ahead, the elbows bent and swinging, the hands half closed."""
-    return walk(b, Gait(pace=1.95, long=1.88, stance=.56, land=.34, off=-1.10, flat=.08, heel=.23, sway=.013, roll=.07, yaw=.15, counter=.19, lean=.25, swing=(-.02, .52), bend=(1.02, .20), lift=.022, hand=.75))
+    return walk(b, Gait(pace=1.88, long=1.82, stance=.56, land=.34, off=-1.10, flat=.11, heel=.215, sway=.013, roll=.07, yaw=.15, counter=.19, lean=.34, swing=(.05, .43), bend=(1.04, .24), lift=.022, hand=.75, wrist=.24))
 
 
-BAG = (.10, .30, .30)  # a shopping bag: across, high, long; its handles end so far over it:
+BAG = (.085, .30, .28)  # a shopping bag: across, high, long; its handles end so far over it:
 LOOP = .17
 HANDLE = .0095  # half as thick
+PALM = .25  # the palm at the thigh looks so far back too: the back of the hand and the thumb are seen from the front
+RESTS = (0, .04, .08, .12)  # radians the bag may lean out on the thigh, rather than the arm going out with it
 
 
-def bag():
-    """A cloth bag full of shopping, hanging from its handles: these are in the hand at the middle of its axes, along z."""
+def bag(hand=.036):
+    """A cloth bag full of shopping, hanging from its handles: these are in the hand at the middle of its axes, along z. `hand`: half as wide as it is there; the handles come down clear of it."""
     w, h, d = BAG; cloth, trim = "#d9c7a0", "#a3542f"; top = -LOOP; ring = lambda y, x, z: [[sx * x, y, sz * z] for sx, sz in ((-1, -1), (1, -1), (1, 1), (-1, 1))]; v = ring(top - h, .43 * w, .42 * d) + ring(top - .8 * h, .52 * w, .5 * d) + ring(top - .4 * h, .5 * w, .5 * d) + ring(top, .38 * w, .47 * d); f = [(0, 1, 2), (0, 2, 3)]
     for r in range(3):
         f += [t for j in range(4) for a, b_ in [(4 * r + j, 4 * r + (j + 1) % 4)] for t in ((a, a + 4, b_ + 4), (a, b_ + 4, b_))]
-    loop = lambda x: things.pipe([[x, top - .05, -.085], [x, top, -.082], [x * .35, -.05, -.066], [0, -.012, -.052], [0, 0, -.036], [0, 0, 0], [0, 0, .036], [0, -.012, .052], [x * .35, -.05, .066], [x, top, .082], [x, top - .05, .085]], HANDLE, trim)
+    loop = lambda x: things.pipe([[x, top - .05, -.085], [x, top, -.082], [x * .35, -.055, -hand - .030], [0, -.014, -hand - .015], [0, 0, -hand], [0, 0, 0], [0, 0, hand], [0, -.014, hand + .015], [x * .35, -.055, hand + .030], [x, top, .082], [x, top - .05, .085]], HANDLE, trim)
     return [things.piece(v, f, cloth), loop(.4 * w), loop(-.4 * w), things.box((.104, .008, .27), (0, top - .012, 0), "#6d5a3a"), things.ball(.040, (0, top + .010, .07), "#c33f2c"), things.ball(.038, (.008, top + .006, -.015), "#d98b2b"), things.pipe([[-.01, top - .06, -.10], [-.008, top + .05, -.115], [0, top + .13, -.135]], .022, "#c98d4b", 12)]
 
 
-def in_legs(b, clip, centre, size, step=2):
-    """How deep (metres) legs and trunk are in an upright box, picture by picture."""
+def in_legs(b, clip, centre, size, step=2, turn=None):
+    """How deep (metres) legs and trunk are in a box, upright or with its `turn`, picture by picture."""
     w = b.worn; P, W = clip["all"]; out = []; rows_ = np.flatnonzero(~np.isin(w.strong, [n for n in b.names if any(x in n for x in ("Arm", "Hand", "Elbow", "Wrist", "Head", "Neck"))]) & (w.points[:, 1] < b.high))[::2]
     for i in range(0, len(P), step):
-        q = np.array(size) / 2 - np.abs(w.posed(P, W, i, rows_) - centre[i]); out.append(max(0.0, float(q.min(1).max())))
+        q = w.posed(P, W, i, rows_) - centre[i]; q = np.array(size) / 2 - np.abs(q if turn is None else q @ turn[i]); out.append(max(0.0, float(q.min(1).max())))
     return np.array(out)
 
 
 def walk_carry(b):
     """Walking home with the shopping: the arm with the bag hangs long and hardly swings, the trunk leans a little to the other side, the free arm swings and stands off for balance."""
-    g_ = replace(Gait(), pace=1.10, long=1.32, swing=(-.02, .34)); apart(b, g_); p, speed, told = gait(b, g_); g = grip.handle(b, "Right", HANDLE, 1.12); T = p.t[-1]; w = 2 * np.pi * p.t / T; p.chest[:, 2] = .6 * p.chest[:, 2] - .075; p.chest[:, 0] *= .6; p.pelvis[:, 2] -= .012; p.head[:, 2] = .3 * p.head[:, 2] - .010; p.hips[:, 0] += .012; p.arms["Left"]["out"] = np.full(len(p.t), .07); n = len(p.t)
-    sway = .055 * np.sin(w - .5) + .02 * np.sin(2 * w); aside = .012 * np.sin(2 * w + .6); hold = replace(p, shape={**p.shape, "Right": g.shape}, arms={**p.arms, "Right": dict(lift=-.10 + .022 * np.cos(2 * w + .8))}); S = laid(b, hold)["all"][0][:, b.of["RightArm"]]; F = frame([0, -1, .04], [1, 0, .06]); long = .985 * b.reach
-    free = 0
-    for out in np.arange(.03, .34, .015):
-        x = aside - out; place = S + np.stack([x, -np.sqrt(long ** 2 - x ** 2 - (long * np.sin(sway)) ** 2), .02 + long * np.sin(sway)], 1); q = replace(hold, arms={**hold.arms, "Right": {**hold.arms["Right"], "place": place, "turn": F, "pole": (.35, -.1, -1.0), "on": np.ones(n)}}); clip = laid(b, q); P, W = clip["all"]
-        H = W[:, b.of["RightHand"]] @ (b.world[b.of["RightHand"]].T @ b.hand["Right"]); at = P[:, b.of["RightHand"]] + H @ g.at; lean = .9 * np.interp((p.t - .08) % T, p.t, sway); hang = about(ASIDE, -lean); mid = at + hang @ np.array([0, -LOOP - BAG[1] / 2, 0]); deep = in_legs(b, clip, mid, (BAG[0] + .012, BAG[1], BAG[2])); arm = deep_arms(b, clip, step=2)["Right"]
-        free += deep.max() < .001 and arm.max() < .0008
-        if free > 1:  # a little beyond where it is just clear
+    g_ = replace(Gait(), pace=1.02, long=1.22, swing=(-.02, .34)); apart(b, g_); p, speed, told = gait(b, g_); g = grip.handle(b, "Right", HANDLE, 1.12); T = p.t[-1]; w = 2 * np.pi * p.t / T; p.chest[:, 2] = .6 * p.chest[:, 2] - .20; p.chest[:, 0] *= .6; p.pelvis[:, 2] -= .012; p.head[:, 2] = .3 * p.head[:, 2] - .020; p.hips[:, 0] += .018; p.arms["Left"]["out"] = np.full(len(p.t), .07); n = len(p.t); s_ = grip.skin(b, "Right"); wide = float(np.percentile(np.abs(((s_.posed(g.shape) - g.at) @ g.turn)[np.any([s_.of(f + "1") | s_.of(f + "2") for f in grip.FINGERS], 0), 2]), 97))
+    sway = .055 * np.sin(w - .5) + .02 * np.sin(2 * w); aside = .012 * np.sin(2 * w + .6); hold = replace(p, shape={**p.shape, "Right": g.shape}, arms={**p.arms, "Right": dict(lift=-.24 + .022 * np.cos(2 * w + .8))}); S = laid(b, hold)["all"][0][:, b.of["RightArm"]]; long = .985 * b.reach
+    lean = .9 * np.interp((p.t - .08) % T, p.t, sway); clear_of = False
+    for out in np.arange(.0, .34, .012):
+        x = aside - out; place = S + np.stack([x, -np.sqrt(long ** 2 - x ** 2 - (long * np.sin(sway)) ** 2), .01 + long * np.sin(sway)], 1); F = frame([-.85 * out / long, -1, .04], [1, 0, -PALM]); q = replace(hold, arms={**hold.arms, "Right": {**hold.arms["Right"], "place": place, "turn": F, "pole": (.35, -.1, -1.0), "on": np.ones(n)}}); clip = laid(b, q); P, W = clip["all"]
+        if deep_arms(b, clip, step=2)["Right"].max() > LIES:
+            continue
+        H = W[:, b.of["RightHand"]] @ (b.world[b.of["RightHand"]].T @ b.hand["Right"]); at = P[:, b.of["RightHand"]] + H @ g.at
+        for rest in RESTS:
+            hang = about(UP, np.full(n, np.arctan(PALM))) @ about(FRONT, np.full(n, -rest)) @ about(ASIDE, -lean); mid = at + hang @ np.array([0, -LOOP - BAG[1] / 2, 0]); deep = in_legs(b, clip, mid, (BAG[0] + .012, BAG[1], BAG[2]), turn=hang)
+            clear_of = deep.max() < .0015
+            if clear_of:
+                break
+        if clear_of:
             break
-    q = aloof(b, q, True, ("Left",)); clip = laid(b, q); clip["props"] = {"bag": {"pieces": bag(), "track": things.rows(at, hang), "held": [[0, float(p.t[-1]), "right"]]}}; clip.update(speed=round(speed, 4), loop=True, told={**told, "out": float(out), "bag in legs": round(1000 * float(deep.max()), 1), "bag over the floor": round(float((mid[:, 1] - BAG[1] / 2).min()), 3)}, grips=[("Right", "bag", g, 0, T)]); return clip
+    q = aloof(b, q, True, ("Left",)); clip = laid(b, q); clip["props"] = {"bag": {"pieces": bag(wide), "track": things.rows(at, hang), "held": [[0, float(p.t[-1]), "right"]]}}; clip.update(speed=[0, 0, round(speed, 4)], loop=True, told={**told, "out": float(out), "rest": rest, "bag in legs": round(1000 * float(deep.max()), 1), "bag over the floor": round(float((mid[:, 1] - BAG[1] / 2).min()), 3)}, grips=[("Right", "bag", g, 0, T)]); return clip
 
 
 COOLER = (.24, .25, .36)  # the box of a seller on the beach: across, high, long
+STRAP = .045  # its strap is held by a clasp in the middle of each end, so far from the edge at the body
 
 
 def cooler():
-    w, h, d = COOLER; return [things.box((w, h - .045, d), (0, -h / 2 - .0225, 0), "#f1f4f3"), things.box((w + .016, .045, d + .016), (0, -.0225, 0), "#e8572f"), things.box((w * .5, .010, .05), (0, .004, -.13), "#f6c445"), things.box((.004, .11, .24), (w / 2 + .001, -.135, 0), "#2f7fb5")]
+    w, h, d = COOLER; return [things.box((w, h - .045, d), (0, -h / 2 - .0225, 0), "#f1f4f3"), things.box((w + .016, .045, d + .016), (0, -.0225, 0), "#e8572f"), things.box((w * .5, .010, .05), (0, .004, -.13), "#f6c445"), things.box((.004, .11, .24), (w / 2 + .001, -.135, 0), "#2f7fb5"), *[things.box((.052, .034, .012), (STRAP - w / 2, -.028, z * (d / 2 + .013)), "#2b3a4a") for z in (-1, 1)], *[things.box((.036, .010, .020), (STRAP - w / 2, -.022, z * (d / 2 + .014)), "#c9ccd0") for z in (-1, 1)]]
 
 
 def strap(b, clip, ends, side="Right"):
-    """The strap of the box, laid tightly over the trunk: from its front end up over the other shoulder and down to its back end, picture by picture (frames, 36, 3)."""
+    """The strap of the box, laid over the trunk and into its hollows by half: from its front end up over the other shoulder and down to its back end, picture by picture (frames, 36, 3)."""
     w = b.worn; P, W = clip["all"]; body = np.flatnonzero(np.isin(w.strong, ("Hips", "Spine", "Spine1", "Spine2", "LeftShoulder", "RightShoulder", side + "Arm")) & np.isin(w.part, ("skin", "top", "bottom")) & (w.points[:, 1] > b.at("Hips")[1] - .12)); out = []; k = SIDES[side]; over = np.array([k * .58 * abs(b.at(side + "Arm")[0]), 0, 0]); out = []
     for i in range(len(P)):
         a, z = ends[0][i], ends[1][i]; T = W[i, b.of["Spine2"]] @ b.world[b.of["Spine2"]].T; top = P[i, b.of["Spine2"]] + T @ (b.at(side + "Arm") * [.58, 1, 1] + [0, .05, 0] - b.at("Spine2")); u = unit(z - a); v = unit((top - a) - ((top - a) @ u) * u); n = np.cross(u, v); q = w.posed(P, W, i, body); q = q[np.abs((q - a) @ n) < .022]; f = np.stack([(q - a) @ u, (q - a) @ v], 1)
         f = f[f[:, 1] > .0]; f = np.concatenate([[[0, 0], [np.linalg.norm(z - a), 0]], f]); h = ConvexHull(f).vertices; j = int(np.flatnonzero(h == 0)[0]); h = np.roll(h, -j); way = f[h]; e = int(np.flatnonzero(h == 1)[0]) if (h == 1).any() else len(h) - 1; way = way[:e + 1] if way[:e + 1, 1].max() > way[e:, 1].max() else np.concatenate([way[e:], way[:1]])[::-1]
-        c = way.mean(0); d = unit(way - c); way = way + d * np.array([0] + [.007] * (len(way) - 2) + [0])[:, None]; far = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(way, axis=0), axis=1))]); x = np.linspace(0, far[-1], 36); way = np.stack([np.interp(x, far, way[:, m]) for m in (0, 1)], 1); out.append(a + way[:, :1] * u + way[:, 1:] * v)
-    out = np.array(out); return gaussian_filter1d(np.concatenate([out[-6:-1], out, out[1:6]]), 1.2, axis=0)[5:-5]
+        c = way.mean(0); d = unit(way - c); way = way + d * np.array([0] + [.007] * (len(way) - 2) + [0])[:, None]; far = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(way, axis=0), axis=1))]); x = np.linspace(0, far[-1], 36); way = np.stack([np.interp(x, far, way[:, m]) for m in (0, 1)], 1)
+        o = way - c; long = np.linalg.norm(o, axis=1); own = f[2:] - c; size = np.linalg.norm(own, axis=1); near = ((o / long[:, None]) @ (own / np.maximum(size, 1e-6)[:, None]).T) > .990; body_at = np.where(near, size, 0).max(1); ease = np.clip(np.minimum(np.arange(36), np.arange(36)[::-1]) / 5, 0, 1); hollow = np.where(near.any(1), np.clip(long - body_at - .009, 0, .05), 0); way = c + o * (1 - ease * .6 * gaussian_filter1d(hollow, 1.5, mode="nearest") / long)[:, None]; out.append(a + way[:, :1] * u + way[:, 1:] * v)
+    out = np.array(out); out = gaussian_filter1d(np.concatenate([out[-6:-1], out, out[1:6]]), 1.2, axis=0)[5:-5]; tie = np.clip(1 - np.arange(36) / 8, 0, 1)[None, :, None]; return out + tie * (ends[0] - out[:, 0])[:, None] + tie[:, ::-1] * (ends[1] - out[:, -1])[:, None]  # it stays tied to the box
 
 
 def walk_beach(b):
     """A seller on the sand: the box hangs at the left hip from a strap over the right shoulder, one hand lies on its lid; heavier steps, the look goes over the people."""
-    g = replace(Gait(), pace=1.0, long=1.27, stance=.64, off=-.85, land=.24, sway=.024, roll=.065, lean=.045, swing=(0, .32), lift=.026); apart(b, g); p, speed, told = gait(b, g); T = p.t[-1]; w = 2 * np.pi * p.t / T; n = len(p.t); p.chest[:, 2] += .03; p.chest[:, 0] *= .55; p.head[:, 2] *= .3; W_, H_, D_ = COOLER; bare = laid(b, p); P, W = bare["all"]; R = W[:, b.of["Hips"]] @ b.world[b.of["Hips"]].T
-    high = b.at("LeftArm")[1] - .74 * b.reach; shake = about(FRONT, .050 * np.sin(w - .8)) @ about(ASIDE, .045 * np.sin(2 * w + .1)); mean = P[:, b.of["Hips"]].mean(0); go = .85 * (P[:, b.of["Hips"]] - mean)
+    g = replace(Gait(), pace=.95, long=1.20, stance=.64, off=-.85, land=.24, sway=.024, roll=.065, lean=.045, swing=(0, .32), lift=.026); apart(b, g); p, speed, told = gait(b, g); T = p.t[-1]; w = 2 * np.pi * p.t / T; n = len(p.t); p.chest[:, 2] += .165; p.chest[:, 0] *= .55; p.head[:, 2] = .3 * p.head[:, 2] + .015; W_, H_, D_ = COOLER; bare = laid(b, p); P, W = bare["all"]; R = W[:, b.of["Hips"]] @ b.world[b.of["Hips"]].T
+    high = b.at("LeftArm")[1] - .74 * b.reach; shake = about(FRONT, .080 * np.sin(w - .8)) @ about(ASIDE, .075 * np.sin(w - .3) + .035 * np.sin(2 * w + .1)); mean = P[:, b.of["Hips"]].mean(0); go = .85 * (P[:, b.of["Hips"]] - mean)
     for x in np.arange(b.side(high - H_, high) - .02, .60, .01):
-        lid = np.stack([np.full(n, x + W_ / 2), np.full(n, high), np.full(n, mean[2] + .03)], 1) + np.stack([1.1 * np.interp((p.t - .05) % T, p.t, go[:, 0]), 1.0 * np.interp((p.t - .06) % T, p.t, go[:, 1]), .5 * go[:, 2]], 1); mid = lid - [0, H_ / 2, 0]
-        if in_legs(b, bare, mid, (W_ + .02, H_, D_ + .02)).max() < .002:
+        lid = np.stack([np.full(n, x + W_ / 2), np.full(n, high), np.full(n, mean[2] + .03)], 1) + np.stack([1.1 * np.interp((p.t - .05) % T, p.t, go[:, 0]), 1.0 * np.interp((p.t - .06) % T, p.t, go[:, 1]), .5 * go[:, 2]], 1); mid = lid + shake @ np.array([0, -H_ / 2, 0])
+        if in_legs(b, bare, mid, (W_ + .012, H_, D_ + .02), turn=shake).max() < .002:
             break
     plane = Flat(); best = None; load = {"Right": {**p.arms["Right"], "lift": -.055 + .02 * np.cos(2 * w + .8)}}
     for turn_in in (-.35, .0, .35):  # the whole palm lies on the lid
@@ -404,8 +415,8 @@ def walk_beach(b):
                 for pole in ((.75, -.5, -.6), (.45, -.6, -.8)):
                     place = lid + np.einsum("tij,j->ti", shake, at + [aside, 0, ahead]); q = replace(p, arms={**p.arms, **load, "Left": dict(place=place, turn=shake @ F, pole=pole, on=np.ones(n), lift=.03)}, shape={**p.shape, "Left": v}); clip = laid(b, q); clip["props"] = {"counter": {"pieces": cooler(), "track": things.rows(lid, shake)}}; deep = float(deep_arms(b, clip, step=6)["Left"].max()); miss = float(np.linalg.norm(clip["all"][0][:, b.of["LeftHand"]] - place, axis=1).max())
                     H, E = (clip["all"][0][:, b.of["Left" + x]] for x in ("Hand", "ForeArm")); bend = float(np.degrees(np.linalg.norm(grip.bend_of(shake @ F, unit(H - E)), axis=1)).max()); c = 3000 * max(0, deep - .0012) + 900 * max(0, miss - .002) + (max(0, bend - 25) / 6) ** 2 + 6 * abs(ahead - .04) + abs(turn_in); best = min(best or (1e9,), (c, deep, miss, bend / 1000, q), key=lambda r: r[0])
-    q = aloof(b, best[4], True, ("Right",)); clip = laid(b, q); ends = [lid + np.einsum("tij,j->ti", shake, np.array([-W_ / 2 + .03, -.03, z * (D_ / 2 + .009)])) for z in (1, -1)]; clip["props"] = {"box": {"pieces": cooler(), "track": things.rows(lid, shake)}, "strap": {"cords": [np.round(strap(b, clip, ends), 4).tolist()], "radius": .009, "color": "#2b3a4a"}}
-    clip.update(speed=round(speed, 4), loop=True, told={**told, "hand": [round(1000 * v, 1) for v in best[1:4]]}); return clip
+    q = aloof(b, best[4], True, ("Right",)); clip = laid(b, q); ends = [lid + np.einsum("tij,j->ti", shake, np.array([STRAP - W_ / 2, -.024, z * (D_ / 2 + .016)])) for z in (1, -1)]; clip["props"] = {"box": {"pieces": cooler(), "track": things.rows(lid, shake)}, "strap": {"cords": [np.round(strap(b, clip, ends), 4).tolist()], "radius": .009, "color": "#2b3a4a"}}
+    clip.update(speed=[0, 0, round(speed, 4)], loop=True, told={**told, "hand": [round(1000 * v, 1) for v in best[1:4]]}); return clip
 
 
 # ---- standing, steps and turns: both feet begin and end as in every movement of ours
@@ -434,16 +445,16 @@ def breath(t, every=4.4):
 
 def stand(b):
     """Waiting: the weight goes over to one leg, rests there, and later to the other; hip and shoulders lean against each other, the eyes go somewhere now and then, the chest breathes."""
-    t = np.arange(9 * FPS + 1) / FPS; one = lambda *k: track(k, t, .22)[:, 0]; w = one((0, 0), (.3, 0), (1.7, 1), (3.0, .9), (4.0, .96), (5.7, -1), (6.9, -.9), (7.6, -.95), (8.8, 0), (9, 0)); late = np.interp(t - .18, t, w); air = breath(t); q = waves(t, 4, 6, True); size = 1.15 * b.at("LeftUpLeg")[1] / .85
-    pelvis = np.stack([.05 * w + .006 * q[:, 0], .010 * np.abs(w), .110 * w], 1); chest = np.stack([-.05 * late + .008 * q[:, 1], .012 * air + .006 * q[:, 2] - .006 * np.abs(w), -.040 * late], 1)
+    t = np.arange(9 * FPS + 1) / FPS; one = lambda *k: track(k, t, .22)[:, 0]; w = one((0, 0), (.2, 0), (1.3, 1), (3.0, .9), (4.0, .96), (5.7, -1), (6.9, -.9), (7.6, -.95), (8.8, 0), (9, 0)); late = np.interp(t - .18, t, w); air = breath(t); q = waves(t, 4, 6, True); size = 1.15 * b.at("LeftUpLeg")[1] / .85
+    pelvis = np.stack([.05 * w + .006 * q[:, 0], .010 * np.abs(w), .135 * w], 1); chest = np.stack([-.05 * late + .008 * q[:, 1], .012 * air + .006 * q[:, 2] - .006 * np.abs(w), -.055 * late], 1)
     yaw = one((0, 0), (1.5, 0), (2.1, .30), (3.3, .27), (3.9, .02), (5.9, -.02), (6.5, -.24), (7.4, -.22), (8.1, 0), (9, 0)); down = one((0, 0), (1.6, 0), (2.2, .04), (3.2, .02), (4.4, .06), (5.2, 0), (6.5, .03), (8.0, 0), (9, 0)); head = np.stack([yaw + .012 * q[:, 3], down + .01 * q[:, 4], .035 * late + .01 * q[:, 5]], 1); chest[:, 0] += .16 * np.interp(t - .15, t, yaw)
-    go = np.stack([.044 * size * w, 0 * t, .006 * np.abs(w) + .003 * q[:, 1]], 1); feet = stood(b, t); go[:, 1] = level(b, go, pelvis, feet, tall={s: .0065 * np.maximum(0, k * w) for s, k in SIDES.items()}); arms = {s: dict(swing=.03 * q[:, i] - .03 * np.interp(t - .25, t, w) * k, bend=.05 * np.maximum(0, -k * late) + .02 * q[:, i + 2], lift=.010 * (air + 0), wrist=.03 * q[:, i + 1], out=-k * .8 * chest[:, 2]) for i, (s, k) in enumerate(SIDES.items())}; at_ease = easy(len(t), soft(np.minimum(t, t[-1] - t) / .9))
+    go = np.stack([.056 * size * w, 0 * t, .006 * np.abs(w) + .003 * q[:, 1]], 1); feet = stood(b, t); go[:, 1] = level(b, go, pelvis, feet, tall={s: .0065 * np.maximum(0, k * w) for s, k in SIDES.items()}); arms = {s: dict(swing=.03 * q[:, i] - .03 * np.interp(t - .25, t, w) * k, bend=.05 * np.maximum(0, -k * late) + .02 * q[:, i + 2], lift=.010 * (air + 0), wrist=.03 * q[:, i + 1], out=-k * .8 * chest[:, 2]) for i, (s, k) in enumerate(SIDES.items())}; at_ease = easy(len(t), soft(np.minimum(t, t[-1] - t) / .9), .08)
     clip = laid(b, aloof(b, Pose(t, go, pelvis, chest, head, feet, arms, {s: at_ease for s in SIDES}), True, rest=True)); clip["loop"] = True; return clip
 
 
-def moved(b, length, stands, weight, face, ahead=.0, lean=.03, dip=.008, early=.10):
-    """A few steps: `stands` of both feet; `weight` [(second, from -1, the right foot, to 1, the left)]; `face` [(second, radians)]: where the eyes go, before the chest and the pelvis."""
-    b.soles = getattr(b, "soles", None) or {s: Foot(b, s) for s in SIDES}; n = int(round(length * FPS)); t = np.arange(n + 1) / FPS; fine = np.arange(n * FINE + 1) / FPS / FINE; feet = {s: tuple(q[::FINE] for q in stepping(b.soles[s], stands[s], fine, .012)) for s in SIDES}; w = track(weight, t, .07)[:, 0]
+def moved(b, length, stands, weight, face, ahead=.0, lean=.03, dip=.008, early=.10, along=.55, bow=.03, lift=.012):
+    """A few steps: `stands` of both feet; `weight` [(second, from -1, the right foot, to 1, the left)]; `face` [(second, radians)]: where the eyes go, before the chest and the pelvis; the chest goes `along` with them, the head bows by `bow`."""
+    b.soles = getattr(b, "soles", None) or {s: Foot(b, s) for s in SIDES}; n = int(round(length * FPS)); t = np.arange(n + 1) / FPS; fine = np.arange(n * FINE + 1) / FPS / FINE; feet = {s: tuple(q[::FINE] for q in stepping(b.soles[s], stands[s], fine, lift)) for s in SIDES}; w = track(weight, t, .07)[:, 0]
     spot, yaw = {}, {}
     for s in SIDES:  # where each foot is going, a little before it is there
         k = [(max(0, x.a - early - .06 if i else 0), x) for i, x in enumerate(stands[s])]; ends = [(0, k[0][1])]
@@ -451,11 +462,11 @@ def moved(b, length, stands, weight, face, ahead=.0, lean=.03, dip=.008, early=.
             ends += [(p.z - early, p), (q.a + early, q)]
         ends.append((length, k[-1][1])); f = b.soles[s]; r = [(at, about(UP, np.array([x.yaw]))[0] @ (f.A - f.B) + f.B + [x.at[0], 0, x.at[1]]) for at, x in ends]; r = [p for i, p in enumerate(r) if i == 0 or p[0] > r[i - 1][0]]; spot[s] = track(r, t, .06); yaw[s] = track([(at, x.yaw) for at, x in ends], t, .06)[:, 0]
     L, R = spot["Left"], spot["Right"]; mid = (L + R) / 2; turned = (yaw["Left"] + yaw["Right"]) / 2; back = np.array([0, 0, 1.0]) * float((b.soles["Left"].A[2] + b.soles["Right"].A[2]) / 2); go = mid - np.einsum("tij,j->ti", about(UP, turned), back) - (mid[0] - back) * 0 + .33 * w[:, None] * (L - R); go[:, 1] = 0
-    speed = np.gradient(gaussian_filter1d(go, 2, axis=0, mode="nearest"), t, axis=0); look = track(face, t, .08)[:, 0]; chest_yaw = .55 * np.interp(t - .10, t, look) + .45 * turned; slow = np.interp(t - .12, t, chest_yaw); local = np.einsum("tji,tj->ti", about(UP, turned), speed)
+    speed = np.gradient(gaussian_filter1d(go, 2, axis=0, mode="nearest"), t, axis=0); look = track(face, t, .08)[:, 0]; chest_yaw = along * np.interp(t - .10, t, look) + (1 - along) * turned; slow = np.interp(t - .12, t, chest_yaw); local = np.einsum("tji,tj->ti", about(UP, turned), speed)
     up = np.abs(w); pelvis = np.stack([turned, .2 * lean * np.minimum(up, 1), .070 * w], 1); rush = np.clip(local, -1, 1); chest = np.stack([chest_yaw, lean * np.minimum(up, 1) + ahead * rush[:, 2], -.050 * np.interp(t - .08, t, w) - .10 * rush[:, 0]], 1); bump = np.sin(np.pi * np.clip(t / length, 0, 1)) ** 2
-    head = np.stack([look, .03 * bump, .3 * chest[:, 2]], 1); go[:, 1] = level(b, go, pelvis, feet, -dip * bump, tall={s: .007 * bump for s in SIDES}); spin = np.gradient(slow, t); arms = {}
+    head = np.stack([look, bow * bump, .3 * chest[:, 2]], 1); go[:, 1] = level(b, go, pelvis, feet, -dip * bump, tall={s: .007 * bump for s in SIDES}); spin = np.gradient(slow, t); arms = {}; rest = soft(np.minimum(t / .1, (length - t) / .22))
     for i, (s, k) in enumerate(SIDES.items()):
-        lag = gaussian_filter1d(np.interp(t - .06, t, -.38 * local[:, 2] - .16 * k * spin - .10 * k * w), 2, mode="nearest"); arms[s] = dict(swing=lag, bend=.16 * bump + .4 * np.maximum(lag, 0), wrist=.4 * np.gradient(lag, t) * .1, out=np.maximum(0, .34 * -k * np.interp(t - .10, t, local[:, 0])) - .8 * k * chest[:, 2])
+        lag = gaussian_filter1d(np.interp(t - .06, t, -.38 * np.maximum(local[:, 2], 0) - .13 * np.minimum(local[:, 2], 0) - .085 * k * spin - .10 * k * w + .22 * k * local[:, 0]), 3, mode="nearest") * rest; arms[s] = dict(swing=lag, bend=.16 * bump + .4 * np.maximum(lag, 0), wrist=.4 * np.gradient(lag, t) * .1, out=rest * (.26 * np.maximum(0, -k * np.interp(t - .13, t, local[:, 0])) + .07 * np.abs(np.interp(t - .10, t, local[:, 0]))) - .8 * k * chest[:, 2])
     p = Pose(t, go, pelvis, chest, head, feet, arms, {s: easy(len(t), soft(np.minimum(t, length - t) / .5)) for s in SIDES}); clip = laid(b, aloof(b, p, False, rest=True)); clip["pose"] = p; return clip
 
 
@@ -466,46 +477,51 @@ def on_floor(b, side, yaw, about_=(0.0, 0.0)):
 
 def step_aside(b, side="Left"):
     """One step to a side: the weight goes to the other leg, the near foot opens, the far one closes up."""
-    k, o = SIDES[side], OTHER[side]; far = .25 * b.at("LeftUpLeg")[1] / .85; end = (k * far, 0.0); L = 1.7
-    stands = {side: [Stand(-1, .36, off=-.14, heel=.12), Stand(.74, L + 1, end, land=-.06, flat=.10)], o: [Stand(-1, .90, off=-.20, heel=.18), Stand(1.28, L + 1, end, land=-.08, flat=.10)]}
-    c = moved(b, L, stands, [(0, 0), (.06, 0), (.40, -.80 * k), (.60, -.45 * k), (.98, .95 * k), (1.16, .85 * k), (1.52, 0), (L, 0)], [(0, 0), (.3, .22 * k), (.8, .20 * k), (1.35, 0), (L, 0)]); c["went"] = [round(v, 4) for v in end]; return c
+    k, o = SIDES[side], OTHER[side]; far = .16 * b.at("LeftUpLeg")[1] / .85; end = (k * far, 0.0); L = 1.7
+    stands = {side: [Stand(-1, .36, off=-.14, heel=.12), Stand(.74, L + 1, end, land=-.06, flat=.10)], o: [Stand(-1, .84, off=-.75, heel=.30), Stand(1.26, L + 1, end, land=-.18, flat=.14)]}  # the heel leaves long before the toes, so the knee bends and the leg comes along by itself
+    c = moved(b, L, stands, [(0, 0), (.06, 0), (.40, -.80 * k), (.60, -.45 * k), (.96, .85 * k), (1.12, .78 * k), (1.52, 0), (L, 0)], [(0, 0), (.08, 0), (.34, .22 * k), (.8, .20 * k), (1.35, 0), (L, 0)], dip=.028, lift=.014); c["went"] = [round(v, 4) for v in end]; return c
 
 
 def step_back(b):
-    """One step back: the toes reach behind, the heel comes down under the weight, the other foot follows."""
+    """One step back: a look over the shoulder, the toes reach behind, the heel comes down under the weight, the other foot follows."""
     far = .27 * b.at("LeftUpLeg")[1] / .85; end = (0.0, -far); L = 1.8
     stands = {"Right": [Stand(-1, .38, off=-.22, heel=.16), Stand(.80, L + 1, end, land=-.30, flat=.18)], "Left": [Stand(-1, 1.0, off=.04, heel=.10), Stand(1.40, L + 1, end, land=-.08, flat=.12)]}
-    c = moved(b, L, stands, [(0, 0), (.04, 0), (.36, .85), (.66, .50), (1.06, -.90), (1.26, -.75), (1.62, 0), (L, 0)], [(0, 0), (.15, 0), (.5, -.16), (.9, -.14), (1.4, 0), (L, 0)], ahead=-.05, lean=.10); c["went"] = [round(v, 4) for v in end]; return c
+    c = moved(b, L, stands, [(0, 0), (.04, 0), (.36, .85), (.66, .50), (1.06, -.90), (1.26, -.75), (1.62, 0), (L, 0)], [(0, 0), (.06, 0), (.42, -.85), (.80, -.78), (1.30, 0), (L, 0)], ahead=-.05, lean=.10, along=.34, bow=.10); c["went"] = [round(v, 4) for v in end]; return c
 
 
 def turn(b, side="Left"):
     """A quarter turn: the eyes, the near foot opens, the far one comes round before it, the near one closes up."""
-    k, o = SIDES[side], OTHER[side]; q = np.pi / 2 * k; L = 2.1; b.soles = getattr(b, "soles", None) or {s: Foot(b, s) for s in SIDES}; mid = on_floor(b, side, .56 * q); own = b.soles[side].B; near = tuple(v - .13 * (v + o) for v, o in zip(mid, (own[0], own[2] - b.soles[side].A[2])))  # drawn in, or the legs would stand wide apart in the middle
-    stands = {side: [Stand(-1, .40, off=-.20, heel=.14), Stand(.76, 1.40, near, .56 * q, .08, -.34, .08, .20), Stand(1.72, L + 1, on_floor(b, side, q), q, -.08, 0, .08)], o: [Stand(-1, .88, off=-.34, heel=.24), Stand(1.32, L + 1, on_floor(b, o, q), q, .10, 0, .10)]}
-    c = moved(b, L, stands, [(0, 0), (.08, 0), (.44, -.70 * k), (.64, -.45 * k), (1.02, .72 * k), (1.20, .40 * k), (1.50, -.70 * k), (1.66, -.55 * k), (1.96, 0), (L, 0)], [(0, 0), (.10, 0), (.62, .72 * q), (1.15, 1.06 * q), (1.6, q), (L, q)]); c["went"], c["turned"] = [0.0, 0.0], round(q, 5); return c
+    k, o = SIDES[side], OTHER[side]; q = np.pi / 2 * k; L = 2.1; b.soles = getattr(b, "soles", None) or {s: Foot(b, s) for s in SIDES}; mid = on_floor(b, side, .56 * q); own = b.soles[side].B; near = tuple(v - .05 * (v + o) for v, o in zip(mid, (own[0], own[2] - b.soles[side].A[2])))  # drawn in, or the legs would stand wide apart in the middle
+    stands = {side: [Stand(-1, .38, off=-.20, heel=.14), Stand(.74, 1.38, near, .56 * q, .08, -.34, .08, .20), Stand(1.72, L + 1, on_floor(b, side, q), q, -.08, 0, .08)], o: [Stand(-1, .82, off=-.34, heel=.22), Stand(1.28, L + 1, on_floor(b, o, q), q, .10, 0, .10)]}
+    c = moved(b, L, stands, [(0, 0), (.08, 0), (.42, -.70 * k), (.60, -.45 * k), (.96, .72 * k), (1.16, .40 * k), (1.48, -.70 * k), (1.66, -.55 * k), (1.96, 0), (L, 0)], [(0, 0), (.10, 0), (.62, .72 * q), (1.15, 1.06 * q), (1.6, q), (L, q)], lift=.011); c["went"], c["turned"] = [0.0, 0.0], round(q, 5); return c
 
 
 # ---- a chair
 SEAT = .45  # metres: how high it is
-CHAIR = (.46, .44)  # how wide and how deep
-PERCH = .09  # how far the front edge is ahead of the hips, at most
-PRESSED = .010  # how far the loose cloth under who sits gives way
+CHAIR = (.46, .40)  # how wide and how deep
+PLANK = .045  # how thick the seat is
+PERCH = .085  # how far the front edge is ahead of the hips, at most
+PRESSED = .012  # how far the buttocks press into the seat: loose cloth and flesh give way, and the thighs with them at the edge
+TIPPED = -.14  # the pelvis of who sits rolls back on the buttocks: tipped ahead they would hang in the air behind the thighs
 
 
 def chair(front):
     """A kitchen chair with its front edge at `front`: the seat, the back, four legs."""
-    w, d = CHAIR; wood, dark = "#b98a56", "#8a6238"; leg = lambda x, z: things.box((.035, SEAT - .035, .035), (x * (w / 2 - .02), -(SEAT + .035) / 2, z), dark)
-    return {"pieces": [things.box((w, .035, d), (0, -.0175, -d / 2), wood), *[leg(x, z) for x in (-1, 1) for z in (-.02, .02 - d)], *[things.box((.035, .42, .03), (x * (w / 2 - .02), .21, -d + .015), dark) for x in (-1, 1)], things.box((w - .02, .15, .02), (0, .33, -d + .015), wood)], "track": things.rows([[0, SEAT, front]], np.eye(3))}
+    w, d = CHAIR; wood, dark = "#b98a56", "#8a6238"; leg = lambda x, z: things.box((.035, SEAT - PLANK, .035), (x * (w / 2 - .02), -(SEAT + PLANK) / 2, z), dark)
+    return {"pieces": [things.box((w, PLANK, d), (0, -PLANK / 2, -d / 2), wood), *[leg(x, z) for x in (-1, 1) for z in (-.02, .02 - d)], *[things.box((.035, .42, .03), (x * (w / 2 - .02), .21, -d + .015), dark) for x in (-1, 1)], things.box((w - .02, .15, .02), (0, .33, -d + .015), wood)], "track": things.rows([[0, SEAT, front]], np.eye(3))}
 
 
-def under(b, clip, front):
-    """How far (metres) the lowest place of buttocks and thighs over the seat is above it, picture by picture."""
+BEHIND = .035  # metres behind the joints of the hips the buttocks begin
+
+
+def under(b, clip, front, buttocks=False):
+    """How far (metres) the lowest place of buttocks and thighs over the seat is above it, picture by picture. `buttocks`: only of what is behind the joints of the hips, which is what one sits on."""
     w = b.worn
     if not hasattr(b, "bottom"):
         b.bottom = np.flatnonzero(np.isin(w.strong, ("Hips", "LeftUpLeg", "RightUpLeg")) & np.isin(w.part, ("skin", "bottom")))
     P, W = clip["all"]; out = []
     for i in range(len(P)):
-        q = w.posed(P, W, i, b.bottom); on = q[(q[:, 2] < front) & (q[:, 2] > front - CHAIR[1]) & (abs(q[:, 0]) < CHAIR[0] / 2)]; out.append(np.sort(on[:, 1])[:6].mean() - SEAT if len(on) > 6 else 1.0)
+        q = w.posed(P, W, i, b.bottom); far = min(front, float(P[i, [b.of[s + "UpLeg"] for s in SIDES], 2].mean()) - BEHIND) if buttocks else front; on = q[(q[:, 2] < far) & (q[:, 2] > front - CHAIR[1]) & (abs(q[:, 0]) < CHAIR[0] / 2)]; out.append(np.sort(on[:, 1])[:6].mean() - SEAT if len(on) > 6 else 1.0)
     return np.array(out)
 
 
@@ -515,11 +531,12 @@ def sat(b, tip):
     for _ in range(7):
         aside = .55 * (foot[0] - hip[0]); y = foot[1] + np.sqrt(low ** 2 - .055 ** 2 - (foot[0] - hip[0] - aside) ** 2); z = foot[2] + .055; h = b.at("Hips") + hung + go + turn_of(0, tip, 0) @ (hip - b.at("Hips")); go[2] += z - np.sqrt(max(up ** 2 - (y - h[1]) ** 2 - aside ** 2, .01)) - h[2]
         clip = laid(b, Pose(t, np.repeat(go[None], 2, 0), np.array([[0, tip, 0]] * 2), np.array([[0, .02, 0]] * 2), np.zeros((2, 3)), feet, {})); P, W = clip["all"]; w = b.worn; i = np.flatnonzero(np.isin(w.strong, ("LeftLeg", "RightLeg")) & (w.part != "top")); q = w.posed(P, W, 0, i); calf = q[(q[:, 1] < SEAT - .02) & (q[:, 1] > SEAT - .16)]
-        front = min(float(calf[:, 2].min()) - .015, float(P[0, b.of["LeftUpLeg"], 2]) + PERCH); go[1] -= under(b, clip, front)[0] + PRESSED
+        front = min(float(calf[:, 2].min()) - .015, float(P[0, b.of["LeftUpLeg"], 2]) + PERCH); go[1] -= under(b, clip, front, True)[0] + PRESSED
     return go, front, tip
 
 
-LEANS = (.05, .12, .19, .26, .33)
+LEANS = (.05, .09, .13, .18)
+FORE = .20  # radians the shoulders come ahead for the hands to lie on the thighs
 
 
 class Lap:
@@ -529,7 +546,7 @@ class Lap:
         from scipy.spatial import cKDTree
         w = b.worn; P, W = clip["all"]; rows_ = np.flatnonzero(np.isin(w.strong, (side + "UpLeg", side + "Leg")) & np.isin(w.part, ("skin", "bottom"))); q = w.posed(P, W, 0, rows_); T = W[0] @ np.swapaxes(b.world, 1, 2); n = np.einsum("vij,vj->vi", T[[b.of[x] for x in w.strong[rows_]]], w.normals[rows_]); a, e = P[0, b.of[side + "UpLeg"]], P[0, b.of[side + "Leg"]]
         d = unit(e - a); away = q - a - np.clip((q - a) @ d, 0, None)[:, None] * d; keep = ((away * n).sum(1) > .3 * np.linalg.norm(away, axis=1)) & (n[:, 1] > -.3) & ((q - a) @ d > -.02); self.q, self.n, self.a, self.e = q[keep], unit(n[keep]), a, e; self.tree = cKDTree(self.q)
-        rows_ = np.flatnonzero(np.isin(w.strong, ("Hips", "Spine", "Spine1")) & (w.part == "top")); self.belly = w.posed(P, W, 0, rows_), np.einsum("vij,vj->vi", T[[b.of[x] for x in w.strong[rows_]]], w.normals[rows_]); self.over = cKDTree(self.belly[0])
+        rows_ = np.flatnonzero(np.isin(w.strong, ("Hips", "Spine", "Spine1")) & ((w.part == "top") | (w.strong == "Hips") & (w.part == "bottom"))); self.belly = w.posed(P, W, 0, rows_), np.einsum("vij,vj->vi", T[[b.of[x] for x in w.strong[rows_]]], w.normals[rows_]); self.over = cKDTree(self.belly[0])
 
     def far(self, p):
         """How far places are from it, below nought inside."""
@@ -572,15 +589,21 @@ def let_down(b, side, lap, spot, f):
     if not hasattr(s, "lies"):  # the skin of a hand lies rolled round its bones, in the right one otherwise than in the left: `level` turns it so that the knuckles lie flat
         p = s.posed(grip.flat(SHAPES["push"])); d = p[s.of("Index1")].mean(0) - p[s.of("Pinky1")].mean(0); s.level = about(ASIDE, np.array([np.arctan2(d[1], abs(d[2])) * np.sign(d[2])]))[0]
         s.lies = s.posed(grip.flat(SHAPES["push"]))[(s.of("") & (s.points[:, 0] > .35 * b.knuckle)) | s.of("Index1") | s.of("Middle1") | s.of("Ring1") | s.of("Pinky1")]
-    F = frame(f - (f @ n) * n, -n) @ s.level; at = np.array([spot[0], high + .05, spot[1]]) - F[:, 0] * .75 * b.knuckle; own = s.lies @ F.T
-    for _ in range(10):  # down till the palm lies on it
-        d = np.sort(lap.far(own + at)); at = at - n * (d[:max(4, len(d) // 25)].mean() + .0008) * .85
-    return at, F, float(np.percentile(lap.far(own + at), 40))
+        p = s.posed(grip.flat(SHAPES["push"])); s.pads = [p[s.of(x + "1")] for x in ("Index", "Pinky", "Middle")] + [p[s.of("") & (s.points[:, 0] > .15 * b.knuckle) & (s.points[:, 0] < .5 * b.knuckle)]]; s.ball = [(p[s.of("")], .0020), (p[s.of("Thumb1") | s.of("Thumb2")], .0036)]
+    F = frame(f - (f @ n) * n, -n) @ s.level; at = np.array([spot[0], high + .05, spot[1]]) - F[:, 0] * .75 * b.knuckle; went = np.zeros(2)
+    for k in range(14):  # down till the palm lies on it, and rolled till it does so under the first finger as under the last, tipped till it does so at the heel
+        own = s.lies @ F.T; d = np.sort(lap.far(own + at)); at = at - n * (d[:max(4, len(d) // 25)].mean() + .0004) * .85
+        if 1 < k < 11:
+            q = [x @ F.T + at for x in s.pads]; off = [float(np.sort(lap.far(x))[:4].mean()) for x in q]; mid = at + F[:, 0] * .75 * b.knuckle
+            for j, (one, other, most) in enumerate(((0, 1, .7), (2, 3, .35))):
+                d = q[one].mean(0) - q[other].mean(0); long = np.linalg.norm(d); go = np.clip(went[j] + .6 * np.arctan2(off[one] - off[other], long), -most, most) - went[j]; went[j] += go; R = Rotation.from_rotvec(unit(np.cross(d, -n)) * go).as_matrix(); F = R @ F; at = mid + R @ (at - mid)
+    at = at + n * max(0.0, *(-float(lap.far(x @ F.T + at).min()) - most for x, most in s.ball))  # the heel and the ball of the thumb press the cloth in, no more
+    return at, F, float(np.percentile(lap.far(s.lies @ F.T + at), 40))
 
 
 def spread_on(b, side, lap, at, F):
     """The shape of a hand let down there, every finger down on the cloth by itself, and how far each and the thumb stay off it."""
-    s = grip.skin(b, side); v = grip.flat(SHAPES["push"]); v[17] = .75; off = []
+    s = grip.skin(b, side); v = grip.flat(SHAPES["push"]); v[17] = .75; costs, gaps = [], []
     if not hasattr(s, "bent"):
         s.bent = []
         for a, c in BENDS:
@@ -590,7 +613,14 @@ def spread_on(b, side, lap, at, F):
         cost = np.array([1.5 * (a - .12 - .03 * g) ** 2 + 1.5 * (c - .22 - .03 * g) ** 2 for a, c in BENDS]); last = []
         for j, k in ((1, .3), (2, .8), (3, 1.2)):
             x = lap.far(s.bent[:, s.of(name + str(j))][:, ::2] @ F.T + at).min(1); cost = cost + (np.maximum(0, x) / .004) ** 2 * k + (np.minimum(0, x + .0010) / .0008) ** 2; last.append(x)
-        i = int(cost.argmin()); a, c = BENDS[i]; v[3 * g:3 * g + 3] = a, c, .45 * c; off.append(max(0, last[1][i], last[2][i]))
+        costs.append(cost); gaps.append(np.maximum(0, np.maximum(last[1], last[2])))
+    way = np.array(BENDS); like = 5 * ((way[:, None] - way[None]) ** 2).sum(2); told, back = costs[0], []  # the four together: none stands up or curls away by itself
+    for cost in costs[1:]:
+        step = told[:, None] + like; back.append(step.argmin(0)); told = step.min(0) + cost
+    pick = [int(told.argmin())]
+    for b_ in back[::-1]:
+        pick.insert(0, int(b_[pick[0]]))
+    off = [g[i] for g, i in zip(gaps, pick)]; v[:12] = np.concatenate([(*BENDS[i], .45 * BENDS[i][1]) for i in pick])
     best = None; end = s.of("Thumb2") | s.of("Thumb3")
     for wide in (.55, .30, .10):
         for out in (-.25, -.05, .15, .35, .6, .9):
@@ -607,13 +637,13 @@ def lean_of(b):
     if not hasattr(b, "laps"):
         t = np.arange(2) / FPS; w = b.worn; found = []
         for lean in LEANS:  # who has a belly or short arms leans ahead a little to reach them, from the hips
-            go, front, tip = sits = sat(b, .8 * lean - .10)
-            q = Pose(t, np.repeat(go[None], 2, 0), np.array([[0, tip, 0]] * 2), np.array([[.03, lean - .02, .01], [-.03, lean + .02, -.01]]), np.zeros((2, 3)), stood(b, t), {}); bare = laid(b, q); P, W = bare["all"]; two = {}
+            go, front, tip = sits = sat(b, TIPPED)
+            q = Pose(t, np.repeat(go[None], 2, 0), np.array([[0, tip, 0]] * 2), np.array([[.03, lean - .02, .01], [-.03, lean + .02, -.01]]), np.zeros((2, 3)), stood(b, t), {s: dict(fore=FORE) for s in SIDES}); bare = laid(b, q); P, W = bare["all"]; two = {}
             for s, k in SIDES.items():
                 lap = Lap(b, bare, s); d = unit((lap.e - lap.a) * [1, 0, 1]); out = np.array([d[2], 0, -d[0]]) * k; S = P[0, b.of[s + "Arm"]]; best = []
 
                 def tried(at, F, shape, high):
-                    pole = (np.cos(high), np.sin(high), -.6); c = laid(b, replace(q, arms={s: dict(place=np.repeat(at[None], 2, 0), turn=F, pole=pole, on=np.ones(2))}, shape={s: shape})); A, B = c["all"]; hit = clear.looked(w, A, B, s, [0], (), {}, thin=3).values(); deep = max([float(r[2].max()) for x in hit for r in x], default=0.0); H, E = (A[0, b.of[s + n]] for n in ("Hand", "ForeArm")); bend = float(np.degrees(np.linalg.norm(grip.bend_of(F[None], unit(H - E)[None])[0]))); return 2000 * max(0, deep - .0010) + (max(0, bend - 30) / 8) ** 2 + .8 * (high + .7), deep, bend, pole
+                    pole = (np.cos(high), np.sin(high), -.6); c = laid(b, replace(q, arms={s: dict(fore=FORE, place=np.repeat(at[None], 2, 0), turn=F, pole=pole, on=np.ones(2))}, shape={s: shape})); A, B = c["all"]; hit = clear.looked(w, A, B, s, [0], (), {}, thin=3).values(); deep = max([float(r[2].max()) for x in hit for r in x], default=0.0); H, E = (A[0, b.of[s + n]] for n in ("Hand", "ForeArm")); bend = float(np.degrees(np.linalg.norm(grip.bend_of(F[None], unit(H - E)[None])[0]))); return 2000 * max(0, deep - .0010) + 9000 * min(.004, max(0, deep - .0027)) + (max(0, bend - 30) / 8) ** 2 + .8 * (high + .7), deep, bend, pole
                 for share, aside, turn_in in [(x, y, z) for x in (.42, .50, .58, .66, .74, .82, .90) for y in (-.01, .015, .04, .065, .09, .115, .14) for z in (.1, .5, 1.0)]:
                     m = lap.a + (lap.e - lap.a) * share + out * aside; f = unit(d - out * turn_in)
                     if np.linalg.norm(m - .75 * b.knuckle * f + [0, .13, 0] - S) > b.reach:
@@ -624,8 +654,10 @@ def lean_of(b):
                     own = 12 * max(0, .85 + h[1][1, 1]) + 300 * max(0, h[2]) + 6 * abs(share - .62) + 18 * abs(aside - .01) + 1.5 * abs(turn_in - .20); got, high = min((tried(h[0], h[1], "push", x), x) for x in (-.7, 0.0, .5)); best.append((own + got[0], own, high, (share, aside, turn_in), h))
                 full = []
                 for _, own, high, where, h in sorted(best, key=lambda x: x[0])[:3]:
-                    for up in (0, .002, .004):  # no deeper in the cloth than need be
+                    for up in (0, .002, .004, .007, .010):  # no deeper in the cloth than need be
                         up = h[0] + [0, up, 0]; v, off = spread_on(b, s, lap, up, h[1]); got = tried(up, h[1], v, high); full.append((own + got[0] + 300 * float(off.mean()) + 150 * float(off.max()), up, h[1], v, *got[1:], where, off))
+                        if got[1] < .0014:
+                            break
                 if not full:
                     break
                 best = min(full, key=lambda x: x[0]); T = W[0, b.of[s + "UpLeg"]]; two[s] = T.T @ (best[1] - P[0, b.of[s + "UpLeg"]]), T.T @ best[2], best
@@ -645,7 +677,7 @@ def on_thighs(b, p, clip, on, bow):
     lean_of(b)
     P, W = clip["all"]; arms = dict(p.arms); shape = dict(p.shape or {})
     for s in SIDES:
-        T = W[:, b.of[s + "UpLeg"]]; at, F, told = b.laps[s]; o = np.asarray(on[s], float); arms[s] = {**p.arms.get(s, {}), "place": P[:, b.of[s + "UpLeg"]] + T @ at, "turn": T @ F, "pole": told[6], "on": o, "bow": (bow[s], .02, .03)}; q = np.interp(o, (.35, 1), (0, 1))[:, None]; shape[s] = grip.flat(SHAPES["loose"]) * (1 - q) + told[3] * q
+        T = W[:, b.of[s + "UpLeg"]]; at, F, told = b.laps[s]; o = np.asarray(on[s], float); arms[s] = {**p.arms.get(s, {}), "place": P[:, b.of[s + "UpLeg"]] + T @ at + arms[s].get("off", 0), "turn": T @ F @ about(F.T @ ASIDE, np.broadcast_to(arms[s].get("droop", 0.0), o.shape)), "pole": told[6], "on": o, "fore": FORE * o, "bow": (bow[s], .02, .03)}; q = np.interp(o, (.35, 1), (0, 1))[:, None]; shape[s] = grip.flat(SHAPES["loose"]) * (1 - q) + told[3] * q
     return replace(p, arms=arms, shape=shape)
 
 
@@ -662,9 +694,9 @@ def winged(b, p):
 
 def settled(b, p, front, sit, on):
     """The pelvis meets the seat and stays on it: `sit` (0 to 1) says when it is on it. Then the hands."""
-    lie = np.clip(gaussian_filter1d(sit, 3, mode="nearest") * 2, 0, 1)
+    lie = np.clip(sit * 2, 0, 1)
     for _ in range(3):
-        clip = laid(b, p); gap = under(b, clip, front); go = p.hips.copy(); go[:, 1] = go[:, 1] - sit * (gap + PRESSED) * (gap < .5) + (1 - sit) * np.maximum(0, .003 - PRESSED * lie - gap); p = replace(p, hips=go)
+        clip = laid(b, p); gap, met = under(b, clip, front), under(b, clip, front, True); go = p.hips.copy(); go[:, 1] = go[:, 1] - sit * np.minimum(met + PRESSED, gap + PLANK - .004) * (met < .5) + (1 - sit) * np.maximum(0, .003 - PLANK * lie - gap); p = replace(p, hips=go)
     c, best = laid(b, p), {s: (9.0, .05) for s in SIDES}
     for x in (.03, .07, .11, .16) if min(o.min() for o in on.values()) < 1 else (.05,):  # round what is worn on the hips, no farther than need be
         d = deep_arms(b, laid(b, on_thighs(b, p, c, on, dict.fromkeys(SIDES, x))), step=2); best = {s: min(best[s], (max(.004, round(float(d[s].max()), 3)) + .09 * x, x)) for s in SIDES}
@@ -672,10 +704,11 @@ def settled(b, p, front, sit, on):
 
 
 def sitting(b):
-    """Sitting and waiting: the back breathes, the weight shifts a little, the eyes wander once; the hands lie on the thighs."""
+    """Sitting and waiting: the back breathes, the weight goes over from one side to the other, the eyes wander to somebody and later to a hand, which lifts and lies down again; the hands lie on the thighs."""
     t = np.arange(8 * FPS + 1) / FPS; go, front, tip = seated(b); air = breath(t, 4.0); q = waves(t, 12, 6, True); one = lambda *k: track(k, t, .2)[:, 0]; n = len(t); o = np.ones(n)
-    yaw = one((0, 0), (1.6, 0), (2.3, .28), (3.7, .24), (4.4, 0), (8, 0)); over = one((0, 0), (.6, 0), (1.8, 1), (3.6, .9), (5.2, -.8), (6.6, -.7), (7.7, 0), (8, 0)); pelvis = np.stack([.02 * over, tip + .010 * q[:, 0], .022 * over], 1); chest = np.stack([.22 * np.interp(t - .15, t, yaw) + .006 * q[:, 2], lean_of(b) + .022 * air + .015 * q[:, 0] - .02 * np.abs(over), -.035 * np.interp(t - .2, t, over)], 1); head = np.stack([yaw + .01 * q[:, 3], .03 + .010 * q[:, 4] + .05 * one((0, 0), (4.6, 0), (5.4, 1), (6.4, .8), (7.2, 0), (8, 0)), .012 * q[:, 5]], 1)
-    p = Pose(t, np.repeat(go[None], n, 0) + np.stack([.012 * over, 0 * t, 0 * t], 1), pelvis, chest, head, stood(b, t), {s: dict(lift=.010 * air) for s in SIDES}); clip = settled(b, p, front, o, {s: o for s in SIDES}); clip["loop"] = True; return clip
+    yaw = one((0, 0), (1.0, 0), (1.7, .42), (3.1, .37), (3.9, .02), (4.4, -.02), (4.9, -.20), (6.0, -.17), (6.7, 0), (8, 0)); down = one((0, 0), (4.3, 0), (4.9, .20), (5.9, .17), (6.6, 0), (8, 0)); over = one((0, 0), (.6, 0), (1.8, 1), (3.4, .9), (4.9, -.9), (6.4, -.8), (7.7, 0), (8, 0)); late = np.interp(t - .2, t, over); up = soft((t - 4.75) / .45) * (1 - soft((t - 5.2) / .6))
+    pelvis = np.stack([.03 * over, tip + .02 * np.abs(over) + .010 * q[:, 0], .034 * over], 1); chest = np.stack([.30 * np.interp(t - .15, t, yaw) + .006 * q[:, 2], lean_of(b) - .030 * air + .012 * q[:, 0] - .05 * late + .08 * np.interp(t - .15, t, down), -.045 * late], 1); head = np.stack([yaw + .01 * q[:, 3], .03 + .010 * q[:, 4] + down, .025 * late + .012 * q[:, 5]], 1)
+    arms = {s: dict(lift=.016 * air) for s in SIDES}; arms["Right"].update(off=up[:, None] * [-.012, .040, .018], droop=.22 * np.interp(t + .05, t, up)); p = Pose(t, np.repeat(go[None], n, 0) + np.stack([.020 * over, 0 * t, 0 * t], 1), pelvis, chest, head, stood(b, t), arms); clip = settled(b, p, front, o, {s: o for s in SIDES}); clip["loop"] = True; return clip
 
 
 def bow(b):
@@ -691,14 +724,14 @@ def chair_path(b, t, back, down, lean, tip, look, sit, on, arms):
 
 def sit_down(b):
     """A look at the chair, the trunk leans ahead while the hips go back and down, the seat is met softly, only then the back comes up and the hands find the thighs."""
-    t = np.arange(int(2.6 * FPS) + 1) / FPS; _, _, tip = seated(b); most = bow(b); one = lambda *k: track(k, t, .06)[:, 0]; L = one((0, 0), (.18, .01), (.95, most), (1.30, most), (1.62, .67 * most), (2.15, lean_of(b) + .03), (2.45, lean_of(b)), (2.6, lean_of(b))); s = one((0, 0), (1.32, 0), (1.46, 1), (2.6, 1))
-    return chair_path(b, t, soft((t - .12) / 1.25), soft((t - .22) / 1.26), L, L * .55 * (1 - s) + (tip + .55 * np.maximum(0, L - lean_of(b) - .05)) * s, one((0, 0), (.06, 0), (.38, .42), (.62, .40), (1.05, .04), (1.4, 0), (2.6, 0)), s, {x: soft((t - .72 - .05 * i) / .95) for i, x in enumerate(SIDES)}, {x: dict(swing=.35 * np.sin(np.pi * np.clip((t - .25) / 1.6, 0, 1)) ** 2, bend=.25 * np.sin(np.pi * np.clip((t - .25) / 1.6, 0, 1)) ** 2) for x in SIDES})
+    t = np.arange(int(2.6 * FPS) + 1) / FPS; _, _, tip = seated(b); most = bow(b); one = lambda *k: track(k, t, .06)[:, 0]; L = one((0, 0), (.18, .01), (.95, most), (1.30, most), (1.62, .67 * most), (2.15, lean_of(b) + .03), (2.45, lean_of(b)), (2.6, lean_of(b))); s = one((0, 0), (1.26, 0), (1.50, 1), (2.6, 1))
+    return chair_path(b, t, soft((t - .12) / 1.25), soft((t - .22) / 1.26), L, L * .55 * (1 - s) + (tip + .28 * np.maximum(0, L - lean_of(b) - .05)) * s, one((0, 0), (.06, 0), (.38, .42), (.62, .40), (1.05, .04), (1.4, 0), (2.6, 0)), s, {x: soft((t - .72 - .05 * i) / .95) for i, x in enumerate(SIDES)}, {x: dict(swing=.35 * np.sin(np.pi * np.clip((t - .25) / 1.6, 0, 1)) ** 2, bend=.25 * np.sin(np.pi * np.clip((t - .25) / 1.6, 0, 1)) ** 2) for x in SIDES})
 
 
 def stand_up(b):
     """The trunk goes ahead till the weight is over the feet, then the legs push, the hands help on the thighs, the back comes up last."""
-    t = np.arange(int(2.3 * FPS) + 1) / FPS; _, _, tip = seated(b); most = bow(b); one = lambda *k: track(k, t, .06)[:, 0]; L = one((0, lean_of(b)), (.10, lean_of(b)), (.74, most), (.98, .96 * most), (1.45, .36 * most), (1.85, .02), (2.1, 0), (2.3, 0)); s = one((0, 1), (.70, 1), (.84, 0), (2.3, 0)); up = 1 - soft((t - .68) / 1.16)
-    return chair_path(b, t, 1 - soft((t - .56) / 1.18), up, L, (tip + .55 * np.maximum(0, L - lean_of(b))) * s + L * .55 * (1 - s), 0 * t, s, {x: 1 - soft((t - 1.02 - .04 * i) / .74) for i, x in enumerate(SIDES)}, {x: dict(swing=.10 * np.sin(np.pi * np.clip((t - 1.0) / 1.2, 0, 1)) ** 2) for x in SIDES})
+    t = np.arange(int(2.3 * FPS) + 1) / FPS; _, _, tip = seated(b); most = bow(b); one = lambda *k: track(k, t, .06)[:, 0]; L = one((0, lean_of(b)), (.10, lean_of(b)), (.74, most), (.98, .96 * most), (1.45, .36 * most), (1.85, .02), (2.1, 0), (2.3, 0)); s = one((0, 1), (.64, 1), (.88, 0), (2.3, 0)); up = 1 - soft((t - .68) / 1.16)
+    return chair_path(b, t, 1 - soft((t - .56) / 1.18), up, L, (tip + .28 * np.maximum(0, L - lean_of(b))) * s + L * .55 * (1 - s), 0 * t, s, {x: 1 - soft((t - 1.02 - .04 * i) / .74) for i, x in enumerate(SIDES)}, {x: dict(swing=.10 * np.sin(np.pi * np.clip((t - 1.0) / 1.2, 0, 1)) ** 2) for x in SIDES})
 
 
 def balance(b, clip):
