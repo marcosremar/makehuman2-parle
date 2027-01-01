@@ -8,6 +8,7 @@ from scipy.spatial.transform import Rotation
 sys.path[:0] = [str(Path(__file__).resolve().parent), str(Path(__file__).resolve().parents[1] / "tools"), str(Path(__file__).resolve().parents[1])]
 import test_toon_walk as D  # noqa: E402
 import toon_moods as T  # noqa: E402
+import toon_named  # noqa: E402
 from toon_dressed import run_all  # noqa: E402
 from toon_moves import SIDES  # noqa: E402
 
@@ -103,6 +104,16 @@ def test_the_phone_lies_in_the_hand_and_the_thumb_is_really_on_the_glass():
     for a in taps:
         i = then("parleTexting", a); assert d[max(0, i - 1):i + 3].min() < .003, (a, "does not reach the glass", d[i - 1:i + 3])
     assert (d > .003).mean() > .3, "the thumb stays down"; spots = np.array([near[then("parleTexting", a)][[0, 2]] for a in taps]); assert np.ptp(spots, axis=0).max() > .010, "it is always the same letter"
+
+
+def test_the_phone_that_stands_for_the_game_is_seen_from_the_front():
+    c = toon_named.texting(B); P, _ = c["all"]; track = np.array(c["props"]["phone"]["track"], float); R_ = Rotation.from_quat(track[:, 3:]).as_matrix(); assert np.linalg.norm(P[0] - P[-1], axis=1).max() < .002, "does not go round"
+    down = (np.asarray(c["times"]) < 3) | (np.asarray(c["times"]) > 4.6); assert -R_[down][:, 2, 1].max() > .55, ("it lies flat: who stands before them sees its edge", R_[down][:, 2, 1].max())
+    high = (P[:, B.of["RightArm"], 1] - track[:, 1])[down] / B.reach; assert .10 < high.min() and high.max() < .42, ("at the chin, or on the belly", high.min(), high.max())
+    out = abs(P[:, B.of["RightForeArm"], 0]) - abs(P[:, B.of["RightArm"], 0]); assert out.max() < .14, ("the elbow is far from the ribs", out.max()); feet = P[:, B.of["LeftFoot"], 0] - P[:, B.of["RightFoot"], 0]; assert feet.max() < 2.6 * (B.at("LeftUpLeg") - B.at("RightUpLeg"))[0], "the legs are wide"
+    g = c["grips"]["Right"]; k = T.grip.skin(B, "Right"); tip = k.of("Thumb3"); d = np.array([g.far(k.posed(v))[tip].min() for v in c["shape"]["Right"]]); assert d.min() > -.0015, d.min()
+    for a in c["tapped"]["Right"]:
+        i = round(a * 30); assert d[max(0, i - 1):i + 3].min() < .004, (a, "does not reach the glass")
 
 
 def test_who_types_has_straight_wrists_and_the_elbow_at_the_ribs():

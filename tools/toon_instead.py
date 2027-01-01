@@ -20,7 +20,7 @@ INSTEAD = {
     # They do not read as their name.
     "officePapers": "parleLookThrough", "shakeNo": "parleShakeNo", "happyGesture": "parleHappy", "textingStanding": "parleTextUpright", "sitDrinking": "parleSitDrink", "drinking": "parleDrinkLevel", "acknowledging": "parleGladYes",
     # They read, and ours is clearly better.
-    "nodYesFirm": "parleNodFirm", "pointing": "parlePointThere", "thankful": "parleHandOnHeart", "sitLookAround": "parleSitLook", "sitChairIdle": "parleSitBack",
+    "nodYesFirm": "parleNodFirm", "pointing": "parlePointThere", "thankful": "parleHandOnHeart", "sitLookAround": "parleSitLook", "sitChairIdle": "parleSitBack", "maleWalk": "parleWalkMan", "walkFemale": "parleWalkWoman",
 }
 WHY = {
     "officePapers": "both arms stand off like wings and there is no paper", "shakeNo": "the head goes to one side only", "happyGesture": "one hand held out low", "textingStanding": "the finger tips meet and nothing is between them",
@@ -29,6 +29,7 @@ WHY = {
 BETTER = {
     "nodYesFirm": "two deep nods, and the chest goes with them", "pointing": "the fist is closed and the arm straight from the start", "thankful": "the palm lies on the shirt",
     "sitLookAround": "the shoulders follow the eyes, and there is a chair", "sitChairIdle": "the hands lie on the thighs finger by finger, and there is a chair",
+    "maleWalk": "the leg opens as the heel strikes and stays so while it carries: the recorded knees never do", "walkFemale": "the same, and the hips go over to the leg that carries",
 }
 # Where our movements are, and which of them still have to be led out of what is worn.
 MODULES, LED = ("toon_moves", "toon_daily", "toon_street", "toon_walk", "toon_talk", "toon_moods", "toon_named"), ("toon_moves", "toon_daily")
@@ -71,7 +72,8 @@ def made(worn, name, drawing=None):
     import toon_answer
     import toon_faces
     clip, eyes = drawing or drawn(worn, name)
-    clip, went = toon_answer.eased(worn, clip, shifts=name in SHIFTS)
+    # (Who walks has no arm that does nothing.)
+    clip, went = (clip, None) if "speed" in clip else toon_answer.eased(worn, clip, shifts=name in SHIFTS)
     if eyes is not None and went is not None and len(went) == len(eyes[0]):   # (what they look at is in the hand, and goes with it)
         eyes = (eyes[0] + went, eyes[1])
     return toon_faces.given(worn.body, clip, name, on=eyes)

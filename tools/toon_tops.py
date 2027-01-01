@@ -586,6 +586,8 @@ def taut(heights, far):
 OVER_THE_WAIST = (0.12, 0.50, 0.30)
 # And how far off the hips its hem lies there, beside its own thickness.
 ON_THE_HIPS = (0.0005, 0.0060, 0.0010)
+# From how narrow a waist on, beside the hips, somebody is straight, and over how much that begins; and how far of the way the hem goes in under the seat.
+STRAIGHT, UNDER_THE_SEAT = (0.80, 0.12), 0.75
 
 
 
@@ -617,7 +619,10 @@ def to_the_figure(cloth, m, how, legs, look, own, theirs):
     worn = ring(SimpleNamespace(points=standing(legs.at, theirs, look), triangles=legs.triangles()))
     under = softened(spanned(np.fmax(under, np.where(np.isfinite(worn).mean(axis=1)[:, None] > 0.6, worn, np.nan))), 12.0, 1.0)
     side, front, back = np.abs(np.sin(ANGLES)) ** 2, np.maximum(np.cos(ANGLES), 0) ** 2, np.maximum(-np.cos(ANGLES), 0) ** 2
-    over, off = OVER_THE_WAIST[0] * side + OVER_THE_WAIST[1] * front + OVER_THE_WAIST[2] * back, how["thick"] + more + ON_THE_HIPS[0] * side + ON_THE_HIPS[1] * front + ON_THE_HIPS[2] * back
+    # Who has no waist at the sides has none that a shirt would show behind: it hangs there from the shoulder blades to the seat. Drawn into the small of the back it went out again to the hem like a bell.
+    breadth = np.array([row[np.abs(np.sin(ANGLES)) > 0.95].mean() for row in under[(heights > hem + 0.04) & (heights < hem + 0.5 * high)]])
+    straight = eased((breadth.min() / breadth[:max(1, len(breadth) // 4)].max() - STRAIGHT[0]) / STRAIGHT[1]) if soft_ else 0.0
+    over, off = OVER_THE_WAIST[0] * side + OVER_THE_WAIST[1] * front + (OVER_THE_WAIST[2] + (0.85 - OVER_THE_WAIST[2]) * straight) * back, how["thick"] + more + ON_THE_HIPS[0] * side + ON_THE_HIPS[1] * front + ON_THE_HIPS[2] * back
     # Beside the hips it lies nearer than in front and behind: there the outline is, and what stands off in it is seen as a box.
     ease = ease * (1 - np.maximum(0.78 * side, 0.6 * back))
     up = (heights - hem)[:, None]
@@ -659,6 +664,12 @@ def to_the_figure(cloth, m, how, legs, look, own, theirs):
     no_sharp_bend(cloth, m)
     if soft_:
         calmed(cloth, m, how, legs, look, own, theirs)
+        # Behind, its edge goes in a little under the seat: led on straight down from there it stood off the thighs.
+        behind = lambda turn: eased((-np.cos(turn) - 0.10) / 0.60)
+        drawn_near(cloth, m, legs, look, how["thick"] + 0.0040, lambda up, turn: UNDER_THE_SEAT * behind(turn) * (1 - eased((up - 0.008) / 0.050)), 0.070)
+        # And beside the hips it stands off a trifle: there it goes over from what lies on the lap to what goes with the thighs, and as who sits turned the shorts came through it.
+        aside = eased((np.abs(np.sin(body.angle(cloth.at[some]))) - 0.6) / 0.3) * (1 - eased((cloth.at[some, 2] - m.hem - 0.03) / 0.08))
+        cloth.at[some] += BESIDE * aside[:, None] * unit((cloth.at[some] - body.origin) * (1, 1, 0))
         # (And not cut with a ruler: it hangs a few millimetres lower here than there.)
         cloth.at[some] += waved(cloth, m, some)
     elif how.get("ribbed"):
@@ -695,6 +706,10 @@ def calmed(cloth, m, how, legs, look, own, theirs, high=0.11, times=14):
             step = 0.35 * much[grid[:rows]][..., None] * (over + 0.5 * beside)
             step[:, [0, -1]] = 0
             cloth.at[grid[:rows], :2] += step
+            # (And no point in the edge: cut over the cleft of a seat it went down there by a finger, and what is turned in came out beside it.)
+            tall = cloth.at[grid[:rows], 2]
+            tall[:, 1:-1] += 0.35 * much[grid[:rows]][:, 1:-1] * ((tall[:, :-2] + tall[:, 2:]) / 2 - tall[:, 1:-1])
+            cloth.at[grid[:rows], 2] = tall
         if number % 4 == 3 or number == times - 1:
             low = panels[was[panels, 2] < m.hem + high + 0.09]
             cloth.at[low] = off_skin(rest, cloth.at[low], how["thick"] + 0.0015)
@@ -815,7 +830,7 @@ def folded_again(cloth, m, thick):
 
 # How far over the trousers the front of a top lies on who sits, and how deep it sags between the thighs (metres); how much more of what it goes with the legs it has from the one on its own side than from the other, over the
 # thigh and beside it: with more, its hem went steeply aslant at each step; and how far under the joint of the hip the lap begins (metres).
-ON_A_THIGH, SAGS, ITS_OWN, LAP = 0.004, 0.015, (0.15, 0.6), 0.060
+ON_A_THIGH, SAGS, ITS_OWN, LAP = 0.009, 0.015, (0.15, 0.6), 0.060
 # The chair they all sit on (metres), and how far they lean back on it (degrees): who has a broad seat sits higher over it, with the thighs going down to the knees (`seated_at`).
 CHAIR, LEANS = 0.39, 8.5
 # How somebody goes as it is looked at, seen from the hips: how far up the one thigh and the other are (degrees; the first number is a share of how far as they sit, the second is added), how the shins lean, and how much
@@ -827,6 +842,10 @@ SITS = (((1, 0), (1, 0), (2, 2), 9.0), ((1, 24), (1, 24), (-20, -20), 0.7), ((1,
 EVEN = 32
 # How much worse it is that it lies under them than over them.
 UNDER = 2.5
+# How much of what its hem has of the hips, behind, goes to the thighs.
+TAIL = 0.22
+# How much farther off the hips it stands at the sides, near its hem (metres).
+BESIDE = 0.0025
 
 
 def seated_at(look):
@@ -920,7 +939,12 @@ def on_the_lap(cloth, m, how, follow, legs, theirs, look):
         values[some] = 0.5 * values[some] + 0.5 * cloth.mean(values, edges)[some]
     # (Not over the seat: there it goes as the trousers do, and evened out the tail of who sits stood off them with a dark gap at its corners.)
     seat = (eased((-np.cos(m.body.angle(at)) - 0.05) / 0.45) * (old > 1e-6))[:, None]
-    shins, ours, theirs_, share = ((1 - seat) * values[some] + seat * np.stack([0 * old, old * was, old * (1 - was), 0.5 + 0 * old], axis=1)).T
+    # (And near its hem by more than they: it hangs, and with the hips alone it stood off the thighs behind like a bell on who leans, by a hand's breadth.)
+    tail = TAIL * eased((m.hem + 0.15 - at[:, 2]) / 0.13) * eased((hip[2] - m.hem) / 0.05)
+    hangs = tail * (1 - old) * eased(old / 0.05)
+    # (From the one to the other over the breadth of the seat: split in the middle as the trousers are, its two halves went through one another there as the legs came together.)
+    halves = 0.5 + 0.5 * np.sin(0.5 * np.pi * np.clip(at[:, 0] / (1.15 * abs(hip[0])), -1, 1))
+    shins, ours, theirs_, share = ((1 - seat) * values[some] + seat * np.stack([0 * old, old * was + hangs * halves, old * (1 - was) + hangs * (1 - halves), 0.5 + 0 * old], axis=1)).T
     now = shins + ours + theirs_
     rest = own[some].copy()
     rest[:, left | right] = 0
@@ -932,13 +956,14 @@ def on_the_lap(cloth, m, how, follow, legs, theirs, look):
         """That much of what the bones of the back have goes to the hips."""
         shares[:, bones.index("Hips")] += much * shares[:, backs].sum(axis=1)
         shares[:, backs] *= (1 - much)[:, None]
-    on_the_hips(rest, lies)
+    # (Nor do they turn its lower end over the hips: as somebody who sits looked round, the side of the hem was drawn off the thigh and the shorts came out through it.)
+    on_the_hips(rest, np.maximum(lies, eased((m.hem + 0.22 - at[:, 2]) / 0.20)))
     # (What it has less of the legs the hips get: dealt out among the rest, a little of a forearm that hangs beside a broad hip became a third, and the side of the shirt went in with the arm.)
     rest *= np.minimum(1, (1 - now) / np.maximum(rest.sum(axis=1), 1e-9))[:, None]
     rest[:, bones.index("Hips")] += 1 - now - rest.sum(axis=1)
     # Nor does a raised arm pull at the side of a shirt a hand under the armpit: what the joint of the shoulder had there goes to the back. It drew the cloth up in a corner, and a stripe with it.
-    pulls = np.array(["ShoulderHelper" in bone for bone in bones])
-    gives = eased((look.pit + 0.01 - at[:, 2]) / 0.07) * rest[:, pulls].sum(axis=1)
+    pulls = np.array(["ShoulderHelper" in bone or bone.endswith("Arm") for bone in bones])
+    gives = eased((look.pit + 0.012 - at[:, 2]) / 0.05) * rest[:, pulls].sum(axis=1)
     held = rest[:, backs].sum(axis=1)
     gives = np.where(held > 1e-6, gives, 0)
     rest[:, pulls] *= (1 - gives / np.maximum(rest[:, pulls].sum(axis=1), 1e-9))[:, None]
@@ -959,6 +984,8 @@ def on_the_lap(cloth, m, how, follow, legs, theirs, look):
         rest[:, bones.index(side + "UpLeg")], rest[:, bones.index(side + "Leg")] = thigh, shins * part
     own[some] = strongest(rest)
     own[some] = strongest(front[:, None] * own[some] + (1 - front)[:, None] * clear_in_a_step(cloth, some, own, legs, theirs, look)[some])
+    # (And as somebody sits, where it goes over the seat: there the trousers came through it, for they are thicker than shorts.)
+    own[some] = strongest((1 - seat) * own[some] + seat * clear_in_a_step(cloth, some, own, legs, theirs, look, step=(82, 82))[some])
     # And the edge that is folded in and what is sewn on go as the cloth they lie on: evened out each by itself, the strip with the buttons sank into the shirt at a step.
     rest = np.setdiff1d(np.concatenate([some, cloth.pieces["hem"].grid[cloth.pieces["hem"].grid >= 0]]), np.concatenate([m.front.ravel(), m.back.ravel()]))
     faces = cloth.triangles("front", "back")
@@ -973,7 +1000,7 @@ def on_the_lap(cloth, m, how, follow, legs, theirs, look):
     # (With the legs turned as one the hem was three millimetres lower in front than at the sides: it is drawn up by most of that.)
     # (By the legs alone: what the side has less of the shoulder is no matter of the hem.)
     legged = eased((own + follow)[sound][:, left | right].sum(axis=1) / 0.02)
-    cloth.at[sound, 2] += 0.7 * legged * (upright - standing(cloth.at[sound], own[sound], look))[:, 2]
+    cloth.at[sound, 2] += np.clip(0.7 * legged * (upright - standing(cloth.at[sound], own[sound], look))[:, 2], -0.0025, 0.0025)
     cloth.at[rest] = was[rest] + (shares[:, :, None] * (cloth.at - was)[faces[triangle]]).sum(axis=1)
     return own
 

@@ -59,6 +59,8 @@ STRAIGHT_LEG, MEANT, LISTS_BY, ALIKE = 5.0, (0.014, 0.034), 3.0, 0.85
 # leans, how far (m) the hand keeps from hair and head, and the middle at the most.
 RAISED, SHOWN, TO_AND_FRO = (0.35, 0.60), (0.15, 0.50), 14.0
 MIDDLE, WIDE, LEANS, OFF, FAR = 14.0, (25.0, 32.0), 16.0, 0.05, 34.0
+# ---- the elbow of a raised arm is lower than the shoulder by this share of the upper arm at least: level with it, arm and forearm make one even curve and the sleeve a shelf. An arm shown aside has its forearm so much steeper for it.
+ELBOW_LOW, STEEPER = 0.48, 0.45
 # ---- a hand that points. The index is straighter than the other fingers by so much (degrees, all joints of a finger together), and the arm held out; then the shape of the hand.
 STRAIGHTER, POINTS = (22.0, 50.0), ((.0, .05, .04), (1.15, 1.45, .75), (1.22, 1.48, .78), (1.26, 1.46, .78), (.30, .80, .75), (.32, .40), .6)
 OPENED, HIGHEST = 0.975, 6.0
@@ -214,6 +216,7 @@ def waves(whole, told, all_found):
         upper = unit(whole.at(side + "ForeArm") - whole.at(side + "Arm"))
         ahead, aside = (upper * whole.front).sum(1), (upper * out).sum(1)
         upper = unit(upper + (np.clip(whole.soft(ahead, 0.5), 0.02, 0.28) - ahead)[:, None] * whole.front + (np.maximum(aside, 0.62) - aside)[:, None] * out)
+        upper = dropped(upper)
         elbow = whole.at(side + "Arm") + upper * body.long(side + "Arm", side + "ForeArm")
         long = body.long(side + "ForeArm", side + "HandMiddle3")
         crown = body.points[(body.strong == "Head") & np.isin(body.part, ("skin", "hair")) & (body.points[:, 1] > body.at("Head")[1])]
@@ -235,6 +238,30 @@ def waves(whole, told, all_found):
         if not all_found[other] and raised(whole, other)[0].max() < 0.75 and held.holding(whole.worn, whole.W)[other].max() < 0.5:
             hangs_by(whole, other, 1 - rest.touching(whole, other))   # (it was held bent before the belly, like a puppet's)
             told["waves"][other] = "hangs"
+
+
+def dropped(upper):
+    """The way of an upper arm with its elbow no higher than `ELBOW_LOW` says."""
+    level = unit(upper * (1, 0, 1))
+    down = np.minimum(upper[:, 1], -ELBOW_LOW)
+    return level * np.sqrt(1 - down ** 2)[:, None] + down[:, None] * UP
+
+
+def corners(whole, told):
+    """An arm that shows something aside with the forearm going up: the elbow drops and the forearm stands steeper on it, so that there is an elbow to be seen; the hand lies as it lay."""
+    for side, sign in SIDES.items():
+        shoulder, elbow, wrist = (whole.at(side + name) for name in ("Arm", "ForeArm", "Hand"))
+        upper, fore, out = unit(elbow - shoulder), unit(wrist - elbow), sign * whole.left
+        much = rising(upper[:, 1], -ELBOW_LOW, -0.15) * rising(fore[:, 1], 0.05, 0.30) * rising((unit(wrist - shoulder) * out).sum(1), 0.5, 0.7) * (1 - whole.busy[side]) * (1 - rest.touching(whole, side))
+        much = whole.even(whole.even(much, 0.3, True), 0.3)
+        if (much > 0.6).sum() * whole.step < 0.3:
+            continue
+        hand = whole.since(side + "Hand")
+        at = lambda name: whole.body.at(side + "Hand" + name)
+        along, thumb = hand @ unit(at("Middle1") - whole.body.at(side + "Hand")), hand @ unit(at("Index1") - at("Pinky1"))
+        new = rest.built(whole.body, side, dropped(upper), unit(fore + STEEPER * UP), along, thumb)
+        whole.put(side, *(part_of(whole.since(side + name), turns, much) for name, turns in zip(("Arm", "ForeArm", "Hand"), new)))
+        told.setdefault("corners", {})[side] = round(1000 * float((elbow[:, 1] - whole.at(side + "ForeArm")[:, 1]).max()))
 
 
 def hangs_by(whole, side, much):
@@ -539,12 +566,12 @@ def carried(thing, went):
 def loosened(whole, told):
     """Fingers in the air."""
     holds = held.holding(whole.worn, whole.W)
-    # (Two hands that talk before the chest are no fists, whatever the recorded fingers did on their way.)
+    # (Two hands that talk before the chest are no fists, whatever the recorded fingers did on their way, and none for a moment before and after.)
     talk = np.min([rising(raised(whole, side)[0], 0.20, 0.40) * rising(whole.at(side + "Arm")[:, 1] - whole.at(side + "Hand")[:, 1], 0.0, 0.06) for side in SIDES], axis=0)
     for side in SIDES:
         much, _, _ = raised(whole, side)
         bends = np.array([whole.bends(side, finger) for finger in grip.FINGERS])
-        fist = (1 - whole.even(talk, 0.3, True)) * (rising(bends[1:].mean(0), SHUT - 30, SHUT) + rising(np.ptp(bends, axis=0), 60, 90))
+        fist = (1 - whole.even(talk, 1.2, True)) * (rising(bends[1:].mean(0), SHUT - 30, SHUT) + rising(np.ptp(bends, axis=0), 60, 90))
         # (On the way up and down too, but not where the movement begins and ends: there it goes over into others.)
         ends = 1.0 if whole.loop else rising(np.minimum(whole.times - whole.times[0], whole.times[-1] - whole.times), 0.2, 0.8)
         much = np.maximum(rising(much, 0.15, 0.45), rising(much, 0.06, 0.28) * ends) * (1 - np.clip(whole.even(np.clip(fist, 0, 1), 0.4, True), 0, 1)) * (1 - holds[side]) * (1 - whole.busy[side]) * (1 - 0.5 * rest.touching(whole, side))
@@ -766,6 +793,7 @@ def repaired(worn, clip, name=""):
         answers(whole, told)
         waves(whole, told, found)
         points(whole, told)
+        corners(whole, told)
         offers(whole, told)
         lowered(whole, told)
         nearer(whole, told)

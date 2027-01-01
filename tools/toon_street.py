@@ -19,8 +19,8 @@ from toon_till import BACK  # noqa: E402
 POINT = ((.0, .06, .04), (1.05, 1.35, .70), (1.15, 1.40, .75), (1.20, 1.40, .75), (.2, .7, .75), (.35, .4), .6)  # the index straight
 
 
-def point(b, side, way):
-    """Looks where it is, points there with an arm nearly straight, shows it once more with a small push of the hand, looks back at who asked, lets the arm down."""
+def point(b, side, way, shape=POINT, turns=(1.95, 2.4), longs=(.985, .970)):
+    """Looks where it is, points there with an arm nearly straight, shows it once more with a small push of the hand, looks back at who asked (`turns`: from when to when), lets the arm down. `shape`: of the hand that points; `longs`: how straight the arm may be."""
     m = SIDES[side]; way = unit(way); level = unit(way * [1, 0, 1]); T = {"go": .50, "touch": 1.35, "beat": 1.95, "off": 2.85, "back": 3.85, "end": 4.4}; end = T["end"]; hang, H = hanging(b, side); far = b.at("Head") + way * 4 + [0, -.1, 0]; asker = np.array([.05 * m, b.high + .13, 1.2]); aside = float(np.clip(m * way[0], 0, 1)); ease = np.linspace(0, 1, 17) ** 2 * (3 - 2 * np.linspace(0, 1, 17)); mid = int((T["touch"] + .15) * FPS)
 
     def one(roll, long, how, quick=False):
@@ -30,14 +30,14 @@ def point(b, side, way):
             q = aim[0] + off["point"]; near = q - way * .015 + [0, -.008, 0]; swing = .5 * b.reach
             pieces = [Piece(T["go"], T["touch"], hang, q, H, F, level * swing * .8 + [0, .03, .02 + arc[2] * .3], [0, swing * .9, 0] + way * .03, curve=CARRY, when=(.10, .92)), Piece(T["touch"] + .27, T["beat"] - .05, q, near, F, G, curve=ease), Piece(T["beat"] - .05, T["beat"] + .25, near, q, G, F, curve=ease), Piece(T["off"], T["back"], q, hang, F, H, [0, -swing, 0], -level * swing * .7, curve=CARRY, when=(.05, .95))]
             c = weighed([(0, 0), (.4, 0), (1.3, .9 * m * (aside > .3)), (2.8, .9 * m * (aside > .3)), (3.8, 0), (end, 0)], lambda: done(b, end, {side: (pieces, [(0, "loose"), (T["go"] + .25, "loose"), (T["touch"] - .15, POINT), (T["off"] + .10, POINT), (T["off"] + .50, "loose"), (end, "loose")])},
-                             [(0, ("at", asker)), (.2, ("at", asker)), (.72, ("at", far)), (1.95, ("at", far)), (2.4, ("at", asker)), (3.6, ("at", asker)), (end, ("at", asker))], low, elbow=elbow, twist=.45 * aside, hips=.0, turn=.22), aside=.018, tilt=.0)
+                             [(0, ("at", asker)), (.2, ("at", asker)), (.72, ("at", far)), (turns[0], ("at", far)), (turns[1], ("at", asker)), (max(3.6, turns[1] + .1), ("at", asker)), (end, ("at", asker))], low, elbow=elbow, twist=.45 * aside, hips=.0, turn=.22), aside=.018, tilt=.0)
             c["at"] = {side: hand_at(b, c, side)}; return c
         for _ in range(3):  # the shoulder goes along: the arm is as straight as told from where it then is
             c = grown(make, [("point", mid / FPS, side, np.zeros(3), aim[0])], most=.0, quick=quick); new = c["places"][side + "Arm"][mid] + way * b.reach * long; gone = float(np.linalg.norm(new - aim[0])); aim[0] = new
             if gone < .002:
                 break
         c["props"] = {}; c["marks"] = T; f = c["at"][side][1][mid:int(T["off"] * FPS), :, 0]; c["met"] = {}; c["missed"] = {"point": 0.0}; c["aims"] = round(float(np.degrees(np.arccos(np.clip(f @ way, -1, 1)).max())), 1); return c
-    return chosen([(r, s) for r in (.2, .6, 1.0) for s in (.985, .970)], one, (side,), T["go"], T["off"])
+    return chosen([(r, s) for r in (.2, .6, 1.0) for s in longs], one, (side,), T["go"], T["off"])
 
 
 def point_ahead(b):

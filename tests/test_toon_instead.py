@@ -1,6 +1,7 @@
 """Our movement for a recording that does not read as its name (`tools/toon_instead.py`): every one of them is there and can be made: `python tests/test_toon_instead.py`."""
 import sys
 from pathlib import Path
+from types import SimpleNamespace
 
 import numpy as np
 from scipy.spatial.transform import Rotation
@@ -11,6 +12,7 @@ import toon_clear as clear  # noqa: E402
 import toon_instead as I  # noqa: E402
 import toon_moods as moods  # noqa: E402
 import toon_moves as M  # noqa: E402
+import toon_named as named  # noqa: E402
 from toon_dressed import run_all  # noqa: E402
 from toon_outing import eyes_of  # noqa: E402
 
@@ -49,7 +51,7 @@ def test_all_have_their_feet_in_the_same_places_and_all_have_a_face():
     for ours in dict.fromkeys(I.INSTEAD.values()):
         clip = made(ours)
         P, _ = clear.walk(D.B, *clear.laid_out(D.B, clip)[1:])
-        for side in M.SIDES:  # (who sits has sat down from there)
+        for side in M.SIDES if "speed" not in clip else ():  # (who sits has sat down from there; who walks goes on)
             assert np.linalg.norm(P[:, D.B.of[side + "Foot"]] - feet[side], axis=1).max() < .004, (ours, side)
         face = clip["face"]
         assert all(len(line) == len(clip["times"]) for line in face.values()) and (ours == I.INSTEAD["shakeNo"] or min(face["mouthSmileLeft"]) > .1), ours
@@ -72,6 +74,15 @@ def test_a_firm_yes_is_two_deep_nods_and_a_no_lasts():
     _, aside = turned("shakeNo")
     last = np.flatnonzero(np.abs(aside) > 15)[-1] / len(aside)
     assert aside.max() > 32 and aside.min() < -32 and last > .7, (aside.max(), aside.min(), last)
+
+
+def test_a_hand_on_the_heart_is_not_at_the_throat():
+    """It went by the joint of the arm alone: on shoulders that stand higher under the same neck it rose with them."""
+    at = {"Neck": np.array([0, 1.39, 0])}
+    who = lambda high: SimpleNamespace(high=high, reach=.40, at=at.get)
+    low, high = named.on_breastbone(who(1.26)), named.on_breastbone(who(1.29))
+    assert low < 1.26 and abs(high - low) < .004 and 1.39 - high > .15, (low, high)
+    assert named.on_breastbone(who(1.20)) < 1.20, "and under a low shoulder it goes down with it"
 
 
 def test_the_glass_of_a_phone_looks_at_the_eyes():
@@ -114,6 +125,32 @@ def test_what_is_held_comes_with_it():
     for name, thing in (("officePapers", None), ("textingStanding", "phone"), ("drinking", None), ("sitDrinking", "glass"), ("sitChairIdle", "seat"), ("sitLookAround", "seat")):
         props = made(I.INSTEAD[name]).get("props")
         assert props and (thing is None or thing in props), (name, list(props or ()))
+
+
+def test_who_walks_opens_the_knee_and_stands_on_the_foot():
+    for name in ("maleWalk", "walkFemale"):
+        clip = made(I.INSTEAD[name])
+        assert clip["loop"] and clip["speed"][2] > .9 and clip["speed"][:2] == [0, 0], name
+        P, _ = clear.walk(D.B, *clear.laid_out(D.B, clip)[1:])
+        at, dt = lambda bone: P[:, D.B.of[bone]], clip["times"][1]
+        assert np.abs(P[0] - P[-1]).max() < 1e-3, "it goes round"
+        for side in M.SIDES:
+            hip, knee, foot, toes = (at(side + bone) for bone in ("UpLeg", "Leg", "Foot", "ToeBase"))
+            bent = np.degrees(np.arccos(np.clip((M.unit(knee - hip) * M.unit(foot - knee)).sum(1), -1, 1)))
+            still = np.abs(np.diff(toes[:, 2]) + clip["speed"][2] * dt) < .0015
+            under = np.append(still, False) & (np.abs(foot[:, 2] - hip[:, 2]) < .12)
+            assert still.mean() > .25, (name, side, "the foot that carries slips")
+            assert under.any() and np.median(bent[under]) < 12 and bent[under].max() < 18, (name, side, bent[under].round())
+            assert bent[(foot - hip)[:, 2].argmax() - len(bent) + 2] < 12, (name, side, "the heel strikes with a bent knee", bent.round())
+
+
+def test_who_points_looks_there_till_the_arm_comes_down():
+    clip = made(I.INSTEAD["pointing"])
+    P, W = clear.walk(D.B, *clear.laid_out(D.B, clip)[1:])
+    way = M.unit(P[:, D.B.of["RightHand"]] - P[:, D.B.of["RightArm"]])
+    face = W[:, D.B.of["Head"]] @ D.B.world[D.B.of["Head"]].T @ [0, 0, 1.0]
+    out = way[:, 0] < -.8
+    assert out.mean() > .25 and face[out][:, 0].max() < -.25, (out.mean(), face[out][:, 0].max())
 
 
 if __name__ == "__main__":
