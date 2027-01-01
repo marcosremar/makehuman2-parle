@@ -16,13 +16,14 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import toon_apron  # noqa: E402
+import toon_finer  # noqa: E402
 import toon_legs  # noqa: E402
 import toon_tops  # noqa: E402
 import toon_weave  # noqa: E402
 from toon_prints import sewn_on  # noqa: E402
 from toon_skirts import at_rest  # noqa: E402
 from toon_tailor import (  # noqa: E402
-    ANGLES, UP, Rounds, axes_of, cover, eased, filled, flattened, laid_on, met_from_the_front, mixed, near, normals_of, off_skin, rolled, rounds, seam_on, softened, spanned, standing, stitched, strongest, turned_in, unit)
+    ANGLES, EDGE_PX, UP, Rounds, axes_of, bands, cover, eased, filled, flattened, laid_on, met_from_the_front, mixed, near, normals_of, off_skin, rolled, rounds, seam_on, softened, spanned, standing, stitched, strongest, turned_in, unit)
 from toon_tops import (  # noqa: E402
     ALL_OVER, BAND_LIT, ELBOW_FOLDS, LONG_CREASES, SLEEVE_CREASES, SLEEVE_FOLDS, TOPS, TRUNK_LIT, banded, button_at, cut_top, drawn_near, ends_of, evened_caps, fallen, into_the_armholes, lay_top, level_for, long_sleeves, measured, of_this_body, off_arm, over_all_skin, paint_print,
     pressed, pulls, said, seam_at_the_cloth, set_sleeves, settled, sunk, taken_in)
@@ -284,6 +285,13 @@ def nowhere(cloth):
     cloth.at[lost] = cloth.at[np.flatnonzero(~lost)[0]]
 
 
+def domed(cloth, name, start, outside, wide, sides=14):
+    """A button covered with cloth: a small dome, that turns down to what it is sewn on."""
+    turn = np.linspace(0, 2 * np.pi, sides + 1)[:-1]
+    up = np.radians(np.array([0, 28, 52, 74, 90]))
+    toon_tops.plate_at(cloth, name, start, outside, wide * np.stack([np.cos(turn), np.sin(turn)], axis=1), [(0.93, 0.0002), *((np.cos(some), 0.0010 + 0.60 * wide * np.sin(some)) for some in up)], 0.0002, "button")
+
+
 def closed_with(cloth, m, how, outside, normals):
     """What closes the front: a zip, a flap with press studs, or the two rows of buttons of a cook."""
     uv, middle = cloth.pieces["front"].uv, cloth.pieces["front"].uv.shape[1] // 2
@@ -294,7 +302,8 @@ def closed_with(cloth, m, how, outside, normals):
             for side in (-1, 1):
                 wide = 0.052 + 0.010 * share
                 at = met_from_the_front(outside, np.array([side * wide]), np.array([height]))[0]
-                button_at(cloth, f"button {number} {side}", at, outside, 0.0074, 0.0004)
+                # (Small domes: as flat plates they were red dots.)
+                domed(cloth, f"button {number} {side}", at, outside, 0.0074)
         return
     half, high = (0.0085, 0.0022) if how["closes"] == "zip" else (0.024, 0.0036)
     # (Closer together at the top, where the cloth bends from the breast to the neck: between two far ones it came out over the flap.)
@@ -450,7 +459,7 @@ def paint_layer(sheet, cloth, m, how, colours):
     ground, trim, side = said(colours, "cloth", "trim", "side")
     zip_, inside = said(colours, "zip", "lining")
     zip_ = np.array([0.80, 0.81, 0.83], np.float32) if zip_ is None else zip_
-    deep = how.get("ribbed")
+    deep, flat_bump = how.get("ribbed"), sheet.bump[sheet.part("band").box].copy()
     paint_print(sheet, cloth, m, {**how, "folded": deep or how["folded"], "cuff": (deep and 0.9 * deep) or (how["cuff"] if how.get("long") else how["folded"])}, colours)
     if deep:
         for name in ("front", "back", "left", "right"):
@@ -512,6 +521,8 @@ def paint_layer(sheet, cloth, m, how, colours):
             aside[1:-1] = (aside[:-2] + 2 * aside[1:-1] + aside[2:]) / 4
         edge = np.stack([np.interp(share * end, uv[:, middle, 1], uv[:, middle, 0]) + aside, share * end], axis=1)
         seam_on(sheet, part, edge, 0.0020, 0.0032, thread, 0.0050, 0.30)
+        domes_shaded(sheet, cloth, m, part)
+        plain_collar(sheet, cloth, m, how, ground if trim is None else trim, edge, flat_bump)
     for flat, open_ in ((getattr(m, "pouch", None), "sides"), (getattr(m, "breast", None), "top"), *((flat, "under") for flat in getattr(m, "flaps", []))):
         if flat is not None:
             ring = np.concatenate([flat[:, 0], flat[-1, 1:], flat[-2::-1, -1], flat[0, -2::-1]])
@@ -528,6 +539,50 @@ def paint_layer(sheet, cloth, m, how, colours):
         sheet.colour[part.box] = mixed(sheet.colour[part.box], dark, cover(np.interp(part.u, edge[:, 0], edge[:, 1]) + (-0.0045 if kind_of_coat(how) else 0.001) - part.v, part.px))
 
 
+def domes_shaded(sheet, cloth, m, part):
+    """The buttons of a cook: dark where they turn down to the cloth, a light on their upper side, and under each its shade on the front."""
+    x, y = sheet.plain["button"]
+    down, round_ = np.mgrid[-EDGE_PX:20, -EDGE_PX:20] / 12.0
+    box = (slice(y - EDGE_PX, y + 20), slice(x - EDGE_PX, x + 20))
+    # (The patch may lie at the end of the map, which cuts off some of its edge.)
+    tall, wide = sheet.colour[box].shape[:2]
+    down, round_ = np.clip(down, 0, 1)[:tall, :wide], np.clip(round_, 0, 1)[:tall, :wide]
+    sheet.colour[box] *= (0.50 + 0.50 * eased((down - 0.12) / 0.50))[..., None].astype(np.float32)
+    # (Columns go round it from the wearer's left, rows from its foot to its middle: above, a quarter of the way round.)
+    gleam = 0.38 * np.exp(-((round_ - 0.32) / 0.13) ** 2 - ((down - 0.66) / 0.16) ** 2)
+    sheet.colour[box] = mixed(sheet.colour[box], np.float32((0.95, 0.95, 0.95)), gleam.astype(np.float32))
+    flat = np.zeros((len(cloth.at), 2))
+    front = cloth.pieces["front"]
+    flat[front.grid[front.grid >= 0]] = front.uv[front.grid >= 0]
+    surface = SimpleNamespace(points=cloth.at, triangles=cloth.triangles("front"))
+    for name in cloth.pieces:
+        if name.startswith("button "):
+            triangle, shares, _ = near(cloth.at[cloth.pieces[name].grid[0, :-1]].mean(axis=0)[None], surface)
+            u, v = (shares[0, :, None] * flat[surface.triangles[triangle[0]]]).sum(axis=0)
+            far = np.hypot(part.u - u, 0.92 * (part.v - v + 0.0016))
+            sheet.colour[part.box] *= (1 - 0.34 * np.exp(-(np.maximum(far - 0.0070, 0) / 0.0026)))[..., None].astype(np.float32)
+
+
+def plain_collar(sheet, cloth, m, how, ink, edge, bump):
+    """The stiff collar of a cook: the cloth of the jacket, not ribs, stitched along its upper edge, and open where the front is: that runs on into it. (Knitted in ribs, its edge was a row of teeth.)"""
+    part, uv = sheet.part("band"), cloth.pieces["band"].uv
+    sheet.bump[part.box] = bump
+    sheet.colour[part.box] = ink
+    inner = eased((part.v - uv[-2, 0, 1]) / 0.0025)
+    sheet.colour[part.box] *= (1 - how["inside"] * inner)[..., None].astype(np.float32)
+    thread, high = 0.80 * ink, uv[4, :, 1].mean()
+    stitched(sheet, part, np.abs(part.v - (high - 0.0045)), part.u - part.u.min(), 0.0, thread)
+    # Right above the edge of the upper half of the front it ends, and lies over its other end.
+    front = cloth.pieces["front"]
+    grid, flat = front.grid, front.uv
+    sewn = np.flatnonzero(grid[-1] >= 0)
+    near_ = sewn[np.argmin(np.abs(flat[-1, sewn, 0] - edge[-1, 0]))]
+    column = np.flatnonzero(cloth.pieces["band"].grid[0] == grid[-1, near_])
+    if len(column):
+        u = uv[0, column[0], 0]
+        seam_on(sheet, part, np.array([(u, uv[0, 0, 1]), (u, high)]), 0.0018, 0.0028, thread, 0.0046, 0.30)
+
+
 # ---- what is tied over it
 
 def tied_over(cloth, m, how, hung, legs, follow, look):
@@ -535,7 +590,11 @@ def tied_over(cloth, m, how, hung, legs, follow, look):
     what it hangs on. Comes after the hem of the top lies as it stays (`toon_clothes.hung_on`). Gives the weights of the whole garment: the band goes as the cloth it is tied on, the rest more and more as the
     thighs. All of it is drawn on who stands, where the thighs are side by side, and carried back from there (`at_rest`): drawn on legs that are apart it was in a fold as soon as they came together."""
     if how["apron"].get("pleats"):
-        return toon_apron.tied(cloth, m, how, hung, legs, follow, look)
+        follow = toon_apron.tied(cloth, m, how, hung, legs, follow, look)
+        if hasattr(cloth, "finer"):
+            # (It is tied on when the top has its finer mesh already, and its pieces have to be told there too: without that the jacket of a cook in one could not be made at all.)
+            cloth.finer = toon_finer.parted(cloth)
+        return follow
     told, before, bones = how["apron"], len(cloth.at), list(look.bones)
     trunk = SimpleNamespace(points=standing(cloth.at, hung, look), triangles=cloth.triangles("front", "back"))
     below = SimpleNamespace(points=standing(legs.at, follow, look), triangles=legs.triangles("left", "right") if "left" in legs.pieces else legs.triangles())

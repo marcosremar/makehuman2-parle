@@ -6,6 +6,8 @@ from types import SimpleNamespace
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
+import toon_jackets  # noqa: E402
+import toon_legs  # noqa: E402
 import toon_weave as weave  # noqa: E402
 
 SIDE = 160
@@ -74,6 +76,13 @@ def test_a_paler_thread_is_seen_on_dark_cloth_and_not_on_a_pale_one():
         sheet = SimpleNamespace(colour=np.full((8, 8, 3), tone, np.float32))
         weave.dyed(sheet, np.stack([np.full((8, 8), 0.10, np.float32), np.zeros((8, 8), np.float32)], axis=-1))
         assert least <= np.abs(sheet.colour - tone).max() <= most, tone
+
+
+def test_a_suit_is_matt():
+    """What makes plastic of a cloth: a stronger colour and a paler one on what faces who looks, and a light down the middle of a limb. Wool is paler where it turns away."""
+    dye = weave.DYED["suiting"]
+    assert dye.gleam == dye.shine == 0 and dye.bloom > 2 * dye.form
+    assert all(about.rough >= 0.94 for word in ("suit", "blazer") for about in toon_jackets.KINDS[word].patterns.values()) and toon_legs.SUIT["plain"].rough >= 0.94
 
 
 def test_every_name_in_the_table_is_a_cloth():

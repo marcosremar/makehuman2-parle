@@ -435,7 +435,7 @@ def bends(level, height, much=1.0):
     under it, behind the other way about, and at the end it settles in one soft roll. A few millimetres: the leg stays one line, but somebody's knee is in it."""
     wave = lambda at, middle, wide: np.exp(-0.5 * ((at - middle) / wide) ** 2)[:, None]
     ahead, behind = (0.5 + 0.5 * np.cos(ANGLES)) ** 2, (0.5 - 0.5 * np.cos(ANGLES)) ** 2
-    knee = ahead * (0.0040 * wave(level, 0.93, 0.07) - 0.0030 * wave(level, 1.13, 0.06)) + behind * (0.0045 * wave(level, 1.07, 0.05) - 0.0030 * wave(level, 0.94, 0.05))
+    knee = ahead * (0.0030 * wave(level, 0.90, 0.13) - 0.0014 * wave(level, 1.22, 0.12)) + behind * (0.0030 * wave(level, 1.08, 0.11) - 0.0016 * wave(level, 0.82, 0.12))
     ankle = (0.35 + 0.65 * behind + 0.45 * ahead) * (0.0050 * wave(height, 0.052, 0.018) - 0.0030 * wave(height, 0.098, 0.018))
     return much * (knee + ankle)
 
@@ -1405,6 +1405,9 @@ def trousers(look, how, top=None, shoe=None):
         # (A check shows every bend of the threads: on such cloth the end of a leg hangs as it is, and does not lie in rolls.)
         how = {word: much for word, much in how.items() if word != "close"}
     of_body, how = "over" in how or "over_knee" in how, as_told(how)
+    # Whether a top hangs over their waist. (A jacket says how high up they are seen, its `hem`; it goes down to `low`. By the former it did not hang over them at all, no skin of the hips gave way, and the belly of a stout man
+    # stood out through his trousers in the opening of the jacket.)
+    covered = top is not None and (top.low if hasattr(top, "lapel") else top.hem) < waist_of(look, how)
     if of_body:
         # A top that ends higher up than they go does not hang over them.
         top = top if top and top.hem < waist_of(look, how) else None
@@ -1419,7 +1422,7 @@ def trousers(look, how, top=None, shoe=None):
     if how.get("sculpted"):
         cloth, m = toon_sculpt.on_a_finer_net(cloth, m, halves, look.joints["LeftLeg"][2])
         m.shoe, how = shoe, {**how, "thick": max(how["thick"], toon_sculpt.HEM)}
-    m.under = of_body and top is not None
+    m.under = covered and (of_body or getattr(look, "whole", False))
     if how.get("folds") == "few" or m.short and of_body:
         # What little sky comes in between the legs drew a dark V at the fork: smooth jeans are light there as well, and short legs, whose seat goes in under who is stout, were smudged.
         m.lit = dict.fromkeys(("left", "right"), 0.20 if how.get("sculpted") and m.short else 0.45)
@@ -2003,7 +2006,7 @@ SWIM = {
 TROUSERS = {"plain": SimpleNamespace(paint=paint_trousers, colours=(), may=("side", "button"), rough=0.84, hollow=0.30)}
 # Those of pyjamas and of a cook have a pattern all over them.
 TROUSERS.update({word: SimpleNamespace(paint=paint_trousers, colours=about.colours, may=("side", "button"), rough=0.88, hollow=0.24) for word, about in toon_patterns.PATTERNS.items()})
-SUIT = {"plain": SimpleNamespace(paint=functools.partial(paint_trousers, pressed=True), colours=(), rough=0.78, hollow=0.30)}
+SUIT = {"plain": SimpleNamespace(paint=functools.partial(paint_trousers, pressed=True), colours=(), rough=0.97, hollow=0.30)}
 SHORTS = {"plain": SimpleNamespace(paint=paint_shorts, colours=(), may=PARTS, rough=0.66, hollow=0.26)}
 SHORTS.update({word: SimpleNamespace(paint=functools.partial(paint_shorts, pattern=word), colours=about.colours, may=PARTS, rough=0.66, hollow=0.26)
                for word, about in toon_patterns.PATTERNS.items()})

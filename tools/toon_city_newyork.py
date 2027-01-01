@@ -3,7 +3,7 @@
 
     What people wear in New York, for `toon_cities`: the street in autumn, the snow, the office in Manhattan, Brooklyn on a Saturday, a night out.
 """
-from toon_city import curly, with_on
+from toon_city import curly, in_the_pocket, with_on
 from toon_outer import BELTED
 from toon_people import BLACK, NAVY, WHITE, dots, dress, dress_shoes, heels, jeans, made, sneakers, suit, tee, trousers, wears
 from toon_wardrobe import CHARCOAL, MILK, STONE, apart_from, boots, calm, darker, deep, jeans_for, layer, light, lighter, one_of, with_a_tie
@@ -52,12 +52,13 @@ def noite(p):
     if p.her:
         ink = one_of(p.who, "night", (30, 28, 34), (104, 20, 40), (24, 74, 62), (34, 36, 84))
         gold = (206, 168, 98)
-        # Tied behind the neck, with bare shoulders and a narrow skirt, all of one heavy crepe with a little shine.
-        cut = dict(belted=True, sleeved=False, band=(0.022, 0.0050, 0.0), buckle=(236, 204, 130), longer=0.10 if p.years < 50 else 0.20, wider=-0.45, fabric="crepe", satin=0.20)
+        # Tied behind the neck, with bare shoulders and a narrow skirt, all of one heavy crepe.
+        cut = dict(belted=True, sleeved=False, band=(0.022, 0.0050, 0.0), longer=0.10 if p.years < 50 else 0.20, wider=-0.45, gathered=1.0, blind=True, fabric="fine_jersey")
         gown = dress(ink)
-        return wears(dict(gown, colours={**gown["colours"], "band": gold}, cut=cut), None, heels((214, 172, 96)), worn=with_on(p, hoops=None, studs=dict(colour=gold)))
+        return wears(dict(gown, colours={**gown["colours"], "band": (190, 150, 84), "button": (242, 212, 142)}, cut=cut), None, heels((214, 172, 96)), worn=with_on(p, hoops=None, studs=dict(colour=gold)))
     ink = one_of(p.who, "suit", (34, 36, 44), (32, 40, 66), (74, 26, 36))
     jacket, below = with_a_tie(suit(ink, MILK), one_of(p.who, "tie", (26, 26, 32), (108, 26, 42)))
+    jacket = in_the_pocket(jacket, (244, 242, 236))
     return wears(jacket, below, dress_shoes((30, 26, 26)))
 
 
@@ -85,5 +86,5 @@ CITY = dict(name="newyork", called="Nova York", draped=1.5, simulated=1.0, sculp
     "noite": dict(of=noite, called="night", formal=2, out=True, warm=0),
     "parque": dict(of=parque, called="park", formal=0, out=True, warm=1)}, drawings={"forest": (0.48, forest)},
     prints={"newyork-parque": dict(lines=(("CENTRAL PARK", (244, 238, 222)),), font="heavy", wide=0.20, drawing="forest", ink=(108, 154, 104), second=(236, 226, 204), share=0.94, share_of_height=0.112),
-            "newyork-letra": dict(lines=(("N", (244, 238, 222)),), font="serif", wide=0.062, share_of_height=0.040),
-            "newyork-costas": dict(lines=(("NEW YORK", (244, 238, 222)), ("BROOKLYN", (244, 238, 222), 0.55)), font="serif", wide=0.22, share_of_height=0.108)})
+            "newyork-letra": dict(lines=(("N", (244, 238, 222)),), font="letter", wide=0.090, share_of_height=0.060),
+            "newyork-costas": dict(lines=(("NEW YORK", (244, 238, 222)), ("BROOKLYN", (244, 238, 222), 0.55)), font="letter", wide=0.22, share_of_height=0.108)})
