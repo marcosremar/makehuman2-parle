@@ -586,6 +586,36 @@ def test_short_legs_hang_side_by_side_on_who_stands():
         assert min(-0.0040, across(thigh).min() - 0.0095) < inner.min() and inner.max() < 0.0012, (kind, sex, inner, across(thigh).min())
 
 
+def test_short_legs_close_over_the_lap_of_who_sits():
+    """The thighs come up by a right angle and go apart: the front of shorts between them goes up with them, where the skin under it stays on the hips, and the two legs stay side by side under the
+    fork. Who stands looks as before, to half a millimetre."""
+    for kind, sex in (("shorts", "male"), ("shorts", "female"), ("denim_shorts", "female")):
+        look = whole(sex)
+        cloth, cut = toon_legs.KINDS[kind].cut(look, toon_legs.LEGS[kind][sex], None)
+        bones, before = list(look.bones), toon_tailor.follows(cloth, look, "bottom")
+        stood = toon_tailor.standing(cloth.at, before, look)
+
+        def seated(places, weights, apart=np.radians(14)):
+            out = places * (1 - sum(weights[:, bones.index(side + "UpLeg")] for side in ("Left", "Right")))[:, None]
+            for side, sign in (("Left", 1), ("Right", -1)):
+                hip, c, s = look.joints[side + "UpLeg"], np.cos(apart), sign * np.sin(apart)
+                x, y, z = (places - hip).T
+                # (Up in front: what hung down points ahead, and then aside.)
+                out += weights[:, [bones.index(side + "UpLeg")]] * (hip + np.stack([c * x - s * z, c * z + s * x, -y], axis=1))
+            return out
+
+        # Right under the fork, half way down to the hem: how far apart the fronts of the two legs are.
+        rings = cut.left[cut.low // 2:cut.low, 1:6]
+        slot = lambda weights: 2 * seated(cloth.at, weights)[rings][..., 0].min(axis=1)
+        was = slot(before)
+        after = toon_legs.on_the_lap(cloth, cut, look, before)
+        seen = np.unique(cloth.triangles(*[name for name in cloth.pieces if "inside" not in name]))
+        assert np.abs(toon_tailor.standing(cloth.at, after, look) - stood)[seen].max() < 0.0005, (kind, sex)
+        assert np.abs(after.sum(axis=1) - 1)[np.unique(cloth.triangles())].max() < 1e-6, (kind, sex)
+        now = slot(after)
+        assert was[-1] > 0.020 and now[-1] < 0.004 and now.mean() < 0.85 * was.mean(), (kind, sex, was, now)
+
+
 def test_the_seat_is_one_sheet():
     """Cloth spans the seat from one side to the other and does not follow the skin in between its halves; so nothing dark goes down the middle of it, right to the fork."""
     for kind, sex, shoe in BODY_ALONE + [("shorts", "male", None), ("shorts", "female", None)]:
