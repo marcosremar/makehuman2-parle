@@ -23,7 +23,7 @@ from scipy.spatial.transform import Rotation
 
 FPS = 30
 SIDES = ("Left", "Right")
-ORDER = (.65, .45, .22, .0, .30)  # index, middle, ring, little finger, thumb: when each sets out, in shares of the chain; the end joints come after the knuckle
+ORDER = (.72, .48, .22, .0, .34)  # index, middle, ring, little finger, thumb: when each sets out, in shares of the chain; the end joints come after the knuckle
 JOINTS = (.0, .18, .35)
 SHUT, CLOSED, OPENS, ALL = .076, .058, .165, .273  # seconds of a blink
 GAZE = np.radians([28, 22])  # how far the shapes of the gaze take an eye: aside, up and down (`toon_start.LOOK`)
@@ -71,7 +71,7 @@ def restless(rng, t, much, round_=False):
     """What the fingers of a hand that holds nothing do by themselves: a little all together, less each alone (T, 27)."""
     calm = ((.75, 1.0), (.25, 1.7)); all_, own = slow(rng, t, .30, 1, round_, calm), slow(rng, t, .36, 5, round_, calm); out = np.zeros((len(t), 27))  # (slow: what trembles more is not seen, and each key of it is paid for in the file)
     for g in range(4):
-        out[:, 3 * g:3 * g + 3] = (.060 * all_ + .030 * own[:, g:g + 1]) * [1, 1.1, .6]
+        out[:, 3 * g:3 * g + 3] = (.055 * all_ + .042 * own[:, g:g + 1]) * [1, 1.1, .6]
     out[:, 14:15] = .05 * own[:, 4:5]; out[:, 15:17] = .05 * own[:, 4:5] + .03 * all_; return out * np.asarray(much)[:, None]
 
 
@@ -183,7 +183,7 @@ def lively(c, b, face, seed, said=None, aside=(), speaks=()):
     # what a face does not do alone: a smile lifts the cheek and the lower lid, high brows open the eye, low ones narrow it
     for s in SIDES:
         smile = get("mouthSmile" + s); face["mouthSmile" + s] = smile; face["cheekSquint" + s] = np.maximum(get("cheekSquint" + s), .95 * smile ** 1.2); high = np.maximum(get("browOuterUp" + s), .8 * get("browInnerUp"))
-        face["eyeSquint" + s] = np.maximum(get("eyeSquint" + s), np.minimum(.36, .42 * smile ** 1.4 + .22 * get("browDown" + s))); face["eyeWide" + s] = np.maximum(get("eyeWide" + s), np.clip(.75 * high - .5 * smile - .6 * get("browDown" + s), 0, 1)); face["browOuterUp" + s] = np.maximum(get("browOuterUp" + s), .35 * get("browInnerUp"))
+        face["eyeSquint" + s] = np.maximum(get("eyeSquint" + s), np.minimum(.52, .58 * smile ** 1.4 + .22 * get("browDown" + s))); face["eyeWide" + s] = np.maximum(get("eyeWide" + s), np.clip(.75 * high - .5 * smile - .6 * get("browDown" + s), 0, 1)); face["browOuterUp" + s] = np.maximum(get("browOuterUp" + s), .35 * get("browInnerUp"))
     # small things that come and go by themselves
     for name, much, pace in (("browOuterUp", .10, .5), ("browDown", .07, .35), ("mouthRollLower", .10, .30), ("mouthSmile", .07, .25), ("browInnerUp", .08, .45)):
         line = much * np.maximum(0, slow(rng, t, pace, 1)[:, 0] - .25)
@@ -203,7 +203,7 @@ def lively(c, b, face, seed, said=None, aside=(), speaks=()):
         elif side and base != "eyeBlink":
             v = v * (1 if side == strong else .92)
         out[k] = np.interp(t - wait, t, v)
-    keys = looks(rng, end, said, aside); eyes, far = gaze(c, b, keys); shut = zero.copy(); sleepy = np.maximum(get("eyeBlinkLeft"), get("eyeBlinkRight")); held = maximum_filter1d(((sleepy > .35) | (face["eyeWideLeft"] > .5)).astype(float), 11)  # nobody blinks while the eyes are shut already, or wide with surprise
+    keys = looks(rng, end, said, aside); eyes, far = gaze(c, b, keys); shut = zero.copy(); sleepy = np.maximum(get("eyeBlinkLeft"), get("eyeBlinkRight")); held = maximum_filter1d(((sleepy > .35) | (face["eyeWideLeft"] > .5)).astype(float), 11); held = np.maximum(held, maximum_filter1d((sleepy > .8).astype(float), 55))  # nobody blinks while the eyes are shut already, or wide with surprise
     open_ = [x for x in np.arange(.4, end - .8, .1) if held[int(x * FPS)] == 0]; when = []
     for at in blinks(rng, end, RATE[said], far):  # one that has to wait comes as soon as it can
         free = [x for x in [at, *open_] if at <= x < at + .9 and held[min(n - 1, int(x * FPS))] == 0 and (not when or x - when[-1] > .4)]; when += free[:1]
