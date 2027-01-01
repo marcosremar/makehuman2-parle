@@ -65,7 +65,7 @@ PEOPLE = {"tiao": "male", "bruno": "male", "rosa": "female"}
 def ours(name):
     """The bare skin of somebody of ours as it hangs when it is dressed, and the line down the middle of the nape: (points, faces, weights, joints, those of the line from the top)."""
     points = toon_start.shaped(PEOPLE[name], variant=name)
-    joints, faces = toon_start.upright(toon_start.joints_of(points), PEOPLE[name]), toon_start.triangles_of("body")[0]
+    joints, faces = toon_start.upright(toon_start.joints_of(points), PEOPLE[name], name), toon_start.triangles_of("body")[0]
     hang, points = toon_start.hang_of(points, joints, PEOPLE[name], name)[:toon_start.SKIN], points[:toon_start.SKIN]
     bones = list(toon_start.NAMES)
     hang = toon_neck.rooted(hang, bones, toon_neck.torn(points, faces, hang[:, bones.index("Head")]))

@@ -63,6 +63,9 @@ OUTWARDS = (3.0, 22.0)
 REACH, CLEARS, EARLY = 0.997, 0.036, 0.8
 # So quickly (metres a second) at least a foot leaves the floor and comes down on it, up to that height: slower it scrapes along the floor.
 LIFTS = 0.35
+# Who walks lets the foot behind hang from the ankle, and does not kick it up: its heel goes this high over how it stands as it likes, and there that ends (in lengths of the leg); and the sole is so steep (degrees, toes down) in the air
+# as it likes, and there it ends: a sole that stands on its toes in the air must go up by its whole length to clear the floor. It passes over that so high (metres). Over so long (seconds) after a stance and before the next it goes from the one to the other. Faster than the last (metres a second) somebody runs.
+HEEL, STEEP, SWISHES, LOOSENS, RUNNING = (0.10, 0.15), (34.0, 50.0), 0.028, 0.12, 2.0
 # How stiff the way of a foot is that the floor lifts.
 LIFTED = 1.0
 # So much (metres) higher than it must a foot may go for that.
@@ -371,6 +374,16 @@ def softened(far, whole, soft):
     most, over = (REACH - soft) * whole, 1.5 * soft * whole; past = far > most - over; return np.where(past, most - over * np.exp(-(np.maximum(far - most + over, 0)) / max(over, 1e-9)), far)
 
 
+def ending(x, first, most):
+    """The same up to `first`, then slower and slower up to `most`."""
+    return np.where(x > first, first + (most - first) * np.tanh((x - first) / (most - first)), x)
+
+
+def seen_from(u):
+    """From 0 at nought evenly to 1 at one and beyond."""
+    u = np.clip(u, 0, 1); return u * u * (3 - 2 * u)
+
+
 def bent(leg, hip, ankle, ahead):
     """Turns of thigh and shank that bring the ankle there, the knee towards `ahead`: (frames, 3, 3) each, of the bones themselves."""
     a, b = leg.long; line = ankle - hip; far = np.clip(np.linalg.norm(line, axis=1), abs(a - b) + 1e-4, (a + b) * .9995); n = unit(line); f = unit(ahead - (ahead * n).sum(1, keepdims=True) * n)
@@ -429,7 +442,18 @@ class Plan:
                     look = smooth(lazily(yaw, PIVOT, look), .06, dt, False)
                 pitch = softly(pitch, EVEN); pitch = smooth(pitch, SOFT, dt, len(at) > period and round_); turn = standing(leg, look, pitch); planned.append((at, vectors(turn @ np.swapaxes(foot[s][wrap(at)], 1, 2))))
             self.foot[s] = smooth_turns(turns(carried_over(n, planned, round_)) @ foot[s], .012, dt, round_)
+        if self.strolls():
+            self.foot = {s: self.unpitched(s, R) @ R if self.at[s] else R for s, R in self.foot.items()}
         self.placed()
+
+    def strolls(self):
+        """Whether somebody walks, and does not run."""
+        return bool(self.walks and not self.found.climbs and np.linalg.norm(self.found.floor[0]) < RUNNING)
+
+    def unpitched(self, s, foot):
+        """What lays the sole of a walker flatter in the air, where it would stand on its toes: turns of the foot (against the rest)."""
+        leg = self.sides[s]; down = np.maximum(-angles(leg, foot)[1], 0); less = smooth(((down - ending(down, *STEEP)) * seen_from(self.apart_from(s) / LOOSENS))[:, None], SOFT, self.dt, self.round)
+        return turns(-np.radians(less) * unit(np.einsum("tij,j->ti", foot, np.cross(UP, leg.ahead)) * (1, 0, 1)))
 
     def placed(self):
         """With the turns of the feet as they are: the toes, how each sole rolls, the way of the hips, and the place of each stance."""
@@ -522,7 +546,7 @@ class Plan:
         for a, b in ends:
             at = np.arange(a + 1, b); at = at if round_ else at[(at >= 0) & (at < self.n)]
             if len(at):
-                k = at % period if round_ else at; far = np.linalg.norm(np.ptp((ankle[k] + (self.speed * (at * self.dt)[:, None]))[:, [0, 2]], axis=0)); bell = np.sin(np.pi * (at - a) / (b - a)) ** 2; high = CLEARS * min(far / .30, 1); full = bell > .4; clear[k] = np.minimum(np.minimum(at - a, b - at) * self.dt * LIFTS, high)
+                k = at % period if round_ else at; far = np.linalg.norm(np.ptp((ankle[k] + (self.speed * (at * self.dt)[:, None]))[:, [0, 2]], axis=0)); bell = np.sin(np.pi * (at - a) / (b - a)) ** 2; high = (SWISHES if self.strolls() else CLEARS) * min(far / .30, 1); full = bell > .4; clear[k] = np.minimum(np.minimum(at - a, b - at) * self.dt * LIFTS, high)
                 need = np.maximum(np.maximum(high * bell, clear[k]) - low[k], 0); most = max((high - low[k] / np.maximum(bell, .4))[full].max(initial=0), 0); more = raised(ankle[:, 1], need, at, period if round_ else 0)
                 room = (ankle[k, 1] + more).max() + ROOM - ankle[k, 1]; even = np.clip((room / np.maximum(bell, 1e-3)).min(), 0, most) * bell  # (one even rise and fall leaves the floor soonest; as much of it as does not take the foot higher than it must go)
                 out[k] = raised(ankle[:, 1], np.maximum(need, even), at, period if round_ else 0)
@@ -556,6 +580,8 @@ class Plan:
             now = old + carried_over(n, fixed, round_); now += np.maximum(wide[:, None] - carried_over(n, far, round_), 0) * out; on = self.found.on[s]
             if self.cut and not self.found.climbs:
                 now[:, 1] = old[:, 1] + (now[:, 1] - old[:, 1]) * np.exp(-.5 * (self.apart_from(s) / FADES) ** 2)  # (how a sole rolls says how high the ankle stands, not how high it is to swing)
+            if self.strolls():  # and nobody who walks kicks
+                stood = float(leg.places[2][1]); high = now[:, 1] - stood; most = sum(leg.long); now[:, 1] -= (high - ending(high, *(share * most for share in HEEL))) * seen_from(self.apart_from(s) / LOOSENS)
             if not self.found.climbs:  # who swings passes over the floor, not through it
                 now[:, 1] += self.over(s, leg.points(self.foot[s], self.toe[s])[..., 1].min(1) + now[:, 1], now, period, round_)
             if self.taken and not self.walks:
@@ -580,6 +606,8 @@ class Plan:
                 own[:, a] = Rotation.from_quat(toon_smooth.between(same_way(Rotation.from_matrix(own[:, a]).as_quat()), stands, round_)).as_matrix(); P, W = walk(body, own, hips)
                 shank = np.where(stands[:, None, None], shank, least(P[:, c] - P[:, b], ankles[s] - P[:, b]) @ W[:, b]); thigh = W[:, a]; own[:, b] = T(thigh) @ shank; P, W = walk(body, own, hips)
                 turned = shank @ Rotation.from_quat(toon_smooth.between(same_way(Rotation.from_matrix(T(shank) @ foot).as_quat()), stands, round_)).as_matrix() @ T(foot); foot, toe = turned @ foot, turned @ toe
+                if self.strolls():
+                    turned = self.unpitched(s, foot @ leg.rest[2].T); foot, toe = turned @ foot, turned @ toe
                 up = self.lifted(s, P[:, c].copy(), stands, foot @ leg.rest[2].T, toe @ leg.rest[3].T, (1 - self.skims) * self.clear[s] if s in self.clear else 0); more = up[:, 1] > P[:, c, 1] + 1e-5
                 if more.any():
                     one, two = bent(leg, P[:, a], up, P[:, b] - P[:, a]); thigh, shank = np.where(more[:, None, None], one, thigh), np.where(more[:, None, None], two, shank); own[:, a], own[:, b] = T(above) @ thigh, T(thigh) @ shank

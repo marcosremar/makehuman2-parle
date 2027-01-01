@@ -73,6 +73,20 @@ def test_a_cup_stands_upright_till_it_is_at_the_lips():
     assert jerk(place) < 2.6 * jerk(reach.Posed(theirs).grip("Right")) + 0.0015, jerk(place)
 
 
+def test_fingers_are_round_a_cup_and_under_a_telephone():
+    """The cup stood on the ball of the thumb and the fingers were straight and spread over nothing; and those under a telephone bent back."""
+    from test_toon_clear import WORN
+    body = held.marks_of(WORN)["hands"]
+    assert body.whole
+    for side in SIDES:
+        hold = held.gripped(body, side, "cup")
+        bends = hold.shape[:12].reshape(4, 3).sum(1)
+        assert bends.min() > 0.45 and bends[1:3].min() > 0.8, (side, np.round(hold.shape[:12], 2))
+        assert (hold.shape[:12] > 0.05).all() and hold.told["touch"] >= 4 and hold.told["poke"] < 9, (side, hold.told)
+        hold = held.gripped(body, side, "phone")
+        assert hold.shape[:12].min() > -0.05 and "Thumb" in hold.told["who"] and hold.told["touch"] >= 3 and hold.told["poke"] < 1.5, (side, np.round(hold.shape[:12], 2), hold.told)
+
+
 def test_a_cup_waits_about_as_high_as_the_elbow():
     """Lower down no wrist holds it upright: with the hand a hand's breadth lower the forearm went down and the cup leaned by forty degrees."""
     theirs, share = sips(waits=WAITS - (0, 0.34 * FRONT.tall, 0))

@@ -416,7 +416,8 @@ def freed(worn, clip, rounds=18, told_all=False, gives=None, begin=None):
     chest = arms.T[:, of["Spine2"]]
     hang = {s: hanging(P0, arms.T, of, s, t, loop) for s in SIDES}
     yields = {s: (LIFTED + (1 - LIFTED) * hang[s]) * (1.0 if gives is None else gives[s]) * np.ones(m) for s in SIDES}
-    keeps = {s: AWAY * (1 - (1.0 if gives is None else gives[s])) * np.ones(m) for s in SIDES}
+    # (A hand that hangs beside the hip is not sent off it for what the upper arm has in the flank.)
+    keeps = {s: AWAY * (1 - (1.0 if gives is None else gives[s])) * (1 - hang[s]) * np.ones(m) for s in SIDES}
     mirror = np.zeros((m, 7, 7))
     mirror[:, :3, :3] = mirror[:, 4:, 4:] = chest @ (back(chest) * np.array([1.0, -1, -1])[:, None])
     mirror[:, 3, 3] = 1

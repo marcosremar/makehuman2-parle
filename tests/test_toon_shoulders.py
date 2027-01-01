@@ -31,7 +31,7 @@ def person(name):
         first, of = np.unique(skin.place, return_index=True, return_inverse=True)[1:]
         return SimpleNamespace(points=skin.points[first], faces=of.ravel()[skin.faces], weights=skin.weights[first], joints=made.joints)
     points = toon_start.shaped(PEOPLE[name], variant=name)
-    joints = toon_start.upright(toon_start.joints_of(points), PEOPLE[name])
+    joints = toon_start.upright(toon_start.joints_of(points), PEOPLE[name], name)
     return SimpleNamespace(points=points[:toon_start.SKIN], faces=toon_start.triangles_of("body")[0], weights=toon_start.skin_hung(points, joints)[:toon_start.SKIN], joints=joints)
 
 
