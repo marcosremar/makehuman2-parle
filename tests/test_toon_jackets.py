@@ -378,6 +378,22 @@ def test_the_first_button_holds_the_collar():
     assert len(buttons) > 2 and apart.min() > 0.85 * apart.max(), (apart.round(4), "two of them stand close together")
 
 
+def test_nothing_looks_out_of_an_open_collar():
+    """Its edge runs into the fold of the jacket's collar and under it, without a knob; and the band and the stand under the leaves end below their fold."""
+    look, top = worn("suit", True, tie=False)
+    cloth, m = top.cloth, top.cut
+    up, grid, n = m.collar.axes[2], m.collar_grid, top.how["leaf_rows"]
+    fold = cloth.at[grid[n]]
+    front = np.degrees(np.abs(m.collar.angle(fold)))
+    # The first row of the leaf lies under the fold, or a slit runs along between the two.
+    assert ((fold - cloth.at[grid[n - 1]]) @ up)[front < 70].min() > 0.0005, "the leaf goes up from its fold"
+    band = np.unique(cloth.pieces["band"].grid[cloth.pieces["band"].grid >= 0])
+    angle, folds = np.degrees(m.collar.angle(cloth.at[band])), np.degrees(m.collar.angle(fold))
+    order = np.argsort(folds)
+    over = cloth.at[band] @ up - np.interp(angle, folds[order], (fold @ up)[order], period=360)
+    assert over[(np.abs(angle) > front.min() + 6)].max() < -0.002, "the band comes through the fold"
+
+
 def test_without_a_tie_the_collar_falls_open():
     """Skin in a V under the neck, the first button under its point; and each leaf begins beside that, its point farther out and well down, or the two were a bow tie."""
     look, top = worn("suit", True, tie=False)
