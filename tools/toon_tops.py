@@ -971,7 +971,9 @@ def on_the_lap(cloth, m, how, follow, legs, theirs, look):
     for _ in range(3):
         cloth.at[sound] += stood - at_ease(cloth.at[sound], own[sound], look)
     # (With the legs turned as one the hem was three millimetres lower in front than at the sides: it is drawn up by most of that.)
-    cloth.at[sound, 2] += 0.7 * (upright - standing(cloth.at[sound], own[sound], look))[:, 2]
+    # (By the legs alone: what the side has less of the shoulder is no matter of the hem.)
+    legged = eased((own + follow)[sound][:, left | right].sum(axis=1) / 0.02)
+    cloth.at[sound, 2] += 0.7 * legged * (upright - standing(cloth.at[sound], own[sound], look))[:, 2]
     cloth.at[rest] = was[rest] + (shares[:, :, None] * (cloth.at - was)[faces[triangle]]).sum(axis=1)
     return own
 
