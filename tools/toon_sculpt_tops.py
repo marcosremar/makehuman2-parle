@@ -312,6 +312,10 @@ def with_care(net):
             # (Up to the first thread of the cloth above it.)
             over = parts[name.split(" ")[0]]
             care[over[net.at[over, 2] < net.at[some, 2].max() + 0.002]] = np.inf
+            if name.startswith("front") and "placket" in parts:
+                # (And the end of the strip with the buttons, where it goes over the hem: one place less, and the line of the hem had a nick there.)
+                over = np.union1d(parts["placket"], under)
+                care[over[net.at[over, 2] < net.at[some, 2].max() + 0.015]] = np.inf
     return care
 
 
