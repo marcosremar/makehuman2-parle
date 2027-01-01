@@ -540,7 +540,12 @@ def test_the_hem_lies_on_the_lap_of_who_sits():
         sag = at[thighs, 2].mean() - at[middle, 2].mean()
         assert abs(sag) < 0.010 and np.ptp(at[:, 2]) < 0.012, (degrees, "the hem sags by", sag, "and goes up and down by", np.ptp(at[:, 2]))
         assert at[:, 1].max() < hip[1] - 0.10, (degrees, "the hem stays back at the hips", at[:, 1].max() - hip[1])
-        assert not struck(at, np.tile((0.0, 0, 1), (len(at), 1)), under[legs.cloth.triangles()], 0.001, 0.3).any(), (degrees, "the trousers lie over the hem by more than a millimetre")
+# As this one sits, at 76 degrees, it lies on them; where they come up farther, as one bends forward on the way down, they may come over it a little: what clears them there floats over the lap afterwards, over the hands.
+        up, corners = np.tile((0.0, 0, 1), (len(at), 1)), under[legs.cloth.triangles()]
+        assert not struck(at, up, corners, 0.008 if degrees < 80 else 0.020, 0.3).any(), (degrees, "the trousers lie over the hem")
+        if degrees == 75:
+            over = struck(at[thighs], -up[thighs], corners, 0.0, 0.3) & ~struck(at[thighs], -up[thighs], corners, 0.0, 0.015)
+            assert abs(toon_tops.seated_at(look) - 76) < 1 and not over.any(), "the hem floats over the thighs"
     for left, right in ((30, -20), (-20, 30)):
         at = posed(top, left, right)[hem]
         assert np.ptp(at[:, 2]) < 0.025, (left, right, "the hem goes up and down at a step by", np.ptp(at[:, 2]))

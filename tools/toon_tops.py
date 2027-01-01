@@ -813,17 +813,35 @@ def folded_again(cloth, m, thick):
         sewn_on(cloth, f"{name} hem roll", name, cloth.pieces[f"{name} hem roll"].uv, high, normal)
 
 
-# How far over the trousers the front of a top stays as the thighs of somebody who sits down come up, and how deep it sags between the two (metres); how far the one and the other are up (degrees) as it is looked at, the last in a stride; and how much more of
-# what it goes with them it has from the thigh on its own side than from the other; and how far under the joint of the hip the lap begins (metres).
-ON_A_THIGH, SAGS, COMES_UP, ITS_OWN, LAP = 0.009, 0.020, ((35, 35), (50, 50), (65, 65), (82, 82), (30, -20)), 0.25, 0.060
+# How far over the trousers the front of a top lies on who sits, and how deep it sags between the thighs (metres); how much more of what it goes with the legs it has from the one on its own side than from the other, over the
+# thigh and beside it: with more, its hem went steeply aslant at each step; and how far under the joint of the hip the lap begins (metres).
+ON_A_THIGH, SAGS, ITS_OWN, LAP = 0.004, 0.015, (0.15, 0.6), 0.060
+# The chair they all sit on (metres), and how far they lean back on it (degrees): who has a broad seat sits higher over it, with the thighs going down to the knees (`seated_at`).
+CHAIR, LEANS = 0.39, 8.5
+# How somebody goes as it is looked at, seen from the hips: how far up the one thigh and the other are (degrees; the first number is a share of how far as they sit, the second is added), how the shins lean, and how much
+# that counts. First of all as they sit. On the way down they bend forward over thighs that are as high as they get, and what lay over those stood a hand over the lap afterwards, with the hands of who sits under it.
+# Then as they come up, and at two moments of a step.
+SITS = (((1, 0), (1, 0), (2, 2), 9.0), ((1, 24), (1, 24), (-20, -20), 0.7), ((1, -3), (1, -3), (-28, -28), 0.3), ((0.72, 0), (0.72, 0), (-34, -34), 0.3),
+        ((0, 19), (0, -11), (1, -45), 1.0), ((0, 32), (0, -8), (-14, -13), 1.0), ((0, -11), (0, 19), (-45, 1), 0.5))
+# How much worse it is that it lies under them than over them.
+UNDER = 2.5
 
 
-def over_the_thighs(at, legs, theirs, look, of_legs, its_own, parts=72, steps=41):
-    """With how much of the shins each of the places `at` of a top just stays over the trousers (`legs`, their weights `theirs`, `of_legs`: which bones are those of the legs) all the way as somebody sits
-    down: with that it comes to lie on the lap. (The shins of who sits stay upright: they carry the cloth forward and up with the knees and do not turn it. With the thighs, that turn, the hem was drawn back under the front of the trousers.) Between the thighs the cloth spans from one to the other, with a shallow sag. Looked at from the side, round the joint of the hip: how far out the trousers are each way."""
-    hip, turn = look.joints["LeftUpLeg"], np.linspace(0, 0.4, steps)
-    long = np.linalg.norm(look.joints["LeftLeg"] - hip)
-    flat, sheets = (lambda places: np.stack([hip[1] - places[..., 1], places[..., 2] - hip[2]], axis=-1)), []
+def seated_at(look):
+    """How far up to the hips the thighs of somebody are who sits on a chair (degrees, 90 is square): the joint of the hip is as high over it as they have flesh under it, and the knee stays as high as it was."""
+    hip, knee, at = look.joints["LeftUpLeg"], look.joints["LeftLeg"], look.skin.points
+    at = at[(np.abs(at[:, 0] - hip[0]) < 0.05) & (np.abs(at[:, 2] - hip[2] + 0.085) < 0.115)] - hip
+    under = (at @ np.array([0, np.sin(np.radians(75)), -np.cos(np.radians(75))])).max()
+    return np.degrees(np.arccos(np.clip((CHAIR + under - knee[2]) / np.linalg.norm(knee - hip), 0, 0.6))) - LEANS
+
+
+def over_the_thighs(at, legs, theirs, look, of_legs, its_own, parts=72):
+    """How much of the shins each of the places `at` of a top goes with, so that it lies on the trousers (`legs`, their weights `theirs`, `of_legs`: which bones are those of the legs) or on the bare thighs of who sits, and as
+    little under or over them as may be on the way down and at a step (`SITS`). Between the thighs the cloth spans from one to the other, with a shallow sag. Looked at from the side, round the joint of the hip: how far
+    out the trousers are each way. (The shins of who sits stay upright: they carry the cloth forward and up with the knees and do not turn it. With the thighs, that turn, the hem was drawn back under the front of the
+    trousers; and with both of both there were five bones for a place that holds four, and the front got dents.)"""
+    hip = look.joints["LeftUpLeg"]
+    flat, sheets = (lambda places: np.stack([hip[2] - places[..., 2], hip[1] - places[..., 1]], axis=-1)), []
     # (Before the end of short ones the thighs themselves, or the cloth sank between them there.)
     for points, faces, follow in ((legs.at, legs.triangles(), theirs), (look.skin.points, look.skin.triangles, look.skin.weights)):
         faces = faces[np.isfinite(points[faces]).all(axis=(1, 2))]
@@ -833,40 +851,47 @@ def over_the_thighs(at, legs, theirs, look, of_legs, its_own, parts=72, steps=41
             used = used[share[used] > 0.8]
         sheets.append((points[used] + ON_A_THIGH * normals_of(np.nan_to_num(points), faces)[used], share[used]))
     places, share = (np.concatenate(both) for both in zip(*sheets))
-    worn, lies = flat(places), flat(at)
+    worn, lies, knee = flat(places), flat(at), flat(look.joints["LeftLeg"])
     across, centres = np.abs(places[:, 0]), np.linspace(0, 2.0 * abs(hip[0]), 21)
     way = lambda places: np.arctan2(places[..., 1], places[..., 0]) / (2 * np.pi) * parts + parts / 2
-    least = np.zeros(len(at))
     # (Past the middle of a thigh as over it: beside the hips the trousers lie close under the cloth all the way up, and its corner was thrown up there.)
     column = np.interp(np.minimum(np.abs(at[:, 0]), 1.15 * abs(hip[0])), centres, np.arange(len(centres)))
-    for degrees, other in COMES_UP:
+
+    def turned(places, degrees):
         c, s = np.cos(np.radians(degrees)), np.sin(np.radians(degrees))
-        # (Of what goes with the thighs the part `its_own` has it from the one on its side.)
-        along = [its_own * np.sin(np.radians(degrees)) + (1 - its_own) * np.sin(np.radians(other)), 1 - its_own * np.cos(np.radians(degrees)) - (1 - its_own) * np.cos(np.radians(other))]
-        raised = lambda places: np.stack([c * places[..., 0] - s * places[..., 1], s * places[..., 0] + c * places[..., 1]], axis=-1)
-        there = worn + share[:, None] * (raised(worn) - worn)
+        return np.stack([c * places[..., 0] - s * places[..., 1], s * places[..., 0] + c * places[..., 1]], axis=-1)
+
+    shins = np.linspace(0, 0.4, 41)
+    edge = (1 - eased((at[:, 2] - at[:, 2].min() - 0.03) / 0.05))[:, None]
+    cost = 2e-5 * shins[None] * np.ones((len(at), 1))
+    sits = seated_at(look)
+    for one, other, (shin, second), counts in SITS:
+        one, other = (share_ * sits + more for share_, more in (one, other))
+        there = worn + share[:, None] * (turned(worn, one) - worn)
         # (Each way round as far out as the farthest of the cloth there, and no hollow where the mesh has no place.)
         out, sector = np.zeros((len(centres), parts)), np.floor(way(there)).astype(int) % parts
         for row, centre in enumerate(centres):
             # (Once they are well up the lap alone: what lies higher, in the bend of the hip, is gathered up between belly and thighs, out of sight behind the cloth that comes down there.)
-            some = (np.abs(across - centre) < 0.022) & ((degrees < 60) | (places[:, 2] < hip[2] - LAP))
-            np.maximum.at(out[row], sector[some], np.linalg.norm(there[some], axis=1))
+            mine = (np.abs(across - centre) < 0.022) & ((one < 60) | (places[:, 2] < hip[2] - LAP))
+            np.maximum.at(out[row], sector[mine], np.linalg.norm(there[mine], axis=1))
         out = np.maximum(out, 0.5 * (np.roll(out, 1, axis=1) + np.roll(out, -1, axis=1)) * (out == 0))
-        # Between the thighs it spans from one to the other, once they are up.
-        spans = np.maximum.accumulate((out * (centres < 1.25 * abs(hip[0]))[:, None])[::-1], axis=0)[::-1]
-        out = np.maximum(out, (other > 0) * (spans - SAGS * (1 - eased(centres / (0.6 * abs(hip[0]))))[:, None]))
-        goes = lies[:, None] + turn[None, :, None] * long * np.stack(along, axis=1)[:, None]
+        if other > 0:
+            # Between the thighs it spans from one to the other, once they are up.
+            spans = np.maximum.accumulate((out * (centres < 1.25 * abs(hip[0]))[:, None])[::-1], axis=0)[::-1]
+            out = np.maximum(out, spans - SAGS * (1 - eased(centres / (0.6 * abs(hip[0]))))[:, None])
+        # (Of what goes with the legs the part `its_own` has it from the one on its side.)
+        both = lambda first, last: its_own[:, None] * first + (1 - its_own[:, None]) * last
+        on = both(turned(knee, one) + turned(lies - knee, shin), turned(knee, other) + turned(lies - knee, second)) - lies
+        goes = lies[:, None] + shins[None, :, None] * on[:, None]
         here, low = way(goes) - 0.5, np.minimum(column.astype(int), len(centres) - 2)
         first, part = np.floor(here).astype(int), here - np.floor(here)
         ring = lambda row: (1 - part) * out[row[:, None], first % parts] + part * out[row[:, None], (first + 1) % parts]
         far = (1 - (column - low))[:, None] * ring(low) + (column - low)[:, None] * ring(low + 1)
         over = np.linalg.norm(goes, axis=2) - far
-        # (Where it lies nearer than that to them as it hangs, it may stay so.)
-        bad = over < np.minimum(over[:, -1:], 0) - 0.0015
-        # From which share of the turn on it is over them, and stays so.
-        last = np.where(bad.any(axis=1), steps - np.argmax(bad[:, ::-1], axis=1), 0)
-        least = np.maximum(least, turn[np.minimum(last, steps - 1)])
-    return least
+        under = np.maximum(0, -over)
+        # (That it lies over them counts at the hem alone: higher up it hangs before the belly.)
+        cost += counts * (UNDER * under ** 2 + edge * np.maximum(0, over * (far > 0)) ** 2)
+    return shins[cost.argmin(axis=1)]
 
 
 def on_the_lap(cloth, m, how, follow, legs, theirs, look):
@@ -879,29 +904,22 @@ def on_the_lap(cloth, m, how, follow, legs, theirs, look):
     some = of_the_trunk(cloth)
     some = some[np.isfinite(cloth.at[some]).all(axis=1)]
     at = cloth.at[some]
-    front = eased((np.cos(m.body.angle(at)) + 0.10) / 0.50)
+    front = eased((np.cos(m.body.angle(at)) + 0.35) / 0.90)
     old = own[some][:, left | right].sum(axis=1)
-    own_side = ITS_OWN + (1 - ITS_OWN) * eased((np.abs(at[:, 0]) - abs(hip[0])) / 0.045)
+    own_side = ITS_OWN[0] + (ITS_OWN[1] - ITS_OWN[0]) * eased((np.abs(at[:, 0]) - abs(hip[0])) / 0.045)
     share = 0.5 + 0.5 * own_side * np.sin(0.5 * np.pi * np.clip(at[:, 0] / (1.15 * abs(hip[0])), -1, 1))
-    much = over_the_thighs(at, legs, theirs, look, left | right, np.maximum(share, 1 - share))
-    # What it has of the shins, in front, and of the thighs, at the sides and behind.
-    wanted = np.stack([front * much, (1 - front) * old], axis=1)
+    shins = over_the_thighs(at, legs, theirs, look, left | right, np.maximum(share, 1 - share))
+    # What it has of the shins, in front, and of either thigh, as it was, at the sides and behind.
     was = own[some][:, left].sum(axis=1) / np.maximum(old, 1e-9)
-    share = front * share + (1 - front) * np.where(old > 1e-6, was, share)
-    values = np.zeros((len(cloth.at), 3))
-    values[some] = np.concatenate([wanted, share[:, None]], axis=1)
-    edges, trunk = cloth.edges(), np.zeros(len(cloth.at), bool)
-    trunk[some] = True
-    for turn in range(14):
+    wanted = np.concatenate([(front * shins)[:, None], ((1 - front) * old)[:, None] * np.stack([was, 1 - was], axis=1), share[:, None]], axis=1)
+    values, edges, trunk = np.zeros((len(cloth.at), 4)), cloth.edges(), np.zeros(len(cloth.at), bool)
+    values[some], trunk[some] = wanted, True
+    for _ in range(20):
         values[some] = 0.5 * values[some] + 0.5 * cloth.mean(values, edges)[some]
-        if turn < 11:
-            # (Evened out upward alone: with less of the thighs than it needs they came out through it.)
-            values[some, :2] = np.maximum(values[some, :2], wanted)
     # (Not over the seat: there it goes as the trousers do, and evened out the tail of who sits stood off them with a dark gap at its corners.)
-    seat = eased((-np.cos(m.body.angle(at)) - 0.05) / 0.45) * (old > 1e-6)
-    shins, thighs, share = (1 - seat) * values[some].T + seat * np.stack([0 * old, old, np.where(old > 1e-6, was, 0.5)])
-    now = np.minimum(shins + thighs, 1)
-    shins = np.minimum(shins, now)
+    seat = (eased((-np.cos(m.body.angle(at)) - 0.05) / 0.45) * (old > 1e-6))[:, None]
+    shins, ours, theirs_, share = ((1 - seat) * values[some] + seat * np.stack([0 * old, old * was, old * (1 - was), 0.5 + 0 * old], axis=1)).T
+    now = shins + ours + theirs_
     rest = own[some].copy()
     rest[:, left | right] = 0
     # (Four bones hold a place: what lies on the lap has none to spare for the back.)
@@ -909,8 +927,8 @@ def on_the_lap(cloth, m, how, follow, legs, theirs, look):
     rest[:, bones.index("Hips")] += lies * rest[:, spine]
     rest[:, spine] *= 1 - lies
     rest *= ((1 - now) / np.maximum(rest.sum(axis=1), 1e-9))[:, None]
-    for side, part in (("Left", share), ("Right", 1 - share)):
-        rest[:, bones.index(side + "UpLeg")], rest[:, bones.index(side + "Leg")] = (now - shins) * part, shins * part
+    for side, thigh, part in (("Left", ours, share), ("Right", theirs_, 1 - share)):
+        rest[:, bones.index(side + "UpLeg")], rest[:, bones.index(side + "Leg")] = thigh, shins * part
     own[some] = strongest(rest)
     own[some] = strongest(front[:, None] * own[some] + (1 - front)[:, None] * clear_in_a_step(cloth, some, own, legs, theirs, look)[some])
     # And the edge that is folded in and what is sewn on go as the cloth they lie on: evened out each by itself, the strip with the buttons sank into the shirt at a step.
