@@ -56,7 +56,7 @@ def made(worn, name):
     module, make = ours()[INSTEAD[name]]
     body = worn.body
     body.worn = worn
-    if not hasattr(body, "rest"):
+    if "rest" not in body.__dict__:
         toon_shop.at_rest(body)
     # (`toon_walk` and `toon_talk` keep two different things under this one word.)
     body.__dict__.pop("hung", None)
