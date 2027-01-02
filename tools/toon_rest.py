@@ -366,8 +366,9 @@ def dear(deep, off, way):
     return (np.maximum(deep - SOFTLY[0], 0) / SOFTLY[1]) ** 2 + np.maximum(off - NEAR_BY[0], 0) / NEAR_BY[1] + (max(out - below - FLARES[0], 0) / FLARES[1]) ** 2 + (max(out - STANDS_OFF[0], 0) / STANDS_OFF[1]) ** 2 + (below / STANDS_OFF[2]) ** 2 + (more / STANDS_OFF[3]) ** 2
 
 
-def beside(worn, clip, name="", only=("Left", "Right")):
-    """The movement with arms that hang laid at the side, the upper half at the flank and the hand by the thigh, and what was done: {side: [degrees farther ahead, upper arm out, forearm out]}. One that holds something, or lies on a lap, stays."""
+def beside(worn, clip, name="", only=("Left", "Right"), more=0.0):
+    """The movement with arms that hang laid at the side, the upper half at the flank and the hand by the thigh, and what was done: {side: [degrees farther ahead, upper arm out, forearm out]}. One that holds something, or lies on a lap, stays.
+    `more`: an arm that lies deeper than `AT_MOST` goes out by so many degrees besides."""
     times = np.asarray(clip["times"], float)
     if len(times) < 10 or times[-1] - times[0] < 0.4:
         return clip, {}
@@ -407,10 +408,10 @@ def beside(worn, clip, name="", only=("Left", "Right")):
         points = np.cos(inward) * arms.front - sign * np.sin(inward) * arms.left
         aside = [soft(row - usual(row), STRAYS) for row in out]
 
-        def pose(more, far, below):
+        def pose(on, far, below):
             way = lambda o, a: unit(-UP + np.tan(np.radians(sign * np.clip(o, -60, 60)))[:, None] * arms.left + np.tan(np.radians(np.clip(a, -65, 65)))[:, None] * arms.front)
-            first = upper + more
-            bends = np.where(swings > 0.5, bend, np.maximum(bend - STRAIGHTER * np.maximum(more, 0), np.minimum(bend, 4.0)))   # (the elbow goes round the belly, and the hand stays at the seam)
+            first = upper + on
+            bends = np.where(swings > 0.5, bend, np.maximum(bend - STRAIGHTER * np.maximum(on, 0), np.minimum(bend, 4.0)))   # (the elbow goes round the belly, and the hand stays at the seam)
             return built(arms.body, side, way(far + aside[0], first), way(below + aside[1], first + bends), way(below - NEARER + aside[2], first + bends + wrist), points)
         look = Look(arms, side, wholly, measure)
         there = room(look, pose, arms, AT_SIDE, dear)
@@ -426,8 +427,11 @@ def beside(worn, clip, name="", only=("Left", "Right")):
             if turn == TIMES or deep.max() < 0.5:
                 break
             least, before = deep.max(), there
-            more = arms.even(np.interp(np.arange(count), look.pictures, GOES_OUT * deep, period=count - 1 if arms.loop else None), 2 * APART, True)
+            out_by = arms.even(np.interp(np.arange(count), look.pictures, GOES_OUT * deep, period=count - 1 if arms.loop else None), 2 * APART, True)
+            there = [there[0], there[1] + out_by, there[2] + 0.5 * out_by]
+        if more and look.deepest() > AT_MOST:
             there = [there[0], there[1] + more, there[2] + 0.5 * more]
+            lay(there)
         told[side] = [round(usual(row)) for row in there]
     return (arms.written(), told) if told else (clip, {})
 

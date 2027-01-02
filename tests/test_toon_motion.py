@@ -300,6 +300,25 @@ def test_an_arm_is_not_laid_at_the_side_when_that_puts_it_into_the_body():
         M.step = kept
 
 
+def test_a_hair_too_deep_at_the_side_costs_the_arm_a_few_degrees_and_not_the_whole_step():
+    """A finger that is a little wider tips the mark of the arm at the side: it goes out a little, and is not left where it stood off before. (The one above is still given up: no room helps it.)"""
+    off, kept, asked = T.turned(STANDS, "LeftArm", (0, 0, 1), 20), M.step, []
+    side = lambda deep: lambda worn, clip, name, more=0.0: (asked.append(more), (T.turned(STANDS, "LeftArm", (0, 0, 1), more - deep), {"Left": [more]}))[1]
+    out = lambda clip: float(np.degrees((Rotation.from_quat(STANDS["turns"]["LeftArm"][5]).inv() * Rotation.from_quat(clip["turns"]["LeftArm"][5])).magnitude()))
+    found = []
+    try:
+        for deep in np.arange(0, 16, 1.0):
+            M.step = lambda what, deep=deep: ("toon_rest.beside", side(deep))
+            clip, about = M.finished(WORN, off, "x", steps=(("side", ("toon_rest.beside",)),))
+            assert clip is not off and not about["undone"] and about["steps"]["side"] == {"Left": [asked[-1]]}, (deep, about["undone"])
+            found.append((deep, asked[-1], out(clip)))
+    finally:
+        M.step = kept
+    assert max(more for _, more, _ in found) > 0 and max(asked) <= 8, found
+    assert max(abs(deep - more - away) for deep, more, away in found if deep >= more) < .1, found
+    assert np.abs(np.diff([more - deep for deep, more, _ in found])).max() <= 4, ("no wider finger makes the arm leap", found)
+
+
 def test_what_may_follow():
     raised = T.turned(STANDS, "LeftArm", (0, 0, 1), np.linspace(0, 100, 61))
     poses = {}
