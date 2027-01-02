@@ -536,6 +536,10 @@ def lowered(worn, clip, lying, most):
     return clip, {}
 
 
+# Hands that go to the face because they mean it (tears, fear, a yawn), or past it, both alike.
+AT_THE_FACE = ("crying", "terrified", "yawn", "jumpingJacks")
+
+
 def beside_the_face(arms, told):
     """A raised hand that shows its palm goes beside the face."""
     head, whole = arms.since("Head"), arms.body
@@ -588,7 +592,8 @@ def repaired(worn, clip, name="", measure=None):
         return clip, {}
     arms, told = Carried(worn, clip), {}
     elbows(arms, told)
-    beside_the_face(arms, told)
+    if name not in AT_THE_FACE:
+        beside_the_face(arms, told)
     wrists(arms, told)
     hang(arms, measure, told)
     return arms.written(), told

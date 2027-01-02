@@ -69,6 +69,14 @@ def test_a_quick_movement_of_both_arms_stays_in_step():
     assert max([v[0] for side in left.values() for v in side.values()], default=0) < 12, left
 
 
+def test_arms_alike_stay_so_when_one_is_deeper_in_the_body():
+    """The deeper one alone went far ahead, and who jumps like a jack swam with one arm."""
+    clip = clip_of(1.1, LeftArm=lambda t: (0, 0, .55 - 1.35 * np.cos(2 * np.pi * t / .55)), RightArm=lambda t: (0, 0, -.45 + 1.35 * np.cos(2 * np.pi * t / .55)))
+    (P0, _), (P, _) = places(clip), places(F.freed(WORN, clip)[0])
+    apart = lambda P: np.linalg.norm(P[:, OF["LeftHand"]] - P[:, OF["RightHand"]] * [-1, 1, 1], axis=1).max()
+    assert apart(P0) < .06 and apart(P) < .25, (apart(P0), apart(P))
+
+
 def test_the_step_of_the_whole_movement_does_both():
     """`toon_arms.repaired`: quickly first, and exactly only where that left something."""
     clip = T.gesture(-.03)
