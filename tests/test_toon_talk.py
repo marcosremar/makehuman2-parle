@@ -84,6 +84,21 @@ def in_a_shirt(wide=.16, deep=.115):
     points = np.concatenate([b.points, p]); skin = np.array([names.index(x) if x in names else 0 for x in b.strong]); b.worn = toon_clear.Worn(b, points, np.zeros_like(points), f + n, np.concatenate([b.part, np.array(["top"] * len(p), object)]), np.concatenate([skin, own])[:, None], np.ones((len(points), 1)), names); toon_shop.at_rest(b); return b
 
 
+def with_more(b, points, ways, part, bone):
+    """The person with a patch of surface more, all of it on one bone."""
+    n = len(points); own = np.zeros((n, b.shared.shape[1]), b.shared.dtype); own[:, 0] = list(b.sharers).index(bone); much = np.zeros((n, b.shares.shape[1])); much[:, 0] = 1
+    b.points, b.normals, b.shared, b.shares = np.concatenate([b.points, points]), np.concatenate([b.normals, ways]), np.concatenate([b.shared, own]), np.concatenate([b.shares, much]); b.part, b.strong = np.concatenate([b.part, np.array([part] * n, object)]), np.concatenate([b.strong, np.array([bone] * n, object)]); return b
+
+
+def test_an_arm_over_the_fold_of_a_wide_sleeve_is_not_in_the_side():
+    """How deep the left arm is in the side as the elbow is out in a shrug: the side is where a patch of cloth is, which looks in and down (a fold), or out."""
+    def deep(x, way):
+        b = somebody(); a, z = b.at("LeftArm"), b.at("LeftForeArm"); d = T.unit(z - a); u = T.unit(np.cross(d, [0, 0, 1.0])); v = np.cross(d, u); turn, along = (g.ravel() for g in np.meshgrid(np.linspace(0, 2 * np.pi, 24, endpoint=False), np.linspace(.5, .95, 12))); out = np.cos(turn)[:, None] * u + np.sin(turn)[:, None] * v
+        with_more(b, a + along[:, None] * (z - a) + .04 * out, out, "skin", "LeftArm"); y, z = (g.ravel() for g in np.meshgrid(np.arange(1.14, 1.34, .008), np.arange(-.06, .06, .008))); n = len(y); with_more(b, np.stack([np.full(n, x), y, z], 1), np.tile(T.unit(np.array(way, float)), (n, 1)), "top", "Spine2")
+        c = T.shrug(b); c["bones"] = T.bones(b, c); return max(T.pressed(b, c, i, "Left", 0.0) for i in range(22, 44, 4))
+    assert deep(.165, (-.8, -.6, 0)) < .002, deep(.165, (-.8, -.6, 0)); assert deep(.24, (1, 0, 0)) > .01, deep(.24, (1, 0, 0))
+
+
 def test_hands_on_a_dressed_belly_touch_it_through_every_cramp_and_pass_beside_the_shirt():
     b = in_a_shirt(); c = T.hold_belly(b); c["bones"] = T.bones(b, c); t = np.asarray(c["times"])
     for s in ("Right", "Left"):
