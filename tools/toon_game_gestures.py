@@ -8,9 +8,10 @@ sys.path[:0] = [str(Path(__file__).resolve().parent), str(Path(__file__).resolve
 import toon_clear as clear  # noqa: E402
 import toon_day as day  # noqa: E402
 import toon_shop as shop  # noqa: E402
+import toon_speaks as speaks  # noqa: E402
 import toon_talk as talk  # noqa: E402
 
-CAST = {"parleTalk": talk.talk, "parleListen": lambda b: talk.listen(b, led=True), "parleWave": lambda b: talk.wave(b, near=True), "parleGreet": lambda b: talk.wave(b, brief=True), "parleThink": lambda b: talk.think(b, led=True)}
+CAST = {"parleTalk": talk.talk, "parleListen": lambda b: talk.listen(b, led=True), "parleWave": lambda b: talk.wave(b, near=True), "parleGreet": lambda b: talk.wave(b, brief=True), "parleThink": lambda b: talk.think(b, led=True), **speaks.SPEAKS}
 
 
 def cast(path):
