@@ -82,12 +82,9 @@ def on_breastbone(b):
     return min(b.high - .036 * b.reach / .46, b.at("Neck")[1] - .158)
 
 
-HEART = .31   # metres lower the palm lies for each metre a belly stands out: of somebody broad the neck is short, and a hand as high as the breastbone begins lay under the chin and not at the heart
-
-
 def thanks(b):
     """`toon_talk.thanks` with the hand higher, flat on the breastbone under the collar, where no chest keeps it off the cloth, the fingers up towards the other shoulder: so the elbow hangs by the ribs. (Where a breast falls away steeply under the collar the palm looks down along it and the elbow is kept in: with the hand higher and across the breast the forearm was a level bar under the chin.)"""
-    end = 3.9; who = asker(b); y = on_breastbone(b) - HEART * b.belly(); steep = float(np.clip((spot_on(b, 0, y)[1][1] - .24) / .2, 0, 1)); down = unit(np.mean([spot_on(b, 0, y + h)[1] for h in (-.03, -.01, .01, .03)], axis=0) * [0, 1, 1]); flat_ = (*OPEN[:6], .95)
+    end = 3.9; who = asker(b); y = on_breastbone(b); steep = float(np.clip((spot_on(b, 0, y)[1][1] - .24) / .2, 0, 1)); down = unit(np.mean([spot_on(b, 0, y + h)[1] for h in (-.03, -.01, .01, .03)], axis=0) * [0, 1, 1]); flat_ = (*OPEN[:6], .95)
     heart = Lies(.95, 3.10, CHEST, lambda b: [spot_on(b, x, h) for h in (y, y - .02 * (1 - steep), y + .02) for x in (.02 * steep, -.025 * (1 - steep), .02)], [-.64 + .06 * steep, .76 + .08 * steep, .1], [.05 - .25 * steep, -1, -.10], press=flat_, rolls=(-.25, -.1, .05, .2), facing=tuple(-down) if steep > 0 else None)
     heart.taps = [(1.0, 1.95, .002)]
     wide = .3 * b.belly(); hip, waist = ((unit([.30 + wide, -.94, z]).tolist(), unit(f).tolist(), palm, (0, 0)) for z, f, palm in ((.14, [.10 + wide, -.66, .74], [-.97, .05, .10]), (.24, [-.34, .16, .92], [-.80, .05, -.55])))   # the elbow by the ribs and a little before them all the way: led by the wrist alone it shot out behind the back
@@ -168,7 +165,7 @@ def texting(b):
         at = np.array([S[0] * x, S[1] - y * reach, 0]); at[2] = max(S[2] + z * reach, b.front(at[1]) + .055); eyes = eyes_of(b) + [.6 * at[0], -.03, .02]; high = float(np.arcsin(unit(eyes - at)[1])); lies = shown(at, eyes, 0, float(np.clip(back - high, -.70, 0)))  # `back`: so far (radians) it lies back from upright, whatever the eyes ask, or its back is a dark edge from the front
         at = off_body(b, at, lies, PHONE, .045); half = Rotation.from_rotvec(.6 * Rotation.from_matrix(chest).as_rotvec()).as_matrix(); place = P2 + np.einsum("tij,j->ti", half, at - b.at("Spine2")) + np.stack([.008 * q[:, 1], .004 * air + .008 * q[:, 2] - .030 * up, .006 * q[:, 3]], 1); return place, half @ about([1.0, 0, 0], .03 * q[:, 1] - .04 * up) @ about(UP, .07 * q[:, 2]) @ lies
     slants = sorted((.8, 1.0, 1.2, .6), key=lambda x: round(max(0, typing(b, x).told["poke"] - .4) + .3 * max(0, 12 - typing(b, x).told["apart"])))[:3]
-    few = [0, len(t) // 2]; ways = [((x, y, z, back, slant), 4 * (y - .12) ** 2 + 1.2 * (back - .52) ** 2 + 1.5 * (z - .78) ** 2 + 1.2 * (x - .25) ** 2) for x in (.10, .30) for y in (.12, .17) for z in (.68, .78) for back in (.50, .58) for slant in slants]
+    few = [0, len(t) // 2]; ways = [((x, y, z, back, slant), 4 * (y - .12) ** 2 + 1.2 * (back - .60) ** 2 + 1.5 * (z - .78) ** 2 + 1.2 * (x - .25) ** 2) for x in (.10, .30) for y in (.12, .17) for z in (.68, .78) for back in (.54, .58) for slant in slants]
 
     def put(what):
         return {"Right": tuple(x[few] for x in holding(b, typing(b, what[4]), *way(*what[:4])))}
@@ -265,6 +262,7 @@ def half_on(clip):
     return out
 
 
+FARTHER, STRAIGHTER = (.05, .14), .35   # of short arms: how much farther ahead the middle of their swing is, and how much wider it is (radians), and how much of the bend at the elbow they leave out
 TURNED_IN, BEHIND, EASES = 14.0, -3.0, .0004   # degrees the whole arm is turned in about itself, so that the bent forearm goes before the thigh and not out beside it, when it is farthest ahead (behind: not at all); how far in of where it hangs the upper arm may come; and metres of cloth a hand may press
 
 
@@ -298,12 +296,22 @@ def close_by(b, p, loop, rest=False, on=None):
     return to(more)
 
 
+def short_arms(b):
+    """How short (0 to 1) the arms of somebody are for the height of the shoulders: beside hips as broad as anybody's the same angles take such a hand half as far, and turned in with its forearm it goes out of sight behind the edge of the shirt."""
+    return float(np.clip((.335 - b.reach / b.high) / .05, 0, 1))
+
+
+def as_far(b, manner):
+    """This manner for the arms of this body: short ones swing farther, before the body and behind it, and nearly straight, so that the hand goes to and fro and not the elbow out."""
+    short = short_arms(b); return replace(manner, swing=(manner.swing[0] + FARTHER[0] * short, manner.swing[1] + FARTHER[1] * short), bend=(manner.bend[0] * (1 - STRAIGHTER * short), manner.bend[1])) if short else manner
+
+
 def strolled(b, manner):
     """One cycle of this manner from the strike of the left heel, the feet as near to the line as broad legs pass each other: (Pose, speed, told). Made once for a body."""
     kept = b.__dict__.setdefault("strolls", {})
     if str(manner) in kept:
         return kept[str(manner)]
-    told, was = None, getattr(b, "stride_half", None)
+    called, manner = str(manner), as_far(b, manner); inward = 1 - short_arms(b); told, was = None, getattr(b, "stride_half", None)
     for half in np.arange(.08, max(.10, b.at("LeftFoot")[0]), .0125) if getattr(b, "worn", None) is not None else [None]:
         if half is not None:
             b.stride_half = float(half)
@@ -313,8 +321,8 @@ def strolled(b, manner):
     b.__dict__.pop("stride_half", None)
     if was is not None:
         b.stride_half = was
-    ahead = {k: soft((np.asarray(arm["swing"], float) - manner.swing[0] + manner.swing[1]) / (2 * manner.swing[1])) for k, arm in p.arms.items()}; p = replace(p, arms={k: {**arm, "spin": INWARD * soft((np.asarray(arm["swing"], float) + .05) / (sum(manner.swing) + .05)) + (Rotation.from_matrix(grip.rolled(b)).as_rotvec()[0] if k == "Right" else 0), "turned": np.radians(TURNED_IN) * ahead[k]} for k, arm in p.arms.items()})
-    p = replace(one_after_another(p), shape={s: np.repeat(grip.flat(rest.LOOSE)[None], len(p.t), 0) for s in SIDES}); kept[str(manner)] = close_by(b, knees_open(b, knees_open(b, knees_open(b, p))), True), speed, told; return kept[str(manner)]
+    ahead = {k: soft((np.asarray(arm["swing"], float) - manner.swing[0] + manner.swing[1]) / (2 * manner.swing[1])) for k, arm in p.arms.items()}; p = replace(p, arms={k: {**arm, "spin": INWARD * inward * soft((np.asarray(arm["swing"], float) + .05) / (sum(manner.swing) + .05)) + (Rotation.from_matrix(grip.rolled(b)).as_rotvec()[0] if k == "Right" else 0), "turned": np.radians(TURNED_IN) * inward * ahead[k]} for k, arm in p.arms.items()})
+    p = replace(one_after_another(p), shape={s: np.repeat(grip.flat(rest.LOOSE)[None], len(p.t), 0) for s in SIDES}); kept[called] = close_by(b, knees_open(b, knees_open(b, knees_open(b, p))), True), speed, told; return kept[called]
 
 
 def walking(b, manner):

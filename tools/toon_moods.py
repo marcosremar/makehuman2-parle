@@ -392,6 +392,19 @@ class OwnChair:
         walk.SEAT, walk.PERCH, walk.LEANS, walk.HOVERS = self.was; [self.b.__dict__.pop(k, None) for k in self.KEEPS]; self.b.__dict__.update(self.had)
 
 
+THUMB_GOES = 1.0   # radians a thumb turns at its root to lie beside the fingers; beyond half as much again it is out of joint
+
+
+def thumb_turned(b, side, v):
+    """How far (radians) the thumb of a shape is turned at its root from where it is in the body."""
+    return float(Rotation.from_matrix(grip.digits(b, side, v)[side + "HandThumb1"][0]).magnitude())
+
+
+def out_of_joint(b, side, v):
+    """How little a thumb is liked that is turned farther than one goes: nothing up to there."""
+    return (max(0.0, thumb_turned(b, side, v) - THUMB_GOES) / .12) ** 2
+
+
 def straightened(b):
     """The hands on the thighs, laid flat: the fingers side by side, none of them hooked over an edge, the thumbs beside them, nearly straight, on the cloth and off the belly; they do not make a ring with the first finger."""
     t = np.arange(2) / FPS; go, front, tip = b.sits; lean = b.sit_lean; c = laid(b, Pose(t, np.repeat(go[None], 2, 0), np.array([[0, tip, 0]] * 2), np.array([[0, lean, 0]] * 2), np.zeros((2, 3)), stood(b, t), {})); P, W = c["all"]
@@ -407,7 +420,7 @@ def straightened(b):
         index = s.posed(v)[s.of("Index1") | s.of("Index2") | s.of("Index3")]; root, end, all_ = s.of("Thumb1"), s.of("Thumb3"), s.of("Thumb"); f = unit(index[np.argsort(index[:, 0])[-20:]].mean(0) - index[np.argsort(index[:, 0])[:20]].mean(0)); out = unit(np.array([0, 0, s.sign]) - f * f[2] * s.sign); want = unit(f * np.cos(.62) + out * np.sin(.62)); tree = cKDTree(index)
 
         def cost(x):
-            v[12:17] = x; p = s.posed(v); d = lap.far(p[all_] @ F.T + at); e = lap.far(p[end] @ F.T + at); way = unit(p[end].mean(0) - p[root].mean(0)); gap = float(tree.query(p[end])[0].min()); return (lap.under(p[all_] @ F.T + at - [0, 0, .012]) / .003) ** 2 + (max(0, float(e.min()) - .001) / .004) ** 2 + (min(0, float(d.min()) + .001) / .0008) ** 2 + 14 * (1 - way @ want) + 2 * ((x[3:] - .10) ** 2).sum() + 6 * (np.maximum(0, -.10 - x[3:]) + np.maximum(0, x[3:] - .45)).sum() + (max(0, .010 - gap) / .004) ** 2 + 2 * (np.linalg.norm(x[:3]) - 1) ** 2
+            v[12:17] = x; p = s.posed(v); d = lap.far(p[all_] @ F.T + at); e = lap.far(p[end] @ F.T + at); way = unit(p[end].mean(0) - p[root].mean(0)); gap = float(tree.query(p[end])[0].min()); return (lap.under(p[all_] @ F.T + at - [0, 0, .012]) / .003) ** 2 + (max(0, float(e.min()) - .001) / .004) ** 2 + (min(0, float(d.min()) + .001) / .0008) ** 2 + 14 * (1 - way @ want) + 2 * ((x[3:] - .10) ** 2).sum() + 6 * (np.maximum(0, -.10 - x[3:]) + np.maximum(0, x[3:] - .45)).sum() + (max(0, .010 - gap) / .004) ** 2 + 2 * (np.linalg.norm(x[:3]) - 1) ** 2 + out_of_joint(b, side, v)   # (asked only to touch the cloth, one found the way down to it from above, turned over at its root, and stood in the trousers like a peg)
         best = min((minimize(cost, x0, method="Nelder-Mead", options={"maxiter": 420, "xatol": 1e-3, "fatol": 1e-3, "initial_simplex": np.array(x0) + np.vstack([np.zeros(5), .15 * np.eye(5)])}) for x0 in (v[12:17].copy(), (.30, .8, .15, .1, .1), (.6, .7, .2, .1, .1), (.1, .9, .5, .1, .1), (.05, 1.0, .0, .1, .1), (-.1, 1.0, -.3, .1, .1))), key=lambda r: r.fun); v[12:17] = best.x; told = list(told); told[3] = v.copy(); b.laps[side] = (b.laps[side][0], b.laps[side][1], tuple(told))
 
 
@@ -452,8 +465,8 @@ def at_rest(b, p, c, sides=("Left", "Right")):
 
 @seated_on
 def sit_look(b):
-    """Sits and looks about: calmly to the left, stays there, to the right, stays, and ahead again; the eyes and the head first, the chest after them by half of it, the hands on the thighs. Goes round."""
-    end = 7.6; t = clock(end); side = lambda d, much: much * one(t, (0, 0), (.5 + d, 0), (1.45 + d, 1), (2.6 + d, .94), (4.05 + d, -1), (5.3 + d, -.95), (6.5 + d, 0), (end, 0), even=.10); yaw, chest = side(0, .80), side(.12, .40); down = one(t, (0, .02), (.8, .05), (1.5, -.02), (2.6, .02), (3.3, .07), (4.1, -.03), (5.3, .02), (5.9, .06), (6.9, .02), (end, .02)); look = np.stack([yaw, down, -.07 * yaw], 1)
+    """Sits and looks about: calmly to the left, stays there, to the right, stays, and ahead again; the eyes and the head first, the chest after them by half of it (by less where there is a belly: the shirt went with it over the wrist), the hands on the thighs. Goes round."""
+    end = 7.6; t = clock(end); side = lambda d, much: much * one(t, (0, 0), (.5 + d, 0), (1.45 + d, 1), (2.6 + d, .94), (4.05 + d, -1), (5.3 + d, -.95), (6.5 + d, 0), (end, 0), even=.10); yaw, chest = side(0, .80), side(.12, .40 - b.belly()); down = one(t, (0, .02), (.8, .05), (1.5, -.02), (2.6, .02), (3.3, .07), (4.1, -.03), (5.3, .02), (5.9, .06), (6.9, .02), (end, .02)); look = np.stack([yaw, down, -.07 * yaw], 1)
     p, c, front = on_seat(b, t, look, one(t, (0, 0), (.6, 0), (1.7, .8), (2.7, .7), (4.3, -.8), (5.4, -.7), (6.9, 0), (end, 0), even=.16), .015 * np.abs(yaw), chest, 51); p = at_rest(b, p, c); clip = laid(b, p)
     clip = finished(b, clip, loop=True, sit=np.ones(len(t)), front=front, shape=p.shape, marks={"left": 1.9, "right": 4.6}, props={"seat": walk.chair(front)}, face=felt(end, mouthSmile=[(0, 0), (1.5, .1), (2.3, .3), (3.4, .1), (4.8, .25), (6.2, .05), (end, 0)])); clip["resting"] = {s: b.laps[s][:2] for s in SIDES}; return clip
 
