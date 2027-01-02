@@ -207,6 +207,11 @@ def test_a_hand_that_waves_goes_beside_the_face_and_goes_on_waving():
     assert np.ptp(now[:, 0]) > .7 * np.ptp(was[:, 0]) and np.abs(now[:, 1] - was[:, 1]).max() < .03, "it waves as far, and as high"
 
 
+def test_who_cries_has_the_hands_at_the_face():
+    clip = raised()
+    assert "aside" in R.repaired(WORN, clip, "waving")[1] and "aside" not in R.repaired(WORN, clip, "crying")[1]
+
+
 def test_a_hand_that_is_bound_for_the_head_goes_there():
     assert "aside" not in R.repaired(WORN, raised(shows=False))[1]
 

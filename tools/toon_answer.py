@@ -114,6 +114,10 @@ BESIDE = 0.12
 SWEEP, WAVES_ON, WRIST = 0.40, 3.0, (0.75, 0.04)
 # An arm that hangs by hand of this module (`hangs_by`): the ways (degrees) of upper arm and forearm, ahead and out.
 BY_SIDE = (4.0, 18.0), (18.0, 6.0)
+# ---- whose arms do not talk: joy, fear, tears, a dance. What puts the hands of a talker before the chest, opens their fingers and keeps their chin down would undo just what these say.
+ACTS = ("cheering", "victory", "excited", "jumpingJacks", "laughing", "sitLaughing", "crying", "terrified", "surprised", "yawn", "capoeiraGinga", "danceSambaPagode", "danceSalsaFemale", "danceHouse")
+# Elbows so far (m) over the shoulders, not at all and wholly, are arms thrown up: joy too, whatever the movement is called.
+THROWN = (0.00, 0.06)
 # ---- a chin: no farther up (degrees) than to the second, and slower from the first on.
 CHIN = (2.0, 7.0)
 # ---- the arms of who comes to rest: how far (degrees) they swing out, how long (s) to and fro, how soon that is over (s).
@@ -531,7 +535,7 @@ def lowered(whole, told):
     crown = whole.at("Head")[:, 1] + 0.16
     up = {side: whole.at(side + "HandMiddle1")[:, 1] - whole.at(side + "Arm")[:, 1] for side in SIDES}
     fore = {side: unit(whole.at(side + "Hand") - whole.at(side + "ForeArm"))[:, 1] for side in SIDES}
-    joy = rising(np.maximum(whole.at("LeftHand")[:, 1], whole.at("RightHand")[:, 1]) - crown, -0.06, 0.02)
+    joy = np.maximum(rising(np.maximum(whole.at("LeftHand")[:, 1], whole.at("RightHand")[:, 1]) - crown, -0.06, 0.02), thrown(whole))
     both = rising(np.minimum(up["Left"], up["Right"]), -0.06, 0.02) * rising(np.minimum(fore["Left"], fore["Right"]), 0.3, 0.6)
     for side, sign in SIDES.items():
         much = both * (1 - joy) * (1 - whole.busy[side]) * (1 - rest.touching(whole, side))
@@ -547,12 +551,17 @@ def lowered(whole, told):
         told.setdefault("lowered", {})[side] = round(1000 * float(fall.max()))
 
 
+def thrown(whole):
+    """How much (0 to 1) both arms are thrown up, and about that moment."""
+    return whole.even(np.min([rising((whole.at(side + "ForeArm") - whole.at(side + "Arm"))[:, 1], *THROWN) for side in SIDES], axis=0), 0.5, True)
+
+
 def nearer(whole, told):
     """Both arms held out long before the chest, as of one who walks asleep: who explains has the elbows by the waist and shows the palms to each other."""
     reach = {side: sum(whole.body.arm[side]) for side in SIDES}
     go = {side: whole.at(side + "Hand") - whole.at(side + "Arm") for side in SIDES}
     ahead = {side: (go[side] * whole.front).sum(1) / reach[side] for side in SIDES}
-    both = np.min([rising(ahead[side], *REACHES) * rising(go[side][:, 1] / reach[side], -0.62, -0.42) * (1 - whole.busy[side]) for side in SIDES], axis=0)
+    both = np.min([rising(ahead[side], *REACHES) * rising(go[side][:, 1] / reach[side], -0.62, -0.42) * (1 - whole.busy[side]) for side in SIDES], axis=0) * (1 - thrown(whole))
     both = whole.even(whole.even(both, 0.35, True), 0.35)
     both = np.clip((both - 0.06) / 0.90, 0, 1)   # (an arm that hangs is wholly left alone, or what goes round does not)
     if (both > 0.6).sum() * whole.step < 0.15:
@@ -744,11 +753,11 @@ def carried(thing, went):
     return {**thing, "track": np.round(track, 5).tolist()}
 
 
-def loosened(whole, told):
-    """Fingers in the air."""
+def loosened(whole, told, talks=True):
+    """Fingers in the air. `talks`: the hands are those of somebody who talks."""
     holds = held.holding(whole.worn, whole.W)
     # (Two hands that talk before the chest are no fists, whatever the recorded fingers did on their way, and none for a moment before and after.)
-    talk = np.min([rising(raised(whole, side)[0], 0.20, 0.40) * rising(whole.at(side + "Arm")[:, 1] - whole.at(side + "Hand")[:, 1], 0.0, 0.06) for side in SIDES], axis=0)
+    talk = np.min([rising(raised(whole, side)[0], 0.20, 0.40) * rising(whole.at(side + "Arm")[:, 1] - whole.at(side + "Hand")[:, 1], 0.0, 0.06) for side in SIDES], axis=0) * talks
     for side in SIDES:
         much, _, _ = raised(whole, side)
         bends = np.array([whole.bends(side, finger) for finger in grip.FINGERS])
@@ -980,17 +989,20 @@ def repaired(worn, clip, name=""):
                 strides(whole, told)
                 clip = whole.clip = {**clip, "speed": (STRIDE * np.asarray(clip["speed"], float)).tolist()}
     else:
-        found = {side: waving(whole, side) for side in SIDES}
+        talks = name not in ACTS
+        found = {side: waving(whole, side) if talks else None for side in SIDES}
         planted(whole, told)
-        chins(whole, told)
+        if talks:
+            chins(whole, told)
         answers(whole, told)
-        waves(whole, told, found)
-        points(whole, told)
-        corners(whole, told)
-        offers(whole, told)
-        lowered(whole, told)
-        nearer(whole, told)
-        loosened(whole, told)
+        if talks:
+            waves(whole, told, found)
+            points(whole, told)
+            corners(whole, told)
+            offers(whole, told)
+            lowered(whole, told)
+            nearer(whole, told)
+        loosened(whole, told, talks)
         at_ease(whole, told)
         stays_alive(whole, told)
         upright(whole, told)

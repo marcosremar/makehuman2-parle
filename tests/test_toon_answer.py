@@ -319,6 +319,27 @@ def test_who_talks_does_not_hold_the_hands_up():
     assert abs(high["Left"] - high["Right"]) > .02, "and one is not the mirror of the other"
 
 
+def test_arms_thrown_up_are_joy_and_stay():
+    """A chin thrown up with them, and short arms, left the fists under the crown: taken for the hands of who talks, they came down before the belly."""
+    up, fist = ((.35, .45, .6), (.15, 1, .1), (.15, 1, .1), (-.3, 0, -1)), ((1.3, 1.5, .8),) * 4 + ((.3, .8, .75), (.3, .4), .6)
+    thrown = {"left": lambda t: between(DOWN, up, min(1, 2 * LOOP(t))), "right": lambda t: between(DOWN, up, min(1, 2 * LOOP(t))), "shape": fist}
+    clip = moved(**thrown)
+    middle = len(clip["times"]) // 2
+    for name in ("", "cheering"):
+        new, told = A.repaired(WORN, clip, name)
+        assert not {"lowered", "nearer", "waves"} & set(told), (name, told)
+        for side in A.SIDES:
+            assert np.linalg.norm((at(new, side + "Hand") - at(clip, side + "Hand"))[middle]) < .05, (name, side)
+
+
+def test_who_does_not_talk_keeps_the_fists_and_the_chin():
+    before, fist = ((.3, -1, .2), (-.1, .2, 1), (-.1, .2, 1), (0, 1, 0)), ((1.3, 1.5, .8),) * 4 + ((.3, .8, .75), (.3, .4), .6)
+    clip = moved(left=lambda t: between(DOWN, before, LOOP(t)), right=lambda t: between(DOWN, before, LOOP(t)), shape=fist)
+    assert "loose" in A.repaired(WORN, clip, "talking")[1] and "loose" not in A.repaired(WORN, clip, "excited")[1]
+    back = clip_of(4, Head=lambda t: (-np.radians(30) * LOOP(t), 0, 0))
+    assert "chin" in A.repaired(WORN, back)[1] and "chin" not in A.repaired(WORN, back, "laughing")[1]
+
+
 def test_the_arms_of_who_walks_go_behind_the_body_too():
     def swing(t, late):
         a = np.radians(18 + 9 * np.sin(2 * np.pi * (t + late)))           # never behind

@@ -549,6 +549,18 @@ def no(b):
     return feel(c, mouthPress=[(0, 0), (.4, .5), (1.8, .45), (2.6, 0), (end, 0)], mouthFrown=[(0, 0), (.4, .55), (1.8, .55), (2.6, 0), (end, 0)], browDown=[(0, 0), (.4, .45), (1.8, .40), (2.6, 0), (end, 0)], browInnerUp=[(0, 0), (.4, .20), (1.8, .20), (2.6, 0), (end, 0)])
 
 
+def angry(b):
+    """Enough: both hands come up before the body and close, the fists beat down twice and the whole trunk with them, the head thrust at the other, and they are flung down and stay closed until it has passed."""
+    end = 3.4; who = asker(b); fist = ((1.3, 1.5, .8),) * 4 + ((.3, .8, .75), (.3, .4), .6); up = ([.46, -.86, .10], [.06, .52, .85], [-.95, .10, .20], (0, .05)); down = ([.50, -.84, .16], [.10, -.20, .97], [-.95, -.10, .10], (.04, -.18)); flung = ([.40, -.90, -.14], [.30, -.94, .10], [-.90, .0, -.30], (.05, 0)); arms = {}
+    for s, late, big in (("Right", 0, 1.0), ("Left", .03, .8)):
+        high = (up[0], unit(np.array(up[1]) * [1, big, 1]), *up[2:]); go = lambda x, late=late: x + late
+        arms[s] = Arm([(0, HANGS), (go(.15), HANGS), (go(.40), *beside_it(b)), (go(.68), *high), (go(.86), *down), (go(1.16), *high), (go(1.34), *down), (go(1.60), *down), (go(1.95), *flung), (go(2.40), *flung), (go(2.95), HANGS), (end, HANGS)], [(0, "loose"), (go(.25), "loose"), (go(.62), fist), (go(2.35), fist), (go(2.90), "loose"), (end, "loose")], late=.03)
+    beat = [(0, 0), (.25, 0), (.66, .34), (.88, -.02), (1.14, .30), (1.36, -.03), (1.95, .06), (2.6, 0), (end, 0)]
+    c = act(b, end, arms, [(0, (0, 0, 0)), (.20, ("at", who, 0)), (.66, ("at", who, .03)), (.90, (.02, .22, .03)), (1.14, ("at", who, -.02)), (1.38, (-.02, .24, -.03)), (1.70, ("at", who, 0)), (2.05, (.16, .05, .0)), (2.30, (-.14, .05, .0)), (2.60, ("at", who, 0)), (3.1, (0, .02, 0)), (end, (0, 0, 0))], bend=[(0, 0), (.25, 0), (.66, -.03), (.90, .11), (1.14, .03), (1.38, .13), (1.75, .07), (2.3, .05), (2.9, 0), (end, 0)], twist=[(0, 0), (.66, .04), (.90, -.03), (1.14, .03), (1.38, -.04), (2.3, 0), (end, 0)], lifted={s: beat for s in SIDES}, weight=[(0, 0), (.6, .3), (1.3, .5), (2.2, .2), (2.9, 0), (end, 0)], seed=235)
+    hold = lambda much: [(0, 0), (.20, 0), (.60, much), (2.30, much), (3.0, .2 * much), (end, 0)]
+    return feel(c, browDown=hold(.85), noseSneer=hold(.40), eyeSquint=hold(.35), mouthFrown=hold(.50), mouthPress=[(0, 0), (.25, 0), (.6, .5), (1.6, .2), (2.0, .6), (2.5, .5), (3.1, 0), (end, 0)], jawOpen=[(0, 0), (.70, .02), (.90, .28), (1.10, .05), (1.36, .30), (1.65, .05), (1.9, 0), (end, 0)])
+
+
 def breastbone(b):
     """How high the flat of the chest is over the bust, if there is one: as high as the armpits, and where the clothes lean back already."""
     size = b.reach / .46; x = .55 * abs(b.at("RightArm")[0]); y = np.arange(b.high - .20, b.high + .002, .006); deep = gaussian_filter1d(np.mean([[spot_on(b, k * x, h)[0][2] for h in y] for k in (-1, 1)], 0), 1); top = y[np.flatnonzero(deep > deep[y > b.high - .11].max() - .004)[-1]] if deep[y > b.high - .11].max() > deep[y > b.high - .16].min() + .008 else 0; return float(np.clip(max(b.high - .085 * size, top + .02), None, b.high - .01))
@@ -731,7 +743,7 @@ def listen(b):
 
 
 TALK = {"parleWave": wave, "parleShrug": shrug, "parleYes": yes, "parleNo": no, "parleThanks": thanks, "parleCount": count, "parleThink": think, "parleClap": clap, "parleHoldBelly": hold_belly, "parleHoldHead": hold_head, "parlePointSelf": point_self, "parleComeHere": come_here, "parleCallWaiter": call_waiter,
-        "parleTalk": talk, "parleListen": listen}
+        "parleTalk": talk, "parleListen": listen, "parleAngry": angry}
 
 if __name__ == "__main__":
     import toon_day

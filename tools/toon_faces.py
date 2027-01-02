@@ -24,13 +24,26 @@ MOODS = {
     "warm": {"mouthSmile": .62, "cheekSquint": .25, "browInnerUp": .50, "browOuterUp": .35},
     "asks": {"mouthSmile": .32, "cheekSquint": .10, "browInnerUp": .80, "browOuterUp": .60},
     "no": {"browInnerUp": .70, "browOuterUp": .30},
+    # (Those with corners that go down take the smile of who is at ease away, those with brows that do its raised brows.)
+    "joy": {"mouthSmile": .90, "cheekSquint": .75, "browInnerUp": .65, "browOuterUp": .60, "jawOpen": .24},
+    "laughs": {"mouthSmile": .95, "cheekSquint": .85, "eyeSquint": .45, "browInnerUp": .60, "browOuterUp": .45, "jawOpen": .38},
+    "sad": {"mouthFrown": .55, "browInnerUp": .90, "eyeSquint": .25},
+    "scared": {"mouthFrown": .35, "mouthStretch": .40, "jawOpen": .16, "eyeWide": .65, "browInnerUp": .95, "browOuterUp": .50},
+    "angry": {"browDown": .70, "mouthFrown": .40, "eyeSquint": .30},
+    "amazed": {"eyeWide": .65, "browInnerUp": .90, "browOuterUp": .85, "jawOpen": .30},
+    "cold": {"mouthFrown": .35, "browOuterUp": .35, "eyeSquint": .20},
+    "tired": {"mouthFrown": .30, "jawOpen": .60, "eyeSquint": .60, "browInnerUp": .70},
+    "strains": {"browDown": .40, "mouthStretch": .35, "eyeSquint": .40},
 }
 # The mood of a movement by its name in the game; any other is at ease.
-OF = {"waving": "glad", "happyGesture": "glad", "thankful": "glad", "talking": "warm", "talkConversation": "warm", "talkArmSide": "warm", "talkHandsForward": "warm", "talkQuestionOneHand": "asks", "walkFemale": "warm", "startWalk": "warm", "stopWalk": "warm", "shakeNo": "no", "acknowledging": "warm"}
-STAYS = ("waving", "walkFemale", "startWalk", "stopWalk")
-TWICE = ("mouthSmile", "cheekSquint", "browOuterUp", "eyeBlink", "eyeLookDown", "eyeLookUp")   # told once for both sides
+OF = {"waving": "glad", "happyGesture": "glad", "thankful": "glad", "talking": "warm", "talkConversation": "warm", "talkArmSide": "warm", "talkHandsForward": "warm", "talkQuestionOneHand": "asks", "walkFemale": "warm", "startWalk": "warm", "stopWalk": "warm", "shakeNo": "no", "acknowledging": "warm",
+      "wavingEmotional": "glad", "talkAmused": "glad", "idleHappy": "glad", "walkHappy": "glad", "sittingTalking": "warm", "talkPhone": "warm", "talkQuestionTwoHands": "asks", "danceSambaPagode": "glad", "danceSalsaFemale": "glad", "danceHouse": "glad", "capoeiraGinga": "warm",
+      "cheering": "joy", "victory": "joy", "excited": "joy", "laughing": "laughs", "sitLaughing": "laughs", "crying": "sad", "disappointed": "sad", "terrified": "scared", "surprised": "amazed", "angryGesture": "angry", "talkArguing": "angry",
+      "whateverGesture": "cold", "dismissingHand": "cold", "yawn": "tired", "liftingHeavy": "strains"}
+STAYS = ("waving", "walkFemale", "startWalk", "stopWalk", "idleHappy", "walkHappy", "danceSambaPagode", "danceSalsaFemale", "danceHouse", "cheering", "laughing", "sitLaughing", "crying", "terrified", "angryGesture")
+TWICE = ("mouthSmile", "cheekSquint", "browOuterUp", "eyeBlink", "eyeLookDown", "eyeLookUp", "mouthFrown", "mouthStretch", "browDown", "eyeWide", "eyeSquint")   # told once for both sides
 # Who talks moves the mouth: so many syllables a second, no two alike, in words with a breath between them. (The game's own mouth, where it has the sound, goes before this.)
-TALKS, SYLLABLES, WORDS = ("talking", "talkConversation", "talkArmSide", "talkHandsForward", "talkQuestionOneHand"), 4.6, (1.7, .22)
+TALKS, SYLLABLES, WORDS = ("talking", "talkConversation", "talkArmSide", "talkHandsForward", "talkQuestionOneHand", "talkQuestionTwoHands", "talkAmused", "talkArguing", "talkPhone", "sittingTalking"), 4.6, (1.7, .22)
 # So much of it stays open between two syllables.
 PARTED = .35
 # A head that goes down shows the brows from above, and they look angry: from so far down to so far (degrees) they go up and the lids come down with it.
@@ -135,9 +148,6 @@ def given(body, clip, name="", mood=None, on=None):
     face = {key: line for key, line in face.items() if len(line) == many}
     fresh, mood = not face, mood or OF.get(name)
     shut = np.maximum(face.get("eyeBlinkLeft", 0), 0)
-    told = lambda key: np.max([face.get(key + side, np.zeros(many)) for side in SIDES], 0)   # (a frown that is meant stays one: nothing is at ease over it)
-    brows, mouth = 1 - np.clip(told("browDown") / FROWNS, 0, 1), 1 - np.clip(told("mouthFrown") / FROWNS, 0, 1)
-    put(face, many, **{key: top * (mouth if key == "mouthSmile" else brows) for key, top in EASE.items()}, cheekSquint=0)
     _, own, hips = clear.laid_out(body, clip)
     P, W = clear.walk(body, own, hips)
     level = np.linspace(0, times[-1], len(P))
@@ -145,7 +155,10 @@ def given(body, clip, name="", mood=None, on=None):
         # (the keys of a movement may be closer together than `laid_out` gives them)
         much = np.ones(many) if name in STAYS else .35 + .65 * np.interp(times, level, acted(body, P, level))
         put(face, many, **{key: top * much for key, top in MOODS[mood].items()})
-    elif mood:   # (it has one of its own: as strong as the mood is)
+    told = lambda key: np.max([face.get(key + side, np.zeros(many)) for side in SIDES], 0)   # (a frown that is meant stays one: nothing is at ease over it)
+    brows, mouth = 1 - np.clip(told("browDown") / FROWNS, 0, 1), 1 - np.clip(told("mouthFrown") / FROWNS, 0, 1)
+    put(face, many, **{key: top * (mouth if key == "mouthSmile" else brows) for key, top in EASE.items()}, cheekSquint=0)
+    if mood and not fresh:   # (it has one of its own: as strong as the mood is)
         for key, top in MOODS[mood].items():
             for name_ in ([key + side for side in SIDES] if key in TWICE else [key]):
                 face[name_] = np.clip(face[name_] * max(1, top / max(face[name_].max(), 1e-6)), 0, 1)

@@ -18,6 +18,8 @@ from toon_dressed import run_all  # noqa: E402
 from toon_outing import eyes_of  # noqa: E402
 
 DONE = {}
+APART = "parleThumbUp", "parleThink", "parleShrug", "parleYes", "parleClap", "parleSitDown", "parleStandUp", "parleDoorPush", "parleAngry"   # `test_toon_instead_more.py` makes them and looks at the same: all in one file would be too long
+HERE = [ours for ours in dict.fromkeys(I.INSTEAD.values()) if ours not in APART]
 
 
 def made(ours):
@@ -37,8 +39,8 @@ def test_every_name_is_there_and_it_is_said_why():
     assert I.made(None, "talking") is None, "a recording that reads stays"
 
 
-def test_every_one_can_be_made():
-    for ours in dict.fromkeys(I.INSTEAD.values()):
+def test_every_one_can_be_made(every=HERE):
+    for ours in every:
         clip = made(ours)
         many = len(clip["times"])
         assert many > 30 and len(clip["hips"]) == many, ours
@@ -47,15 +49,18 @@ def test_every_one_can_be_made():
             assert keys.shape == (many, 4) and np.abs(np.linalg.norm(keys, axis=1) - 1).max() < 1e-3, (ours, bone)
 
 
-def test_all_have_their_feet_in_the_same_places_and_all_have_a_face():
+def test_all_have_their_feet_in_the_same_places_and_all_have_a_face(every=HERE):
     feet = {side: D.B.stand(side + "Foot") for side in M.SIDES}
-    for ours in dict.fromkeys(I.INSTEAD.values()):
+    for ours in every:
         clip = made(ours)
         P, _ = clear.walk(D.B, *clear.laid_out(D.B, clip)[1:])
-        for side in M.SIDES if "speed" not in clip and "went" not in clip else ():  # (who sits has sat down from there; who walks goes on; who sets off or comes to rest: `test_who_sets_off_...`)
+        for side in M.SIDES if "speed" not in clip and "went" not in clip and ours != I.INSTEAD["openingDoorInwards"] else ():  # (who sits has sat down from there; who walks goes on, and who opens a door goes through it; who sets off or comes to rest: `test_who_sets_off_...`)
             assert np.linalg.norm(P[:, D.B.of[side + "Foot"]] - feet[side], axis=1).max() < .004, (ours, side)
         face = clip["face"]
-        assert all(len(line) == len(clip["times"]) for line in face.values()) and (ours == I.INSTEAD["shakeNo"] or min(face["mouthSmileLeft"]) > .1), ours
+        assert all(len(line) == len(clip["times"]) for line in face.values()) and (ours in [I.INSTEAD[name] for name in ("shakeNo", "angryGesture", "shrugging")] or min(face["mouthSmileLeft"]) > .1), ours
+
+
+def test_who_is_glad_smiles_and_who_reads_looks_down():
     for name in ("happyGesture", "thankful"):
         assert max(made(I.INSTEAD[name])["face"]["mouthSmileRight"]) > .6, name
     for name in ("textingStanding", "officePapers"):

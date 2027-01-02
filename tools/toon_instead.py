@@ -25,16 +25,19 @@ INSTEAD = {
     "nodYesFirm": "parleNodFirm", "pointing": "parlePointThere", "thankful": "parleHandOnHeart", "sitLookAround": "parleSitLook", "sitChairIdle": "parleSitBack", "maleWalk": "parleWalkMan", "walkFemale": "parleWalkWoman",
     # Made for our two walks: they end and begin in the very picture the walk begins with. (`startWalk` and `stopWalk` are the woman's in the game.)
     "maleStartWalk": "parleSetOffMan", "maleStopWalk": "parleComeToRestMan", "startWalk": "parleSetOffWoman", "stopWalk": "parleComeToRestWoman",
+    "thumbsUp": "parleThumbUp", "thinking": "parleThink", "shrugging": "parleShrug", "nodYes": "parleYes", "clapping": "parleClap", "standToSit": "parleSitDown", "sitToStand": "parleStandUp", "openingDoorInwards": "parleDoorPush", "angryGesture": "parleAngry",
 }
 WHY = {
     "officePapers": "both arms stand off like wings and there is no paper", "shakeNo": "the head goes to one side only", "happyGesture": "one hand held out low", "textingStanding": "the finger tips meet and nothing is between them",
     "sitDrinking": "the hand covers the nose and holds nothing", "drinking": "the fist is over the nose and holds nothing", "acknowledging": "one dip of the head that is hardly seen",
+    "nodYes": "the head hardly goes down", "thumbsUp": "a lunge as of a fencer, and the thumb is lost in it", "thinking": "the hand stops before the chin, the elbow is held in nothing and the body hangs over to one side", "angryGesture": "the shoulders give a hint of a jerk and nothing else is seen", "openingDoorInwards": "the recording is not in the store of the game any more",
 }
 BETTER = {
     "nodYesFirm": "two deep nods, and the chest goes with them", "pointing": "the fist is closed and the arm straight from the start", "thankful": "the palm lies on the shirt",
     "sitLookAround": "the shoulders follow the eyes, and there is a chair", "sitChairIdle": "the hands lie on the thighs finger by finger, and there is a chair",
     "maleWalk": "the leg opens as the heel strikes and stays so while it carries: the recorded knees never do", "walkFemale": "the same, and the hips go over to the leg that carries",
     "maleStartWalk": "it ends in the first picture of our walk, and no recorded one does", "maleStopWalk": "it begins in the last picture of our walk", "startWalk": "as for a man", "stopWalk": "as for a man",
+    "shrugging": "the shoulders go up and the palms show", "clapping": "it begins and ends with arms that hang, and the palms meet", "standToSit": "there is a chair, and nobody looks over the shoulder to the floor", "sitToStand": "there is a chair, and the hands leave the thighs when the legs carry",
 }
 # Where our movements are, and which of them still have to be led out of what is worn.
 MODULES, LED = ("toon_moves", "toon_daily", "toon_street", "toon_walk", "toon_talk", "toon_moods", "toon_named"), ("toon_moves", "toon_daily")
