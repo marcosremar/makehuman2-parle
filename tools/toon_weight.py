@@ -181,7 +181,7 @@ def plays(whole, hangs, still, lies):
 def carried(worn, clip, name=""):
     """The movement of somebody who stands on two legs, and what was done."""
     times = np.asarray(clip["times"], float)
-    if len(times) < 10 or times[-1] - times[0] < 0.8 or "speed" in clip or "rests" in clip:
+    if name in answer.ACTS or len(times) < 10 or times[-1] - times[0] < 0.8 or "speed" in clip or "rests" in clip:   # (who dances or weeps has a weight of their own)
         return clip, {}
     whole, told = answer.Whole(worn, clip), {}
     if not whole.whole or len(whole.times) != len(times):
