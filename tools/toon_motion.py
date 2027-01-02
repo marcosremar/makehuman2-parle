@@ -64,6 +64,8 @@ GOOD = 9.0
 COSTS = 0.4
 # Steps that take a minute and more run only when what they are for is not right yet; and what they give back is not taken when the movement is worse with it.
 ONLY_FOR = {"windows": ("body", "hands")}
+# What an arm that hangs is laid at the side by is not taken either when the movement is below `GOOD` and worse for it by more than a mark: who sits down or turns has nothing there to hang beside.
+NOT_WORSE = {"side": 1.0}
 MENDS = {"slide": ("steps", "seat"), "jolt": ("steps",), "floor": ("steps", "seat"), "legs": ("steps", "windows"), "body": ("windows",), "hands": ("windows",)}
 # Two movements follow each other without a jump when hands, feet, elbows, knees and head are no farther apart than the first (m); with the game's usual going over (0.4 s) up to the second.
 NO_JUMP, BLENDS = 0.06, 0.35
@@ -141,7 +143,7 @@ def finished(worn, clip, name="", steps=STEPS):
         clip = through(worn, clip, name, what, place, function, about)
         if clip is not before:
             now = measure.marks(clip, recorded)
-            if what in ONLY_FOR and ruler.total(now) < ruler.total(last):
+            if what in ONLY_FOR and ruler.total(now) < ruler.total(last) or what in NOT_WORSE and ruler.total(now) < min(GOOD, ruler.total(last) - NOT_WORSE[what]):
                 about["undone"][what] = [ruler.total(last), ruler.total(now)]
                 clip = before
                 continue

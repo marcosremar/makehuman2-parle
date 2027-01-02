@@ -218,7 +218,7 @@ def test_the_face_goes_along_and_comes_back():
     for name in T.TALK:
         c = made(name); face = c["face"]; assert max(max(v) for v in face.values()) > .3 and all(len(v) == len(c["times"]) and v[0] == v[-1] == 0 and 0 <= min(v) and max(v) <= 1 for v in face.values()), name
     assert max(made("parleWave")["face"]["mouthSmileLeft"]) > .5 and max(made("parleHoldBelly")["face"]["browDownRight"]) > .4
-    assert {name for name in T.TALK if max(made(name)["face"].get("browDownLeft", [0])) > .1} == {"parleNo", "parleHoldBelly", "parleHoldHead"}, "a frown where nobody means one"
+    assert {name for name in T.TALK if max(made(name)["face"].get("browDownLeft", [0])) > .1} == {"parleNo", "parleHoldBelly", "parleHoldHead", "parleAngry"}, "a frown where nobody means one"
 
 
 if __name__ == "__main__":

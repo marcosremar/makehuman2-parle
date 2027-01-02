@@ -620,7 +620,7 @@ def freed(worn, clip, rounds=18, told_all=False, gives=None, begin=None):
             A += np.einsum("tac,tad->tcd", J * w[:, :, None], J * w[:, :, None])
             g -= np.einsum("tac,ta->tc", J * w[:, :, None], spun * w)
         if same.any():  # and arms that do the same go on doing the same
-            J = np.concatenate([np.repeat(np.eye(7)[None], m, 0), -mirror], 2) * (same / .06)[:, None, None]
+            J = np.concatenate([np.repeat(np.eye(7)[None], m, 0), -mirror], 2) * (same / .005)[:, None, None]
             A += np.einsum("tac,tad->tcd", J, J)
             g -= np.einsum("tac,tc->ta", J.transpose(0, 2, 1), np.einsum("tac,tc->ta", J, q))
         acc = D @ x

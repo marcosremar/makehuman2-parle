@@ -290,6 +290,16 @@ def test_the_slow_step_runs_only_when_needed_and_only_for_the_better():
         M.step = kept
 
 
+def test_an_arm_is_not_laid_at_the_side_when_that_puts_it_into_the_body():
+    deep, kept = T.turned(STANDS, "LeftArm", (0, 0, 1), -22), M.step
+    M.step = lambda what: ("fast", lambda worn, clip, name: (deep, {}))
+    try:
+        clip, about = M.finished(WORN, STANDS, "x", steps=(("side", ("fast",)),))
+        assert clip is STANDS and "side" in about["undone"]
+    finally:
+        M.step = kept
+
+
 def test_what_may_follow():
     raised = T.turned(STANDS, "LeftArm", (0, 0, 1), np.linspace(0, 100, 61))
     poses = {}
