@@ -679,7 +679,7 @@ def eased(worn, clip, much=1.0, shifts=False):
         return clip, None
     whole.hands = held.marks_of(worn)["hands"].hand
     whole.busy = {side: np.zeros(len(whole.times)) for side in SIDES}
-    takes = {side for thing in clip.get("props", {}).values() for _, _, hand in thing.get("held", ()) for side in SIDES if side.lower() in hand}
+    takes = {side for thing in clip.get("props", {}).values() for _, _, hand in thing.get("held", ()) for side in SIDES if hand in (side.lower(), "both")}
     for side in takes:
         whole.busy[side][:] = 1
     gone = one_by_one(whole, told)

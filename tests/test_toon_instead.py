@@ -191,6 +191,31 @@ def test_no_sheet_goes_through_another():
                 assert not len(up) or min(up.max(), -up.min()) < .0005, (up.min(), up.max())
 
 
+def test_sheets_are_shown_and_both_hands_stay_on_them():
+    clip = made(I.INSTEAD["officePapers"])
+    P, _ = clear.walk(D.B, *clear.laid_out(D.B, clip)[1:])
+    tracks = np.stack([np.asarray(clip["props"][f"sheet {j}"]["track"], float)[:, -7:] for j in (1, 2, 3)])
+    face = Rotation.from_quat(tracks[:, :, 3:].reshape(-1, 4)).as_matrix()[:, :, 1]
+    assert np.degrees(np.arccos(np.clip(face[:, 1], -1, 1))).min() > 25, "a sheet that lies flat is a line from before"
+    for side in M.SIDES:
+        far = np.linalg.norm(tracks[:, :, :3] - P[:, D.B.of[side + "Hand"]], axis=2).min(0)
+        assert far.max() < .25, (side, far.max())
+
+
+def test_who_holds_a_thing_with_both_hands_has_no_arm_that_hangs():
+    import toon_answer
+    count = len(made(I.INSTEAD["officePapers"])["times"])
+    still = {"times": (np.arange(count) / M.FPS).tolist(), "turns": {bone: [[0, 0, 0, 1.0]] * count for bone in made(I.INSTEAD["officePapers"])["turns"]}, "hips": [[0, 0, 0]] * count, "loop": True}
+    asked, was = [], toon_answer.rest.beside
+    toon_answer.rest.beside = lambda worn, clip, name="", only=(): (asked.append(set(only)), (clip, {}))[1]
+    try:
+        for hand, free in (("both", set()), ("left", {"Right"}), ("right", {"Left"})):
+            toon_answer.eased(D.WORN, {**still, "props": {"thing": {"track": [[0, 1, .3, 0, 0, 0, 1]] * count, "held": [[0, 1, hand]]}}})
+            assert asked.pop() == free, hand
+    finally:
+        toon_answer.rest.beside = was
+
+
 def test_what_is_held_comes_with_it():
     for name, thing in (("officePapers", None), ("textingStanding", "phone"), ("drinking", None), ("sitDrinking", "glass"), ("sitChairIdle", "seat"), ("sitLookAround", "seat")):
         props = made(I.INSTEAD[name]).get("props")

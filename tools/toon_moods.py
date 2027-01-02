@@ -295,7 +295,8 @@ def sort_papers(b):
     def goes(place, lies, x):
         return place + np.einsum("tij,tj->ti", lies, x[:, :3]), lies @ about(UP, x[:, 3]) @ about(FRONT, -x[:, 4])
     few = [0, int(.88 * FPS), int(1.2 * FPS)]; hows = ((.65, .030, .100), (.88, .030, .100))
-    ways = [((y, z, back, x, inwards), 4 * (y - .42) ** 2 + 2.5 * (back + .75) ** 2 + 1.0 * (z - .62) ** 2 + 20 * x * x) for y in (.28, .36, .44, .54) for z in (.62, .74, .86, .98) for back in (-.8, -.65, -.5, -.3) for x in (.0, .04, .08) for inwards in hows]
+    # a sheet that lies flatter than half way is a line to who stands before it: only where nothing else goes
+    ways = [((y, z, back, x, inwards), 4 * (y - .42) ** 2 + 2.5 * (back + .75) ** 2 + 12 * max(0, back + .5) + 1.0 * (z - .62) ** 2 + 20 * x * x) for y in (.28, .36, .44, .54) for z in (.62, .74, .86, .98) for back in (-.8, -.65, -.5, -.3) for x in (.0, .04, .08) for inwards in hows]
 
     def put(what):
         place, lies = stack(*what[:4]); A, L = goes(place, lies, hand5); return {"Left": tuple(x[few] for x in holding(b, held("Left", what[4]), place, lies)), "Right": tuple(x[few] for x in holding(b, held("Right", what[4]), A, L))}
