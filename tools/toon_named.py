@@ -93,6 +93,57 @@ def thanks(b):
     return feel(c, mouthSmile=[(0, 0), (.3, .35), (.9, .8), (1.7, .75), (2.2, 1), (3.2, .8), (end, 0)], cheekSquint=[(0, 0), (.5, 0), (1.1, .4), (2.8, .45), (3.4, 0), (end, 0)], browInnerUp=[(0, 0), (.3, .2), (.85, .7), (2.8, .65), (3.5, 0), (end, 0)], browOuterUp=[(0, 0), (.3, .1), (.85, .5), (2.8, .5), (3.5, 0), (end, 0)], eyeBlink=[(0, 0), (.48, 0), (.62, .95), (.78, 0), (1.10, 0), (1.45, .2), (1.70, .2), (2.0, 0), (end, 0)])
 
 
+# ---- who talks. Three movements that say with both hands, or with one, what is said: the elbow stays near the ribs, bent about square, and the forearm opens to the side, for one that points at who looks on is a stump; one hand leads, the other answers later and lower; no two beats alike, and between them the hands rest, low and half turned, and do not stand in the air.
+OPENED, TURNED = [-.34, .90, .20], [-.80, .46, .30]   # where a palm looks that gives something, and one that is half turned to the other
+
+
+def says(b, out, up, palm=OPENED, near=0.0, bend=(0, 0)):
+    """An arm of who talks, in the words of a key: the forearm so far to the side (0 ahead, 1 quite) and so high; `near`: how much farther the elbow is from the ribs, as in a big beat."""
+    belly = b.belly(); out = min(.86, out + .18 * belly); return unit([.30 + .5 * belly + near, -.94, .06 + .3 * near]).tolist(), unit([out, up, np.sqrt(max(.10, 1 - out * out))]).tolist(), palm, bend
+
+
+def comes(b):
+    """On the way between the side and the front: the wrist beside the hip, led by the elbow, the forearm at the flank and not through it."""
+    out = .30 + .8 * b.belly(); return unit([.32 + .5 * b.belly(), -.94, .04]).tolist(), unit([out, -.66, .62]).tolist(), [-.92, .16, .20], (.06, 0)
+
+
+def chat(b):
+    """Tells something, in three sentences: the right hand opens, lays it out once more, smaller, and the left one joins it lower; they rest; the left one has the other side of it, wide, the chest and the weight going there, the right one only turns up to it; they rest; and both come open for what follows from it, the biggest, the shoulders a little up and the head aside, and sink. Goes round from standing to standing."""
+    end = 10.0; who = asker(b); low = lambda out=.42, up=-.24: says(b, out, up, TURNED)
+    right = [(0, HANGS), (.30, HANGS), (.72, *comes(b)), (1.12, *says(b, .66, .36, near=.03)), (1.50, *says(b, .64, .22)), (1.84, *says(b, .46, .02, TURNED)), (2.14, *says(b, .62, .20)), (2.60, *says(b, .58, .08)), (3.15, *low(.20, -.26)), (3.75, *low(.16, -.32)), (4.45, *says(b, .52, .04, TURNED)), (4.95, *says(b, .50, -.06, TURNED)), (5.50, *low(.22, -.32)), (6.05, *low(.18, -.26)), (6.55, *says(b, .68, .56, near=.12)), (6.95, *says(b, .72, .48, near=.10)), (7.35, *says(b, .70, .34, near=.06)), (7.85, *says(b, .52, -.14, TURNED)), (8.40, *comes(b)), (9.05, HANGS), (end, HANGS)]
+    left = [(0, HANGS), (1.30, HANGS), (1.75, *comes(b)), (2.34, *says(b, .58, .04)), (2.80, *says(b, .54, -.08)), (3.30, *low(.20, -.38)), (3.72, *low(.18, -.34)), (4.18, *says(b, .72, .46, near=.10)), (4.58, *says(b, .72, .34, near=.06)), (4.90, *says(b, .50, .04, TURNED)), (5.20, *says(b, .66, .22, near=.04)), (5.70, *low(.26, -.24)), (6.25, *low(.20, -.34)), (6.78, *says(b, .58, .28, near=.06)), (7.20, *says(b, .62, .24, near=.06)), (7.65, *says(b, .58, .06)), (8.10, *low(.48, -.30)), (8.60, *comes(b)), (9.30, HANGS), (end, HANGS)]
+    shape = lambda a, beats, z: [(0, "loose"), (a, "loose"), *[(t, v) for x in beats for t, v in ((x, GIVES), (x + .85, EASY))], (z, SOFT), (z + .6, "loose"), (end, "loose")]
+    look = [(0, (0, 0, 0)), (.35, ("at", who, 0)), (.95, (.0, -.06, .04)), (1.20, (-.04, .10, .06)), (1.90, ("at", who, .05)), (2.20, (-.02, .12, .04)), (2.90, ("at", who, .0)), (3.55, (.10, .0, -.03)), (4.20, (.24, .10, -.10)), (4.75, (.20, .02, -.10)), (5.20, ("at", who, -.08)), (5.90, ("at", who, 0)), (6.20, (.0, .10, .0)), (6.62, (-.03, -.07, .15)), (7.25, ("at", who, .15)), (7.80, (.0, .14, .08)), (8.50, ("at", who, .02)), (9.3, (0, .01, 0)), (end, (0, 0, 0))]
+    c = act(b, end, {"Right": Arm(right, shape(.45, (1.12, 2.14, 4.45, 6.55), 8.3), late=.07), "Left": Arm(left, shape(1.45, (2.34, 4.18, 5.20, 6.78), 8.5), late=.08)}, look, loop=True, seed=241,
+            twist=[(0, 0), (.50, .02), (1.20, .10), (1.9, .06), (2.3, .08), (3.2, .0), (3.65, -.03), (4.25, -.15), (4.9, -.10), (5.3, -.11), (6.1, .0), (6.65, .05), (7.3, .03), (8.4, 0), (end, 0)], bend=[(0, 0), (.9, -.03), (1.20, .05), (1.75, .0), (2.2, .05), (3.1, .01), (4.25, .05), (4.9, .01), (5.25, .04), (6.15, .05), (6.65, -.05), (7.3, -.03), (7.9, .03), (8.8, 0), (end, 0)],
+            lifted={"Right": [(0, 0), (.95, .05), (1.5, 0), (6.15, 0), (6.6, .10), (7.2, .07), (7.9, 0), (end, 0)], "Left": [(0, 0), (3.8, 0), (4.2, .05), (4.8, 0), (6.25, 0), (6.8, .08), (7.3, .05), (7.9, 0), (end, 0)]}, weight=[(0, 0), (.4, 0), (1.3, -.75), (2.9, -.55), (4.1, .80), (5.4, .65), (6.6, -.20), (7.6, -.35), (9.0, 0), (end, 0)])
+    return feel(c, mouthSmile=[(0, .3), (1.0, .5), (2.9, .6), (4.2, .4), (5.6, .55), (6.7, .62), (8.2, .6), (9.4, .3), (end, .3)], browInnerUp=[(0, .5), (.9, .8), (1.9, .5), (4.1, .85), (5.0, .5), (6.5, .95), (7.5, .7), (8.6, .5), (end, .5)], browOuterUp=[(0, .3), (.9, .6), (1.9, .3), (4.1, .65), (5.0, .3), (6.5, .75), (7.5, .5), (8.6, .3), (end, .3)])
+
+
+def lays_out(b):
+    """Lays it before the other: a small beat of the right hand, the left one coming after it, lower; both sink a little, and then wide open, the chest lifted and the head aside; and down. Goes round from standing to standing."""
+    end = 3.2; who = asker(b)
+    right = [(0, HANGS), (.06, HANGS), (.34, *comes(b)), (.66, *says(b, .60, .32)), (.98, *says(b, .40, -.04, TURNED)), (1.38, *says(b, .72, .52, near=.12)), (1.72, *says(b, .76, .42, near=.10)), (2.06, *says(b, .60, .10)), (2.42, *comes(b)), (2.86, HANGS), (end, HANGS)]
+    left = [(0, HANGS), (.16, HANGS), (.48, *comes(b)), (.84, *says(b, .54, .14)), (1.18, *says(b, .36, -.24, TURNED)), (1.58, *says(b, .64, .28, near=.08)), (1.92, *says(b, .66, .20, near=.05)), (2.20, *says(b, .54, -.10)), (2.54, *comes(b)), (2.98, HANGS), (end, HANGS)]
+    shape = lambda d: [(0, "loose"), (.10 + d, "loose"), (.66 + d, EASY), (1.0 + d, SOFT), (1.42 + d, GIVES), (1.85 + d, GIVES), (2.3 + d, SOFT), (2.75 + d, "loose"), (end, "loose")]
+    c = act(b, end, {"Right": Arm(right, shape(0), late=.06), "Left": Arm(left, shape(.12), late=.07)}, [(0, (0, 0, 0)), (.16, ("at", who, 0)), (.50, (.0, -.05, -.02)), (.74, (-.04, .12, -.05)), (1.08, ("at", who, -.03)), (1.46, (.03, -.08, .13)), (1.90, ("at", who, .13)), (2.20, (.0, .11, .06)), (2.70, (0, .02, .01)), (end, (0, 0, 0))], loop=True, seed=243,
+            twist=[(0, 0), (.25, .02), (.72, .10), (1.10, .05), (1.46, -.05), (1.9, -.05), (2.6, 0), (end, 0)], bend=[(0, 0), (.45, -.02), (.72, .06), (1.05, .05), (1.44, -.05), (1.85, -.03), (2.2, .04), (2.8, 0), (end, 0)], lifted={s: [(0, 0), (1.05 + d, 0), (1.42 + d, .10), (1.8 + d, .06), (2.3, 0), (end, 0)] for s, d in (("Right", 0), ("Left", .15))}, weight=[(0, 0), (.12, 0), (.72, -.75), (1.1, -.5), (1.6, .75), (2.1, .6), (2.9, 0), (end, 0)])
+    return feel(c, mouthSmile=[(0, .3), (.7, .5), (1.5, .62), (2.3, .6), (3.0, .3), (end, .3)], browInnerUp=[(0, .5), (.45, .7), (.9, .5), (1.4, .95), (1.9, .7), (2.6, .5), (end, .5)], browOuterUp=[(0, .3), (.45, .5), (.9, .3), (1.4, .75), (1.9, .5), (2.6, .3), (end, .3)])
+
+
+def over_there(b):
+    """Shows something at the side: the eyes go there, then the head, then the open hand, between waist and chest and well off the trunk, the palm up; it opens once more, wider, as the eyes come back to ask whether the other sees it; and down. The other arm hangs and lives. Goes round from standing to standing."""
+    end = 3.5; who = asker(b); belly = .4 * b.belly(); palm = [-.12, .94, .34]
+    there_ = lambda out, up, ahead, near: (unit([.46 + belly + near, -.84, .16]).tolist(), unit([out, up, ahead]).tolist(), palm, (0, 0))
+    right = [(0, HANGS), (.16, HANGS), (.50, *comes(b)), (.92, *there_(.78, .08, .58, -.02)), (1.22, *there_(.74, -.10, .62, -.05)), (1.60, *there_(.90, .22, .38, .16)), (2.00, *there_(.90, .13, .40, .12)), (2.34, *there_(.84, -.08, .54, .06)), (2.70, *comes(b)), (3.14, HANGS), (end, HANGS)]
+    c = act(b, end, {"Right": Arm(right, [(0, "loose"), (.20, "loose"), (.90, GIVES), (1.22, EASY), (1.60, GIVES), (2.05, GIVES), (2.5, SOFT), (3.0, "loose"), (end, "loose")], late=.07), "Left": living(b, "Left", end, [(.5, .02, .04), (1.1, -.06, .10), (1.7, .10, .22), (2.3, .04, .12), (2.9, 0, .02)])},
+            [(0, (0, 0, 0)), (.12, (-.02, 0, 0)), (.52, (-.56, .12, -.02)), (1.20, (-.60, .15, -.04)), (1.40, (-.52, .12, -.02)), (1.78, ("at", who, .12)), (2.20, ("at", who, .13)), (2.50, (.0, .10, .07)), (3.0, (0, .01, 0)), (end, (0, 0, 0))], loop=True, seed=245,
+            twist=[(0, 0), (.20, 0), (.80, -.20), (1.25, -.17), (1.62, -.24), (2.1, -.12), (2.8, 0), (end, 0)], bend=[(0, 0), (.5, -.02), (.95, .04), (1.25, .02), (1.62, -.03), (2.1, .0), (2.45, .04), (3.0, 0), (end, 0)], lifted={"Right": [(0, 0), (1.25, 0), (1.62, .08), (2.1, .03), (2.6, 0), (end, 0)], "Left": [(0, 0), (end, 0)]}, weight=[(0, 0), (.15, 0), (.85, -.85), (1.9, -.7), (2.9, 0), (end, 0)])
+    t = np.arange(len(c["times"])) / FPS; aside = np.clip(one(t, (0, 0), (.10, 0), (.24, .75), (.46, .50), (.60, .34), (1.40, .30), (1.50, 0), (end, 0), even=.03), 0, 1); back = np.clip(one(t, (0, 0), (1.42, 0), (1.54, .55), (1.74, .10), (1.84, 0), (end, 0), even=.03), 0, 1)
+    c = feel(c, mouthSmile=[(0, .3), (.6, .4), (1.7, .62), (2.4, .6), (3.2, .3), (end, .3)], browInnerUp=[(0, .5), (.4, .7), (1.1, .5), (1.7, .95), (2.3, .7), (2.9, .5), (end, .5)], browOuterUp=[(0, .3), (.4, .5), (1.1, .3), (1.7, .75), (2.3, .5), (2.9, .3), (end, .3)])
+    c["face"].update(eyeLookInLeft=aside.tolist(), eyeLookOutRight=aside.tolist(), eyeLookOutLeft=back.tolist(), eyeLookInRight=back.tolist()); return c
+
+
 # ---- with a phone
 INDEX = ((-.18, -.26, -.14), (1.32, 1.58, .90), (1.36, 1.60, .92), (1.38, 1.58, .92), (.35, 1.1, .50), (1.1, .38), .6)  # quite straight (more than at rest, where every finger is bent a little), and the others a closed fist under it, the thumb over them
 
@@ -284,7 +335,7 @@ def set_off(b, manner, ends=False):
     clip.update(went=[0.0, round(float(rest - stride / 2 if ends else stride / 2 - rest), 4)], rests=(1 - arms_).round(4).tolist(), speed_then=round(speed, 4), pose=new); return clip
 
 
-NAMED = {"parleWalkMan": lambda b: walking(b, MANS), "parleWalkWoman": lambda b: walking(b, WOMANS), "parleSetOffMan": lambda b: set_off(b, MANS), "parleSetOffWoman": lambda b: set_off(b, WOMANS), "parleComeToRestMan": lambda b: set_off(b, MANS, True), "parleComeToRestWoman": lambda b: set_off(b, WOMANS, True), "parlePointThere": there, "parleNodFirm": nod_firm, "parleGladYes": gladly, "parleShakeNo": shake_no, "parleHandOnHeart": thanks, "parleTextUpright": texting, "parleLookThrough": papers, "parleDrinkLevel": drink, "parleSitBack": sit}
+NAMED = {"parleChat": chat, "parleLayOut": lays_out, "parleOverThere": over_there, "parleWalkMan": lambda b: walking(b, MANS), "parleWalkWoman": lambda b: walking(b, WOMANS), "parleSetOffMan": lambda b: set_off(b, MANS), "parleSetOffWoman": lambda b: set_off(b, WOMANS), "parleComeToRestMan": lambda b: set_off(b, MANS, True), "parleComeToRestWoman": lambda b: set_off(b, WOMANS, True), "parlePointThere": there, "parleNodFirm": nod_firm, "parleGladYes": gladly, "parleShakeNo": shake_no, "parleHandOnHeart": thanks, "parleTextUpright": texting, "parleLookThrough": papers, "parleDrinkLevel": drink, "parleSitBack": sit}
 
 
 def main(argv):

@@ -361,5 +361,87 @@ def test_who_points_looks_there_till_the_arm_comes_down():
     assert out.mean() > .25 and face[out][:, 0].max() < -.25, (out.mean(), face[out][:, 0].max())
 
 
+TALKS = "talkConversation", "talkHandsForward", "talkArmSide"
+
+
+def arms_of(name):
+    """Of a movement: where all is, and of each side the way of the upper arm and of the forearm (out, up, ahead) and how high the hand is over the joint of the arm (pictures)."""
+    P, W = clear.walk(D.B, *clear.laid_out(D.B, made(I.INSTEAD[name]))[1:])
+    at = lambda bone: P[:, D.B.of[bone]]  # noqa: E731
+    return P, W, {side: (M.unit(at(side + "ForeArm") - at(side + "Arm")) * [k, 1, 1], M.unit(at(side + "Hand") - at(side + "ForeArm")) * [k, 1, 1], at(side + "Hand")[:, 1] - at(side + "Arm")[:, 1]) for side, k in M.SIDES.items()}
+
+
+def beats(high, least=.05):
+    """The pictures where a hand is at the top of a beat: higher than `least` over where it sinks to on both sides of it."""
+    tops = [i for i in range(1, len(high) - 1) if high[i] >= high[i - 1] and high[i] > high[i + 1]]
+    return [i for i in tops if all(high[i] - part[:(np.argmax(part > high[i]) or len(part))].min() > least for part in (high[i::-1], high[i:]))]
+
+
+def test_who_talks_goes_round_from_standing_to_standing():
+    for name in TALKS:
+        P, _, arms = arms_of(name)
+        assert np.abs(P[0] - P[-1]).max() < .006, (name, np.abs(P[0] - P[-1]).max())
+        for side, (_, fore, _) in arms.items():
+            assert max(fore[0, 1], fore[-1, 1]) < -.9, (name, side, fore[0], fore[-1])
+
+
+def test_who_talks_keeps_the_elbows_near_and_points_no_forearm_at_who_looks_on():
+    for name in TALKS:
+        _, _, arms = arms_of(name)
+        for side, (upper, fore, high) in arms.items():
+            tops = beats(high)
+            assert tops or (name, side) == ("talkArmSide", "Left"), (name, side)
+            for i in tops:
+                bent = np.degrees(np.arccos(np.clip(upper[i] @ fore[i], -1, 1)))
+                assert upper[i, 1] < -.7 and 60 < bent < 120, (name, side, i, upper[i].round(2), round(bent))
+                assert fore[i, 2] < .86 and fore[i, 0] > .35, (name, side, i, fore[i].round(2))
+
+
+def test_one_hand_leads_and_the_other_answers_later_and_lower():
+    for name, count in (("talkConversation", 3), ("talkHandsForward", 2)):
+        _, _, arms = arms_of(name)
+        right, left = (beats(arms[side][2], .03) for side in ("Right", "Left"))
+        assert min(len(right), len(left)) >= count - 1, (name, right, left)
+        for first, other in ((right[0], min(i for i in left if i > right[0])), (right[-1], min(i for i in left if i > right[-1]))):
+            assert .08 * M.FPS < other - first < 1.5 * M.FPS and arms["Right"][2][first] - arms["Left"][2][other] > .02, (name, first, other)
+        tops = [arms["Right"][2][i] for i in right]
+        assert np.ptp(tops) > .03, (name, "all beats are as big", np.round(tops, 3))
+
+
+def test_what_is_shown_at_the_side_is_between_waist_and_chest_and_the_eyes_go_there_and_come_back():
+    clip = made(I.INSTEAD["talkArmSide"])
+    P, W, arms = arms_of("talkArmSide")
+    high = arms["Right"][2]; shown_ = high > high.max() - .15
+    assert high.max() < .02 and shown_.mean() > .25, (high.max(), shown_.mean())
+    assert (P[shown_, D.B.of["RightHand"], 1] > P[shown_, D.B.of["Hips"], 1]).all()
+    eyes = np.asarray(clip["face"]["eyeLookOutRight"]); face = (W[:, D.B.of["Head"]] @ D.B.world[D.B.of["Head"]].T)[:, :, 2]
+    gone = int(np.argmax(eyes > .3)); head = int(np.argmax(face[:, 0] < -.3)); hand = int(np.argmax(shown_))
+    assert 0 < gone < head < hand, (gone, head, hand)
+    assert abs(face[int(.6 * len(face)), 0]) < .2 and shown_[int(.55 * len(face))], "asks with the eyes while the hand is still there"
+
+
+def test_no_two_cheers_of_who_is_glad_are_alike():
+    _, _, arms = arms_of("happyGesture")
+    first, second = (slice(int(a * M.FPS), int(z * M.FPS)) for a, z in ((.85, 1.15), (1.8, 2.15)))
+    right, left = arms["Right"][2], arms["Left"][2]
+    assert right[first].max() > .25 and min(left[first].max(), left[second].max()) > .08, (right[first].max(), left[first].max(), left[second].max())
+    assert right[first].max() - left[first].max() > .08 and left[second].max() - right[second].max() > .05, (right[second].max(), left[second].max())
+    assert right[first].max() - right[second].max() > .12
+
+
+def test_the_hand_that_takes_a_sheet_holds_it_all_the_way():
+    clip = made(I.INSTEAD["officePapers"])
+    P, _, arms = arms_of("officePapers")
+    half = np.array(moods.SHEET) / 2; tips = P[:, [D.B.of["RightHand" + finger + "3"] for finger in ("Thumb", "Index", "Middle")]]
+    off = []
+    for j in (1, 2, 3):
+        track = np.asarray(clip["props"][f"sheet {j}"]["track"], float)[:, -7:]
+        own = np.einsum("tji,tkj->tki", Rotation.from_quat(track[:, 3:]).as_matrix(), tips - track[:, None, :3])
+        off.append(np.linalg.norm(np.maximum(np.abs(own) - half, 0), axis=2))
+    near = np.min(off, axis=0)
+    assert np.quantile(near.max(1), .9) < .042, np.round(np.quantile(near.max(1), (.5, .9, 1)), 3)
+    assert all(upper[:, 1].max() < -.45 for upper, _, _ in arms.values()), [upper[:, 1].max() for upper, _, _ in arms.values()]
+
+
 if __name__ == "__main__":
     run_all(globals(), "what takes the place of a recording")
