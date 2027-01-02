@@ -102,6 +102,15 @@ def test_a_brief_greeting_is_over_when_a_game_wants_the_hand():
     swing = (c["places"]["RightHand"] - c["places"]["RightForeArm"])[(t > .8) & (t < 1.9), 0]; assert Y.swings(swing, .03) >= 2  # and it has waved
 
 
+def test_a_brief_greeting_is_seen_by_who_frames_the_face():
+    """In a game the picture of a talk ends a little beyond the shoulders: a hand that waved out there was never seen. All of it stays by the head while it is up."""
+    for b in (Y.BODY, Y.STOUT):
+        for brief in (True, False):
+            c = T.wave(b, brief=brief, near=True); t = np.array(c["times"]); on = (t > .8) & (t < 1.85); p, _ = T.hand_at(b, c, "Right"); side = abs(p[on, 0] - c["places"]["Head"][on, 0]); high = p[on, 1] - c["places"]["Head"][on, 1]; wide = b.reach / .46
+            assert side.max() < .25 * wide and high.min() > -.17 * wide, (b is Y.STOUT, brief, side.max(), high.min())
+            x = (c["places"]["RightHand"] - c["places"]["RightForeArm"])[(t > .7) & (t < 1.6), 0]; assert np.ptp(x) > .06, np.ptp(x)  # and it waves before a goodbye of 1.6 seconds is over
+
+
 def swung(c):
     """How wide each swing of the forearm to the side is (m), one after the other, while the hand is up."""
     t = np.array(c["times"]); x = (c["places"]["RightHand"] - c["places"]["RightForeArm"])[(t > .95) & (t < 2.55), 0]; turns = np.flatnonzero(np.diff(np.sign(np.diff(x)))) + 1; return abs(np.diff(x[turns]))

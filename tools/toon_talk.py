@@ -526,15 +526,23 @@ class Claps:
 
 
 # ---- the movements
-def wave(b, brief=False):
-    """Hello, or goodbye: sees who it is, smiles, the hand comes up along the body and out beside the head, the elbow low, its palm to the other, the forearm swings wide a few times with the hand trailing after it, less and less, head, shoulders and the other arm with it, and falls. `brief`: a greeting of 3 seconds with half the swings, for who has work to do at once: the hand is down again before it is wanted elsewhere."""
+def wave(b, brief=False, near=False, lean=.06):
+    """Hello, or goodbye: sees who it is, smiles, the hand comes up along the body and out beside the head, the elbow low, its palm to the other, the forearm swings wide a few times with the hand trailing after it, less and less, head, shoulders and the other arm with it, and falls. `brief`: a greeting of 3 seconds with half the swings, for who has work to do at once: the hand is down again before it is wanted elsewhere. `near` (and who is brief): for a picture that ends at the shoulders, the elbow by the body and the hand by the head, which swings inwards first and is up sooner."""
+    near = near or brief
     less = .9 if brief else 0; end = 3.9 - less; now = lambda keys: [(x if x < 1.45 else x - less, *v) for x, *v in keys if not (brief and 1.45 <= x < 2.34)]; who = asker(b); up = ([.545, -.82, .16], [.26, .95, .14], [.0, .06, 1.0], (-.10, -.04)); aside = ([.52, -.85, .12], [.52, .22, .82], [-.45, .1, .88], (.12, 0))
 
+    if near:  # who greets is seen from near: the elbow stays by the body and the hand by the head
+        up = ([.20, -.90, .40], [-lean, .98, .16], [.0, .06, 1.0], (-.06, -.02)); aside = ([.24, -.90, .36], [.16, .50, .84], [-.30, .25, .92], (.10, 0))
+
     def sway(t):
-        a = soft((t - .72) / .25) * (1 - (.68 if brief else .36) * soft((t - 1.15) / 1.3)) * (1 - soft((t - 2.35 + less) / .5)); beat = lambda t: np.sin(2 * np.pi * (1.85 * (t - .76) - .13 * (t - .76) ** 2)); return .43 * a * beat(t), .50 * a * beat(t - .12)  # less and less, and slower
-    drooping = ([.44, -.89, .10], [.42, -.42, .80], [-.66, -.55, .20], (.34, .05))  # led by the forearm, the hand hanging from it
-    arm = Arm(now([(0, HANGS), (.12, HANGS), (.40, *drooping), (.62, *aside), (.90, *up), (1.35, [.50, -.84, .22], *up[1:]), (1.85, [.55, -.82, .14], *up[1:]), (2.55, *up), (2.86, *aside[:3], (.20, 0)), (3.10, *drooping[:3], (.10, 0)), (3.55, HANGS), (3.9, HANGS)]), now([(0, "loose"), (.40, SOFT), (.86, WAVING), (1.3, WAVING), (1.9, EASY), (2.5, WAVING), (3.0, SOFT), (3.6, "loose"), (3.9, "loose")]), sway); beats = [.90 + .294 * j for j in range(3 if brief else 6)]
+        a = soft((t - .72) / .25) * (1 - (.68 if brief else .36) * soft((t - 1.15) / 1.3)) * (1 - soft((t - 2.35 + less) / .5)); beat = lambda t: np.sin(2 * np.pi * (1.85 * (t - .76) - .13 * (t - .76) ** 2)); return (-.22 if near else .43) * a * beat(t), (-.42 if near else .50) * a * beat(t - .12)  # less and less, and slower
+    drooping = ([.30, -.93, .20], [.22, -.42, .88], [-.66, -.55, .20], (.34, .05)) if near else ([.44, -.89, .10], [.42, -.42, .80], [-.66, -.55, .20], (.34, .05))  # led by the forearm, the hand hanging from it
+    arm = Arm(now([(0, HANGS), (.06 if near else .12, HANGS), (.34 if near else .40, *drooping), (.54 if near else .62, *aside), (.80 if near else .90, *up), (1.35, [.18, -.90, .42] if near else [.50, -.84, .22], *up[1:]), (1.85, up[0] if near else [.55, -.82, .14], *up[1:]), (2.50 if brief else 2.55, *up), (2.83 if brief else 2.86, *aside[:3], (.20, 0)), (3.10, *drooping[:3], (.10, 0)), (3.55, HANGS), (3.9, HANGS)]), now([(0, "loose"), (.40, SOFT), (.86, WAVING), (1.3, WAVING), (1.9, EASY), (2.5, WAVING), (3.0, SOFT), (3.6, "loose"), (3.9, "loose")]), sway); beats = [.90 + .294 * j for j in range(3 if brief else 6)]
     c = act(b, end, {"Right": arm, "Left": living(b, "Left", end, now([(.35, 0, 0), (.95, -.10, .06), (1.6, .07, .12), (2.34, -.03, .08), (3.1, .04, .02)]))}, now([(0, (0, 0, 0)), (.30, ("at", who, 0)), (.75, ("at", who, -.10)), (1.05, (.05, -.10, -.04)), (1.40, ("at", who, .10)), (1.95, (.05, .05, .13)), (2.4, ("at", who, .02)), (3.2, (0, .02, 0)), (3.9, (0, 0, 0))]), weight=now([(0, 0), (.12, 0), (.85, .75), (1.5, .35), (2.2, .8), (3.3, 0), (3.9, 0)]), tilt=[(0, 0), (.6, 0)] + [(x, .030 * (-1) ** j * (1 - .1 * j)) for j, x in enumerate(beats)] + [(3.0 - less, 0), (end, 0)], bend=now([(0, 0), (.3, .01), (.85, -.045), (1.7, .03), (2.4, .01), (3.3, 0), (3.9, 0)]), twist=now([(0, 0), (.2, 0), (.8, .09), (1.5, .03), (2.3, .08), (3.4, 0), (3.9, 0)]), lifted={"Right": [(0, 0), (.4, 0), (.85, .05)] + [(x, .025 + .035 * (-1) ** j) for j, x in enumerate(beats[1:])] + [(3.0 - less, 0), (end, 0)]}, seed=203)
+    if near and lean == .06:  # broad clothes hold the elbow off the body, and the hand with it: the forearm leans in as much
+        times = np.array(c["times"]); off = (c["places"]["Head"][:, 0] - c["places"]["RightHand"][:, 0])[(times > .8) & (times < 1.6)].max() - .235
+        if off > .005:
+            return wave(b, brief, near, .06 + min(.40, off / (.9 * np.linalg.norm(b.at("RightHand") - b.at("RightForeArm")))))
     return feel(c, mouthSmile=now([(0, 0), (.25, .05), (.80, 1), (1.5, .92), (2.6, .90), (3.5, .8), (3.9, 0)]), jawOpen=now([(0, 0), (.45, 0), (.95, .24), (1.7, .16), (2.5, .10), (3.2, 0), (3.9, 0)]), browInnerUp=now([(0, 0), (.15, .05), (.38, .7), (.75, .55), (1.4, .2), (2.4, .25), (3.1, 0), (3.9, 0)]), browOuterUp=now([(0, 0), (.15, 0), (.38, 1), (.75, .7), (1.4, .2), (2.4, .3), (3.1, 0), (3.9, 0)]))
 
 
