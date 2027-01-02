@@ -27,40 +27,50 @@ import toon_talk as talk  # noqa: E402
 import toon_things as things  # noqa: E402
 import toon_walk as walk  # noqa: E402
 from toon_moods import CLOSE, LOW, at_pictures, at_rest, by_ways, chosen, clock, finished, freed, gaze, given, held_at, holding, laid, on_seat, one, seated_on, spread, trunk, turned, typing  # noqa: E402,F401
-from toon_moves import CUP, FPS, LOWER, SHAPES, SIDES, UP, Hand, about, gripped, solve, track, unit, with_hand  # noqa: E402
+from toon_moves import CUP, FPS, SHAPES, SIDES, UP, Hand, about, gripped, solve, track, unit, with_hand  # noqa: E402
 from toon_outing import PHONE, at_edge, eyes_of, felt, off_body, phone, phone_grip, shown  # noqa: E402
 from toon_talk import CHEST, EASY, HANGS, OPEN, SOFT, Arm, Lies, act, asker, feel, living, spot_on  # noqa: E402
 from toon_walk import breath, soft, waves  # noqa: E402
 
 
+def at_sides(b, *told, **more):
+    """`toon_talk.act` of somebody whose arms only hang: not led out of the clothes there. `toon_answer.eased` lays them at the side of this body afterwards; looked for twice, a sleeve that lies against the flank whatever the arm does sent the arm farther and farther out (Tião's stood off like a wing, 2027-01-02)."""
+    worn = b.__dict__.pop("worn", None)
+    try:
+        return act(b, *told, **more)
+    finally:
+        if worn is not None:
+            b.worn = worn
+
+
 def nod_firm(b):
     """A firm yes: the chin up for a moment, then two deep nods, quick down and held there for a blink, chest and shoulders going along, and the head comes to rest a little over where it was."""
     end = 2.6; who = asker(b)
-    c = act(b, end, {s: living(b, s, end, [(.24, -.05, .03), (.52, .14, .16 + d), (.86, -.03, .05), (1.16, .15, .18 + d), (1.60, -.04, .03), (2.0, 0, .01)]) for s, d in (("Right", .03), ("Left", 0))},
+    c = at_sides(b, end, {s: living(b, s, end, [(.24, -.05, .03), (.52, .14, .16 + d), (.86, -.03, .05), (1.16, .15, .18 + d), (1.60, -.04, .03), (2.0, 0, .01)]) for s, d in (("Right", .03), ("Left", 0))},
             [(0, (0, 0, 0)), (.22, ("at", who, 0)), (.26, (.0, -.16, 0)), (.50, (0, .58, 0)), (.60, (0, .58, 0)), (.86, (0, -.15, 0)), (1.12, (0, .62, 0)), (1.26, (0, .61, 0)), (1.60, (0, -.12, 0)), (1.95, (0, .03, 0)), (2.3, (0, 0, 0)), (end, (0, 0, 0))],
             bend=[(0, 0), (.24, -.07), (.58, .25), (.90, -.04), (1.22, .31), (1.34, .30), (1.68, -.05), (2.04, .01), (end, 0)], lifted={s: [(0, 0), (.24, .07), (.54, -.05), (.88, .05), (1.18, -.06), (1.62, .03), (2.1, 0), (end, 0)] for s in SIDES}, weight=[(0, 0), (.5, .25), (1.3, .25), (2.2, 0), (end, 0)], seed=221)
     return feel(c, mouthPress=[(0, 0), (.2, .0), (.5, .35), (1.2, .35), (1.7, 0), (end, 0)], mouthSmile=[(0, 0), (1.2, .2), (1.7, .55), (2.2, .4), (end, 0)], browInnerUp=[(0, 0), (.1, 0), (.26, .7), (.55, .3), (.88, .7), (1.2, .3), (1.6, .6), (2.3, 0), (end, 0)], browOuterUp=[(0, 0), (.26, .6), (.55, .2), (.88, .6), (1.2, .2), (1.6, .5), (2.3, 0), (end, 0)])
 
 
-# An open hand that gives the word back: no tray, each finger a little more bent than the one before it.
-GIVES = ((.08, .16, .10), (.16, .26, .15), (.25, .34, .20), (.34, .40, .24), (.62, .66, .12), (.04, .10), .75)
+# An open hand that gives the word back: a flat one, each finger only a little more bent than the one before it.
+GIVES = ((.02, .06, .04), (.03, .08, .05), (.05, .11, .06), (.08, .14, .07), (.68, .60, .10), (.04, .08), .6)
 
 
 def gladly(b):
     """Yes, I hear you: not the two firm nods of `nod_firm`, but one slow deep bow of the head, laid over to the side and held a moment, a mere echo after it, and an open hand that comes up before the waist, the palm half up and half to the other side, in the line of the forearm, and gives the word back."""
     end = 3.2; who = asker(b); out = .30 + .5 * b.belly()
-    low = unit([.34 + .4 * b.belly(), -.93, .16]).tolist(), unit([out, -.10, .90]).tolist(), [-.80, .55, -.10], (.02, 0); high = low[0], unit([out + .16, .10, .90]).tolist(), [-.74, .64, -.08], (.02, 0)
+    low = unit([.34 + .4 * b.belly(), -.93, .16]).tolist(), unit([out, -.10, .90]).tolist(), [-.80, .55, -.10], (.02, 0); high = low[0], unit([out + .16, .04, .90]).tolist(), [-.40, .92, -.04], (.0, 0)
     hand = Arm([(0, HANGS), (.25, HANGS), (.60, unit([.34 + .3 * b.belly(), -.94, .08]).tolist(), unit([.30 + .5 * b.belly(), -.72, .56]).tolist(), [-.95, .10, .10], (0, 0)), (1.00, *low), (1.35, *high), (1.85, *high), (2.20, *low), (2.52, unit([.32 + .3 * b.belly(), -.95, .08]).tolist(), unit([.28 + .5 * b.belly(), -.80, .46]).tolist(), [-.95, .0, .10], (0, 0)), (2.90, HANGS), (end, HANGS)], [(0, "loose"), (.55, SOFT), (1.15, GIVES), (1.95, GIVES), (2.50, EASY), (2.95, "loose"), (end, "loose")])
     c = act(b, end, {"Right": hand, "Left": living(b, "Left", end, [(.35, -.03, .02), (1.10, .08, .12), (1.70, .03, .10), (2.4, 0, .03)])},
             [(0, (0, 0, 0)), (.25, ("at", who, .03)), (.42, (.03, -.08, .06)), (1.05, (.08, .46, .20)), (1.40, (.08, .46, .21)), (1.95, (.03, -.02, .13)), (2.25, (.03, .13, .10)), (2.60, (.01, 0, .05)), (3.0, (0, 0, 0)), (end, (0, 0, 0))],
             bend=[(0, 0), (.42, -.03), (1.20, .20), (1.45, .20), (2.05, .02), (2.35, .05), (2.8, 0), (end, 0)], twist=[(0, 0), (1.2, .09), (1.9, .07), (2.7, 0), (end, 0)], lifted={s: [(0, 0), (.42, .05), (1.2, -.02), (1.9, .03), (2.6, 0), (end, 0)] for s in SIDES}, weight=[(0, 0), (1.1, -.6), (1.9, -.5), (2.8, 0), (end, 0)], seed=227)
-    return feel(c, mouthSmile=[(0, 0), (.2, .1), (.9, .6), (2.2, .7), (2.8, .4), (end, 0)], cheekSquint=[(0, 0), (.5, 0), (1.1, .4), (2.2, .4), (2.8, 0), (end, 0)], eyeBlink=[(0, 0), (.85, 0), (1.10, .8), (1.35, .8), (1.65, 0), (end, 0)], browInnerUp=[(0, 0), (.08, 0), (.32, .8), (.9, .6), (1.6, .75), (2.3, .5), (2.9, 0), (end, 0)], browOuterUp=[(0, 0), (.08, 0), (.32, .6), (.9, .45), (1.6, .55), (2.3, .35), (2.9, 0), (end, 0)])
+    return feel(c, mouthSmile=[(0, 0), (.2, .1), (.9, .6), (2.2, .7), (2.8, .4), (end, 0)], cheekSquint=[(0, 0), (.5, 0), (1.1, .4), (2.2, .4), (2.8, 0), (end, 0)], eyeBlink=[(0, 0), (.50, 0), (.64, .95), (.80, .2), (1.35, .2), (1.65, 0), (end, 0)], browInnerUp=[(0, 0), (.08, 0), (.32, .8), (.9, .6), (1.6, .75), (2.3, .5), (2.9, 0), (end, 0)], browOuterUp=[(0, 0), (.08, 0), (.32, .6), (.9, .45), (1.6, .55), (2.3, .35), (2.9, 0), (end, 0)])
 
 
 def shake_no(b):
     """A no for the whole of its time: the eyes first, the head far to one side and the other six times, the chest coming after it by a third, the shoulders and the hanging arms after the chest."""
     end = 3.6; d = .07; beats = [(.42, .66), (.88, -.72), (1.34, .72), (1.80, -.70), (2.26, .66), (2.72, -.52), (3.12, .22)]
-    c = act(b, end, {s: living(b, s, end, [(t + .12, -k * .16 * v, .10) for t, v in beats]) for s, k in SIDES.items()}, [(0, (0, 0, 0)), (.10, (0, .02, 0)), *[(t, (v, d, .08 * v)) for t, v in beats], (3.40, (0, .01, 0)), (end, (0, 0, 0))], twist=[(0, 0), (.14, 0), *[(t + .09, .30 * v) for t, v in beats], (3.45, 0), (end, 0)],
+    c = at_sides(b, end, {s: living(b, s, end, [(t + .12, -k * .16 * v, .10) for t, v in beats]) for s, k in SIDES.items()}, [(0, (0, 0, 0)), (.10, (0, .02, 0)), *[(t, (v, d, .08 * v)) for t, v in beats], (3.40, (0, .01, 0)), (end, (0, 0, 0))], twist=[(0, 0), (.14, 0), *[(t + .09, .30 * v) for t, v in beats], (3.45, 0), (end, 0)],
             lifted={s: [(0, 0), (.5, .12), (2.7, .10), (3.4, 0), (end, 0)] for s in SIDES}, weight=[(0, 0), (.6, -.5), (1.6, -.3), (2.8, -.45), (3.4, 0), (end, 0)], bend=[(0, 0), (.4, -.035), (2.8, -.03), (3.4, 0), (end, 0)], seed=223)
     line = lambda sign: [(0, 0)] + [(t - .12, .75 * max(0, sign * v)) for t, v in beats] + [(3.4, 0), (end, 0)]
     c = feel(c, mouthPress=[(0, 0), (.4, .5), (2.8, .45), (3.4, 0), (end, 0)], mouthFrown=[(0, 0), (.4, .25), (2.8, .25), (3.4, 0), (end, 0)], browInnerUp=[(0, 0), (.3, .65), (2.8, .55), (3.4, 0), (end, 0)], browOuterUp=[(0, 0), (.3, .35), (2.8, .3), (3.4, 0), (end, 0)])
@@ -73,14 +83,14 @@ def on_breastbone(b):
 
 
 def thanks(b):
-    """`toon_talk.thanks` with the hand higher, flat on the breastbone under the collar, where no chest keeps it off the cloth, the fingers up towards the other shoulder: so the elbow hangs by the ribs. (Where a breast falls away steeply under the collar the hand lies more across it: upright the fingers stand in the air; and on the slope over the breast, the palm down along it: on the fullest of it the fingers bridged the hollow, and there was daylight behind them.)"""
-    end = 3.9; who = asker(b); y = on_breastbone(b); steep = float(np.clip((spot_on(b, 0, y)[1][1] - .24) / .2, 0, 1)); y += .024 * steep * float(np.clip((.065 - b.front(y - .02) + b.front(y + .07)) / .03, 0, 1)); down = unit(np.mean([spot_on(b, 0, y + h)[1] for h in (-.03, -.01, .01, .03)], axis=0) * [0, 1, 1]); flat_ = (*OPEN[:6], .95)
-    heart = Lies(.95, 3.10, CHEST, lambda b: [spot_on(b, x, h) for h in (y, y - .02 * (1 - steep), y + .02) for x in (.02 * steep, -.025 * (1 - steep), .02)], [-.64 - .22 * steep, .76 - .36 * steep, .1], [.05, -1, -.10], press=flat_, rolls=(-.25, -.1, .05, .2), facing=tuple(-down) if steep > 0 else None)
+    """`toon_talk.thanks` with the hand higher, flat on the breastbone under the collar, where no chest keeps it off the cloth, the fingers up towards the other shoulder: so the elbow hangs by the ribs. (Where a breast falls away steeply under the collar the palm looks down along it and the elbow is kept in: with the hand higher and across the breast the forearm was a level bar under the chin.)"""
+    end = 3.9; who = asker(b); y = on_breastbone(b); steep = float(np.clip((spot_on(b, 0, y)[1][1] - .24) / .2, 0, 1)); down = unit(np.mean([spot_on(b, 0, y + h)[1] for h in (-.03, -.01, .01, .03)], axis=0) * [0, 1, 1]); flat_ = (*OPEN[:6], .95)
+    heart = Lies(.95, 3.10, CHEST, lambda b: [spot_on(b, x, h) for h in (y, y - .02 * (1 - steep), y + .02) for x in (.02 * steep, -.025 * (1 - steep), .02)], [-.64 + .06 * steep, .76 + .08 * steep, .1], [.05 - .25 * steep, -1, -.10], press=flat_, rolls=(-.25, -.1, .05, .2), facing=tuple(-down) if steep > 0 else None)
     heart.taps = [(1.0, 1.95, .002)]
     wide = .3 * b.belly(); hip, waist = ((unit([.30 + wide, -.94, z]).tolist(), unit(f).tolist(), palm, (0, 0)) for z, f, palm in ((.14, [.10 + wide, -.66, .74], [-.97, .05, .10]), (.24, [-.34, .16, .92], [-.80, .05, -.55])))   # the elbow by the ribs and a little before them all the way: led by the wrist alone it shot out behind the back
     arm = Arm([(0, HANGS), (.12, HANGS), (.42, *hip), (.64, *waist), (.77, "lies", .05), (.95, "lies"), (3.10, "lies"), (3.24, "lies", .035), (3.34, *waist), (3.54, *hip), (3.80, HANGS), (end, HANGS)], [(0, "loose"), (.40, SOFT), (.70, EASY), (.88, "lies"), (3.10, "lies"), (3.26, EASY), (3.55, "loose"), (end, "loose")], lies=heart)
     c = act(b, end, {"Right": arm, "Left": living(b, "Left", end, [(.4, 0, 0), (.95, -.05, .05), (1.55, .12, .10), (2.4, .02, .08), (3.1, -.02, .02)])}, [(0, (0, 0, 0)), (.25, ("at", who, 0)), (.90, ("at", who, .05)), (1.45, (.02, .36, .08)), (1.75, (.02, .34, .09)), (2.20, ("at", who, .12)), (2.85, ("at", who, .08)), (3.3, (0, .02, .01)), (end, (0, 0, 0))], bend=[(0, 0), (.6, -.02), (1.45, .18), (1.75, .17), (2.3, .00), (3.2, 0), (end, 0)], twist=[(0, 0), (.9, .05), (2.2, .02), (3.2, 0), (end, 0)], weight=[(0, 0), (1.0, .5), (2.5, .2), (3.4, 0), (end, 0)], lifted={s: [(0, 0), (.9, 0), (1.45, .07), (2.1, .0), (end, 0)] for s in SIDES}, seed=211); c["lies"] = heart.told
-    return feel(c, mouthSmile=[(0, 0), (.3, .35), (.9, .8), (1.7, .75), (2.2, 1), (3.2, .8), (end, 0)], cheekSquint=[(0, 0), (.5, 0), (1.1, .4), (2.8, .45), (3.4, 0), (end, 0)], browInnerUp=[(0, 0), (.3, .2), (.85, .7), (2.8, .65), (3.5, 0), (end, 0)], browOuterUp=[(0, 0), (.3, .1), (.85, .5), (2.8, .5), (3.5, 0), (end, 0)], eyeBlink=[(0, 0), (1.10, 0), (1.45, .75), (1.70, .75), (2.0, 0), (end, 0)])
+    return feel(c, mouthSmile=[(0, 0), (.3, .35), (.9, .8), (1.7, .75), (2.2, 1), (3.2, .8), (end, 0)], cheekSquint=[(0, 0), (.5, 0), (1.1, .4), (2.8, .45), (3.4, 0), (end, 0)], browInnerUp=[(0, 0), (.3, .2), (.85, .7), (2.8, .65), (3.5, 0), (end, 0)], browOuterUp=[(0, 0), (.3, .1), (.85, .5), (2.8, .5), (3.5, 0), (end, 0)], eyeBlink=[(0, 0), (.48, 0), (.62, .95), (.78, 0), (1.10, 0), (1.45, .2), (1.70, .2), (2.0, 0), (end, 0)])
 
 
 # ---- with a phone
@@ -92,7 +102,7 @@ def there(b):
     return street.point(b, "Right", [-1.0, .08, .50], INDEX, (2.95, 3.45), (.988, .978), chest=(.72, -.24), over=.6, tips=.02)
 
 
-TYPED, PACE = ((.35, 6), (2.66, 2), (4.65, 5)), .37   # when each burst begins and how many letters it has; from letter to letter (s)
+LETTERS = (.30, .58, .86, 1.14, 1.42, 1.94, 2.25, 2.57, 2.90, 4.68, 4.92, 5.15, 5.42, 5.78)   # when (s) the thumb comes down on one: in bursts, as people write, none as long after the last as another
 
 
 def texting(b):
@@ -110,13 +120,12 @@ def texting(b):
         return {"Right": tuple(x[few] for x in holding(b, typing(b, what[4]), *way(*what[:4])))}
     best = chosen(b, base, few, ways, put, CLOSE, LOW); g = typing(b, best[0][4])
     place, lies = way(*best[0][:4]); yaw, down = gaze(b, base, place, .48); base.head[:, 0] += yaw * (1 - up) + .32 * up; base.head[:, 1] += down * (1 - up) - .06 * up; base.head[:, 2] += .05 * one(t, (0, .4), (1.8, 1), (3.4, -.6), (4.6, -.9), (6.2, .4), (end, .4)); tapped = []
-    hold = phone_grip(b, best[0][4]); at_edge(b, hold); skin, _, face, _, aside = hold.ways; out = moods.moved(skin, hold, hold.out, face - aside * (PHONE[0] / 2 + .03) + hold.turn[:, 1] * .005, .03)
-    for now, many in TYPED:   # (from the front the phone hides a thumb over its glass: between two letters it goes out beside the edge, and one sees it type)
-        for i in range(many):
-            tapped.append((now, (out, g.taps[(2 * i + i // 3) % 3][1]))); now += PACE * (1 + .16 * np.sin(2.7 * i))
+    hold = phone_grip(b, best[0][4]); at_edge(b, hold); skin, _, face, _, aside = hold.ways; out = moods.moved(skin, hold, hold.out, face - aside * (PHONE[0] / 2 + .03) + hold.turn[:, 1] * .005, .03); away = g.shape.copy(); away[[*range(12, 17), 26]] = out[[*range(12, 17), 26]]; out = away   # (only the thumb goes: the fingers stay round the edge)
+    for i, now in enumerate(LETTERS):   # (from the front the phone hides a thumb over its glass: between two letters it goes out beside the edge, and one sees it type)
+        tapped.append((now, (out, g.taps[(2 * i + i // 3) % 3][1])))
     x, F = holding(b, g, place, lies); p = given(base, "Right", x, F, spread(best[1], LOW, CLOSE)); keys = [(0, g.taps[0][0])]
     for a, (off, on) in tapped:
-        keys += [(a - .13, off), (a - .012, on), (a + .045, on), (a + .17, off)]
+        keys += [(a - .11, off), (a - .02, on), (a + .05, on), (a + .15, off)]
     clean = []; [clean.append(k) for k in keys if not clean or k[0] > clean[-1][0] + .008]; loose = np.repeat(grip.flat(SHAPES["loose"])[None], len(t), 0); shape = {"Right": track(sorted([*clean, (3.25, g.rests), (4.40, g.rests), (end - .15, g.taps[0][0]), (end, g.taps[0][0])], key=lambda k: k[0]), t, .014), "Left": loose}
     p = freed(b, replace(p, shape=shape), ("Right",), wide=CLOSE); clip = finished(b, laid(b, p), loop=True, shape=shape); at, W = held_at(b, clip, "Right", g)
     clip.update(props={"phone": {"pieces": phone(), "track": things.rows(at, W), "flat": PHONE, "held": [[0, end, "right"]]}}, grips={"Right": g}, tapped={"Right": [a for a, _ in tapped]}, met={"way": best}, eyes=(at, 1 - up))
@@ -141,7 +150,7 @@ def drink(b):
         for spot in ((-.17, .60, .09), (-.17, .68, .08), (-.16, .76, .08)):
             lips = lambda t: b.mouth
             for n in range(4):
-                clip = cup(b, lips, yaw, spot); H = clip["world"]["Head"] @ b.world[b.of["Head"]].T; way = clip["places"]["Head"] + H @ (b.mouth + LOWER - b.at("Head")); lips = lambda t, way=way: way[int(round(t * FPS))]
+                clip = cup(b, lips, yaw, spot); H = clip["world"]["Head"] @ b.world[b.of["Head"]].T; way = clip["places"]["Head"] + H @ (b.mouth + moods.SIPS - b.at("Head")); lips = lambda t, way=way: way[int(round(t * FPS))]
                 if n == 1 and best is not None and clip["off"] > best[0] * 1.3:
                     break
             best = (clip["off"], clip) if best is None or clip["off"] < best[0] else best
@@ -154,15 +163,15 @@ def cup(b, lips, yaw, spot):
     def held(t, tipped, off=(0, 0, 0), at=None):
         turn = about([1, 0, 0], np.array([-tipped]))[0]; return grip.hold(g, lips(t) + np.array(off) - turn @ [0, high / 2, -wide] if at is None else at, turn @ side)
     keys = [(0, *held(0, 0, at=rest)), (.8, *held(0, 0, at=rest + [0, .004, 0])), (1.35, *held(0, .06, at=mid)), (1.80, *held(1.80, .34, (0, -.003, .004)))]
-    keys += [(t, *held(t, k, (0, .002, -.006))) for t, k in ((2.0, .46), (2.2, .62), (2.4, .74), (2.6, .82), (2.8, .86), (3.0, .88), (3.2, .70))] + [(3.45, *held(3.45, .34, (0, -.010, .022))), (3.95, *held(0, .06, at=mid)), (4.55, *held(0, 0, at=rest)), (5.6, *held(0, 0, at=rest))]
+    keys += [(t, *held(t, k, (-.0015, .003, 0))) for t, k in ((2.0, .46), (2.2, .62), (2.4, .74), (2.6, .82), (2.8, .86), (3.0, .88), (3.2, .70))] + [(3.45, *held(3.45, .34, (0, -.010, .022))), (3.95, *held(0, .06, at=mid)), (4.55, *held(0, 0, at=rest)), (5.6, *held(0, 0, at=rest))]
     clip = solve(b, 5.6, {"Right": Hand(keys, [(0, g.shape)], elbow=(.15, -1, -.25), tuck=.02)}, look=[(0, (.08, 0, 0)), (.9, (-.02, .16, 0)), (1.6, (0, .10, 0)), (1.95, (0, .0, 0)), (2.4, (0, -.24, 0)), (2.7, (0, -.32, 0)), (3.0, (0, -.33, 0)), (3.5, (0, .04, 0)), (4.3, (.08, 0, .04)), (5.6, (.08, 0, 0))],
                  bend=[(0, 0), (1.6, .02), (2.7, -.04), (3.5, 0), (5.6, 0)], seed=13, loop=True, after=.05)
     at, turn = with_hand(b, clip, "Right", g); i = [int(t * FPS) for t in (2.2, 2.6, 3.0)]; want = [held(t, k) for t, k in ((2.2, .62), (2.6, .82), (3.0, .88))]
     leans = float(np.degrees(np.arccos(np.clip(turn[[0, 15, -20]][:, 1, 1], -1, 1))).max())
-    clip["off"] = float(sum(np.degrees(np.arccos(np.clip(((turn[j] @ [0, 1, 0]) @ (np.stack([w[1], w[2], np.cross(w[1], w[2])], 1) @ g.turn @ [0, 1, 0])), -1, 1))) for j, w in zip(i, want)) + np.degrees(abs(clip["wrist"]["Right"][i[0]:i[2]]).max()) + 150 * max(0, clip["places"]["RightForeArm"][i[1]][1] - b.high + .13)) + 3 * leans
+    clip["off"] = float(sum(np.degrees(np.arccos(np.clip(((turn[j] @ [0, 1, 0]) @ (np.stack([w[1], w[2], np.cross(w[1], w[2])], 1) @ g.turn @ [0, 1, 0])), -1, 1))) for j, w in zip(i, want)) + np.degrees(abs(clip["wrist"]["Right"][i[0]:i[2]]).max()) + 150 * max(0, clip["places"]["RightForeArm"][i[1]][1] - b.high + .13)) + 3 * leans + 10 * moods.off_nose(b, g, at[i], turn[i], clip["world"]["Head"][i] @ b.world[b.of["Head"]].T, clip["places"]["Head"][i])
     clip["props"] = {"glass": {"pieces": things.glass(CUP), "track": things.rows(at, turn), "held": [[0, 5.6, "right"]]}}; clip["level"] = round(leans, 1)
     t = np.arange(len(at)) / FPS; clip["eyes"] = (at, one(t, (0, 0), (.5, 0), (.9, 1), (1.7, .7), (2.0, 0), (5.6, 0)))
-    clip["face"] = felt(5.6, mouthPucker=[(0, 0), (1.5, 0), (1.8, .35), (3.3, .35), (3.5, 0), (5.6, 0)], jawOpen=[(0, 0), (1.5, 0), (1.8, .20), (3.2, .20), (3.45, 0), (5.6, 0)], eyeBlink=[(0, 0), (2.1, 0), (2.4, .6), (3.0, .6), (3.4, 0), (5.6, 0)], mouthSmile=[(0, 0), (3.5, 0), (4.0, .6), (4.9, .5), (5.6, 0)]); return clip
+    clip["face"] = felt(5.6, mouthPucker=[(0, 0), (1.5, 0), (1.8, .35), (3.3, .35), (3.5, 0), (5.6, 0)], jawOpen=[(0, 0), (1.4, 0), (1.75, moods.PARTED), (3.2, moods.PARTED), (3.5, 0), (5.6, 0)], eyeBlink=[(0, 0), (1.15, 0), (1.29, .95), (1.45, 0), (2.1, 0), (2.4, .3), (3.0, .3), (3.4, 0), (5.6, 0)], mouthSmile=[(0, 0), (3.5, 0), (4.0, .6), (4.9, .5), (5.6, 0)]); return clip
 
 
 # ---- seated
@@ -174,11 +183,13 @@ def sit(b):
     return finished(b, laid(b, p), loop=True, sit=np.ones(len(t)), front=front, shape=p.shape, props={"seat": walk.chair(front)}, face=felt(end, mouthSmile=[(0, 0), (2.2, .1), (3.4, .35), (5, .2), (end, 0)]))
 
 
-# ---- who walks: the cycle of `toon_walk`, on a leg that opens as it takes the weight and stays so while it carries
-MANS = walk.Gait(pace=1.27, long=1.46, sway=.014, roll=.040, yaw=.070, counter=.17, lean=.085, swing=(.02, .33), bend=(.24, .13), hand=.20, wrist=.40, wide=.018)
-WOMANS = walk.Gait(pace=1.10, long=1.22, sway=.036, roll=.135, yaw=.150, counter=.12, lean=.045, swing=(-.02, .23), bend=(.36, .11), hand=.04, wrist=.46)
+# ---- who walks: the cycle of `toon_walk`, on a leg that opens as it takes the weight and stays so while it carries; the heel of the foot behind is well up before the other one strikes, or both soles lie flat in the middle of a long step
+MANS = walk.Gait(pace=1.22, long=1.38, heel=.42, sway=.014, roll=.040, yaw=.070, counter=.17, lean=.085, swing=(.02, .33), bend=(.24, .13), hand=.20, wrist=.12, wide=.018)
+WOMANS = walk.Gait(pace=1.10, long=1.22, heel=.42, sway=.036, roll=.135, yaw=.150, counter=.12, lean=.045, swing=(-.02, .23), bend=(.36, .11), hand=.04, wrist=.16)
 AFTER = {"chest": .045, "head": .085}  # (s) so much later than the pelvis the chest of who walks does its part, and the head
 OPENS, TAKEN, PRESS = 6.0, .9, .0045  # degrees the knee that carries is bent at least, how much of what it has more is taken from it, and metres the thighs of somebody broad may press each other in
+
+INWARD = .45   # radians a forearm is turned in as it comes ahead: the thumb leads and the palm looks at the thigh, and nobody before them is shown it
 
 
 def knees_open(b, p):
@@ -218,6 +229,7 @@ def strolled(b, manner):
     b.__dict__.pop("stride_half", None)
     if was is not None:
         b.stride_half = was
+    p = replace(p, arms={k: {**arm, "spin": INWARD * soft((np.asarray(arm["swing"], float) + .05) / (sum(manner.swing) + .05))} for k, arm in p.arms.items()})
     p = replace(one_after_another(p), shape={s: np.repeat(grip.flat(rest.LOOSE)[None], len(p.t), 0) for s in SIDES}); kept[str(manner)] = walk.aloof(b, knees_open(b, knees_open(b, knees_open(b, p))), True), speed, told; return kept[str(manner)]
 
 

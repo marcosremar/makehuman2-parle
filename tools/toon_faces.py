@@ -52,6 +52,10 @@ BOWS = (6.0, 26.0)
 HAIR, FALLS = "hairFalls", (4.0, 45.0)
 # What the keys of the gaze do at their full weight (radians), and how far the lids come down with eyes that look down.
 ASIDE, DOWN, LIDS = np.radians(30), np.radians(22), .30
+# A blink goes to where the body is on its way, no farther than this (s), and never to where it does its utmost (the share of it): there the eyes are seen.
+AWAY, UTMOST = 1.3, .55
+# Eyes are ahead of a head that turns, by so much (s).
+LEADS = .18
 SHUTS, EVERY, LONG = .13, 3.1, 4.0   # a blink (s), and about how often; in a movement shorter than that nobody blinks: the eyes say something too
 
 
@@ -64,11 +68,26 @@ def put(face, many, **keys):
     return face
 
 
-def blinks(times):
-    """The lids of anybody, now and then."""
+def utmost(body, P, W, times):
+    """How near (0 to 1) the body is to the strongest it does: arms that are up, a head that is turned or bowed. Nought all the time where nothing much happens, or the same does."""
+    head = W[:, body.of["Head"]] @ body.world[body.of["Head"]].T
+    off = np.arccos(np.clip(np.einsum("tij,ij->t", head, np.median(head[[0, -1]], 0)) / 2 - .5, -1, 1))
+    off = off * (np.ptp(off) > np.radians(12)) / max(float(off.max()), 1e-6)
+    arms = acted(body, P, times)
+    arms = (arms - arms.min()) * (np.ptp(arms) > .3) / max(float(np.ptp(arms)), 1e-6)
+    return np.maximum(arms, off)
+
+
+def blinks(times, strong=None):
+    """The lids of anybody, now and then; `strong`: how near they are to the strongest they do (`utmost`), for none falls there."""
     out, at = np.zeros(len(times)), 1.3
     while at < times[-1] - .3:
-        out = np.maximum(out, np.clip(1.25 - np.abs(times - at) / SHUTS, 0, 1))
+        when = at
+        if strong is not None and np.interp(at, times, strong) > UTMOST:
+            free = times[(strong <= UTMOST) & (times > .25) & (times < times[-1] - .3)]
+            when = free[np.abs(free - at).argmin()] if len(free) else np.inf
+        if abs(when - at) < AWAY:
+            out = np.maximum(out, np.clip(1.25 - np.abs(times - when) / SHUTS, 0, 1))
         at += EVERY * (1 + .25 * np.sin(5.1 * at))
     return out
 
@@ -112,6 +131,15 @@ def eyes_on(body, P, W, face, place, much=1.0):
     return put(face, len(P), eyeLookOutLeft=left, eyeLookInRight=left, eyeLookInLeft=right, eyeLookOutRight=right, eyeLookDown=down, eyeLookUp=up, eyeBlink=LIDS * down)
 
 
+def ahead(body, W, face, times, level):
+    """Eyes that go where the head turns before it does, and wait there for it."""
+    face_ = W[:, body.of["Head"]] @ body.world[body.of["Head"]].T
+    yaw = np.interp(times, level, np.unwrap(np.arctan2(face_[:, 0, 2], face_[:, 2, 2])))
+    goes = (np.interp(times + LEADS, times, yaw) - yaw) / ASIDE
+    left, right = np.clip(goes, 0, .8), np.clip(-goes, 0, .8)
+    return put(face, len(times), eyeLookOutLeft=left, eyeLookInRight=left, eyeLookInLeft=right, eyeLookOutRight=right)
+
+
 def given(body, clip, name="", mood=None, on=None):
     """The movement with a face: what it told itself stays and is never less than at ease. `mood`: one of `MOODS`, else the one `OF` the name; `on`: (places (frames, 3), how much (frames)) the eyes are on."""
     times = np.asarray(clip["times"], float)
@@ -145,6 +173,8 @@ def given(body, clip, name="", mood=None, on=None):
     put(face, many, browInnerUp=(EASE["browInnerUp"] + .40 * low) * brows, browOuterUp=(EASE["browOuterUp"] + .15 * low) * brows)
     if on is None:   # (who nods does not look up from under the brows)
         put(face, many, eyeLookDown=.45 * low, eyeBlink=.35 * low)
+        if not any(key.startswith("eyeLook") and key[7:9] in ("In", "Ou") and max(line) > 0 for key, line in face.items()):
+            ahead(body, W, face, times, level)
     if name in TALKS:
         put(face, many, **spoken(times))
     if mood == "no":   # nobody smiles to that
@@ -152,7 +182,7 @@ def given(body, clip, name="", mood=None, on=None):
         for side in SIDES:
             face["mouthSmile" + side] = face["mouthSmile" + side] * (1 - shakes)
         put(face, many, mouthPress=.35 * shakes, mouthFrownLeft=.35 * shakes, mouthFrownRight=.35 * shakes)
-    put(face, many, eyeBlink=blinks(times) * (np.max(shut) < .2 and times[-1] > LONG))
+    put(face, many, eyeBlink=blinks(times, np.interp(times, level, utmost(body, P, W, level))) * (np.max(shut) < .2 and times[-1] > LONG))
     return {**clip, "face": {key: np.round(line, 3).tolist() for key, line in face.items()}}
 
 

@@ -73,21 +73,25 @@ ELBOW_LOW, STEEPER = 0.48, 0.45
 STRAIGHTER, POINTS = (22.0, 50.0), ((.0, .05, .04), (1.15, 1.45, .75), (1.22, 1.48, .78), (1.26, 1.46, .78), (.30, .80, .75), (.32, .40), .6)
 OPENED, HIGHEST = 0.975, 6.0
 # ---- an open hand that nobody holds stiff; fingers bent by more than `SHUT` (degrees) are a fist and mean something. So much of it is taken.
-OPEN, SHUT, LOOSE = ((.13, .22, .13), (.17, .26, .15), (.22, .31, .18), (.27, .35, .20), (.60, .55, .15), (.06, .10), .45), 110.0, 0.9
+OPEN, SHUT, LOOSE = ((.22, .28, .15), (.23, .30, .16), (.25, .32, .16), (.27, .34, .17), (.60, .55, .15), (.06, .10), 1.0), 110.0, 0.9
 # The hand that waves is flat and open, the fingers nearly straight: bent at their roots they are a claw from the front.
 FLAT = ((.0, .04, .02), (.0, .05, .02), (.02, .07, .03), (.05, .10, .04), (.72, .62, .08), (.0, .04), .35)
 # A hand in the air goes on where the forearm went, bent no farther than this (degrees).
 STRAIGHT = 9.0
+# And when all is done: less from the first on, never more than the second (`in_line`).
+IN_THE_AIR = (4.0, 9.0)
 # ---- a foot of who stands and talks that goes off by so much (m) and comes back to where it was (m): it stays there instead.
 STRAYS, BACK_AT = (0.030, 0.22), 0.025
-# ---- a hand held out with the palm up: the ways (up, ahead, out) of the upper arm and of the forearm.
-UPPER, FORE = (-0.88, 0.30, 0.28), (0.30, 0.80, 0.48)
+# ---- a hand held out with the palm up: the ways (up, ahead, out) of the upper arm and of the forearm; and of the forearm where one hand alone makes the offer (level: a collar bone that comes down afterwards lets it rise, and a steep one tips the hand back), and the hand itself, a flat one.
+UPPER, FORE, FLAT_FORE = (-0.88, 0.30, 0.28), (0.30, 0.80, 0.48), (0.02, 0.84, 0.50)
+GIVEN = ((.02, .06, .04), (.03, .09, .05), (.05, .12, .06), (.08, .15, .07), (.70, .60, .10), (.04, .08), .6)
 # ---- both hands of who talks: how high (m over the shoulder) the knuckles go.
 LOWER = {"Left": -0.07, "Right": -0.02}
 # ---- both hands of who talks before the chest: no farther ahead than this (shares of the arm; not at all, wholly) but so far, so much lower (shares of the arm too), and so much of the way to palms that look at each other.
 REACHES, NEARER, SINKS, FACES, CLEAR_OF = (0.52, 0.66), 0.54, 0.06, 0.7, 0.07
-# And one hand leads: the other one is so much (shares of the arm) lower than it and nearer to the chest, and comes so much later (s). Both are lower than the shoulders by this share of the arm at least, and as far aside as each other, no farther than so many times the shoulder.
-FOLLOWS, LOW_BY, WIDELY, IN_LINE = {"Left": (0.11, 0.05, 0.07), "Right": (0.0, 0.0, 0.0)}, 0.34, 1.35, 0.9
+# And one hand leads: the other one is so much (shares of the arm) lower than it and nearer to the chest, and comes so much later (s). Both are lower than the shoulders by this share of the arm at least, and as far aside as each other, so many times the shoulder at least and at most: a hand that is nearer to the middle than its elbow hangs inwards from it, seen from before.
+FOLLOWS, LOW_BY, WIDELY, IN_LINE = {"Left": (0.09, 0.03, 0.02), "Right": (0.0, 0.0, 0.0)}, 0.24, (1.6, 1.75), 0.9
+OUTERMOST = 2.1
 # The elbows are so much (radians) lower for it, and go down before the hands are there, for so long (s).
 DROPS, ON_THE_WAY = 0.45, 1.1
 # ---- an arm that does nothing all the while: how far (degrees) the upper arm is ahead of how it hangs and the elbow bent more, and how far both of them go to and fro, in so many seconds; and how the fingers hang: side by side, each hardly more bent than the one before it, or they are a rake from the front. No arm does it as the other does.
@@ -516,9 +520,13 @@ def offers(whole, told):
         if (much > 0.6).sum() * whole.step < 0.3:
             continue
         out = sign * whole.left
-        upper, fore = (unit(way[0] * UP + way[1] * whole.front + way[2] * out) for way in (UPPER, FORE))
-        new = rest.built(whole.body, side, upper, fore, unit(fore - 0.10 * UP), unit(out + 0.35 * UP))
+        alone = np.median(raised(whole, OTHER[side])[0][much > 0.6]) < 0.4   # (who talks with both has them before the chest)
+        upper, fore = (unit(way[0] * UP + way[1] * whole.front + way[2] * out) for way in (UPPER, FLAT_FORE if alone else FORE))
+        # (The steps after it turn a palm inwards by so much as a level one is turned out here.)
+        new = rest.built(whole.body, side, upper, fore, *((unit(fore - 0.04 * UP), unit(out - 0.45 * UP)) if alone else (unit(fore - 0.10 * UP), unit(out + 0.35 * UP))))
         whole.put(side, *(part_of(whole.since(side + name), turns, much) for name, turns in zip(("Arm", "ForeArm", "Hand"), new)))
+        if alone:
+            whole.offered[side] = much
         told.setdefault("offers", {})[side] = round(1000 * float(np.linalg.norm(whole.at(side + "Hand") - wrist, axis=1).max()))
 
 
@@ -565,8 +573,11 @@ def nearer(whole, told):
     uneven = {side: whole.soft(both * (level - FOLLOWS[side][0] * reach[side] - high[side]), 0.12) for side in SIDES}
     middle = (whole.at("LeftArm") + whole.at("RightArm")) / 2
     aside = {side: sign * ((whole.at(side + "Hand") - middle) * whole.left).sum(1) for side, sign in SIDES.items()}
-    wide = np.minimum((aside["Left"] + aside["Right"]) / 2, WIDELY * abs(whole.body.at("LeftArm")[0]))
-    comes = {side: whole.soft(both * (wide - aside[side]), 0.12) * sign for side, sign in SIDES.items()}
+    wide = np.clip((aside["Left"] + aside["Right"]) / 2, *(much * abs(whole.body.at("LeftArm")[0]) for much in WIDELY))
+    # (And hardly nearer than its own elbow, which a turned chest or a belly may have farther out than the other one.)
+    elbow = {side: np.minimum(sign * ((whole.at(side + "ForeArm") - middle) * whole.left).sum(1), OUTERMOST * abs(whole.body.at("LeftArm")[0])) for side, sign in SIDES.items()}
+    wides = {side: np.maximum(wide, elbow[side] - 0.06 * reach[side]) for side in SIDES}
+    comes = {side: whole.soft(both * (wides[side] - aside[side]), 0.12) * sign for side, sign in SIDES.items()}
     for side, sign in SIDES.items():
         # (And no wrist nearer to a breast or a belly than `CLEAR_OF`.)
         height = whole.body.at("Hips")[1] + float(np.median((whole.at(side + "Hand") - whole.at("Hips"))[both > 0.6, 1]))
@@ -587,6 +598,31 @@ def nearer(whole, told):
         hand = part_of(np.repeat(np.eye(3)[None], len(both), 0), rest.free_least(ahead_, fore), IN_LINE * both) @ hand
         whole.put(side, whole.since(side + "Arm"), low, hand)
         told.setdefault("nearer", {})[side] = round(1000 * float((both * back).max()))
+
+
+def in_line(worn, clip, name=""):
+    """Hands in the air go on where their forearms go. What the arms did after the hand was given its way (they went round a belly, a breast) left it bent back from them or hanging down; one that waves, points, holds or lies on something stays."""
+    times = np.asarray(clip["times"], float)
+    if len(times) < 10 or times[-1] - times[0] < 0.4 or "speed" in clip:
+        return clip, {}
+    whole, told = Whole(worn, clip), {}
+    if not whole.whole:
+        return clip, {}
+    whole.hands = held.marks_of(worn)["hands"].hand
+    holds = held.holding(worn, whole.W)
+    for side in SIDES:
+        if waving(whole, side) is not None:
+            continue
+        fore, hand = unit(whole.at(side + "Hand") - whole.at(side + "ForeArm")), whole.since(side + "Hand")
+        way = hand @ whole.hands[side][:, 0]
+        bent = np.degrees(np.arccos(np.clip((way * fore).sum(1), -1, 1)))
+        much = whole.even(rising(raised(whole, side)[0], 0.15, 0.45), 0.3) * (1 - np.clip(holds[side], 0, 1)) * (1 - np.clip(rest.touching(whole, side), 0, 1))
+        less = whole.soft(much * np.maximum(bent - rest.over(bent, *IN_THE_AIR), 0), 0.12)
+        if less.max() < 1.0:
+            continue
+        whole.put(side, whole.since(side + "Arm"), whole.since(side + "ForeArm"), part_of(hand, clear.least(way, fore) @ hand, less / np.maximum(bent, 1e-6)))
+        told[side] = round(float(less.max()), 1)
+    return (whole.written(), told) if told else (clip, {})
 
 
 def at_ease(whole, told, much=1.0):
@@ -733,6 +769,8 @@ def loosened(whole, told, talks=True):
         if much.max() < 0.3:
             continue
         shaped(whole, side, OPEN, much)
+        if side in whole.offered:
+            shaped(whole, side, GIVEN, whole.offered[side])
         fore = unit(whole.at(side + "Hand") - whole.at(side + "ForeArm"))
         hand = whole.since(side + "Hand")
         way = hand @ whole.hands[side][:, 0]
@@ -941,7 +979,7 @@ def repaired(worn, clip, name=""):
     whole, told = Whole(worn, clip), {}
     if not whole.whole:
         return clip, {}
-    whole.name = name
+    whole.name, whole.offered = name, {}
     whole.hands = held.marks_of(worn)["hands"].hand
     whole.busy = {side: np.zeros(len(whole.times)) for side in SIDES}
     if "speed" in clip:
