@@ -138,7 +138,7 @@ KEYS = {
     "jawOpen": JAW,
     **{f"eyeBlink{side}": {f"unit {side}UpperLidClosed": 1.0, f"unit {side}LowerLidUp": 0.3} for side in ("Left", "Right")},
     "browInnerUp": {"unit LeftInnerBrowUp": 1.0, "unit RightInnerBrowUp": 1.0},
-    **{f"browDown{side}": {f"unit {side}BrowDown": 1.6} for side in ("Left", "Right")}, **{f"browOuterUp{side}": {f"unit {side}OuterBrowUp": 1.0} for side in ("Left", "Right")},
+    **{f"browDown{side}": {f"unit {side}BrowDown": 1.6} for side in ("Left", "Right")}, **{f"browOuterUp{side}": {f"unit {side}OuterBrowUp": 1.5} for side in ("Left", "Right")},
     **{f"eyeSquint{side}": {f"unit {side}LowerLidUp": 1.0} for side in ("Left", "Right")}, **{f"eyeWide{side}": {f"unit -{side}UpperLidClosed": 1.0} for side in ("Left", "Right")},
     "mouthSmileLeft": {"pack mouthSmileLeft": 1.0}, "mouthSmileRight": {"pack ~mouthSmileLeft": 1.0},
     **{f"mouthFrown{side}": {f"unit -Mouth{side}PullVertical": 1.0} for side in ("Left", "Right")}, **{f"cheekSquint{side}": {f"unit {side}CheekUp": 1.0} for side in ("Left", "Right")},

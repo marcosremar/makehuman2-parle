@@ -59,7 +59,7 @@ LID, LID_IN = 0.016, 0.12
 # The cheek does not push the lids, which are nearer to the middle of the globe than this (in radii: from, whole).
 OFF_LIDS = (1.06, 1.90)
 # The cheek of a squint comes up under the eye, and the lower lid with it; the mouth stays.
-SQUINT = {"cheek": {"at": (0.58, 0.70), "reach": (0.45, 0.80), "push": (0.15, -0.60, 0.80), "much": 0.10}, "lid": 0.040}
+SQUINT = {"cheek": {"at": (0.58, 0.70), "reach": (0.45, 0.80), "push": (0.15, -0.60, 0.80), "much": 0.16}, "lid": 0.060}
 
 # The shapes that round the mouth, at full weight: how wide it is left (share of the mouth at rest), how far the middle of the upper lip goes up and of the lower one
 # down, how far each of the two comes forward, how much of the open jaw is in it, which the teeth and the tongue follow, over how much of its width the mouth opens (all of

@@ -260,11 +260,14 @@ def before(b, least=0.0, height=.44, out=.16, aside=-.12):
     p = b.before(aside - .5 * b.belly(), height, out + .20 * b.belly()); p[1] = max(p[1], least); return p
 
 
+SIDES_ = tuple(SIDES)
+
+
 def felt(end, **keys):
     """What the face does: shape keys over time, those of both sides told once (`mouthSmile`), as [(second, weight)]."""
     t = np.arange(int(round(end * FPS)) + 1) / FPS; out = {}
     for name, line in keys.items():
-        v = (np.clip(track(line, t, .05)[:, 0], 0, 1) * np.clip(np.minimum(t, end - t) / .15, 0, 1)).round(4).tolist(); out.update({name + s: v for s in SIDES} if name.startswith(("mouthSmile", "cheekSquint", "eye", "browOuter", "mouthPress")) else {name: v})
+        v = (np.clip(track(line, t, .05)[:, 0], 0, 1) * np.clip(np.minimum(t, end - t) / .15, 0, 1)).round(4).tolist(); out.update({name + s: v for s in SIDES} if name.startswith(("mouthSmile", "cheekSquint", "eye", "browOuter", "mouthPress")) and not name.endswith(SIDES_) else {name: v})
     return out
 
 
