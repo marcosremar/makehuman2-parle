@@ -40,9 +40,9 @@ UP = np.array((0.0, 1.0, 0.0))
 # How steep both its bones are (`toon_free.hanging`): from here on it begins to hang, and there it does; and over so long (s) it goes from one to the other.
 DOWN, SOON = (0.50, 0.62), 0.3
 # How far ahead (degrees) of the upper arm the forearm points, and the hand of the forearm: so the elbow has its small bend, to the front.
-AHEAD = (12.0, 3.0)
+AHEAD = (12.0, 2.0)
 # So much nearer to the body than the forearm (degrees) the hand goes down; and so far in from straight ahead the thumb looks.
-NEARER, THUMB = 3.0, 28.0
+NEARER, THUMB = 1.0, 18.0
 # An arm swings that goes to and fro by more than the second of these (degrees), by less than the first it only hangs.
 SWINGS = (10.0, 20.0)
 # It hangs well with the hand so far (degrees: from, to) ahead of the shoulder and aside of it, and the elbow so much bent.
@@ -57,8 +57,8 @@ WAYS = np.array([(ahead, out, below) for ahead in A_ for out in U_ for below in 
 # What is bad about one of them, each as one: so deep (mm, as `toon_ruler` finds it) in the body and so much more; a hand so far (mm) from the cloth and so much farther; and degrees out of the forearm, out of the upper arm from the
 # first of `WAYS` on, and ahead. And so many degrees it changes from one look to the next.
 LIES, HAND, SPREAD, CHANGES = (3.0, 1.2), (15.0, 12.0), (6.0, 9.0, 16.0), 7.0
-# The fingers of a hand at rest (`toon_grip.flat`, radians).
-LOOSE = ((0.20, 0.36, 0.19), (0.24, 0.40, 0.21), (0.27, 0.43, 0.23), (0.30, 0.45, 0.24), (0.36, 0.90, 0.24), (0.11, 0.19), 1.0)
+# The fingers of a hand at rest (`toon_grip.flat`, radians): each a little more curled than the one before it, and a little apart.
+LOOSE = ((0.16, 0.30, 0.17), (0.22, 0.39, 0.22), (0.29, 0.47, 0.27), (0.35, 0.53, 0.31), (0.40, 0.86, 0.26), (0.12, 0.22), 0.55)
 # ---- an elbow: how far (degrees) it may be round the line from the shoulder to the hand, from straight below it to straight aside, before it comes down, and where that ends. A hand higher than the shoulder by this share of its way (from, wholly) has its elbow where it wants.
 # From `OVER` on (from, wholly) it is over the line, and is left there.
 FREE, MOST, OVER, RAISED = 24.0, 42.0, (105.0, 145.0), (0.10, 0.40)
@@ -328,7 +328,7 @@ def room(look, pose, arms, ways=WAYS, price=None):
 # ---- an arm that hangs, once all is done that leads it out of the body: each step gave it a little more room than the last, and it ended like a gunman's.
 # The ways it may lie (degrees): so much farther ahead than it is, the upper arm out, the forearm out; the thumb in from straight ahead; and what it may still do to and fro and aside.
 AT_SIDE = np.array([(more, out, below) for more in (0.0, 4.0, 9.0) for out in (8.0, 12.0, 16.0, 20.0, 24.0, 28.0, 32.0) for below in (0.0, 4.0, 8.0, 12.0, 16.0) if below <= out])
-INWARD, DRIFTS, STRAYS, TURNS_IN = 16.0, 5.0, 2.0, 32.0
+INWARD, DRIFTS, STRAYS, TURNS_IN = 9.0, 5.0, 2.0, 36.0
 # So deep (mm) an upper arm lies in sleeve and flank and nobody sees it, and each so much more counts; a hand so far (mm) from the cloth, and so much more; an elbow that stands off: so many degrees between its two bones, and so much more; and the
 # upper arm out from so many degrees on, the forearm out, and ahead.
 SOFTLY, NEAR_BY, FLARES, STANDS_OFF = (7.0, 2.0), (12.0, 14.0), (10.0, 6.0), (10.0, 10.0, 11.0, 8.0)

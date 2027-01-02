@@ -110,11 +110,11 @@ def comes(b):
 def chat(b):
     """Tells something, in three sentences: the right hand opens, lays it out once more, smaller, and the left one joins it lower; they rest; the left one has the other side of it, wide, the chest and the weight going there, the right one only turns up to it; they rest; and both come open for what follows from it, the biggest, the shoulders a little up and the head aside, and sink. Goes round from standing to standing."""
     end = 10.0; who = asker(b); low = lambda out=.42, up=-.24: says(b, out, up, TURNED)
-    right = [(0, HANGS), (.30, HANGS), (.72, *comes(b)), (1.12, *says(b, .66, .36, near=.03)), (1.50, *says(b, .64, .22)), (1.84, *says(b, .46, .02, TURNED)), (2.14, *says(b, .62, .20)), (2.60, *says(b, .58, .08)), (3.15, *low(.20, -.26)), (3.75, *low(.16, -.32)), (4.45, *says(b, .52, .04, TURNED)), (4.95, *says(b, .50, -.06, TURNED)), (5.50, *low(.22, -.32)), (6.05, *low(.18, -.26)), (6.55, *says(b, .68, .56, near=.12)), (6.95, *says(b, .72, .48, near=.10)), (7.35, *says(b, .70, .34, near=.06)), (7.85, *says(b, .52, -.14, TURNED)), (8.40, *comes(b)), (9.05, HANGS), (end, HANGS)]
-    left = [(0, HANGS), (1.30, HANGS), (1.75, *comes(b)), (2.34, *says(b, .58, .04)), (2.80, *says(b, .54, -.08)), (3.30, *low(.20, -.38)), (3.72, *low(.18, -.34)), (4.18, *says(b, .72, .46, near=.10)), (4.58, *says(b, .72, .34, near=.06)), (4.90, *says(b, .50, .04, TURNED)), (5.20, *says(b, .66, .22, near=.04)), (5.70, *low(.26, -.24)), (6.25, *low(.20, -.34)), (6.82, *says(b, .54, .10)), (7.25, *says(b, .58, .05)), (7.68, *says(b, .54, -.06)), (8.10, *low(.48, -.30)), (8.60, *comes(b)), (9.30, HANGS), (end, HANGS)]
+    right = [(0, HANGS), (.30, HANGS), (.72, *comes(b)), (1.12, *says(b, .66, .36, near=.10)), (1.50, *says(b, .64, .22)), (1.84, *says(b, .46, .02, TURNED)), (2.14, *says(b, .64, .26, near=.06)), (2.60, *says(b, .64, .16, near=.05)), (3.15, *low(.20, -.26)), (4.05, *low(.14, -.36)), (4.60, *low(.34, -.12)), (4.98, *low(.28, -.20)), (5.50, *low(.22, -.32)), (6.05, *low(.18, -.26)), (6.55, *says(b, .68, .56, near=.20)), (6.95, *says(b, .72, .48, near=.17)), (7.35, *says(b, .70, .34, near=.10)), (7.85, *says(b, .66, .10, near=.06)), (8.40, *comes(b)), (9.05, HANGS), (end, HANGS)]
+    left = [(0, HANGS), (1.30, HANGS), (1.75, *comes(b)), (2.34, *says(b, .52, -.10)), (2.80, *says(b, .36, -.24)), (3.30, *low(.20, -.38)), (3.72, *low(.18, -.34)), (4.18, *says(b, .72, .46, near=.17)), (4.58, *says(b, .72, .34, near=.12)), (4.90, *says(b, .50, .04, TURNED)), (5.20, *says(b, .66, .22, near=.04)), (5.70, *low(.26, -.24)), (6.25, *low(.20, -.34)), (6.82, *says(b, .50, .12, near=.02)), (7.25, *says(b, .46, .03)), (7.68, *says(b, .32, -.14)), (8.10, *low(.34, -.32)), (8.60, *comes(b)), (9.30, HANGS), (end, HANGS)]
     shape = lambda a, beats, z: [(0, "loose"), (a, "loose"), *[(t, v) for x in beats for t, v in ((x, GIVES), (x + .85, GIVES))], (z, SOFT), (z + .6, "loose"), (end, "loose")]
     look = [(0, (0, 0, 0)), (.35, ("at", who, 0)), (.95, (.0, -.06, .04)), (1.20, (-.06, .10, .13)), (1.90, ("at", who, .12)), (2.20, (-.02, .12, .10)), (2.90, ("at", who, .0)), (3.55, (.10, .0, -.03)), (4.20, (.26, .10, -.17)), (4.75, (.20, .02, -.16)), (5.20, ("at", who, -.14)), (5.90, ("at", who, 0)), (6.20, (.0, .10, .0)), (6.62, (-.05, -.07, .20)), (7.25, ("at", who, .20)), (7.80, (.0, .14, .12)), (8.50, ("at", who, .02)), (9.3, (0, .01, 0)), (end, (0, 0, 0))]
-    c = act(b, end, {"Right": Arm(right, shape(.45, (1.12, 2.14, 4.45, 6.55), 8.3), late=.07), "Left": Arm(left, shape(1.45, (2.34, 4.18, 5.20, 6.78), 8.5), late=.08)}, look, loop=True, seed=241, aside=.078, tip=-.065,
+    c = act(b, end, {"Right": Arm(right, shape(.45, (1.12, 2.14, 4.60, 6.55), 8.3), late=.07), "Left": Arm(left, shape(1.45, (2.34, 4.18, 5.20, 6.78), 8.5), late=.08)}, look, loop=True, seed=241, aside=.078, tip=-.065,
             twist=[(0, 0), (.50, .02), (1.20, .10), (1.9, .06), (2.3, .08), (3.2, .0), (3.65, -.03), (4.25, -.15), (4.9, -.10), (5.3, -.11), (6.1, .0), (6.65, .05), (7.3, .03), (8.4, 0), (end, 0)], bend=[(0, 0), (.9, -.03), (1.20, .05), (1.75, .0), (2.2, .05), (3.1, .01), (4.25, .05), (4.9, .01), (5.25, .04), (6.15, .05), (6.65, -.05), (7.3, -.03), (7.9, .03), (8.8, 0), (end, 0)],
             lifted={"Right": [(0, 0), (.95, .05), (1.5, 0), (6.15, 0), (6.6, .07), (7.2, .05), (7.9, 0), (end, 0)], "Left": [(0, 0), (3.8, 0), (4.2, .05), (4.8, 0), (end, 0)]}, weight=[(0, 0), (.4, 0), (1.3, -.75), (2.9, -.55), (4.1, .80), (5.4, .70), (6.6, -.70), (7.6, -.80), (9.0, 0), (end, 0)])
     return feel(c, mouthSmile=[(0, .3), (1.0, .5), (2.9, .6), (4.2, .4), (5.6, .55), (6.7, .62), (8.2, .6), (9.4, .3), (end, .3)], browInnerUp=[(0, .5), (.9, .8), (1.9, .5), (4.1, .85), (5.0, .5), (6.5, .95), (7.5, .7), (8.6, .5), (end, .5)], browOuterUp=[(0, .3), (.9, .6), (1.9, .3), (4.1, .65), (5.0, .3), (6.5, .75), (7.5, .5), (8.6, .3), (end, .3)])
@@ -123,8 +123,8 @@ def chat(b):
 def lays_out(b):
     """Lays it before the other: a small beat of the right hand, the left one coming after it, lower; both sink a little, and then wide open, the chest lifted and the head aside; and down. Goes round from standing to standing."""
     end = 3.2; who = asker(b)
-    right = [(0, HANGS), (.06, HANGS), (.34, *comes(b)), (.66, *says(b, .60, .32)), (.98, *says(b, .40, -.04, TURNED)), (1.38, *says(b, .72, .52, near=.12)), (1.72, *says(b, .76, .42, near=.10)), (2.06, *says(b, .60, .10)), (2.42, *comes(b)), (2.86, HANGS), (end, HANGS)]
-    left = [(0, HANGS), (.16, HANGS), (.48, *comes(b)), (.84, *says(b, .54, .12)), (1.18, *says(b, .50, -.20)), (1.64, *says(b, .58, .10, near=.03)), (1.98, *says(b, .60, .03, near=.02)), (2.24, *says(b, .54, -.16)), (2.54, *comes(b)), (2.98, HANGS), (end, HANGS)]
+    right = [(0, HANGS), (.06, HANGS), (.34, *comes(b)), (.66, *says(b, .60, .32)), (.98, *says(b, .40, -.04, TURNED)), (1.38, *says(b, .72, .52, near=.20)), (1.72, *says(b, .76, .42, near=.17)), (2.10, *says(b, .66, .20, near=.05)), (2.50, *comes(b)), (2.92, HANGS), (end, HANGS)]
+    left = [(0, HANGS), (.16, HANGS), (.48, *comes(b)), (.84, *says(b, .44, .08)), (1.18, *says(b, .36, -.26)), (1.64, *says(b, .58, .10, near=.03)), (1.98, *says(b, .60, .03, near=.02)), (2.20, *says(b, .36, -.20)), (2.46, *comes(b)), (2.92, HANGS), (end, HANGS)]
     shape = lambda d: [(0, "loose"), (.10 + d, "loose"), (.56 + d, GIVES), (1.0 + d, GIVES), (1.42 + d, GIVES), (1.85 + d, GIVES), (2.3 + d, SOFT), (2.75 + d, "loose"), (end, "loose")]
     c = act(b, end, {"Right": Arm(right, shape(0), late=.06), "Left": Arm(left, shape(.12), late=.07)}, [(0, (0, 0, 0)), (.16, ("at", who, 0)), (.50, (.0, -.05, -.02)), (.74, (.05, .12, -.13)), (1.08, ("at", who, -.10)), (1.50, (-.04, -.08, .18)), (1.90, ("at", who, .18)), (2.20, (.0, .11, .06)), (2.70, (0, .02, .01)), (end, (0, 0, 0))], loop=True, seed=243,
             twist=[(0, 0), (.25, .02), (.72, .10), (1.10, .05), (1.46, -.05), (1.9, -.05), (2.6, 0), (end, 0)], bend=[(0, 0), (.45, -.02), (.72, .06), (1.05, .05), (1.44, -.05), (1.85, -.03), (2.2, .04), (2.8, 0), (end, 0)], lifted={"Right": [(0, 0), (1.05, 0), (1.42, .07), (1.8, .04), (2.3, 0), (end, 0)], "Left": [(0, 0), (end, 0)]}, weight=[(0, 0), (.18, 0), (.70, .80), (1.0, .65), (1.5, -.85), (2.0, -.75), (2.72, 0), (end, 0)], aside=.078, tip=-.065)
@@ -153,7 +153,7 @@ def there(b):
     return street.point(b, "Right", [-1.0, .08, .50], INDEX, (2.95, 3.45), (.988, .978), chest=(.72, -.24), over=.6, tips=.02)
 
 
-LETTERS = (.30, .58, .86, 1.14, 1.42, 1.94, 2.25, 2.57, 2.90, 4.68, 4.92, 5.15, 5.42, 5.78)   # when (s) the thumb comes down on one: in bursts, as people write, none as long after the last as another
+LETTERS = (.30, .58, .86, 1.14, 1.36, 1.72, 1.98, 2.27, 2.57, 2.90, 4.68, 4.92, 5.15, 5.42, 5.72, 6.01)   # when (s) the thumb comes down on one: in bursts, as people write, none as long after the last as another
 
 
 def texting(b):
@@ -171,25 +171,22 @@ def texting(b):
         return {"Right": tuple(x[few] for x in holding(b, typing(b, what[4]), *way(*what[:4])))}
     best = chosen(b, base, few, ways, put, CLOSE, LOW); g = typing(b, best[0][4])
     place, lies = way(*best[0][:4]); yaw, down = gaze(b, base, place, .48); base.head[:, 0] += yaw * (1 - up) + .32 * up; base.head[:, 1] += down * (1 - up) - .06 * up; base.head[:, 2] += .05 * one(t, (0, .4), (1.8, 1), (3.4, -.6), (4.6, -.9), (6.2, .4), (end, .4)); tapped = []
-    hold = phone_grip(b, best[0][4]); at_edge(b, hold); skin, _, face, _, aside = hold.ways; out = moods.moved(skin, hold, hold.out, face - aside * (PHONE[0] / 2 + .03) + hold.turn[:, 1] * .005, .03); away = g.shape.copy(); away[[*range(12, 17), 26]] = out[[*range(12, 17), 26]]; out = away   # (only the thumb goes: the fingers stay round the edge)
+    hold = phone_grip(b, best[0][4]); at_edge(b, hold); skin, _, face, _, aside = hold.ways; out = moods.moved(skin, g, g.taps[1][0], face - aside * (PHONE[0] / 2 + .020), .006)   # (only the thumb goes, and no higher than it has to: a thumb up in the air presses nothing)
     for i, now in enumerate(LETTERS):   # (from the front the phone hides a thumb over its glass: between two letters it goes out beside the edge, and one sees it type)
-        tapped.append((now, (out, g.taps[(2 * i + i // 3) % 3][1])))
-    x, F = holding(b, g, place, lies); p = given(base, "Right", x, F, spread(best[1], LOW, CLOSE)); keys = [(0, g.taps[0][0])]
+        over, on = g.taps[(2 * i + i // 3) % 3]; tapped.append((now, (over if i % 3 == 1 else out, on)))
+    x, F = holding(b, g, place, lies); p = given(base, "Right", x, F, spread(best[1], LOW, CLOSE)); keys = [(0, out)]
     for a, (off, on) in tapped:
-        keys += [(a - .11, off), (a - .02, on), (a + .05, on), (a + .15, off)]
-    clean = []; [clean.append(k) for k in keys if not clean or k[0] > clean[-1][0] + .008]; loose = np.repeat(grip.flat(SHAPES["loose"])[None], len(t), 0); shape = {"Right": track(sorted([*clean, (3.25, g.rests), (4.40, g.rests), (end - .15, g.taps[0][0]), (end, g.taps[0][0])], key=lambda k: k[0]), t, .014), "Left": loose}
+        keys += [(a - .11, off), (a - .03, on), (a + .05, on), (a + .13, off)]
+    clean = []; [clean.append(k) for k in keys if not clean or k[0] > clean[-1][0] + .008]; loose = np.repeat(grip.flat(SHAPES["loose"])[None], len(t), 0); shape = {"Right": track(sorted([*clean, (3.25, g.rests), (4.40, g.rests), (end - .15, out), (end, out)], key=lambda k: k[0]), t, .014), "Left": loose}
     p = freed(b, replace(p, shape=shape), ("Right",), wide=CLOSE); clip = finished(b, laid(b, p), loop=True, shape=shape); at, W = held_at(b, clip, "Right", g)
     clip.update(props={"phone": {"pieces": phone(), "track": things.rows(at, W), "flat": PHONE, "held": [[0, end, "right"]]}}, grips={"Right": g}, tapped={"Right": [a for a, _ in tapped]}, met={"way": best}, eyes=(at, 1 - up))
     clip["face"] = felt(end, mouthSmile=[(0, 0), (1.0, .1), (2.2, .5), (3.0, .35), (3.5, .2), (4.8, .3), (5.8, .5), (end, 0)], browInnerUp=[(0, 0), (3.1, 0), (3.5, .7), (4.1, .5), (4.5, 0), (end, 0)], eyeLookUp=[(0, 0), (3.2, 0), (3.5, .6), (3.95, .5), (4.2, 0), (end, 0)]); return clip
 
 
 def papers(b):
-    """`toon_moods.sort_papers` with the eyes on the sheet that is looked at, and sheets that have something on their back too, where others see them."""
+    """`toon_moods.sort_papers` with the eyes on the sheet that is looked at. What is written is on the side of who reads it; who stands before them sees white backs."""
     clip = moods.sort_papers(b); rows = np.asarray(clip["props"]["sheet 1"]["track"], float); all_ = np.stack([np.asarray(clip["props"][f"sheet {j}"]["track"], float)[:, :3] for j in (1, 2, 3)]); each = (len(rows) - 1) / 3
     on = np.minimum((np.arange(len(rows)) / each).astype(int), 2); place = all_[on, np.arange(len(rows))]; place = gaussian_filter1d(place, 3, axis=0, mode="wrap"); clip["eyes"] = (place, np.ones(len(place)))
-    for j in (1, 2, 3):
-        pieces = clip["props"][f"sheet {j}"]["pieces"]; wide, thick, long = moods.SHEET; y = -thick / 2 - .0001
-        pieces += moods.limp([things.box((.9 * wide * part, .0002, .0030), (0, y, long * (-.36 + .085 * i)), "#a9adb6") for i, part in enumerate((.55, .9, .9, .8, .9, .9, .6, .85, .5))])
     return clip
 
 

@@ -450,12 +450,22 @@ def stands(P):
 
 def test_who_talks_or_is_glad_stands_on_one_leg_and_then_on_the_other():
     for name in (*TALKS, "happyGesture", "officePapers"):
-        P, W, _ = arms_of(name)
+        P, _, _ = arms_of(name)
         off = stands(P); bound = .018 if name in TALKS[:2] + ("happyGesture",) else 0
         assert off.min() < -.02 and (off.max() > bound or name == "talkArmSide"), (name, off.min(), off.max())
-        for side, k in M.SIDES.items():
+
+
+def test_no_sole_turns_on_the_floor():
+    """A foot that swivels while it stands slides, whatever weight is on it: it is lifted for that, or it stays."""
+    for name in (every for every in HERE if "speed" not in made(every)):
+        clip = made(name)
+        P, W = clear.walk(D.B, *clear.laid_out(D.B, clip)[1:])
+        for side in M.SIDES:
             foot = W[:, D.B.of[side + "Foot"]] @ D.B.world[D.B.of[side + "Foot"]].T
-            assert (k * np.degrees(np.arctan2(foot[:, 0, 2], foot[:, 2, 2]))).max() > (5 if name == "talkArmSide" else 15), (name, side)
+            turn = np.degrees(np.unwrap(np.arctan2(foot[:, 0, 2], foot[:, 2, 2])))
+            high = P[:, D.B.of[side + "Foot"], 1]
+            stands_ = high < high.min() + .004
+            assert np.ptp(turn[stands_]) < 2, (name, side, np.ptp(turn[stands_]))
 
 
 def test_who_shows_something_leans_to_it_and_the_arm_goes_on():
@@ -490,6 +500,70 @@ def test_fingers_behind_a_sheet_are_spread_and_far_in_and_the_sheet_is_no_board(
     points = np.concatenate([np.asarray(piece["points"]) for piece in moods.written(1)])
     low, high = points[points[:, 2] > .01], points[points[:, 2] < -.9 * long]
     assert np.abs(low[:, 1]).max() < .002 and high[:, 1].max() < -.01
+
+
+def test_the_thumb_stays_close_to_the_glass_and_comes_down_on_it():
+    D.B.__dict__.pop("hung", None)
+    clip = named.texting(D.B)
+    hand, skin = clip["grips"]["Right"], grip.skin(D.B, "Right")
+    tip, shapes = skin.of("Thumb3"), clip["shape"]["Right"]
+    off = np.array([hand.far(skin.posed(shape))[tip].min() for shape in shapes])
+    down = [off[round(a * M.FPS)] for a in clip["tapped"]["Right"]]
+    assert max(down) < .002 and off.max() < .016, (np.round(down, 3), off.max())
+    for a in clip["tapped"]["Right"][1:]:   # (each letter is a stroke of its own)
+        assert off[round((a - .18) * M.FPS):round(a * M.FPS)].max() > off[round(a * M.FPS)] + .002, a
+
+
+def test_what_is_written_on_a_sheet_is_on_the_side_of_who_reads_it():
+    clip = made(I.INSTEAD["officePapers"])
+    _, W = clear.walk(D.B, *clear.laid_out(D.B, clip)[1:])
+    for one in clip["props"].values():
+        paper = one["pieces"][0]["color"]
+        white, ink = (np.concatenate([np.asarray(piece["points"], float) for piece in one["pieces"] if (piece["color"] == paper) == is_paper]) for is_paper in (True, False))
+        along = np.unique(white[:, 2].round(4))
+        middle = [white[abs(white[:, 2] - z) < 1e-3, 1].mean() for z in along]   # (it is no board: its middle is told along it)
+        assert (ink[:, 1] - np.interp(ink[:, 2], along, middle)).min() > 0
+        faces = Rotation.from_quat(np.asarray(one["track"], float)[:, -4:]).as_matrix()[:, :, 1]
+        assert faces[:, 2].max() < -.3, "the page looks back to the reader"
+
+
+def test_the_head_follows_the_sheet_that_goes_aside():
+    clip = made(I.INSTEAD["officePapers"])
+    _, W = clear.walk(D.B, *clear.laid_out(D.B, clip)[1:])
+    head = W[:, D.B.of["Head"]] @ D.B.world[D.B.of["Head"]].T
+    yaw = np.degrees(np.arctan2(head[:, 0, 2], head[:, 2, 2]))
+    at = lambda seconds: yaw[int(seconds * M.FPS)]
+    for j in range(3):
+        assert at(2.2 * j + .95) < at(2.2 * j + 1.9) - 5, (j, at(2.2 * j + .95), at(2.2 * j + 1.9))
+
+
+def test_two_hands_that_talk_are_no_mirror_and_no_wrist_is_bent_back():
+    for name in TALKS[:2]:
+        P, _, arms = arms_of(name)
+        for share in (.26, .39, .52, .78):
+            i = int(share * (len(P) - 1))
+            left, right = (arms[side][1][i] for side in ("Left", "Right"))
+            assert np.linalg.norm(left * (-1, 1, 1) - right) > .18 if min(left[1], right[1]) > -.6 else True, (name, share, left, right)
+        for side in M.SIDES:
+            fore, hand = (M.unit(P[:, D.B.of[side + below]] - P[:, D.B.of[side + above]]) for above, below in (("ForeArm", "Hand"), ("Hand", "HandMiddle1")))
+            assert np.degrees(np.arccos(np.clip((fore * hand).sum(1), -1, 1))).max() < 30, (name, side)
+            out = np.degrees(np.arccos(np.clip(-arms[side][0][:, 1], -1, 1)))
+            assert np.ptp(out) > 8, (name, side, "the elbow is glued to the ribs")
+
+
+def test_the_fists_of_who_is_glad_are_shut():
+    """Every finger ends on the palm, and the thumb lies over the first two, outside."""
+    for side in M.SIDES:
+        skin, shape = grip.skin(D.B, side), moods.fist(D.B, side)
+        p = skin.posed(shape)
+        palm = p[skin.of("") & (skin.normals[:, 1] > 0)]
+        for finger in grip.FINGERS:
+            end = p[skin.of(finger + "3")]
+            near = np.linalg.norm(end[:, None] - palm[None], axis=2).min()
+            assert near < .006, (side, finger, near)
+        thumb = p[skin.of("Thumb3")].mean(0)
+        first, second, third = (p[skin.of(finger + "2")] for finger in grip.FINGERS[:3])
+        assert thumb[1] > second[:, 1].mean() and abs(thumb[2] - second[:, 2].mean()) < abs(thumb[2] - third[:, 2].mean()) + .004, (side, thumb)
 
 
 if __name__ == "__main__":

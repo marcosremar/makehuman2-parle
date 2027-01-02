@@ -73,7 +73,7 @@ ELBOW_LOW, STEEPER = 0.48, 0.45
 STRAIGHTER, POINTS = (22.0, 50.0), ((.0, .05, .04), (1.15, 1.45, .75), (1.22, 1.48, .78), (1.26, 1.46, .78), (.30, .80, .75), (.32, .40), .6)
 OPENED, HIGHEST = 0.975, 6.0
 # ---- an open hand that nobody holds stiff; fingers bent by more than `SHUT` (degrees) are a fist and mean something. So much of it is taken.
-OPEN, SHUT, LOOSE = ((.22, .28, .15), (.23, .30, .16), (.25, .32, .16), (.27, .34, .17), (.60, .55, .15), (.06, .10), 1.0), 110.0, 0.9
+OPEN, SHUT, LOOSE = ((.22, .28, .15), (.23, .30, .16), (.25, .32, .16), (.27, .34, .17), (.60, .55, .15), (.06, .10), .6), 110.0, 0.9
 # The hand that waves is flat and open, the fingers nearly straight: bent at their roots they are a claw from the front.
 FLAT = ((.0, .04, .02), (.0, .05, .02), (.02, .07, .03), (.05, .10, .04), (.72, .62, .08), (.0, .04), .35)
 # A hand in the air goes on where the forearm went, bent no farther than this (degrees).
