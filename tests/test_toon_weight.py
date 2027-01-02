@@ -104,6 +104,20 @@ def test_the_free_arm_gives_and_no_finger_stays_as_it_was():
     assert np.abs(np.diff(left)).max() < 3, "and none of them in a hurry"
 
 
+def test_who_is_all_in_it_stands_straight_on_one_leg_and_the_soles_stay():
+    clip = gesture()
+    plain, new = W.carried(WORN, clip)[0], W.carried(WORN, clip, "talkConversation")[0]
+    assert np.ptp(at(new, "Hips")[:, 0]) > 1.5 * np.ptp(at(plain, "Hips")[:, 0])
+    knees = bends(new)
+    free = max(SIDES, key=lambda side: knees[side].max())
+    other = "Left" if free == "Right" else "Right"
+    i = int(knees[free].argmax())
+    assert knees[free][i] > knees[other][i] + 8, (knees[free][i], knees[other][i])
+    for side in SIDES:
+        assert np.abs(at(new, side + "Foot") - at(clip, side + "Foot")).max() < .002, side
+        assert np.abs(since(new, side + "Foot") - since(clip, side + "Foot")).max() < 1e-3, "a sole with weight on it turns for nobody"
+
+
 def test_what_is_held_goes_along_and_who_walks_is_left_alone():
     clip = gesture()
     many = len(clip["times"])

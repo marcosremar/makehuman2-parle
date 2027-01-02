@@ -68,6 +68,9 @@ COSTS = 0.4
 ONLY_FOR = {"windows": ("body", "hands")}
 # What an arm that hangs is laid at the side by is not taken either when the movement is below `GOOD` and worse for it by more than a mark: who sits down or turns has nothing there to hang beside.
 NOT_WORSE = {"side": 1.0}
+# Before that it is done once more with so many degrees more room for the arm that lies too deep, and the first that is good enough is taken. Given up altogether for a hair, a finger that is a little wider, both arms stood off from the body as the
+# steps before had left them.
+WITH_ROOM = {"toon_rest.beside": (1.5, 3.0, 4.5, 6.0, 8.0)}
 MENDS = {"slide": ("steps", "seat"), "jolt": ("steps",), "floor": ("steps", "seat"), "legs": ("steps", "windows"), "body": ("windows",), "hands": ("windows",)}
 # Two movements follow each other without a jump when hands, feet, elbows, knees and head are no farther apart than the first (m); with the game's usual going over (0.4 s) up to the second.
 NO_JUMP, BLENDS = 0.06, 0.35
@@ -145,7 +148,14 @@ def finished(worn, clip, name="", steps=STEPS):
         clip = through(worn, clip, name, what, place, function, about)
         if clip is not before:
             now = measure.marks(clip, recorded)
-            if what in ONLY_FOR and ruler.total(now) < ruler.total(last) or what in NOT_WORSE and ruler.total(now) < min(GOOD, ruler.total(last) - NOT_WORSE[what]):
+            worse = lambda marks: what in NOT_WORSE and ruler.total(marks) < min(GOOD, ruler.total(last) - NOT_WORSE[what])
+            for more in WITH_ROOM.get(place, ()) if worse(now) else ():
+                nearly = through(worn, before, name, what, place, lambda *given: function(*given, more=more), about)
+                marks = measure.marks(nearly, recorded)
+                if nearly is not before and not worse(marks):
+                    clip, now = nearly, marks
+                    break
+            if what in ONLY_FOR and ruler.total(now) < ruler.total(last) or worse(now):
                 about["undone"][what] = [ruler.total(last), ruler.total(now)]
                 clip = before
                 continue

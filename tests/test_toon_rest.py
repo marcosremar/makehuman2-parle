@@ -68,6 +68,21 @@ def test_an_arm_that_was_led_far_out_comes_back_to_the_side_and_one_that_holds_s
     assert np.allclose(bones(new, "Right")[2], bones(far, "Right")[2])
 
 
+def test_only_an_arm_that_lies_too_deep_gets_more_room_at_the_side():
+    far, kept = posed((.75, -1, .1), (.1, -1, .3), (.1, -1, .3), AHEAD), R.AT_MOST
+    WORN._ruler = measure(WORN)
+    out = lambda clip: np.degrees(np.arctan2(*(R.unit(bones(clip)[1] - bones(clip)[0]) * (1, -1, 1)).T[:2]))
+    try:
+        usual, free = (R.beside(WORN, far, only=("Left",), more=more)[0] for more in (0.0, 3.0))
+        R.AT_MOST = -1.0   # (as if the flank were everywhere)
+        deep, roomy = (R.beside(WORN, far, only=("Left",), more=more)[0] for more in (0.0, 3.0))
+    finally:
+        R.AT_MOST = kept
+        del WORN._ruler
+    assert np.allclose(out(usual), out(free)), "what lies well stays"
+    assert np.allclose(out(roomy) - out(deep), 3.0, atol=.3), (out(deep), out(roomy))
+
+
 def test_an_arm_that_jumps_out_for_a_moment_and_back_stays_at_the_side():
     jumps = posed((.15, -1, 0), (.1, -1, .2), (.1, -1, .2), AHEAD, sway=lambda t: .5 * np.exp(-((t - 1.5) / .2) ** 2))
     WORN._ruler = measure(WORN)

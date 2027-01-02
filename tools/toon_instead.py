@@ -21,6 +21,7 @@ sys.path[:0] = [str(Path(__file__).resolve().parent), str(Path(__file__).resolve
 INSTEAD = {
     # They do not read as their name.
     "officePapers": "parleLookThrough", "shakeNo": "parleShakeNo", "happyGesture": "parleHappy", "textingStanding": "parleTextUpright", "sitDrinking": "parleSitDrink", "drinking": "parleDrinkLevel", "acknowledging": "parleGladYes",
+    "talkConversation": "parleChat", "talkHandsForward": "parleLayOut", "talkArmSide": "parleOverThere",
     # They read, and ours is clearly better.
     "nodYesFirm": "parleNodFirm", "pointing": "parlePointThere", "thankful": "parleHandOnHeart", "sitLookAround": "parleSitLook", "sitChairIdle": "parleSitBack", "maleWalk": "parleWalkMan", "walkFemale": "parleWalkWoman",
     # Made for our two walks: they end and begin in the very picture the walk begins with. (`startWalk` and `stopWalk` are the woman's in the game.)
@@ -30,6 +31,7 @@ INSTEAD = {
 WHY = {
     "officePapers": "both arms stand off like wings and there is no paper", "shakeNo": "the head goes to one side only", "happyGesture": "one hand held out low", "textingStanding": "the finger tips meet and nothing is between them",
     "sitDrinking": "the hand covers the nose and holds nothing", "drinking": "the fist is over the nose and holds nothing", "acknowledging": "one dip of the head that is hardly seen",
+    "talkConversation": "both arms straight ahead, one hand hanging from its wrist", "talkHandsForward": "the arms of one who walks asleep, held there", "talkArmSide": "the hand stands still beside the face, as one that waves",
     "nodYes": "the head hardly goes down", "thumbsUp": "a lunge as of a fencer, and the thumb is lost in it", "thinking": "the hand stops before the chin, the elbow is held in nothing and the body hangs over to one side", "angryGesture": "the shoulders give a hint of a jerk and nothing else is seen", "openingDoorInwards": "the recording is not in the store of the game any more",
 }
 BETTER = {
