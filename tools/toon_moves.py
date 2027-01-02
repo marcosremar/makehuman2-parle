@@ -681,7 +681,7 @@ def bare(body, name, clip):
     for b, q in clip["turns"].items():
         ways.append({"sampler": len(samplers), "target": {"node": 2 + body.of[b], "path": "rotation"}}); samplers.append({"input": when, "output": add(q, "VEC4"), "interpolation": "LINEAR"})
     doc = {"asset": {"version": "2.0", "generator": "tools/toon_moves.py"}, "scene": 0, "scenes": [{"nodes": [0]}], "nodes": nodes, "meshes": [{"primitives": [{"attributes": mesh}]}], "skins": [{"joints": list(range(2, len(nodes))), "inverseBindMatrices": ibm, "skeleton": 2}],
-           "animations": [{"name": name, "channels": ways, "samplers": samplers}], "buffers": [{"byteLength": len(data)}], "bufferViews": views, "accessors": accessors}
+           "animations": [{"name": name, "channels": ways, "samplers": samplers, **toon_glb.whole(name)}], "buffers": [{"byteLength": len(data)}], "bufferViews": views, "accessors": accessors}
     text = json.dumps(doc, separators=(",", ":")).encode(); text += b" " * (-len(text) % 4); data += b"\0" * (-len(data) % 4)
     return struct.pack("<III", 0x46546C67, 2, 28 + len(text) + len(data)) + struct.pack("<II", len(text), 0x4E4F534A) + text + struct.pack("<II", len(data), 0x004E4942) + bytes(data)
 
