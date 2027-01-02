@@ -430,6 +430,54 @@ def test_who_sets_off_falls_ahead_before_the_foot_leaves_and_who_stops_settles()
             assert np.linalg.norm(P[-2] - P[-1], axis=1).max() < .003, (name, "it stands at the end")
 
 
+def heel_and_toes(P, W, side):
+    """How high over the floor the heel and the tip of the toes of one sole are, picture by picture."""
+    high = []
+    for bone, rear in ((side + "Foot", True), (side + "ToeBase", False)):
+        own = D.B.points[D.B.strong == bone]
+        own = own[own[:, 1] < own[:, 1].min() + .02]
+        own = own[own[:, 2] < np.quantile(own[:, 2], .2)] if rear else own[own[:, 2] > np.quantile(own[:, 2], .8)]
+        i = D.B.of[bone]
+        placed = P[:, None, i] + np.einsum("tij,kj->tki", W[:, i] @ D.B.world[i].T, own - D.B.at(bone))
+        high.append(placed[:, :, 1].min(1) - own[:, 1].min())
+    return high
+
+
+def test_who_sets_off_or_comes_to_rest_lifts_the_foot_lands_on_the_heel_and_never_floats():
+    for (name, _, stands), lift in zip(ENDS, (.100, .144, .113, .158)):
+        _, P, W = laid(name)
+        soles = {side: heel_and_toes(P, W, side) for side in M.SIDES}
+        assert np.min([q for both in soles.values() for q in both], axis=0).max() < .004, (name, "one sole carries at every moment")
+        heel, toes = soles["Left"]
+        peak = int(np.argmax(heel[:-8 if stands == 0 else None]))
+        down = peak + int(np.argmax(heel[peak:] < .001))
+        assert down > peak and toes[down] > .020, (name, "the heel comes first", toes[down])
+        swung, other = soles["Left" if stands == 0 else "Right"]
+        swung = swung[:down] if stands == 0 else swung
+        assert swung.max() > lift, (name, "lifted clearly", swung.max())
+        if stands == -1:   # (the foot that closes up comes in by its toes, and sets the heel down after them)
+            last = int(np.argmax(swung)) + int(np.argmax(other[np.argmax(swung):] < .001))
+            assert swung[last] > .008 and np.diff(swung[last:]).min() > -.012, (name, swung[last:last + 6])
+
+
+def test_the_arms_of_who_sets_off_go_with_the_first_step():
+    for name, _, stands in ENDS[:2]:
+        _, P, W = laid(name)
+        heel, _ = heel_and_toes(P, W, "Left")
+        peak = int(np.argmax(heel[:-8]))
+        leaves, lands = int(np.argmax(heel > .01)), peak + int(np.argmax(heel[peak:] < .001))
+        left, right = ((P[:, D.B.of[side + "Hand"]] - P[:, D.B.of[side + "Arm"]])[:, 2] for side in M.SIDES)
+        apart = right - left
+        assert apart[lands] > .2 and apart[(leaves + lands) // 2 + 2] > .33 * apart[lands], (name, apart[leaves:lands + 1].round(3))
+        assert max(np.abs(np.diff(row)).max() for row in (left, right)) < .042, (name, "and do not fly")
+
+
+def test_the_hand_of_who_thanks_goes_up_close_along_the_body():
+    P, _ = clear.walk(D.B, *clear.laid_out(D.B, made(I.INSTEAD["thankful"]))[1:])
+    ahead = (P[:, D.B.of["RightHand"]] - P[:, D.B.of["RightArm"]])[:, 2]
+    assert ahead.max() < .24, ("not held out as to shake hands", ahead.max())
+
+
 def test_who_points_or_is_glad_lifts_the_shoulder_with_the_arm_and_turns_the_chest_far_enough():
     _, W = spread_of("pointing")
     yaw = {bone: np.degrees(np.arctan2(*(W[:, D.B.of[bone]] @ D.B.world[D.B.of[bone]].T)[:, [0, 2], 2].T)) for bone in ("Head", "Spine2")}
