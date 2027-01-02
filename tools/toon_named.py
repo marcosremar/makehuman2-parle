@@ -82,15 +82,12 @@ def on_breastbone(b):
     return min(b.high - .036 * b.reach / .46, b.at("Neck")[1] - .158)
 
 
-HEART = .31   # metres lower the palm lies for each metre a belly stands out: of somebody broad the neck is short, and a hand as high as the breastbone begins lay under the chin and not at the heart
-
-
 def thanks(b):
     """`toon_talk.thanks` with the hand higher, flat on the breastbone under the collar, where no chest keeps it off the cloth, the fingers up towards the other shoulder: so the elbow hangs by the ribs. (Where a breast falls away steeply under the collar the palm looks down along it and the elbow is kept in: with the hand higher and across the breast the forearm was a level bar under the chin.)"""
-    end = 3.9; who = asker(b); y = on_breastbone(b) - HEART * b.belly(); steep = float(np.clip((spot_on(b, 0, y)[1][1] - .24) / .2, 0, 1)); down = unit(np.mean([spot_on(b, 0, y + h)[1] for h in (-.03, -.01, .01, .03)], axis=0) * [0, 1, 1]); flat_ = (*OPEN[:6], .95)
+    end = 3.9; who = asker(b); y = on_breastbone(b); steep = float(np.clip((spot_on(b, 0, y)[1][1] - .24) / .2, 0, 1)); down = unit(np.mean([spot_on(b, 0, y + h)[1] for h in (-.03, -.01, .01, .03)], axis=0) * [0, 1, 1]); flat_ = (*OPEN[:6], .95)
     heart = Lies(.95, 3.10, CHEST, lambda b: [spot_on(b, x, h) for h in (y, y - .02 * (1 - steep), y + .02) for x in (.02 * steep, -.025 * (1 - steep), .02)], [-.64 + .06 * steep, .76 + .08 * steep, .1], [.05 - .25 * steep, -1, -.10], press=flat_, rolls=(-.25, -.1, .05, .2), facing=tuple(-down) if steep > 0 else None)
     heart.taps = [(1.0, 1.95, .002)]
-    wide = .3 * b.belly(); hip, waist = ((unit([.30 + wide, -.94, z]).tolist(), unit(f).tolist(), palm, (0, 0)) for z, f, palm in ((.14, [.10 + wide, -.66, .74], [-.97, .05, .10]), (.24, [-.34, .16, .92], [-.80, .05, -.55])))   # the elbow by the ribs and a little before them all the way: led by the wrist alone it shot out behind the back
+    wide = .3 * b.belly(); hip, waist = ((unit([.30 + wide, -.94, z]).tolist(), unit(f).tolist(), palm, (0, 0)) for z, f, palm in ((.02, [.06 + wide, -.90, .42], [-.92, .05, -.38]), (.10, [-.62, .10, .78], [-.66, .0, -.75])))   # the elbow by the ribs and a little before them all the way: led by the wrist alone it shot out behind the back
     arm = Arm([(0, HANGS), (.12, HANGS), (.42, *hip), (.64, *waist), (.77, "lies", .05), (.95, "lies"), (3.10, "lies"), (3.24, "lies", .035), (3.34, *waist), (3.54, *hip), (3.80, HANGS), (end, HANGS)], [(0, "loose"), (.40, SOFT), (.70, EASY), (.88, "lies"), (3.10, "lies"), (3.26, EASY), (3.55, "loose"), (end, "loose")], lies=heart)
     c = act(b, end, {"Right": arm, "Left": living(b, "Left", end, [(.4, 0, 0), (.95, -.05, .05), (1.55, .12, .10), (2.4, .02, .08), (3.1, -.02, .02)])}, [(0, (0, 0, 0)), (.25, ("at", who, 0)), (.90, ("at", who, .05)), (1.45, (.02, .36, .08)), (1.75, (.02, .34, .09)), (2.20, ("at", who, .12)), (2.85, ("at", who, .08)), (3.3, (0, .02, .01)), (end, (0, 0, 0))], bend=[(0, 0), (.6, -.02), (1.45, .18), (1.75, .17), (2.3, .00), (3.2, 0), (end, 0)], twist=[(0, 0), (.9, .05), (2.2, .02), (3.2, 0), (end, 0)], weight=[(0, 0), (1.0, .5), (2.5, .2), (3.4, 0), (end, 0)], lifted={s: [(0, 0), (.9, 0), (1.45, .07), (2.1, .0), (end, 0)] for s in SIDES}, seed=211); c["lies"] = heart.told
     return feel(c, mouthSmile=[(0, 0), (.3, .35), (.9, .8), (1.7, .75), (2.2, 1), (3.2, .8), (end, 0)], cheekSquint=[(0, 0), (.5, 0), (1.1, .4), (2.8, .45), (3.4, 0), (end, 0)], browInnerUp=[(0, 0), (.3, .2), (.85, .7), (2.8, .65), (3.5, 0), (end, 0)], browOuterUp=[(0, 0), (.3, .1), (.85, .5), (2.8, .5), (3.5, 0), (end, 0)], eyeBlink=[(0, 0), (.48, 0), (.62, .95), (.78, 0), (1.10, 0), (1.45, .2), (1.70, .2), (2.0, 0), (end, 0)])
@@ -168,7 +165,7 @@ def texting(b):
         at = np.array([S[0] * x, S[1] - y * reach, 0]); at[2] = max(S[2] + z * reach, b.front(at[1]) + .055); eyes = eyes_of(b) + [.6 * at[0], -.03, .02]; high = float(np.arcsin(unit(eyes - at)[1])); lies = shown(at, eyes, 0, float(np.clip(back - high, -.70, 0)))  # `back`: so far (radians) it lies back from upright, whatever the eyes ask, or its back is a dark edge from the front
         at = off_body(b, at, lies, PHONE, .045); half = Rotation.from_rotvec(.6 * Rotation.from_matrix(chest).as_rotvec()).as_matrix(); place = P2 + np.einsum("tij,j->ti", half, at - b.at("Spine2")) + np.stack([.008 * q[:, 1], .004 * air + .008 * q[:, 2] - .030 * up, .006 * q[:, 3]], 1); return place, half @ about([1.0, 0, 0], .03 * q[:, 1] - .04 * up) @ about(UP, .07 * q[:, 2]) @ lies
     slants = sorted((.8, 1.0, 1.2, .6), key=lambda x: round(max(0, typing(b, x).told["poke"] - .4) + .3 * max(0, 12 - typing(b, x).told["apart"])))[:3]
-    few = [0, len(t) // 2]; ways = [((x, y, z, back, slant), 4 * (y - .12) ** 2 + 1.2 * (back - .52) ** 2 + 1.5 * (z - .78) ** 2 + 1.2 * (x - .25) ** 2) for x in (.10, .30) for y in (.12, .17) for z in (.68, .78) for back in (.50, .58) for slant in slants]
+    few = [0, len(t) // 2]; ways = [((x, y, z, back, slant), 4 * (y - .12) ** 2 + 1.2 * (back - .60) ** 2 + 1.5 * (z - .78) ** 2 + 1.2 * (x - .25) ** 2) for x in (.10, .30) for y in (.12, .17) for z in (.68, .78) for back in (.54, .58) for slant in slants]
 
     def put(what):
         return {"Right": tuple(x[few] for x in holding(b, typing(b, what[4]), *way(*what[:4])))}
@@ -265,6 +262,7 @@ def half_on(clip):
     return out
 
 
+FARTHER, STRAIGHTER = (.05, .14), .35   # of short arms: how much farther ahead the middle of their swing is, and how much wider it is (radians), and how much of the bend at the elbow they leave out
 TURNED_IN, BEHIND, EASES = 14.0, -3.0, .0004   # degrees the whole arm is turned in about itself, so that the bent forearm goes before the thigh and not out beside it, when it is farthest ahead (behind: not at all); how far in of where it hangs the upper arm may come; and metres of cloth a hand may press
 
 
@@ -298,12 +296,22 @@ def close_by(b, p, loop, rest=False, on=None):
     return to(more)
 
 
+def short_arms(b):
+    """How short (0 to 1) the arms of somebody are for the height of the shoulders: beside hips as broad as anybody's the same angles take such a hand half as far, and turned in with its forearm it goes out of sight behind the edge of the shirt."""
+    return float(np.clip((.335 - b.reach / b.high) / .05, 0, 1))
+
+
+def as_far(b, manner):
+    """This manner for the arms of this body: short ones swing farther, before the body and behind it, and nearly straight, so that the hand goes to and fro and not the elbow out."""
+    short = short_arms(b); return replace(manner, swing=(manner.swing[0] + FARTHER[0] * short, manner.swing[1] + FARTHER[1] * short), bend=(manner.bend[0] * (1 - STRAIGHTER * short), manner.bend[1])) if short else manner
+
+
 def strolled(b, manner):
     """One cycle of this manner from the strike of the left heel, the feet as near to the line as broad legs pass each other: (Pose, speed, told). Made once for a body."""
     kept = b.__dict__.setdefault("strolls", {})
     if str(manner) in kept:
         return kept[str(manner)]
-    told, was = None, getattr(b, "stride_half", None)
+    called, manner = str(manner), as_far(b, manner); inward = 1 - short_arms(b); told, was = None, getattr(b, "stride_half", None)
     for half in np.arange(.08, max(.10, b.at("LeftFoot")[0]), .0125) if getattr(b, "worn", None) is not None else [None]:
         if half is not None:
             b.stride_half = float(half)
@@ -313,8 +321,8 @@ def strolled(b, manner):
     b.__dict__.pop("stride_half", None)
     if was is not None:
         b.stride_half = was
-    ahead = {k: soft((np.asarray(arm["swing"], float) - manner.swing[0] + manner.swing[1]) / (2 * manner.swing[1])) for k, arm in p.arms.items()}; p = replace(p, arms={k: {**arm, "spin": INWARD * soft((np.asarray(arm["swing"], float) + .05) / (sum(manner.swing) + .05)) + (Rotation.from_matrix(grip.rolled(b)).as_rotvec()[0] if k == "Right" else 0), "turned": np.radians(TURNED_IN) * ahead[k]} for k, arm in p.arms.items()})
-    p = replace(one_after_another(p), shape={s: np.repeat(grip.flat(rest.LOOSE)[None], len(p.t), 0) for s in SIDES}); kept[str(manner)] = close_by(b, knees_open(b, knees_open(b, knees_open(b, p))), True), speed, told; return kept[str(manner)]
+    ahead = {k: soft((np.asarray(arm["swing"], float) - manner.swing[0] + manner.swing[1]) / (2 * manner.swing[1])) for k, arm in p.arms.items()}; p = replace(p, arms={k: {**arm, "spin": INWARD * inward * soft((np.asarray(arm["swing"], float) + .05) / (sum(manner.swing) + .05)) + (Rotation.from_matrix(grip.rolled(b)).as_rotvec()[0] if k == "Right" else 0), "turned": np.radians(TURNED_IN) * inward * ahead[k]} for k, arm in p.arms.items()})
+    p = replace(one_after_another(p), shape={s: np.repeat(grip.flat(rest.LOOSE)[None], len(p.t), 0) for s in SIDES}); kept[called] = close_by(b, knees_open(b, knees_open(b, knees_open(b, p))), True), speed, told; return kept[called]
 
 
 def walking(b, manner):
@@ -323,8 +331,8 @@ def walking(b, manner):
 
 
 # ---- the beginning and the end of a walk. Both really go over the floor (`went`: metres to the left and ahead); where they meet the cycle they are it, to the picture.
-FIRST, SETS_OFF, LEAVES, LANDS = .36, .04, .60, 1.00    # the first step in strides (a whole one is half a stride), and when (s) the hips set off, the left foot leaves the floor and comes down
-BRAKES, CLOSES, AT_REST, STOPS = .30, .13, 1.30, 2.30  # the last step in strides; the other foot leaves so long after it and closes up; when the hips are at rest; and how long it all lasts
+FIRST, SETS_OFF, LEAVES, LANDS = .36, .04, .48, .88    # the first step in strides (a whole one is half a stride), and when (s) the hips set off, the left foot leaves the floor and comes down
+BRAKES, CLOSES, AT_REST, STOPS = .30, .13, 1.30, 2.00  # the last step in strides; the other foot leaves so long after it and closes up; when the hips are at rest; and how long it all lasts
 
 
 def quintic(t, a, z, one_, two):
@@ -346,26 +354,28 @@ def set_off(b, manner, ends=False):
         stands = {"Left": [walk.Stand(-1, LEAVES, (0, rest), 0, 0, -.56, .1, .24), carries("Left", 0), carries("Left", 1)], "Right": [walk.Stand(-1, zero + (g.stance - .5) * T, (0, rest), 0, 0, g.off, .1, g.heel * T), carries("Right", .5)]}
     feet = {s: tuple(q[::walk.FINE] for q in walk.stepping(b.soles[s], stands[s], fine, g.lift, carry)) for s in SIDES}
     at = (np.round((t - zero) * FPS).astype(int)) % N; whole = lambda row: np.asarray(row, float)[at]; x = (t - zero) / T
-    # How much of it is the walk: of the trunk, and of the arms, that begin later and end later.
-    much = lambda a, z: soft((t - a) / (z - a)); trunk_, arms_ = (1 - much(.25, 1.45), 1 - much(.25, 2.10)) if ends else (much(.10, LANDS + .12), much(.20, LANDS + .22)); mix = lambda row, k: whole(row) * (k[:, None] if np.ndim(row) > 1 else k)
+    # How much of it is the walk: of the trunk, and of the arms, that begin with the first step and end later.
+    much = lambda a, z: soft((t - a) / (z - a)); trunk_, arms_ = (1 - much(.25, 1.45), 1 - much(.25, 1.90)) if ends else (much(.10, LANDS + .12), much(LEAVES - .22, LANDS + .06)); mix = lambda row, k, whole=whole: whole(row) * (k[:, None] if np.ndim(row) > 1 else k)
     pelvis, chest, head = (mix(row, trunk_) for row in (p.pelvis, p.chest, p.head)); go = mix(p.hips, trunk_)
     along = p.hips[:-1, 2]; z_of = lambda i: along[i % N] + stride * i / N; k0 = (N // 2 + 3) if ends else int(round(.24 * N)); rate = (z_of(k0 + 1) - z_of(k0 - 1)) * FPS / 2; pull = (z_of(k0 + 1) - 2 * z_of(k0) + z_of(k0 - 1)) * FPS ** 2; when = zero + k0 / FPS
     path = np.array([z_of(i) for i in np.round((t - zero) * FPS).astype(int)]); here = (z_of(k0), rate, pull); go[:, 2] = np.where(t < when, path, quintic(t, when, AT_REST, here, (rest, 0, 0))) if ends else np.where(t > when, path, quintic(t, SETS_OFF, when, (rest, 0, 0), here))
     if ends:
         # It does not stand dead with the last step: the trunk goes on over the feet, comes back, the weight settles on one leg with the knees giving way, and goes to the middle last.
-        go[:, 0] += .060 * one(t, (0, 0), (.55, 0), (.85, .6), (1.50, -1), (1.90, -.8), (2.22, 0), (STOPS, 0), even=.06); go[:, 1] -= .016 * one(t, (0, 0), (1.0, 0), (1.35, 1), (1.75, .1), (2.15, 0), (STOPS, 0), even=.05); pelvis[:, 2] -= .075 * one(t, (0, 0), (1.0, 0), (1.5, 1), (1.92, .8), (2.24, 0), (STOPS, 0), even=.06)
-        chest[:, 1] += one(t, (0, 0), (.25, 0), (.70, -.10), (1.22, .13), (1.64, -.075), (1.95, .03), (2.2, 0), (STOPS, 0), even=.06); chest[:, 0] += .16 * one(t, (0, 0), (1.0, 0), (1.55, 1), (1.95, .5), (2.25, 0), (STOPS, 0), even=.06); chest[:, 2] += .05 * one(t, (0, 0), (1.1, 0), (1.6, 1), (1.95, .8), (2.25, 0), (STOPS, 0), even=.06); head[:, 1] += one(t, (0, 0), (.4, 0), (.95, .05), (1.35, .05), (1.70, -.04), (2.0, .02), (2.2, 0), (STOPS, 0), even=.06)
+        go[:, 0] += .060 * one(t, (0, 0), (.55, 0), (.85, .6), (1.38, -1), (1.68, -.8), (1.92, 0), (STOPS, 0), even=.06); go[:, 1] -= .012 * one(t, (0, 0), (1.0, 0), (1.27, 1), (1.56, .1), (1.86, 0), (STOPS, 0), even=.05); pelvis[:, 2] -= .075 * one(t, (0, 0), (1.0, 0), (1.38, 1), (1.69, .8), (1.92, 0), (STOPS, 0), even=.06)
+        chest[:, 1] += one(t, (0, 0), (.25, 0), (.70, -.10), (1.17, .11), (1.48, -.06), (1.71, .03), (1.9, 0), (STOPS, 0), even=.06); chest[:, 0] += .16 * one(t, (0, 0), (1.0, 0), (1.41, 1), (1.71, .6), (1.93, 0), (STOPS, 0), even=.06); chest[:, 2] += .05 * one(t, (0, 0), (1.05, 0), (1.45, 1), (1.71, .8), (1.93, 0), (STOPS, 0), even=.06); head[:, 1] += one(t, (0, 0), (.4, 0), (.95, .05), (1.27, .05), (1.53, -.04), (1.75, .02), (1.9, 0), (STOPS, 0), even=.06)
     else:
         # It falls before it steps: the whole body tips ahead from the ankles, hips and chest over the toes, while both soles are still down.
-        go[:, 0] += one(t, (0, 0), (.08, 0), (.20, .012), (.50, -.036), (.86, 0), (n / FPS, 0), even=.04); chest[:, 1] += .17 * one(t, (0, 0), (.02, 0), (.28, 1), (.66, .9), (1.20, 0), (n / FPS, 0), even=.05); pelvis[:, 1] += .07 * one(t, (0, 0), (.02, 0), (.28, 1), (.66, .8), (1.15, 0), (n / FPS, 0), even=.05); head[:, 1] += .07 * one(t, (0, 0), (.04, 0), (.34, 1), (.70, .7), (1.20, 0), (n / FPS, 0), even=.05); go[:, 2] += .030 * one(t, (0, 0), (.02, 0), (.30, 1), (.60, .7), (1.05, 0), (n / FPS, 0), even=.05)
-    # No higher than the legs reach.
-    R = walk.turn_of(*pelvis.T); hung = walk.hanging(b)["hips"]; free = soft((1 - trunk_) / .2); knees = np.radians(4)
+        go[:, 0] += one(t, (0, 0), (.08, 0), (.20, .012), (.46, -.034), (.80, 0), (n / FPS, 0), even=.04); chest[:, 1] += .17 * one(t, (0, 0), (.02, 0), (.26, 1), (.54, .9), (1.06, 0), (n / FPS, 0), even=.05); pelvis[:, 1] += .07 * one(t, (0, 0), (.02, 0), (.26, 1), (.54, .8), (1.02, 0), (n / FPS, 0), even=.05); head[:, 1] += .07 * one(t, (0, 0), (.04, 0), (.32, 1), (.58, .7), (1.06, 0), (n / FPS, 0), even=.05); go[:, 2] += .030 * one(t, (0, 0), (.02, 0), (.28, 1), (.50, .7), (.92, 0), (n / FPS, 0), even=.05)
+    # No higher than the legs reach: from the picture on that the walk is left, for who brakes keeps the heel down longer than who walks on, and on hips that went on as high the sole that carried hung in the air.
+    R = walk.turn_of(*pelvis.T); hung = walk.hanging(b)["hips"]; free = soft(t / .15) if ends else soft((1 - trunk_) / .2); knees = np.radians(4)
     for _ in range(3):
         high = np.full(len(t), np.inf)
         for s in SIDES:
             up, low = b.long(s + "UpLeg", s + "Leg"), b.long(s + "Leg", s + "Foot"); far = np.sqrt(up ** 2 + low ** 2 + 2 * up * low * np.cos(knees)); d = feet[s][0] - (b.at("Hips") + hung + go + np.einsum("tij,j->ti", R, b.at(s + "UpLeg") - b.at("Hips"))); high = np.minimum(high, d[:, 1] + np.sqrt(np.maximum(far ** 2 - d[:, 0] ** 2 - d[:, 2] ** 2, .25 * far ** 2)))
         over = maximum_filter1d(np.maximum(-high, 0), 5, mode="nearest"); go[:, 1] -= free * gaussian_filter1d(over, 1.5, mode="nearest")
-    arms = {s: {key: mix(row, arms_) for key, row in p.arms[s].items()} for s in SIDES}; loose = {s: np.broadcast_to(walk.easy(1, 0), (len(t), np.shape(p.shape[s])[1])) for s in SIDES}; shape = {s: loose[s] + arms_[:, None] * (whole(p.shape[s]) - loose[s]) for s in SIDES}
+    # Who sets off brings the arms with the first step straight to where the walk has them as the heel strikes: in step with the walk from the beginning they went half the wrong way first, hung, and then flew.
+    late = t - zero; late = late + (.5 * (np.sqrt(late ** 2 + .10 ** 2) - late)) * (1 - soft(late / .35)); swings = whole if ends else lambda row: np.stack([np.interp(late % T, p.t, x) for x in np.atleast_2d(np.asarray(row, float).T)], -1).reshape(len(t), *np.shape(row)[1:])
+    arms = {s: {key: mix(row, arms_, swings) for key, row in p.arms[s].items()} for s in SIDES}; loose = {s: np.broadcast_to(walk.easy(1, 0), (len(t), np.shape(p.shape[s])[1])) for s in SIDES}; shape = {s: loose[s] + arms_[:, None] * (swings(p.shape[s]) - loose[s]) for s in SIDES}
     new = walk.Pose(t, go, pelvis, chest, head, feet, arms, shape); led = close_by(b, new, False, rest=True); new = replace(new, arms={s: {**arms[s], "out": arms[s]["out"] + (1 - arms_) * (np.asarray(led.arms[s].get("out", 0.0)) - arms[s]["out"])} for s in SIDES})
     first = stride / 2 if ends else rest; new.hips[:, 2] -= first; new = replace(new, feet={s: (f[0] - [0, 0, first], *f[1:]) for s, f in new.feet.items()}); clip = swung(b, new)
     clip.update(went=[0.0, round(float(rest - stride / 2 if ends else stride / 2 - rest), 4)], rests=(1 - arms_).round(4).tolist(), speed_then=round(speed, 4), pose=new); return clip
