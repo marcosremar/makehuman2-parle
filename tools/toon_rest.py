@@ -58,7 +58,7 @@ WAYS = np.array([(ahead, out, below) for ahead in A_ for out in U_ for below in 
 # first of `WAYS` on, and ahead. And so many degrees it changes from one look to the next.
 LIES, HAND, SPREAD, CHANGES = (3.0, 1.2), (15.0, 12.0), (6.0, 9.0, 16.0), 7.0
 # The fingers of a hand at rest (`toon_grip.flat`, radians).
-LOOSE = ((0.20, 0.34, 0.18), (0.28, 0.42, 0.22), (0.36, 0.48, 0.26), (0.42, 0.52, 0.30), (0.42, 0.86, 0.30), (0.12, 0.20), 0.75)
+LOOSE = ((0.20, 0.36, 0.19), (0.24, 0.40, 0.21), (0.27, 0.43, 0.23), (0.30, 0.45, 0.24), (0.36, 0.90, 0.24), (0.11, 0.19), 1.0)
 # ---- an elbow: how far (degrees) it may be round the line from the shoulder to the hand, from straight below it to straight aside, before it comes down, and where that ends. A hand higher than the shoulder by this share of its way (from, wholly) has its elbow where it wants.
 # From `OVER` on (from, wholly) it is over the line, and is left there.
 FREE, MOST, OVER, RAISED = 24.0, 42.0, (105.0, 145.0), (0.10, 0.40)
@@ -327,7 +327,7 @@ def room(look, pose, arms, ways=WAYS, price=None):
 
 # ---- an arm that hangs, once all is done that leads it out of the body: each step gave it a little more room than the last, and it ended like a gunman's.
 # The ways it may lie (degrees): so much farther ahead than it is, the upper arm out, the forearm out; the thumb in from straight ahead; and what it may still do to and fro and aside.
-AT_SIDE = np.array([(more, out, below) for more in (0.0, 5.0, 10.0) for out in (8.0, 12.0, 16.0, 20.0, 24.0, 28.0, 32.0) for below in (0.0, 4.0, 8.0, 12.0, 16.0) if below <= out])
+AT_SIDE = np.array([(more, out, below) for more in (0.0, 4.0, 9.0) for out in (8.0, 12.0, 16.0, 20.0, 24.0, 28.0, 32.0) for below in (0.0, 4.0, 8.0, 12.0, 16.0) if below <= out])
 INWARD, DRIFTS, STRAYS, TURNS_IN = 16.0, 5.0, 2.0, 32.0
 # So deep (mm) an upper arm lies in sleeve and flank and nobody sees it, and each so much more counts; a hand so far (mm) from the cloth, and so much more; an elbow that stands off: so many degrees between its two bones, and so much more; and the
 # upper arm out from so many degrees on, the forearm out, and ahead.
@@ -336,6 +336,28 @@ SOFTLY, NEAR_BY, FLARES, STANDS_OFF = (7.0, 2.0), (12.0, 14.0), (10.0, 6.0), (10
 AT_MOST, GOES_OUT, TIMES = 11.0, 0.5, 2
 # An arm that hangs for so much of the time and never leaves straight down by more than this (degrees) means nothing when it jumps out and back: it hangs all the time.
 MOSTLY, TWITCH = 0.6, 52.0
+
+
+# An arm that hangs by so much at both ends of a gesture is at rest there.
+AT_ENDS = 0.6
+# The palm of who stands hangs beside the thigh: so far (m) ahead of the seam of the trousers, the line from hip to knee, no arm as the other; the upper arm no farther back and ahead than this (degrees) for it, the elbow bent so much; what it still does to and fro; and so much straighter (degrees a degree) the elbow is where the arm has to go ahead.
+SEAM, BACK, ELBOW, LIVES, STRAIGHTER = {"Left": 0.030, "Right": 0.018}, (-20.0, 9.0), (6.0, 13.0), 3.0, 1.6
+
+
+def at_seam(arms, side, wholly, bend, wrist):
+    """How far ahead (degrees) the upper arm is when the palm hangs beside the seam of the trousers, picture by picture."""
+    at, body = lambda name: arms.at(side + name), arms.body
+    long = [body.long(side + "Arm", side + "ForeArm"), body.long(side + "ForeArm", side + "Hand"), 0.5 * body.long(side + "Hand", side + "HandMiddle1")]
+    hip, knee, palm = at("UpLeg"), at("Leg"), (at("Hand") + at("HandMiddle1")) / 2
+    low = np.clip((hip[:, 1] - palm[:, 1]) / np.maximum(hip[:, 1] - knee[:, 1], 0.05), 0, 1)
+    low = np.full(len(low), float(np.median(low[wholly])))[:, None]
+    goal = ((hip + low * (knee - hip) - at("Arm")) * arms.front).sum(axis=1) + SEAM[side]
+    least, most = np.full(len(goal), BACK[0]), np.full(len(goal), BACK[1])
+    for _ in range(12):
+        middle = (least + most) / 2
+        far = sum(one * np.sin(np.radians(turn)) for one, turn in zip(long, (middle, middle + bend, middle + bend + wrist)))
+        least, most = np.where(far < goal, middle, least), np.where(far < goal, most, middle)
+    return arms.even((least + most) / 2, 0.4)
 
 
 def dear(deep, off, way):
@@ -360,6 +382,9 @@ def beside(worn, clip, name="", only=("Left", "Right")):
     for side in only:
         sign = SIDES[side]
         much, swings = hanging(arms, side)
+        both = float(min(much[0], much[-1]))
+        if (much > 0.9).sum() < len(much) // 6 and both > AT_ENDS and "speed" not in clip:   # (a short gesture hardly hangs before it and after it, and yet that is where the hand is at rest)
+            much = np.clip(much / (0.7 * both), 0, 1)
         swings *= "speed" in clip   # (an arm led out of the cloth here and there goes to and fro as well, and who stands does not swing it)
         down = np.degrees(np.arccos(np.clip(-unit(arms.at(side + "Hand") - arms.at(side + "Arm"))[:, 1], -1, 1)))
         if (much > 0.9).mean() > MOSTLY and much.min() < 0.9 and down.max() < TWITCH and not holds[side].any():
@@ -375,8 +400,9 @@ def beside(worn, clip, name="", only=("Left", "Right")):
         ways = [unit(arms.at(side + below) - arms.at(side + above)) for above, below in (("Arm", "ForeArm"), ("ForeArm", "Hand"), ("Hand", "HandMiddle1"))]
         ahead, out = zip(*((np.degrees(np.arctan2((way * arms.front).sum(axis=1), np.maximum(-way[:, 1], 0.25))), np.degrees(np.arctan2(sign * (way * arms.left).sum(axis=1), np.maximum(-way[:, 1], 0.25)))) for way in ways))
         calm = lambda row, least, most: swings * row + (1 - swings) * (np.clip(usual(row), least, most) + soft(row - usual(row), DRIFTS))
-        upper, bend = calm(ahead[0], -4.0, 9.0), np.clip(calm(ahead[1] - ahead[0], 7.0, 17.0), 3.0, None)
+        upper, bend = calm(ahead[0], -4.0, 9.0), np.clip(calm(ahead[1] - ahead[0], *ELBOW), 3.0, None)
         wrist = soft(ahead[2] - ahead[1], TURNS)
+        upper = swings * upper + (1 - swings) * (at_seam(arms, side, wholly, bend, wrist) + soft(ahead[0] - usual(ahead[0]), LIVES))
         inward = np.radians(INWARD + TURNS_IN * swings * rising(upper, 0.0, 22.0))[:, None]   # (a hand that swings ahead shows its back)
         points = np.cos(inward) * arms.front - sign * np.sin(inward) * arms.left
         aside = [soft(row - usual(row), STRAYS) for row in out]
@@ -384,7 +410,8 @@ def beside(worn, clip, name="", only=("Left", "Right")):
         def pose(more, far, below):
             way = lambda o, a: unit(-UP + np.tan(np.radians(sign * np.clip(o, -60, 60)))[:, None] * arms.left + np.tan(np.radians(np.clip(a, -65, 65)))[:, None] * arms.front)
             first = upper + more
-            return built(arms.body, side, way(far + aside[0], first), way(below + aside[1], first + bend), way(below - NEARER + aside[2], first + bend + wrist), points)
+            bends = np.where(swings > 0.5, bend, np.maximum(bend - STRAIGHTER * np.maximum(more, 0), np.minimum(bend, 4.0)))   # (the elbow goes round the belly, and the hand stays at the seam)
+            return built(arms.body, side, way(far + aside[0], first), way(below + aside[1], first + bends), way(below - NEARER + aside[2], first + bends + wrist), points)
         look = Look(arms, side, wholly, measure)
         there = room(look, pose, arms, AT_SIDE, dear)
         was, count, least = [arms.since(side + part).copy() for part in ("Arm", "ForeArm", "Hand")], len(times), np.inf

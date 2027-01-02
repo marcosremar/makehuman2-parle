@@ -14,6 +14,8 @@ import sys
 import time
 from pathlib import Path
 
+import numpy as np
+
 sys.path[:0] = [str(Path(__file__).resolve().parent), str(Path(__file__).resolve().parents[1])]
 
 INSTEAD = {
@@ -21,6 +23,8 @@ INSTEAD = {
     "officePapers": "parleLookThrough", "shakeNo": "parleShakeNo", "happyGesture": "parleHappy", "textingStanding": "parleTextUpright", "sitDrinking": "parleSitDrink", "drinking": "parleDrinkLevel", "acknowledging": "parleGladYes",
     # They read, and ours is clearly better.
     "nodYesFirm": "parleNodFirm", "pointing": "parlePointThere", "thankful": "parleHandOnHeart", "sitLookAround": "parleSitLook", "sitChairIdle": "parleSitBack", "maleWalk": "parleWalkMan", "walkFemale": "parleWalkWoman",
+    # Made for our two walks: they end and begin in the very picture the walk begins with. (`startWalk` and `stopWalk` are the woman's in the game.)
+    "maleStartWalk": "parleSetOffMan", "maleStopWalk": "parleComeToRestMan", "startWalk": "parleSetOffWoman", "stopWalk": "parleComeToRestWoman",
 }
 WHY = {
     "officePapers": "both arms stand off like wings and there is no paper", "shakeNo": "the head goes to one side only", "happyGesture": "one hand held out low", "textingStanding": "the finger tips meet and nothing is between them",
@@ -30,12 +34,13 @@ BETTER = {
     "nodYesFirm": "two deep nods, and the chest goes with them", "pointing": "the fist is closed and the arm straight from the start", "thankful": "the palm lies on the shirt",
     "sitLookAround": "the shoulders follow the eyes, and there is a chair", "sitChairIdle": "the hands lie on the thighs finger by finger, and there is a chair",
     "maleWalk": "the leg opens as the heel strikes and stays so while it carries: the recorded knees never do", "walkFemale": "the same, and the hips go over to the leg that carries",
+    "maleStartWalk": "it ends in the first picture of our walk, and no recorded one does", "maleStopWalk": "it begins in the last picture of our walk", "startWalk": "as for a man", "stopWalk": "as for a man",
 }
 # Where our movements are, and which of them still have to be led out of what is worn.
 MODULES, LED = ("toon_moves", "toon_daily", "toon_street", "toon_walk", "toon_talk", "toon_moods", "toon_named"), ("toon_moves", "toon_daily")
 # Who stands through these had legs like a post's: the weight goes over slowly.
 SHIFTS = ("acknowledging", "nodYesFirm", "shakeNo", "drinking", "textingStanding", "thankful", "pointing", "officePapers")
-KEPT = ("times", "turns", "hips", "props", "partner", "moved", "speed", "loop", "face", "marks")
+KEPT = ("times", "turns", "hips", "props", "partner", "moved", "speed", "went", "rests", "loop", "face", "marks")
 
 
 def ours():
@@ -72,11 +77,31 @@ def made(worn, name, drawing=None):
     import toon_answer
     import toon_faces
     clip, eyes = drawing or drawn(worn, name)
+    if "rests" in clip:
+        return toon_faces.given(worn.body, into_rest(worn, clip), name)
     # (Who walks has no arm that does nothing.)
     clip, went = (clip, None) if "speed" in clip else toon_answer.eased(worn, clip, shifts=name in SHIFTS)
     if eyes is not None and went is not None and len(went) == len(eyes[0]):   # (what they look at is in the hand, and goes with it)
         eyes = (eyes[0] + went, eyes[1])
     return toon_faces.given(worn.body, clip, name, on=eyes)
+
+
+def into_rest(worn, clip):
+    """The beginning or the end of a walk with arms that hang, while nobody walks, as those of everybody who stands, and in the walk as they swing there. ("rests": how much of it is standing, picture by picture.)"""
+    import toon_answer
+    import toon_rest
+    clip = {**clip}
+    rests = np.asarray(clip.pop("rests"), float)
+    was, now = toon_answer.Whole(worn, clip), toon_answer.Whole(worn, toon_rest.beside(worn, clip)[0])
+    if not was.whole or len(was.times) != len(rests):
+        return clip
+    for bone in clip["turns"]:
+        if any(part in bone for part in ("Arm", "Hand")) and bone in worn.body.of:
+            row = worn.body.of[bone]
+            was.T[:, row] = toon_rest.part_of(was.T[:, row], now.T[:, row], rests)
+            was.changed.add(bone)
+    was.placed()
+    return was.written()
 
 
 def main(argv):

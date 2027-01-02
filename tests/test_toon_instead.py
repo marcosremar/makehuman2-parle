@@ -51,7 +51,7 @@ def test_all_have_their_feet_in_the_same_places_and_all_have_a_face():
     for ours in dict.fromkeys(I.INSTEAD.values()):
         clip = made(ours)
         P, _ = clear.walk(D.B, *clear.laid_out(D.B, clip)[1:])
-        for side in M.SIDES if "speed" not in clip else ():  # (who sits has sat down from there; who walks goes on)
+        for side in M.SIDES if "speed" not in clip and "went" not in clip else ():  # (who sits has sat down from there; who walks goes on; who sets off or comes to rest: `test_who_sets_off_...`)
             assert np.linalg.norm(P[:, D.B.of[side + "Foot"]] - feet[side], axis=1).max() < .004, (ours, side)
         face = clip["face"]
         assert all(len(line) == len(clip["times"]) for line in face.values()) and (ours == I.INSTEAD["shakeNo"] or min(face["mouthSmileLeft"]) > .1), ours
@@ -83,6 +83,75 @@ def test_a_hand_on_the_heart_is_not_at_the_throat():
     low, high = named.on_breastbone(who(1.26)), named.on_breastbone(who(1.29))
     assert low < 1.26 and abs(high - low) < .004 and 1.39 - high > .15, (low, high)
     assert named.on_breastbone(who(1.20)) < 1.20, "and under a low shoulder it goes down with it"
+
+
+def test_the_elbow_of_who_thanks_does_not_shoot_out_behind_the_back():
+    P, _ = clear.walk(D.B, *clear.laid_out(D.B, made(I.INSTEAD["thankful"]))[1:])
+    at = lambda bone: P[:, D.B.of[bone]]  # noqa: E731
+    behind = (at("RightForeArm") - at("RightArm"))[:, 2]
+    assert behind.min() > -.07, behind.min()
+
+
+def test_who_is_glad_does_not_lean_back_on_bent_knees_and_is_so_to_the_end():
+    P, _ = clear.walk(D.B, *clear.laid_out(D.B, made(I.INSTEAD["happyGesture"]))[1:])
+    at = lambda bone: P[:, D.B.of[bone]]  # noqa: E731
+    trunk, low = at("Neck") - at("Hips"), at("Hips")[:, 1] < at("Hips")[0, 1] - .025
+    lean = np.degrees(np.arctan2(trunk[:, 2], trunk[:, 1]))
+    assert low.any() and (lean[low] - lean[0]).min() > -2, (lean[low] - lean[0]).min()
+    raised = np.flatnonzero(np.maximum(at("LeftHand")[:, 1] - at("LeftArm")[:, 1], at("RightHand")[:, 1] - at("RightArm")[:, 1]) > -.30)
+    assert raised[-1] > .72 * len(P), raised[-1] / len(P)
+    face = made(I.INSTEAD["happyGesture"])["face"]
+    assert max(face["jawOpen"]) < .15 and max(face["cheekSquintLeft"]) > .6, "no row of teeth, and the cheeks go along"
+
+
+def test_i_hear_you_is_no_firm_yes_and_a_woman_does_not_walk_as_a_man():
+    def hand(name):
+        P, _ = clear.walk(D.B, *clear.laid_out(D.B, made(I.INSTEAD[name]))[1:])
+        return np.ptp(P[:, D.B.of["RightHand"]][:, 1])
+    assert hand("acknowledging") > .15 > 2 * hand("nodYesFirm"), (hand("acknowledging"), hand("nodYesFirm"))
+    man, woman = named.MANS, named.WOMANS
+    assert woman.long < .9 * man.long and woman.roll > 2 * man.roll and woman.sway > 2 * man.sway and woman.bend[0] > man.bend[0] + .1
+
+
+ENDS = (("maleStartWalk", "maleWalk", 0), ("startWalk", "walkFemale", 0), ("maleStopWalk", "maleWalk", -1), ("stopWalk", "walkFemale", -1))   # (the last: which picture is the standing one)
+
+
+def laid(name):
+    clip = made(I.INSTEAD[name])
+    return (clip, *clear.walk(D.B, *clear.laid_out(D.B, clip)[1:]))
+
+
+def test_who_sets_off_or_comes_to_rest_is_in_the_walk_to_the_picture():
+    """Where they meet: every bone in its place and turned as in the walk, and as fast, the floor of the walk running back."""
+    for name, walk, stands in ENDS:
+        (clip, P, W), (round_, P0, W0) = laid(name), laid(walk)
+        seam, went, pace = -1 - stands, np.array([clip["went"][0], 0, clip["went"][1]]) * (stands == 0), np.array(round_["speed"]) / M.FPS
+        off = np.linalg.norm(P[seam] - went - P0[0], axis=1)
+        turned = np.degrees(Rotation.from_matrix(np.swapaxes(W[seam], 1, 2) @ W0[0]).magnitude())
+        assert off.max() < .005 and turned.max() < 3, (name, off.max(), turned.max())
+        here, there = (P[-1] - P[-2], P0[-1] - P0[-2]) if stands == 0 else (P[1] - P[0], P0[1] - P0[0])
+        assert np.linalg.norm(here - there - pace, axis=1).max() < .005, (name, "as fast", np.linalg.norm(here - there - pace, axis=1).max())
+
+
+def test_who_sets_off_or_comes_to_rest_stands_as_everybody_and_slides_on_no_foot():
+    for name, _, stands in ENDS:
+        clip, P, _ = laid(name)
+        went = np.array([clip["went"][0], 0, clip["went"][1]]) * (stands == -1)
+        for side in M.SIDES:
+            foot, ball = P[:, D.B.of[side + "Foot"]], P[:, D.B.of[side + "ToeBase"]]
+            assert np.linalg.norm(foot[stands] - went - D.B.stand(side + "Foot")) < .004, (name, side)
+            low = ball[:, 1] < ball[:, 1].min() + .004
+            on = low[1:] & low[:-1] & (np.abs(np.diff(foot[:, 1])) < .002)   # (flat on the floor, and not rolling)
+            slid = np.linalg.norm(np.diff(ball, axis=0)[:, [0, 2]], axis=1)[on]
+            assert on.sum() > 10 and slid.max() < .004, (name, side, on.sum(), slid.max())
+        ahead = np.diff(P[:, 0, 2])
+        assert ahead.min() > -.002, (name, "never goes back", ahead.min())
+        assert clip["went"][1] > .3
+
+
+def test_the_back_of_a_phone_is_seen_broad_from_the_front_all_the_time():
+    back = -Rotation.from_quat(np.asarray(made(I.INSTEAD["textingStanding"])["props"]["phone"]["track"], float)[:, 3:7]).as_matrix()[:, :, 1]
+    assert back[:, 2].min() > .78 and np.abs(back[:, 0]).max() < .25, (back[:, 2].min(), np.abs(back[:, 0]).max())
 
 
 def test_the_glass_of_a_phone_looks_at_the_eyes():
@@ -142,6 +211,24 @@ def test_who_walks_opens_the_knee_and_stands_on_the_foot():
             assert still.mean() > .25, (name, side, "the foot that carries slips")
             assert under.any() and np.median(bent[under]) < 12 and bent[under].max() < 18, (name, side, bent[under].round())
             assert bent[(foot - hip)[:, 2].argmax() - len(bent) + 2] < 12, (name, side, "the heel strikes with a bent knee", bent.round())
+
+
+def test_the_chest_turns_to_where_one_points_and_not_the_neck_alone():
+    P, W = clear.walk(D.B, *clear.laid_out(D.B, made(I.INSTEAD["pointing"]))[1:])
+    chest = W[:, D.B.of["Spine2"]] @ D.B.world[D.B.of["Spine2"]].T
+    yaw = np.degrees(np.arctan2(chest[:, 0, 2], chest[:, 2, 2]))
+    shows = slice(int(1.5 * M.FPS), int(2.6 * M.FPS))
+    to = P[:, D.B.of["RightHand"]] - P[:, D.B.of["RightArm"]]
+    assert to[shows, 0].max() < 0 and (yaw[shows] - yaw[0]).max() < -5, yaw[shows].round(1)
+
+
+def test_who_is_glad_pumps_the_fists_up_and_down_twice():
+    P, _ = clear.walk(D.B, *clear.laid_out(D.B, made(I.INSTEAD["happyGesture"]))[1:])
+    for side in M.SIDES:
+        high = P[:, D.B.of[side + "Hand"], 1] - P[:, D.B.of[side + "Arm"], 1]
+        part = lambda a, z: high[int(a * M.FPS):int(z * M.FPS)]  # noqa: E731
+        ups, downs = (part(.8, 1.4).max(), part(1.7, 2.05).max(), part(2.15, 2.5).max()), (part(1.4, 1.8).min(), part(1.95, 2.25).min())
+        assert min(ups[0] - downs[0], ups[1] - downs[0], ups[1] - downs[1], ups[2] - downs[1]) > .02, (side, np.round(ups, 3), np.round(downs, 3))
 
 
 def test_who_points_looks_there_till_the_arm_comes_down():

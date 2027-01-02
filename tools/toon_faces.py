@@ -20,14 +20,14 @@ EASE = {"browInnerUp": .55, "browOuterUp": .30, "mouthSmile": .32}
 FROWNS = .30   # brows that are drawn down so far, or corners of the mouth, are meant to be
 # The moods: the weights at their height. A mood comes and goes with what the arms do, or is there all the time (`STAYS`).
 MOODS = {
-    "glad": {"mouthSmile": .95, "cheekSquint": .45, "browInnerUp": .60, "browOuterUp": .50},
+    "glad": {"mouthSmile": .78, "cheekSquint": .65, "browInnerUp": .60, "browOuterUp": .50},
     "warm": {"mouthSmile": .62, "cheekSquint": .25, "browInnerUp": .50, "browOuterUp": .35},
     "asks": {"mouthSmile": .32, "cheekSquint": .10, "browInnerUp": .80, "browOuterUp": .60},
     "no": {"browInnerUp": .70, "browOuterUp": .30},
 }
 # The mood of a movement by its name in the game; any other is at ease.
-OF = {"waving": "glad", "happyGesture": "glad", "thankful": "glad", "talking": "warm", "talkConversation": "warm", "talkArmSide": "warm", "talkHandsForward": "warm", "talkQuestionOneHand": "asks", "walkFemale": "warm", "shakeNo": "no", "acknowledging": "warm"}
-STAYS = ("waving", "walkFemale")
+OF = {"waving": "glad", "happyGesture": "glad", "thankful": "glad", "talking": "warm", "talkConversation": "warm", "talkArmSide": "warm", "talkHandsForward": "warm", "talkQuestionOneHand": "asks", "walkFemale": "warm", "startWalk": "warm", "stopWalk": "warm", "shakeNo": "no", "acknowledging": "warm"}
+STAYS = ("waving", "walkFemale", "startWalk", "stopWalk")
 TWICE = ("mouthSmile", "cheekSquint", "browOuterUp", "eyeBlink", "eyeLookDown", "eyeLookUp")   # told once for both sides
 # Who talks moves the mouth: so many syllables a second, no two alike, in words with a breath between them. (The game's own mouth, where it has the sound, goes before this.)
 TALKS, SYLLABLES, WORDS = ("talking", "talkConversation", "talkArmSide", "talkHandsForward", "talkQuestionOneHand"), 4.6, (1.7, .22)
@@ -35,6 +35,8 @@ TALKS, SYLLABLES, WORDS = ("talking", "talkConversation", "talkArmSide", "talkHa
 PARTED = .35
 # A head that goes down shows the brows from above, and they look angry: from so far down to so far (degrees) they go up and the lids come down with it.
 BOWS = (6.0, 26.0)
+# Long hair falls down the back of a head that bows, by its key (`toon_hair_rio.falls`): not at all from so far down, wholly at so far (degrees).
+HAIR, FALLS = "hairFalls", (4.0, 45.0)
 # What the keys of the gaze do at their full weight (radians), and how far the lids come down with eyes that look down.
 ASIDE, DOWN, LIDS = np.radians(30), np.radians(22), .30
 SHUTS, EVERY, LONG = .13, 3.1, 4.0   # a blink (s), and about how often; in a movement shorter than that nobody blinks: the eyes say something too
@@ -70,11 +72,11 @@ def spoken(times):
     return {"jawOpen": opens * (.16 + .26 * loud), "mouthFunnel": opens * np.clip(wide, 0, 1) * .45, "mouthStretchLeft": opens * np.clip(-wide, 0, 1) * .30, "mouthStretchRight": opens * np.clip(-wide, 0, 1) * .30}
 
 
-def bowed(body, W):
+def bowed(body, W, between=BOWS):
     """How far (0 to 1) the face looks down."""
     row = body.of["Head"]
     down = np.degrees(np.arcsin(np.clip(-(W[:, row] @ body.world[row].T)[:, 1, 2], -1, 1)))
-    return np.clip((down - BOWS[0]) / (BOWS[1] - BOWS[0]), 0, 1)
+    return np.clip((down - between[0]) / (between[1] - between[0]), 0, 1)
 
 
 def acted(body, P, times):
@@ -122,6 +124,11 @@ def given(body, clip, name="", mood=None, on=None):
     if on is not None and len(P) == many:
         eyes_on(body, P, W, face, *on)
     low = np.interp(times, level, bowed(body, W))
+    fallen = np.interp(times, level, bowed(body, W, FALLS))
+    if fallen.max() > 0:
+        face[HAIR] = fallen   # (by the head alone, whatever the movement told)
+    else:
+        face.pop(HAIR, None)
     put(face, many, browInnerUp=(EASE["browInnerUp"] + .40 * low) * brows, browOuterUp=(EASE["browOuterUp"] + .15 * low) * brows)
     if on is None:   # (who nods does not look up from under the brows)
         put(face, many, eyeLookDown=.45 * low, eyeBlink=.35 * low)

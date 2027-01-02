@@ -1460,6 +1460,8 @@ LONG = (11.0, 14.0)
 # The styles that hang, and are long where nobody says how long.
 HANGS = {"curls", "waves", "box_braids", "dreads", "ponytail"}
 # The bone of the upper back, or the next one down where a skeleton has not got it. And for `lets_go`: so many centimetres lower at the most, and for what stands so far off the skin (none of it, all of it).
+# How much of the distance at which a bell of curls stands off the head is gone when it has fallen, and how many times as long it lies as it was high: it stood out in a bow.
+PRESSED, LONGER = 0.65, 1.4
 BACK, LETS_GO, LONG_ENOUGH, OFF = ("Spine2", "Spine1", "Spine", "Hips"), 10.0, 0.2, (1.0, 5.0)
 
 
@@ -1520,7 +1522,7 @@ def shared(parts, scalp, points, far, evened=False, long=LONG[1], back=BACK[0]):
 
 
 def carried(scene, scalp, points, evened=False, long=LONG[1]):
-    """The bones that carry the hair of a character: see `held`, and `evened`, `without_steps`."""
+    """The bones that carry the hair of a character, and how far off the skin and the clothes it is (centimetres of the common head): see `held`, and `evened`, `without_steps`."""
     from mathutils.bvhtree import BVHTree
 
     parts, meshes = {}, [(obj, scene.points(obj), scene.triangles(obj)[0]) for obj in (scene.body, *scene.garments)]
@@ -1536,7 +1538,116 @@ def carried(scene, scalp, points, evened=False, long=LONG[1]):
             there = sides[number[mine]]
             for bone, share in short_hair.carried(obj, there - first, short_hair.between(places[mine], skins[there])).items():
                 parts.setdefault(bone, np.zeros(len(points)))[mine] = share
-    return shared(parts, scalp, points, far, evened, long, next(bone for bone in BACK if bone in scene.rig.data.bones))
+    return shared(parts, scalp, points, far, evened, long, next(bone for bone in BACK if bone in scene.rig.data.bones)), far
+
+
+def add_falls(scene, obj, scalp, look, points, shares, far):
+    """Gives long hair its key FALLS: how much of it is there says each movement (`toon_faces`)."""
+    solid, bones, count = [], {}, 0
+    for one in (scene.body, *scene.garments):
+        mine, faces = scene.points(one), scene.triangles(one)[0]
+        every = np.repeat(np.arange(len(mine))[:, None], 3, axis=1)
+        for bone, share in short_hair.carried(one, every, np.full(every.shape, 1 / 3)).items():
+            bones.setdefault(bone, []).append((count, share))
+        solid.append((mine, faces + count))
+        count += len(mine)
+    whole = {bone: np.zeros(count) for bone in bones}
+    for bone, rows in bones.items():
+        for first, share in rows:
+            whole[bone][first:first + len(share)] = share
+    step = falls(points, shares, scalp, scene.joints(), (*(np.concatenate(part) for part in zip(*solid)), whole), far, tie_of(scalp, look))
+    obj.shape_key_add(name="Basis", from_mix=False)
+    obj.shape_key_add(name=FALLS, from_mix=False)
+    scene.reshape(obj, FALLS, step)
+
+
+# ---- what it does when the head goes down
+
+# The shape key of hair that falls, and how far the head is down (degrees) where it holds wholly.
+FALLS, BOWED = "hairFalls", 45.0
+
+
+def bones_bowed(joints, degrees=BOWED):
+    """The turns (4 x 4) of the bones that move, {bone: turn}, when somebody looks down so far: a third of it in the neck."""
+    found, turn = {}, np.eye(4)
+    for bone, share in (("Neck", 1 / 3), ("Head", 2 / 3)):
+        much, at, one = np.radians(degrees * share), np.asarray(joints[bone], float), np.eye(4)
+        one[1:3, 1:3] = [[np.cos(much), -np.sin(much)], [np.sin(much), np.cos(much)]]
+        one[:3, 3] = at - one[:3, :3] @ at
+        found[bone] = turn = turn @ one
+    return found
+
+
+def carried_to(points, shares, turns):
+    """Where points go with their bones, and by which turn (n x 4 x 4) each."""
+    total = sum(shares.values())
+    each = sum(((share / total)[:, None, None] * turns.get(bone, np.eye(4)) for bone, share in shares.items()), np.zeros((len(points), 4, 4)))
+    return np.einsum("nij,nj->ni", each[:, :3, :3], points) + each[:, :3, 3], each
+
+
+def draped(scalp, starts, lengths, down, steps=28):
+    """What lies on a head and goes so far (n, metres) from places on it (n x 3) along the skin as `down` (the way of the weight) draws it, and hangs straight from where the skin turns away under it: the places it
+    comes to, and the way out of the skin there."""
+    skull, at, step, out = scalp.skull, starts.copy(), (lengths / steps)[:, None], None
+    for _ in range(steps):
+        spot = skull.disc(at)
+        now = skull.normal(spot)
+        # (The neck goes out again to the shoulders: there it only hangs.)
+        nape = ramp(scalp.head.ear_low - 3 * scalp.cm, scalp.head.ear_low, at[:, 2])
+        on_it = nape * ramp(0.15, -0.25, now @ down) * ramp(1.5 * scalp.cm, 0.0, np.linalg.norm(at - skull.middle, axis=1) - skull.radius(spot))
+        out = now if out is None else unit(out + (0.5 * on_it)[:, None] * (now - out))
+        way = unit(down - (on_it * np.minimum(out @ down, 0))[:, None] * out)
+        at = at + step * way
+        low = np.linalg.norm(at - skull.middle, axis=1, keepdims=True)
+        skin = skull.radius(skull.disc(at))[:, None]
+        at = np.where(low < skin, skull.middle + (at - skull.middle) * (1 + nape[:, None] * (skin / low - 1)), at)
+    return at, out
+
+
+def falls(points, shares, scalp, joints, solid, far, tie=None):
+    """How far each point of long hair (n x 3) goes, at rest, in the shape key FALLS: as the bones `shares` carry it, it then lies on the back of a head that is bowed by BOWED and hangs from it by its weight, and does not
+    stand out behind. Bones alone cannot do it: what they turn keeps its distance. `solid`: skin and clothes (points, faces, shares); `far`: how far off them the hair is, as `shared` has it; `tie`: where a tail is tied."""
+    cm, skull, turns = scalp.cm, scalp.skull, bones_bowed(joints)
+    went, each = carried_to(points, shares, turns)
+    head = turns["Head"]
+    down = head[:3, :3].T @ np.array([0, 0, -1.0])
+    _, ear, back = scalp.depths
+    if tie is None:
+        # It lies on the head down to where that is the broadest, and from there on it hangs.
+        way = points - skull.middle
+        off = np.maximum(np.linalg.norm(way, axis=1) - skull.radius(skull.disc(points)), 0)
+        starts = skull.at(skull.disc(skull.middle + np.stack([way[:, 0], way[:, 1], np.maximum(way[:, 2], 3 * cm)], axis=1)))
+        lengths = LONGER * np.maximum(starts[:, 2] - points[:, 2], 0)
+        goal, out = draped(scalp, starts, lengths, down)
+        goal = goal + out * (off * (1 - PRESSED * ramp(7 * cm, -3 * cm, way[:, 2])))[:, None]
+    else:
+        off = np.linalg.norm(points - tie, axis=1)
+        middle = np.stack([(points * much[:, None]).sum(axis=0) / much.sum() for much in (np.exp(-((off - one) / (1.5 * cm)) ** 2 / 2) * (far > 1.5) + 1e-9 for one in np.linspace(0, off.max(), 24))])
+        line = np.stack([np.interp(off, np.linspace(0, off.max(), 24), middle[:, k]) for k in range(3)], axis=1)
+        goal, out = draped(scalp, np.repeat(tie[None], len(points), axis=0), off, down)
+        goal = goal + (points - line) + 1.6 * cm * out * ramp(0, 3 * cm, off)[:, None]
+    goal = goal @ head[:3, :3].T + head[:3, 3]
+    skin, faces, bones = solid
+    # (A point about every centimetre: a back is of a few large faces.)
+    body, ways = scalp.solid_points(carried_to(skin, bones, turns)[0], faces)
+    body = scalp.middle + body * cm
+    # What goes down past the shoulders lies down on the back where it is.
+    way = went - body[nearest(body, went)[0][:, 0]]
+    lain = went - way * (PRESSED * ramp(2 * cm, 7 * cm, np.linalg.norm(way, axis=1)))[:, None]
+    goal = lain + ramp(scalp.shoulders - 3 * cm, scalp.head.ear_low - 2 * cm, points[:, 2])[:, None] * (goal - lain)
+    # Not before the ears, where it would hang over the face, and not what lies on the skin.
+    much = ramp(ear - 0.5 * (back - ear), ear + 0.3 * (back - ear), points[:, 1]) * ramp(0.6, 2.0, far)
+    goal = went + much[:, None] * (goal - went)
+    # Out of the neck and the back, as they are then.
+    beside = nearest(body, goal)[0][:, 0]
+    deep = ((goal - body[beside]) * ways[beside]).sum(axis=1)
+    goal = goal + (much * np.maximum(1.3 * cm - deep, 0) * (np.linalg.norm(goal - body[beside], axis=1) < 6 * cm))[:, None] * ways[beside]
+    return np.einsum("nij,nj->ni", np.linalg.inv(each[:, :3, :3]), goal - went)
+
+
+def tie_of(scalp, look):
+    """Where the tail of this hair is tied (metres), None if it has none."""
+    return scalp.skull.at(scalp.skull.disc(scalp.middle + scalp.own(np.array(tied_at(look), float)))) if look["style"] == "ponytail" else None
 
 
 # Hair that hangs over the ears.
@@ -1589,9 +1700,12 @@ def apply(scene):
     hat = short_hair.hat_of(scene, at.crown)
     if hat:
         hair.points = short_hair.Hat(scalp.head.skull, *hat).under(hair.points, 0.05 * at.unit)
-    weights = carried(scene, scalp, hair.points, evened=look["style"] == "box_braids", long=look.get("long", LONG[look["style"] in HANGS]))
+    long = look.get("long", LONG[look["style"] in HANGS])
+    weights, far = carried(scene, scalp, hair.points, evened=look["style"] == "box_braids", long=long)
     obj = scene.add_mesh("Acc_Hair_Rio", hair.points, hair.faces, hair.uv, scene.material("Hair_Rio", roughness=0.75, two_sided=False), weights)
     scene.write_map(obj, hair.picture, name="hair-rio-colour")
+    if long >= LONG[1]:
+        add_falls(scene, obj, scalp, look, hair.points, weights, far)
     toon_worn.lay_on_hair(scene, obj)
     if over_ears:
         ears_flat(scene, scalp)

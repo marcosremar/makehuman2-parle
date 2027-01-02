@@ -30,6 +30,12 @@ def test_a_face_that_looks_down_lifts_the_brows():
     assert np.median(low["eyeLookDownLeft"]) > .2
 
 
+def test_long_hair_falls_with_the_head_and_only_then():
+    assert "hairFalls" not in face("idle") and "hairFalls" not in face("idle", Head=lambda t: (-np.radians(25), 0, 0))
+    some, much = (np.median(face("idle", Head=lambda t, much=much: (np.radians(much), 0, 0))["hairFalls"]) for much in (20, 45))
+    assert .2 < some < .6 and much > .9, (some, much)
+
+
 def test_nobody_smiles_to_a_no():
     no = face("shakeNo")
     middle = len(no["mouthSmileLeft"]) // 2

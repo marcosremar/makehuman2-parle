@@ -28,9 +28,38 @@ def shrugged(clip, most, sides=C.SIDES):
     return {**clip, "turns": turns}
 
 
+def led(clip, most, sides=C.SIDES):
+    """The same movement with the collar bones of these sides so many degrees ahead (less than nought: back) all the while."""
+    pose, turns = limits.Pose(BODY, clip), dict(clip["turns"])
+    for side in sides:
+        by = limits.Rotation.from_rotvec(np.radians(-most if side == "Left" else most) * np.ones(len(clip["times"]))[:, None] * (0, 1, 0)).as_matrix()
+        pose.turn_all(side + "Shoulder", by)
+        turns[side + "Shoulder"] = limits.Rotation.from_matrix(pose.own[:, OF[side + "Shoulder"]]).as_quat().tolist()
+    return {**clip, "turns": turns}
+
+
+def ahead(clip, side):
+    """Degrees that a collar bone is ahead of how the body is made."""
+    pose = limits.Pose(BODY, clip)
+    _, _, way, chest = C.measured(pose, side)
+    return np.degrees(C.turned_ahead(pose, side, way, chest)[0])
+
+
 def up(clip, side):
     """Degrees that a collar bone is up, and its upper arm lifted from hanging."""
     return [np.degrees(turn) for turn in C.measured(limits.Pose(BODY, clip), side)[:2]]
+
+
+def test_the_shoulders_of_who_just_stands_come_down_and_go_on_breathing():
+    clip = shrugged(moved(), 2.5)
+    pose = limits.Pose(BODY, clip)
+    for side, sign in (("Left", 1), ("Right", -1)):
+        pose.turn_all(side + "Shoulder", limits.Rotation.from_rotvec(np.tile([0, 0, np.radians(7) * sign], (pose.many, 1))).as_matrix())
+        clip["turns"][side + "Shoulder"] = limits.Rotation.from_matrix(pose.own[:, OF[side + "Shoulder"]]).as_quat().tolist()
+    new, told = C.repaired(WORN, clip)
+    for side in C.SIDES:
+        (was, _), (now, _) = up(clip, side), up(new, side)
+        assert was.mean() - now.mean() > 3 and np.ptp(now) > 1.8, (was.mean(), now.mean(), np.ptp(now))
 
 
 def test_a_collar_bone_comes_down_to_what_its_arm_asks_for_and_the_hand_stays():
@@ -76,6 +105,21 @@ def test_who_does_not_shrug_is_left_alone():
     assert np.abs(since(one, "RightShoulder") - since(clip, "RightShoulder")).max() < 1e-6, "the other side has nothing to do with it"
     again, told = C.repaired(WORN, one)
     assert max([side["down"] for side in told.values()], default=0) < 3, "once is enough"
+
+
+def test_no_shoulder_hangs_behind_the_chest_and_none_is_rounded_ahead():
+    """The arm of one that waved was held behind the chest, its sleeve swallowed by the bust; and a man stood with a hump, both shoulders rolled ahead."""
+    for most, ends in ((-30, (16, 16)), (25, (13, 8))):
+        for clip, end in zip((led(moved(left=lambda t: between(DOWN, ASKS, LOOP(t))), most), led(moved(), most)), ends):
+            new, told = C.repaired(WORN, clip)
+            for side in C.SIDES:
+                was, now = ahead(clip, side), ahead(new, side)
+                assert (np.sign(most) * was).min() > abs(most) - 2, (side, was[::10].round())
+                assert 0 < (np.sign(most) * now).max() < end, (most, side, now[::10].round(1))
+                assert np.linalg.norm(at(new, side + "Hand") - at(clip, side + "Hand"), axis=1).max() < .016, (side, told)
+                assert told[side]["back" if most > 0 else "ahead"] > 10
+    clip = led(moved(), 3)
+    assert C.repaired(WORN, clip)[0] is clip, "a little of it everybody has"
 
 
 if __name__ == "__main__":

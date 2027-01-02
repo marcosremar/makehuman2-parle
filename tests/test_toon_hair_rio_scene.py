@@ -67,6 +67,8 @@ def test_what_carries_the_new_one(style):
     assert shares[top, names.index("Head")] > 0.999, shares[top]
     if style == "box_braids":
         assert shares[end, names.index("Head")] < 0.05, (names, shares[end])
+    # Long hair falls down the back of a head that bows, by a key of its own; short hair has none.
+    assert scene.keys(hair) == (["hairFalls"] if style == "box_braids" else []), scene.keys(hair)
     assert scene.image(hair).size[0] == 1024 and scene.image(hair, "Normal") is None and hair.data.materials[0].use_backface_culling
 
 
