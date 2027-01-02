@@ -252,11 +252,13 @@ def typing(b, slant):
     def make():
         g = phone_grip(b, slant); s, _, face, up, aside = g.ways; g = grip.Grip(round_edge(s, g), g.at, g.turn, g.far, dict(g.told)); g.rests = g.shape; g.taps = []
         for x, z in ((-.004, -.022), (-.031, -.027), (-.016, .008)):
-            down = g.shape
-            for _ in range(4):   # (each time by the least bend, from where the last one came to, until it lies on the glass)
-                down = moved(s, g, down, face + aside * x + up * z, .0002)
-                if float(g.far(s.posed(down))[s.of("Thumb3")].min()) < .0008:
-                    break
+            spot = face + aside * x + up * z; tries = [moved(s, g, g.shape, spot, .0002)]; n = g.turn[:, 1]; end = s.of("Thumb3")
+            for _ in range(3):
+                tries.append(moved(s, g, tries[-1], spot, .0002))
+
+            def misses(v):  # off the glass, or beside the letter
+                p = s.posed(v)[end]; off = p.mean(0) - spot; return (float(g.far(s.posed(v))[end].min()) / .001) ** 2 + (np.linalg.norm(off - n * (off @ n)) / .008) ** 2
+            down = min(tries, key=misses)
             g.taps.append((moved(s, g, down, face + aside * x + up * z, .008), down))
         g.told["taps"] = [[round(1000 * float(g.far(s.posed(v))[s.of("Thumb")].min()), 1) for v in x] for x in g.taps]; end = s.of("Thumb3"); spots = [(lambda p: p[end][np.argmin(g.far(p)[end])] @ g.turn)(s.posed(down)) for _, down in g.taps]; g.told["apart"] = round(1000 * float(np.ptp(spots, axis=0)[[0, 2]].max()), 1); return g
     return kept(b, ("typing", slant), make)
