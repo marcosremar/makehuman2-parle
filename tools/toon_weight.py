@@ -44,9 +44,9 @@ GOES_ALIVE, LISTS_ALIVE, STRAIGHT = 0.060, 8.5, 6.0
 # So far (degrees) the knee that has nothing to carry bends, and the pelvis lists no more than this for it.
 GIVES, LISTS = 25.0, 6.0
 # The hips turn so far (degrees) to what an arm does, so much sooner (s) than it is done; and this share of what a head turns, the chest that of it, so much later than the head (s) and no more than the last (degrees).
-TURNS, SOONER, HIPS_OF, CHEST_OF, AFTER, AT_MOST = 4.0, 0.14, 0.10, 0.20, 0.10, 6.0
+TURNS, SOONER, HIPS_OF, CHEST_OF, AFTER, AT_MOST = 4.0, 0.14, 0.14, 0.27, 0.10, 7.5
 # The arm that hangs: the upper arm and the forearm ahead (degrees) while the other one is up, and to and fro with the hips, so much later (s).
-LETS, SWAYS, LATE = (3.0, 14.0), (2.0, 4.5), 0.22
+LETS, SWAYS, LATE = (2.0, 11.0), (2.0, 4.5), 0.22
 # An arm goes out by so much of what the hip under it came out.
 ROOM = 1.3
 # A hand with nothing to do, as open and as shut as it gets, how long (s) each takes for it, and how much later one finger is than the one before it (s); and a finger of a hand that lies lifts by so much (degrees).
@@ -164,11 +164,11 @@ def plays(whole, hangs, still, lies):
             continue
         hand = whole.since(side + "Hand")
         if hangs[side].max() > 0.5:
-            wide, shut = (grip.digits(held.marks_of(whole.worn)["hands"], side, grip.flat(shape)) for shape in (OPENS, SHUTS))
+            wide, shut = (rest.mated(whole.worn, side, shape) for shape in (OPENS, SHUTS))
             for name in whole.fingers[side]:
                 finger = next((number for number, word in enumerate(("Thumb",) + tuple(grip.FINGERS)) if word in name), 0)
                 wave = whole.late(0.7 * whole.wave(seconds, turn) + 0.3 * whole.wave(0.6 * seconds, 1.7 * turn), ONE_BY_ONE * finger)
-                one, two = (shape.get(name, shape.get(name[:-1] + "3"))[0] for shape in (wide, shut))
+                one, two = (shape.get(name, shape.get(name[:-1] + "3")) for shape in (wide, shut))
                 goal = part_of(np.repeat(one[None], len(last), 0), np.repeat(two[None], len(last), 0), 0.5 + 0.5 * wave)
                 whole.T[:, whole.body.of[name]] = part_of(whole.since(name), hand @ goal, hangs[side])
                 whole.changed.add(name)

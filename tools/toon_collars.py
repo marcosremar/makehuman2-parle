@@ -25,9 +25,9 @@ SIDES = ("Left", "Right")
 POINTS, AHEAD, BACK = (-0.6, 0.0, 0.4, 1.0), ((2, 3, 4, 16), (4, 6, 8, 24)), ((9, 4, 4, 2), (15, 8, 7, 4))
 # How far up (degrees, from how the body is made) a collar bone goes freely, by how far the upper arm is lifted from hanging down along the chest; and how much more it gets at the most, ever less willingly.
 # (About a third of what the arm is lifted over thirty degrees. With six degrees for a level arm the shoulder lay still under a hand that waved, and the sleeve met the trunk in a square corner.)
-LIFTED, FREE, MORE = (0, 40, 90, 130, 180), (1, 3, 16, 25, 32), 3.0
+LIFTED, FREE, MORE = (0, 40, 90, 130, 180), (1, 3, 20, 29, 35), 3.0
 # And how far up it is at the least, for a recording that forgets it: nothing is asked of an arm that is not lifted well off the chest.
-LEAST = (45, 90, 130, 180), (0, 12, 20, 27)
+LEAST = (45, 90, 130, 180), (0, 13.5, 22, 29)
 # An arm that hangs all the time is never lifted by more than this (degrees); so far (degrees) either way its collar bone goes with the breath.
 RESTS, BREATHES = 30.0, 1.8
 

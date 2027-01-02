@@ -76,6 +76,24 @@ def skin(body, side):
     return body.skins[side]
 
 
+def rolled(body):
+    """The joints of the two hands are mirrored, but the skin is not laid on them alike: the right hand is the mirror of the left one to the tenth of a millimetre, turned on its bones by 20 to 30 degrees about its length. With the same numbers for both the left hand hangs softly closed and the right one splits its fingers like a claw, its palm turned out. That turn (3, 3), in the axes of the right hand."""
+    if "hand_roll" not in body.__dict__:
+        body.hand_roll, bones = np.eye(3), [f + str(j) for f in FINGERS + ("Thumb",) for j in (1, 2, 3)]
+        two = [skin(body, side) for side in ("Left", "Right")] if getattr(body, "points", None) is not None else []
+        if two and all(one.of(b).sum() > 3 for one in two for b in bones):
+            left, right = (np.array([one.points[one.of(b)].mean(0) for b in bones]) for one in two); body.hand_roll = Rotation.align_vectors(right, left * [1, 1, -1])[0].as_matrix()
+    return body.hand_roll
+
+
+def mated(body, side, shape, on=None):
+    """The turns of the bones of the fingers (as `digits` gives them, one picture) for a shape drawn for the left hand, for the hand of this side to look the same. `on`: the body with the skin, where `body` has but the joints."""
+    turns = {bone: q[0] for bone, q in digits(body, "Left", shape).items()}
+    if side == "Left":
+        return turns
+    H, D = body.hand["Right"], np.diag([-1.0, 1, 1]); go = H @ rolled(on or body) @ H.T; return {"Right" + bone[4:]: go @ D @ q @ D @ go.T for bone, q in turns.items()}
+
+
 # ---- how far a place is from the surface of a thing (below nought: inside), in its own axes
 def slab(size, round_=.0004):
     h = np.asarray(size) / 2 - round_

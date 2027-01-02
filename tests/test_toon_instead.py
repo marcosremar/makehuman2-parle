@@ -9,6 +9,7 @@ from scipy.spatial.transform import Rotation
 sys.path[:0] = [str(Path(__file__).resolve().parent), str(Path(__file__).resolve().parents[1] / "tools"), str(Path(__file__).resolve().parents[1])]
 import test_toon_walk as D  # noqa: E402
 import toon_clear as clear  # noqa: E402
+import toon_collars as collars  # noqa: E402
 import toon_grip as grip  # noqa: E402
 import toon_instead as I  # noqa: E402
 import toon_moods as moods  # noqa: E402
@@ -341,6 +342,63 @@ def test_who_comes_to_rest_lets_the_arms_swing_out():
         for side in M.SIDES:
             hand = (P[:, D.B.of[side + "Hand"]] - P[:, D.B.of[side + "Arm"]])[late, 2]
             assert .015 < np.ptp(hand) < .15, (name, side, np.ptp(hand))
+
+
+def spread_of(name):
+    """How far (degrees) out of straight down both bones of each arm point, seen from ahead, and how far (m) each hand is ahead of its shoulder."""
+    P, W = clear.walk(D.B, *clear.laid_out(D.B, made(I.INSTEAD[name]))[1:])
+    at, out = lambda bone: P[:, D.B.of[bone]], {}
+    for side, sign in M.SIDES.items():
+        upper, fore = at(side + "ForeArm") - at(side + "Arm"), at(side + "Hand") - at(side + "ForeArm")
+        out[side] = *(np.degrees(np.arctan2(sign * bone[:, 0], -bone[:, 1])) for bone in (upper, fore)), (at(side + "Hand") - at(side + "Arm"))[:, 2]
+    return out, W
+
+
+def test_the_arms_of_who_walks_swing_along_the_body_and_not_out_from_it():
+    for name in ("maleWalk", "walkFemale"):
+        arms, W = spread_of(name)
+        for side, (upper, fore, ahead) in arms.items():
+            before, behind = ahead.argmax(), ahead.argmin()
+            assert fore[before] < 5 and fore[before] < fore[behind], (name, side, "the hand comes inward ahead", fore.round())
+            assert upper.max() < 34 and upper[behind] < upper.max() + .1, (name, side, upper.round())
+        yaw = {bone: np.degrees(np.arctan2(*(W[:, D.B.of[bone]] @ D.B.world[D.B.of[bone]].T)[:, [0, 2], 2].T)) for bone in ("Hips", "Spine2")}
+        assert np.ptp(yaw["Spine2"] - yaw["Hips"]) > 30 and np.corrcoef(yaw["Spine2"], yaw["Hips"])[0, 1] < -.6, (name, "the shoulders turn against the hips")
+
+
+def test_who_sets_off_falls_ahead_before_the_foot_leaves_and_who_stops_settles():
+    tips = lambda W, bone="Spine2": np.degrees(np.arcsin(-(W[:, D.B.of[bone]] @ D.B.world[D.B.of[bone]].T)[:, 1, 2]))
+    for name, walk, stands in ENDS:
+        _, P, W = laid(name)
+        if stands == 0:
+            toes = P[:, D.B.of["LeftToeBase"]]
+            leaves = int(np.argmax(np.linalg.norm(toes - toes[0], axis=1) > .01))
+            assert (tips(W) - tips(W)[0])[:leaves].max() > 6, (name, tips(W).round(1))
+            assert (P[:, 0] - P[0, 0])[leaves, 2] > .03, (name, "the hips are on their way")
+        else:
+            for share in (.70, .84):
+                i = round(share * (len(P) - 1))
+                chest = np.degrees(Rotation.from_matrix(W[i, D.B.of["Spine2"]] @ W[-1, D.B.of["Spine2"]].T).magnitude())
+                assert np.linalg.norm(P[i, 0] - P[-1, 0]) > .02 and chest > 2.5, (name, share, np.linalg.norm(P[i, 0] - P[-1, 0]), chest)
+            assert np.linalg.norm(P[-2] - P[-1], axis=1).max() < .003, (name, "it stands at the end")
+
+
+def test_who_points_or_is_glad_lifts_the_shoulder_with_the_arm_and_turns_the_chest_far_enough():
+    _, W = spread_of("pointing")
+    yaw = {bone: np.degrees(np.arctan2(*(W[:, D.B.of[bone]] @ D.B.world[D.B.of[bone]].T)[:, [0, 2], 2].T)) for bone in ("Head", "Spine2")}
+    shows = slice(int(1.5 * M.FPS), int(2.6 * M.FPS))
+    assert np.abs(yaw["Spine2"][shows]).min() > 24 and np.abs(yaw["Head"] - yaw["Spine2"])[shows].max() < 36, (yaw["Spine2"][shows].round(), yaw["Head"][shows].round())
+    for name in I.SHOULDERED:
+        up, lifted, *_ = collars.measured(collars.Pose(D.B, made(I.INSTEAD[name])), "Right")
+        high = np.degrees(lifted) > 75
+        assert high.sum() > 5 and np.degrees(up)[high].min() > 8, (name, np.degrees(up)[high].round())
+
+
+def test_the_thumb_lies_on_the_glass_at_most_moments():
+    D.B.__dict__.pop("hung", None)
+    clip = named.texting(D.B)
+    hand, skin = clip["grips"]["Right"], grip.skin(D.B, "Right")
+    near = np.array([((skin.posed(shape)[skin.of("Thumb3")] - hand.at) @ hand.turn)[:, 0].mean() for shape in clip["shape"]["Right"]])
+    assert (near < named.PHONE[0] / 2).mean() > .7, near.round(3)
 
 
 def test_who_is_glad_pumps_the_fists_up_and_down_twice():

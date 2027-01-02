@@ -452,8 +452,8 @@ def at_rest(b, p, c, sides=("Left", "Right")):
 
 @seated_on
 def sit_look(b):
-    """Sits and looks about: calmly to the left, stays there, to the right, stays, and ahead again; the eyes and the head first, the chest after them by a third of it, the hands on the thighs. Goes round."""
-    end = 7.6; t = clock(end); side = lambda d, much: much * one(t, (0, 0), (.5 + d, 0), (1.45 + d, 1), (2.6 + d, .94), (4.05 + d, -1), (5.3 + d, -.95), (6.5 + d, 0), (end, 0), even=.10); yaw, chest = side(0, .80), side(.12, .30); down = one(t, (0, .02), (.8, .05), (1.5, -.02), (2.6, .02), (3.3, .07), (4.1, -.03), (5.3, .02), (5.9, .06), (6.9, .02), (end, .02)); look = np.stack([yaw, down, -.07 * yaw], 1)
+    """Sits and looks about: calmly to the left, stays there, to the right, stays, and ahead again; the eyes and the head first, the chest after them by half of it, the hands on the thighs. Goes round."""
+    end = 7.6; t = clock(end); side = lambda d, much: much * one(t, (0, 0), (.5 + d, 0), (1.45 + d, 1), (2.6 + d, .94), (4.05 + d, -1), (5.3 + d, -.95), (6.5 + d, 0), (end, 0), even=.10); yaw, chest = side(0, .80), side(.12, .40); down = one(t, (0, .02), (.8, .05), (1.5, -.02), (2.6, .02), (3.3, .07), (4.1, -.03), (5.3, .02), (5.9, .06), (6.9, .02), (end, .02)); look = np.stack([yaw, down, -.07 * yaw], 1)
     p, c, front = on_seat(b, t, look, one(t, (0, 0), (.6, 0), (1.7, .8), (2.7, .7), (4.3, -.8), (5.4, -.7), (6.9, 0), (end, 0), even=.16), .015 * np.abs(yaw), chest, 51); p = at_rest(b, p, c); clip = laid(b, p)
     clip = finished(b, clip, loop=True, sit=np.ones(len(t)), front=front, shape=p.shape, marks={"left": 1.9, "right": 4.6}, props={"seat": walk.chair(front)}, face=felt(end, mouthSmile=[(0, 0), (1.5, .1), (2.3, .3), (3.4, .1), (4.8, .25), (6.2, .05), (end, 0)])); clip["resting"] = {s: b.laps[s][:2] for s in SIDES}; return clip
 
