@@ -325,7 +325,7 @@ def pressed(b, c, i, side, free=None):
     if key not in b.__dict__:
         setattr(b, key, np.flatnonzero(((b.shares * np.array([n == side + "Arm" for n in b.sharers])[b.shared]).sum(1) > .9 * b.shares.sum(1)) & (b.part == "skin") & ((b.points - a) @ (z - a) / ((z - a) @ (z - a)) > .5)))
     if "sides" not in b.__dict__:
-        covers(b); trunk = np.array([n in ("Hips", "Spine", "Spine1", "Spine2") for n in b.sharers]); r = b.covers[(b.shares[b.covers] * trunk[b.shared[b.covers]]).sum(1) > .6 * b.shares[b.covers].sum(1)]; top = r[b.part[r] == "top"]; b.sides = top if len(top) else r  # what is outermost there
+        covers(b); trunk = np.array([n in ("Hips", "Spine", "Spine1", "Spine2") for n in b.sharers]); r = b.covers[(b.shares[b.covers] * trunk[b.shared[b.covers]]).sum(1) > .6 * b.shares[b.covers].sum(1)]; out = unit((b.points[r] - b.at("Spine")) * [1, 0, 1]); r = r[(b.normals[r] * out).sum(1) > .3]; top = r[b.part[r] == "top"]; b.sides = top if len(top) else r  # what is outermost there, and looks out: the fold where a wide sleeve begins looks in and down, and an arm well off it would count as in it
     r = getattr(b, key)
     if not len(r):
         return 0.0
