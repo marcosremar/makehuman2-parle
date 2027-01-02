@@ -132,9 +132,9 @@ def test_a_hand_that_stays_is_not_frozen():
 
 
 def test_hands_stay_up_with_small_strokes_over_a_calm_trunk():
-    """People who stand and chat have a hand up nearly all the time and talk with strokes of a hand's breadth, the line of their shoulders within some 3 degrees; a game that leaves a clip half a second before its end has the hand still there for the next one."""
+    """People who stand and chat have a hand up nearly all the time and talk with strokes of some 10 cm (45 people measured), the line of their shoulders within some 3 degrees; a game that leaves a clip half a second before its end has the hand still there for the next one."""
     for name, b, c, lead in everybody():
-        tips, line, stroke, left = calm(b, c, lead); assert tips < 3 and line < 4 and .03 < stroke < .11 and left < .62, (name, tips, line, stroke, left)
+        tips, line, stroke, left = calm(b, c, lead); assert tips < 3 and line < 4 and .045 < stroke < .12 and left < .62, (name, tips, line, stroke, left)
 
 
 def test_no_hand_hurries():
