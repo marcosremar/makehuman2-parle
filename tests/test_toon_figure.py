@@ -214,7 +214,7 @@ def test_a_man_has_no_hump_under_the_nape():
         assert was > 0.07 and now < 0.068, (name, was, now)
         moved, level = after - before[name], (before[name][:, 1] - joints["LeftUpLeg"][1]) / (joints["Neck"][1] - joints["LeftUpLeg"][1])
         assert np.abs(moved[:, :2]).max() == 0 and moved[:, 2].min() >= 0 and moved[:, 2].max() < 0.02, name
-        assert np.abs(moved[(level < 0.40) | (level > 1.02)]).max() == 0, name
+        assert np.abs(moved[(level < 0.40) | (level > 0.95)]).max() == 0, (name, "the root of the nape stays: a jacket's collar hangs on it, and the shirt's came out through it")
         made = toon_start.shaped("male", variant=name)
         assert abs(toon_figure.blades_of(made, *at(made)) - now) < 0.005, "and so he is made"
     assert np.abs(flat(before["manoel"], "male", "manoel") - before["manoel"]).max() == 0

@@ -173,6 +173,14 @@ def test_the_clips_are_written_and_read_back():
     assert "animations" not in doc, "an empty list of clips is not a glTF"
 
 
+def test_a_clip_that_speaks_with_the_head_or_both_hands_is_marked_for_the_game():
+    doc, binary = toon_small.character(clips=False)
+    nod = [("Head", "rotation", np.arange(2) / 24, np.tile([0, 0, 0, 1.0], (2, 1)), "LINEAR")]
+    toon_glb.add_clips(doc, binary, {"parleYes": nod, "parleWave": nod})
+    doc, _ = toon_glb.read(toon_small.write(FOLDER / "whole.glb", (doc, binary)))
+    assert {clip["name"]: clip.get("extras") for clip in doc["animations"]} == {"parleYes": {"inteiro": True}, "parleWave": None}
+
+
 def test_what_the_player_asks_of_a_file():
     """Its names on the teeth and the tongue, its key on every mesh that moves with the face; and nothing lost on the way."""
     doc, binary = copy.deepcopy(PAIR)

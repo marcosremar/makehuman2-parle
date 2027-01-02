@@ -544,7 +544,7 @@ def flat_behind(points, sex, name):
     hip, long = joints["LeftUpLeg"][1], joints["Neck"][1] - joints["LeftUpLeg"][1]
     level = (points[:, 1] - hip) / long
     trunk = np.clip(weights[:, [start.NUMBER[bone] for bone in ("Hips", "Spine", "Spine1", "Spine2", "Neck")]].sum(axis=1), 0, 1)
-    where = smooth(0.40, 0.72, level) * (1 - smooth(0.80, 1.02, level)) * trunk * (1 - smooth(0.60, 1.0, np.abs(points[:, 0]) / abs(joints["LeftArm"][0]))) * (1 - smooth(-0.06, 0.06, points[:, 2] - joints["Spine2"][2]))
+    where = smooth(0.40, 0.72, level) * (1 - smooth(0.78, 0.95, level)) * trunk * (1 - smooth(0.60, 1.0, np.abs(points[:, 0]) / abs(joints["LeftArm"][0]))) * (1 - smooth(-0.06, 0.06, points[:, 2] - joints["Spine2"][2]))
     out, goal = points.copy(), BLADES + OVER_BLADES * max(blades_of(points, joints, weights) - BLADES, 0)
     for _ in range(4):
         much = blades_of(out, joints, weights) - goal
