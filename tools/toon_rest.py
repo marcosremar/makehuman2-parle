@@ -40,9 +40,9 @@ UP = np.array((0.0, 1.0, 0.0))
 # How steep both its bones are (`toon_free.hanging`): from here on it begins to hang, and there it does; and over so long (s) it goes from one to the other.
 DOWN, SOON = (0.50, 0.62), 0.3
 # How far ahead (degrees) of the upper arm the forearm points, and the hand of the forearm: so the elbow has its small bend, to the front.
-AHEAD = (12.0, 3.0)
+AHEAD = (12.0, 2.0)
 # So much nearer to the body than the forearm (degrees) the hand goes down; and so far in from straight ahead the thumb looks.
-NEARER, THUMB = 3.0, 28.0
+NEARER, THUMB = 1.0, 18.0
 # An arm swings that goes to and fro by more than the second of these (degrees), by less than the first it only hangs.
 SWINGS = (10.0, 20.0)
 # It hangs well with the hand so far (degrees: from, to) ahead of the shoulder and aside of it, and the elbow so much bent.
@@ -57,8 +57,8 @@ WAYS = np.array([(ahead, out, below) for ahead in A_ for out in U_ for below in 
 # What is bad about one of them, each as one: so deep (mm, as `toon_ruler` finds it) in the body and so much more; a hand so far (mm) from the cloth and so much farther; and degrees out of the forearm, out of the upper arm from the
 # first of `WAYS` on, and ahead. And so many degrees it changes from one look to the next.
 LIES, HAND, SPREAD, CHANGES = (3.0, 1.2), (15.0, 12.0), (6.0, 9.0, 16.0), 7.0
-# The fingers of a hand at rest (`toon_grip.flat`, radians).
-LOOSE = ((0.20, 0.36, 0.19), (0.24, 0.40, 0.21), (0.27, 0.43, 0.23), (0.30, 0.45, 0.24), (0.36, 0.90, 0.24), (0.11, 0.19), 1.0)
+# The fingers of a hand at rest (`toon_grip.flat`, radians): each a little more curled than the one before it, and a little apart.
+LOOSE = ((0.16, 0.30, 0.17), (0.22, 0.39, 0.22), (0.29, 0.47, 0.27), (0.35, 0.53, 0.31), (0.40, 0.86, 0.26), (0.12, 0.22), 0.55)
 # ---- an elbow: how far (degrees) it may be round the line from the shoulder to the hand, from straight below it to straight aside, before it comes down, and where that ends. A hand higher than the shoulder by this share of its way (from, wholly) has its elbow where it wants.
 # From `OVER` on (from, wholly) it is over the line, and is left there.
 FREE, MOST, OVER, RAISED = 24.0, 42.0, (105.0, 145.0), (0.10, 0.40)
@@ -328,7 +328,7 @@ def room(look, pose, arms, ways=WAYS, price=None):
 # ---- an arm that hangs, once all is done that leads it out of the body: each step gave it a little more room than the last, and it ended like a gunman's.
 # The ways it may lie (degrees): so much farther ahead than it is, the upper arm out, the forearm out; the thumb in from straight ahead; and what it may still do to and fro and aside.
 AT_SIDE = np.array([(more, out, below) for more in (0.0, 4.0, 9.0) for out in (8.0, 12.0, 16.0, 20.0, 24.0, 28.0, 32.0) for below in (0.0, 4.0, 8.0, 12.0, 16.0) if below <= out])
-INWARD, DRIFTS, STRAYS, TURNS_IN = 16.0, 5.0, 2.0, 32.0
+INWARD, DRIFTS, STRAYS, TURNS_IN = 9.0, 5.0, 2.0, 36.0
 # So deep (mm) an upper arm lies in sleeve and flank and nobody sees it, and each so much more counts; a hand so far (mm) from the cloth, and so much more; an elbow that stands off: so many degrees between its two bones, and so much more; and the
 # upper arm out from so many degrees on, the forearm out, and ahead.
 SOFTLY, NEAR_BY, FLARES, STANDS_OFF = (7.0, 2.0), (12.0, 14.0), (10.0, 6.0), (10.0, 10.0, 11.0, 8.0)
@@ -366,8 +366,9 @@ def dear(deep, off, way):
     return (np.maximum(deep - SOFTLY[0], 0) / SOFTLY[1]) ** 2 + np.maximum(off - NEAR_BY[0], 0) / NEAR_BY[1] + (max(out - below - FLARES[0], 0) / FLARES[1]) ** 2 + (max(out - STANDS_OFF[0], 0) / STANDS_OFF[1]) ** 2 + (below / STANDS_OFF[2]) ** 2 + (more / STANDS_OFF[3]) ** 2
 
 
-def beside(worn, clip, name="", only=("Left", "Right")):
-    """The movement with arms that hang laid at the side, the upper half at the flank and the hand by the thigh, and what was done: {side: [degrees farther ahead, upper arm out, forearm out]}. One that holds something, or lies on a lap, stays."""
+def beside(worn, clip, name="", only=("Left", "Right"), more=0.0):
+    """The movement with arms that hang laid at the side, the upper half at the flank and the hand by the thigh, and what was done: {side: [degrees farther ahead, upper arm out, forearm out]}. One that holds something, or lies on a lap, stays.
+    `more`: an arm that lies deeper than `AT_MOST` goes out by so many degrees besides."""
     times = np.asarray(clip["times"], float)
     if len(times) < 10 or times[-1] - times[0] < 0.4:
         return clip, {}
@@ -407,10 +408,10 @@ def beside(worn, clip, name="", only=("Left", "Right")):
         points = np.cos(inward) * arms.front - sign * np.sin(inward) * arms.left
         aside = [soft(row - usual(row), STRAYS) for row in out]
 
-        def pose(more, far, below):
+        def pose(on, far, below):
             way = lambda o, a: unit(-UP + np.tan(np.radians(sign * np.clip(o, -60, 60)))[:, None] * arms.left + np.tan(np.radians(np.clip(a, -65, 65)))[:, None] * arms.front)
-            first = upper + more
-            bends = np.where(swings > 0.5, bend, np.maximum(bend - STRAIGHTER * np.maximum(more, 0), np.minimum(bend, 4.0)))   # (the elbow goes round the belly, and the hand stays at the seam)
+            first = upper + on
+            bends = np.where(swings > 0.5, bend, np.maximum(bend - STRAIGHTER * np.maximum(on, 0), np.minimum(bend, 4.0)))   # (the elbow goes round the belly, and the hand stays at the seam)
             return built(arms.body, side, way(far + aside[0], first), way(below + aside[1], first + bends), way(below - NEARER + aside[2], first + bends + wrist), points)
         look = Look(arms, side, wholly, measure)
         there = room(look, pose, arms, AT_SIDE, dear)
@@ -426,8 +427,11 @@ def beside(worn, clip, name="", only=("Left", "Right")):
             if turn == TIMES or deep.max() < 0.5:
                 break
             least, before = deep.max(), there
-            more = arms.even(np.interp(np.arange(count), look.pictures, GOES_OUT * deep, period=count - 1 if arms.loop else None), 2 * APART, True)
+            out_by = arms.even(np.interp(np.arange(count), look.pictures, GOES_OUT * deep, period=count - 1 if arms.loop else None), 2 * APART, True)
+            there = [there[0], there[1] + out_by, there[2] + 0.5 * out_by]
+        if more and look.deepest() > AT_MOST:
             there = [there[0], there[1] + more, there[2] + 0.5 * more]
+            lay(there)
         told[side] = [round(usual(row)) for row in there]
     return (arms.written(), told) if told else (clip, {})
 

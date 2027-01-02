@@ -14,6 +14,7 @@ from scipy.spatial.transform import Rotation
 
 sys.path[:0] = [str(Path(__file__).resolve().parent), str(Path(__file__).resolve().parents[1] / "tools"), str(Path(__file__).resolve().parents[1])]
 import toon_elbows  # noqa: E402
+import toon_figure  # noqa: E402
 import toon_moves  # noqa: E402
 import toon_shoulders  # noqa: E402
 import toon_start  # noqa: E402
@@ -82,6 +83,38 @@ def test_the_skin_is_not_torn_or_wrung():
             full = corner(now) / corner(one.points)
             print(f"    {name} {degrees} {turned}: an edge {drawn:.2f} times as long, {full:.2f} of the flesh outside")
             assert drawn < 1.7 and 0.86 < full < 1.17, (name, degrees, turned, drawn, full)
+
+
+def test_a_bent_arm_has_an_elbow():
+    """Drawn by its girth alone an arm was a hose: bent there was no point at the elbow, and the wrist was as deep as it is wide. The form moves the skin of the arms and nothing else."""
+    told = toon_figure.arms_formed
+    for name in PEOPLE:
+        one = person(name)
+        toon_figure.arms_formed = lambda points, *_: points
+        try:
+            hose = toon_start.shaped.__wrapped__(PEOPLE[name], variant=name)
+        finally:
+            toon_figure.arms_formed = told
+        moved = np.linalg.norm(one.points - hose[:toon_start.SKIN], axis=1)
+        arms = sum(share(one, side, "Arm", "ForeArm", "Hand", "ElbowHelper", "WristHelper") for side in ("Left", "Right"))
+        assert moved[arms < 0.5].max() < 1e-6 and moved.max() < 0.02, (name, moved.max())
+        elbow, hand = one.joints[SIDE + "ForeArm"], one.joints[SIDE + "Hand"]
+        unit = lambda way: way / np.linalg.norm(way)
+        corners, wrists = [], []
+        for points in (one.points, hose[:toon_start.SKIN]):
+            this = SimpleNamespace(**{**vars(one), "points": points})
+            turn = toon_elbows.bending(one.joints, SIDE, 90, 0)[1]
+            upper, lower = unit(elbow - one.joints[SIDE + "Arm"]), turn @ unit(hand - elbow)
+            near = np.linalg.norm(points - elbow, axis=1) < 2 * toon_elbows.thick(points, one.joints, SIDE)
+            corners.append(((bent(this, 90, 0)[near] - elbow) @ unit(upper - lower)).max())
+            along = unit(hand - elbow)
+            down = (points - elbow) @ along / np.linalg.norm(hand - elbow)
+            ring = points[(np.abs(down - 0.88) < 0.05) & (share(one, SIDE, "ForeArm", "Hand", "WristHelper") > 0.9)]
+            broad = one.joints[SIDE + "HandIndex1"] - one.joints[SIDE + "HandPinky1"]
+            broad = unit(broad - (broad @ along) * along)
+            wrists.append(np.ptp(ring @ np.cross(broad, along)) / np.ptp(ring @ broad))
+        print(f"    {name}: the corner {1000 * corners[0]:.0f} mm behind the joint, {1000 * corners[1]:.0f} before; the wrist {wrists[0]:.2f} as deep as wide, {wrists[1]:.2f} before")
+        assert corners[0] > corners[1] + 0.003 and wrists[0] < 0.9 * wrists[1], (name, corners, wrists)
 
 
 def test_the_root_of_the_thumb():
