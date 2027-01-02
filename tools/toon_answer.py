@@ -82,8 +82,9 @@ STRAIGHT = 9.0
 IN_THE_AIR = (4.0, 9.0)
 # ---- a foot of who stands and talks that goes off by so much (m) and comes back to where it was (m): it stays there instead.
 STRAYS, BACK_AT = (0.030, 0.22), 0.025
-# ---- a hand held out with the palm up: the ways (up, ahead, out) of the upper arm and of the forearm.
-UPPER, FORE = (-0.88, 0.30, 0.28), (0.30, 0.80, 0.48)
+# ---- a hand held out with the palm up: the ways (up, ahead, out) of the upper arm and of the forearm; and of the forearm where one hand alone makes the offer (level: a collar bone that comes down afterwards lets it rise, and a steep one tips the hand back), and the hand itself, a flat one.
+UPPER, FORE, FLAT_FORE = (-0.88, 0.30, 0.28), (0.30, 0.80, 0.48), (0.02, 0.84, 0.50)
+GIVEN = ((.02, .06, .04), (.03, .09, .05), (.05, .12, .06), (.08, .15, .07), (.70, .60, .10), (.04, .08), .6)
 # ---- both hands of who talks: how high (m over the shoulder) the knuckles go.
 LOWER = {"Left": -0.07, "Right": -0.02}
 # ---- both hands of who talks before the chest: no farther ahead than this (shares of the arm; not at all, wholly) but so far, so much lower (shares of the arm too), and so much of the way to palms that look at each other.
@@ -515,9 +516,13 @@ def offers(whole, told):
         if (much > 0.6).sum() * whole.step < 0.3:
             continue
         out = sign * whole.left
-        upper, fore = (unit(way[0] * UP + way[1] * whole.front + way[2] * out) for way in (UPPER, FORE))
-        new = rest.built(whole.body, side, upper, fore, unit(fore - 0.10 * UP), unit(out + 0.35 * UP))
+        alone = np.median(raised(whole, OTHER[side])[0][much > 0.6]) < 0.4   # (who talks with both has them before the chest)
+        upper, fore = (unit(way[0] * UP + way[1] * whole.front + way[2] * out) for way in (UPPER, FLAT_FORE if alone else FORE))
+        # (The steps after it turn a palm inwards by so much as a level one is turned out here.)
+        new = rest.built(whole.body, side, upper, fore, *((unit(fore - 0.04 * UP), unit(out - 0.45 * UP)) if alone else (unit(fore - 0.10 * UP), unit(out + 0.35 * UP))))
         whole.put(side, *(part_of(whole.since(side + name), turns, much) for name, turns in zip(("Arm", "ForeArm", "Hand"), new)))
+        if alone:
+            whole.offered[side] = much
         told.setdefault("offers", {})[side] = round(1000 * float(np.linalg.norm(whole.at(side + "Hand") - wrist, axis=1).max()))
 
 
@@ -755,6 +760,8 @@ def loosened(whole, told):
         if much.max() < 0.3:
             continue
         shaped(whole, side, OPEN, much)
+        if side in whole.offered:
+            shaped(whole, side, GIVEN, whole.offered[side])
         fore = unit(whole.at(side + "Hand") - whole.at(side + "ForeArm"))
         hand = whole.since(side + "Hand")
         way = hand @ whole.hands[side][:, 0]
@@ -963,7 +970,7 @@ def repaired(worn, clip, name=""):
     whole, told = Whole(worn, clip), {}
     if not whole.whole:
         return clip, {}
-    whole.name = name
+    whole.name, whole.offered = name, {}
     whole.hands = held.marks_of(worn)["hands"].hand
     whole.busy = {side: np.zeros(len(whole.times)) for side in SIDES}
     if "speed" in clip:

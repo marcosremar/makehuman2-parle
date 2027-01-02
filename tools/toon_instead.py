@@ -76,6 +76,7 @@ def made(worn, name, drawing=None):
         return None
     import toon_answer
     import toon_faces
+    import toon_weight
     clip, eyes = drawing or drawn(worn, name)
     if "rests" in clip:
         return toon_faces.given(worn.body, into_rest(worn, clip), name)
@@ -83,6 +84,9 @@ def made(worn, name, drawing=None):
     clip, went = (clip, None) if "speed" in clip else toon_answer.eased(worn, clip, shifts=name in SHIFTS)
     if eyes is not None and went is not None and len(went) == len(eyes[0]):   # (what they look at is in the hand, and goes with it)
         eyes = (eyes[0] + went, eyes[1])
+    clip, told = toon_weight.carried(worn, clip, name)
+    if eyes is not None and len(told.get("went", ())) == len(eyes[0]):
+        eyes = (eyes[0] + told["went"], eyes[1])
     return toon_faces.given(worn.body, clip, name, on=eyes)
 
 

@@ -295,6 +295,19 @@ def test_an_open_palm_comes_to_the_waist():
     assert palm[middle, 1] > .6, "and the palm still looks up"
 
 
+def test_one_hand_alone_offers_a_level_flat_palm():
+    begs = (.05, -.05, 1), (.05, .05, 1), (.05, .05, 1), (1, .1, 0)
+    clip = moved(right=lambda t: between(DOWN, begs, min(1, 2 * LOOP(t))))
+    new, told = A.repaired(WORN, clip)
+    middle = len(clip["times"]) // 2
+    hand = since(new, "RightHand") @ A.held.marks_of(WORN)["hands"].hand["Right"]
+    assert hand[middle, 1, 1] > .8, "the palm looks up"
+    assert abs(hand[middle, 1, 0]) < .35, "and the hand is not tipped back"
+    assert abs(unit(at(new, "RightHand") - at(new, "RightForeArm"))[middle, 1]) < .3, "nor is the forearm steep"
+    whole = A.Whole(WORN, new)
+    assert max(whole.bends("Right", finger)[middle] for finger in grip.FINGERS) < 25, "and no finger curls"
+
+
 def test_who_talks_does_not_hold_the_hands_up():
     up = (.4, -.6, .5), (.1, 1, .3), (.1, 1, .3), (-.3, 0, -1)
     clip = moved(left=lambda t: between(DOWN, up, min(1, 2 * LOOP(t))), right=lambda t: between(DOWN, up, min(1, 2 * LOOP(t))))

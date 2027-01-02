@@ -266,6 +266,14 @@ def test_the_heel_behind_is_up_before_the_other_one_strikes_and_no_palm_is_shown
             assert np.degrees(np.arccos(np.clip(along @ fore, -1, 1))) < 15, (name, side)
 
 
+def test_arms_that_only_hang_stay_at_the_sides_of_who_says_yes_or_no():
+    for name in ("nodYesFirm", "shakeNo"):
+        P, _ = clear.walk(D.B, *clear.laid_out(D.B, made(I.INSTEAD[name]))[1:])
+        for side, sign in M.SIDES.items():
+            out = sign * (P[:, D.B.of[side + "ForeArm"]] - P[:, D.B.of[side + "Arm"]])[:, 0] / D.B.arm[side][0]
+            assert out.max() < .55, (name, side, out.max())
+
+
 def test_what_is_held_comes_with_it():
     for name, thing in (("officePapers", None), ("textingStanding", "phone"), ("drinking", None), ("sitDrinking", "glass"), ("sitChairIdle", "seat"), ("sitLookAround", "seat")):
         props = made(I.INSTEAD[name]).get("props")
