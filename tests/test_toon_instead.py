@@ -92,6 +92,27 @@ def test_a_hand_on_the_heart_is_not_at_the_throat():
     assert named.on_breastbone(who(1.20)) < 1.20, "and under a low shoulder it goes down with it"
 
 
+def test_the_hand_of_who_thanks_lies_on_the_upper_chest_of_somebody_broad_too():
+    """Let down by the belly it hovered before the middle of the chest, the forearm a level bar."""
+    body = D.B
+    body.belly = lambda: .15
+    try:
+        clip = named.thanks(body)
+    finally:
+        del body.belly
+    assert max(clip["lies"].values()) < 2, (clip["lies"], "mm the palm and the fingers are off the cloth")
+    P, W = clear.walk(body, *clear.laid_out(body, clip)[1:])
+    skin, shape = grip.skin(body, "Right"), clip["shape"]["Right"]
+    for when in (1.3, 2.0, 2.8):
+        i = round(when * M.FPS)
+        hand = W[i, body.of["RightHand"]] @ body.world[body.of["RightHand"]].T @ body.hand["Right"]
+        chest = W[i, body.of["Spine2"]] @ body.world[body.of["Spine2"]].T
+        own = (skin.posed(shape[i])[skin.of("")] @ hand.T + P[i, body.of["RightHand"]] - P[i, body.of["Spine2"]]) @ chest + body.at("Spine2")
+        assert abs(own[:, 1].mean() - named.on_breastbone(body)) < .05, (when, own[:, 1].mean(), named.on_breastbone(body))
+        fore = P[i, body.of["RightHand"]] - P[i, body.of["RightForeArm"]]
+        assert np.degrees(np.arcsin(M.unit(fore)[1])) > 8, (when, "the forearm is level", fore.round(3))
+
+
 def test_the_elbow_of_who_thanks_does_not_shoot_out_behind_the_back():
     P, _ = clear.walk(D.B, *clear.laid_out(D.B, made(I.INSTEAD["thankful"]))[1:])
     at = lambda bone: P[:, D.B.of[bone]]  # noqa: E731
@@ -365,6 +386,33 @@ def test_the_arms_of_who_walks_swing_along_the_body_and_not_out_from_it():
         assert np.ptp(yaw["Spine2"] - yaw["Hips"]) > 30 and np.corrcoef(yaw["Spine2"], yaw["Hips"])[0, 1] < -.6, (name, "the shoulders turn against the hips")
 
 
+def test_short_arms_swing_farther_and_nearly_straight_and_others_as_they_did():
+    """Beside broad hips a short arm with the same angles went half as far, turned in behind the edge of the shirt, and bowed out at the elbow: nobody saw it swing."""
+    body, real = D.B, D.B.reach
+    for manner in (named.MANS, named.WOMANS):
+        assert named.as_far(body, manner) is manner and named.short_arms(body) == 0
+        told = []
+        for reach in (real, .275 * body.high):
+            kept = body.__dict__.pop("strolls", None)
+            body.reach = reach
+            try:
+                P, _ = clear.walk(body, *clear.laid_out(body, named.walking(body, manner))[1:])
+            finally:
+                body.reach = real
+                body.__dict__.pop("strolls", None)
+                if kept is not None:
+                    body.strolls = kept
+            for side, sign in M.SIDES.items():
+                shoulder, elbow, hand = (P[:, body.of[side + bone]] for bone in ("Arm", "ForeArm", "Hand"))
+                ahead = (hand - shoulder)[:, 2]
+                bend = np.degrees(np.arccos(np.clip((M.unit(elbow - shoulder) * M.unit(hand - elbow)).sum(1), -1, 1)))
+                i = ahead.argmax()
+                told.append((ahead.max(), -ahead.min(), bend.mean(), np.degrees(np.arctan2(sign * (hand - elbow)[i, 0], -(hand - elbow)[i, 1]))))
+        usual, short = np.array(told[:2]), np.array(told[2:])
+        assert (short[:, 0] > usual[:, 0] + .05).all() and (short[:, 1] > usual[:, 1] + .02).all(), (usual.round(3), short.round(3))
+        assert (short[:, 2] < usual[:, 2] - 2).all() and (short[:, 3] > usual[:, 3] + 2).all(), (usual.round(3), short.round(3))
+
+
 def test_who_sets_off_falls_ahead_before_the_foot_leaves_and_who_stops_settles():
     tips = lambda W, bone="Spine2": np.degrees(np.arcsin(-(W[:, D.B.of[bone]] @ D.B.world[D.B.of[bone]].T)[:, 1, 2]))
     for name, walk, stands in ENDS:
@@ -380,6 +428,54 @@ def test_who_sets_off_falls_ahead_before_the_foot_leaves_and_who_stops_settles()
                 chest = np.degrees(Rotation.from_matrix(W[i, D.B.of["Spine2"]] @ W[-1, D.B.of["Spine2"]].T).magnitude())
                 assert np.linalg.norm(P[i, 0] - P[-1, 0]) > .02 and chest > 2.5, (name, share, np.linalg.norm(P[i, 0] - P[-1, 0]), chest)
             assert np.linalg.norm(P[-2] - P[-1], axis=1).max() < .003, (name, "it stands at the end")
+
+
+def heel_and_toes(P, W, side):
+    """How high over the floor the heel and the tip of the toes of one sole are, picture by picture."""
+    high = []
+    for bone, rear in ((side + "Foot", True), (side + "ToeBase", False)):
+        own = D.B.points[D.B.strong == bone]
+        own = own[own[:, 1] < own[:, 1].min() + .02]
+        own = own[own[:, 2] < np.quantile(own[:, 2], .2)] if rear else own[own[:, 2] > np.quantile(own[:, 2], .8)]
+        i = D.B.of[bone]
+        placed = P[:, None, i] + np.einsum("tij,kj->tki", W[:, i] @ D.B.world[i].T, own - D.B.at(bone))
+        high.append(placed[:, :, 1].min(1) - own[:, 1].min())
+    return high
+
+
+def test_who_sets_off_or_comes_to_rest_lifts_the_foot_lands_on_the_heel_and_never_floats():
+    for (name, _, stands), lift in zip(ENDS, (.100, .144, .113, .158)):
+        _, P, W = laid(name)
+        soles = {side: heel_and_toes(P, W, side) for side in M.SIDES}
+        assert np.min([q for both in soles.values() for q in both], axis=0).max() < .004, (name, "one sole carries at every moment")
+        heel, toes = soles["Left"]
+        peak = int(np.argmax(heel[:-8 if stands == 0 else None]))
+        down = peak + int(np.argmax(heel[peak:] < .001))
+        assert down > peak and toes[down] > .020, (name, "the heel comes first", toes[down])
+        swung, other = soles["Left" if stands == 0 else "Right"]
+        swung = swung[:down] if stands == 0 else swung
+        assert swung.max() > lift, (name, "lifted clearly", swung.max())
+        if stands == -1:   # (the foot that closes up comes in by its toes, and sets the heel down after them)
+            last = int(np.argmax(swung)) + int(np.argmax(other[np.argmax(swung):] < .001))
+            assert swung[last] > .008 and np.diff(swung[last:]).min() > -.012, (name, swung[last:last + 6])
+
+
+def test_the_arms_of_who_sets_off_go_with_the_first_step():
+    for name, _, stands in ENDS[:2]:
+        _, P, W = laid(name)
+        heel, _ = heel_and_toes(P, W, "Left")
+        peak = int(np.argmax(heel[:-8]))
+        leaves, lands = int(np.argmax(heel > .01)), peak + int(np.argmax(heel[peak:] < .001))
+        left, right = ((P[:, D.B.of[side + "Hand"]] - P[:, D.B.of[side + "Arm"]])[:, 2] for side in M.SIDES)
+        apart = right - left
+        assert apart[lands] > .2 and apart[(leaves + lands) // 2 + 2] > .33 * apart[lands], (name, apart[leaves:lands + 1].round(3))
+        assert max(np.abs(np.diff(row)).max() for row in (left, right)) < .042, (name, "and do not fly")
+
+
+def test_the_hand_of_who_thanks_goes_up_close_along_the_body():
+    P, _ = clear.walk(D.B, *clear.laid_out(D.B, made(I.INSTEAD["thankful"]))[1:])
+    ahead = (P[:, D.B.of["RightHand"]] - P[:, D.B.of["RightArm"]])[:, 2]
+    assert ahead.max() < .24, ("not held out as to shake hands", ahead.max())
 
 
 def test_who_points_or_is_glad_lifts_the_shoulder_with_the_arm_and_turns_the_chest_far_enough():

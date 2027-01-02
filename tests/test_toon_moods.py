@@ -166,6 +166,25 @@ def test_who_sits_looks_to_both_sides_the_chest_helping_and_the_hands_resting():
             thigh = np.einsum("tji,tj->ti", axes(name, s + "UpLeg"), at(name, s + "Hand") - at(name, s + "UpLeg")); assert np.ptp(thigh, axis=0).max() < .02, (name, s, "the hand slides on the thigh", np.ptp(thigh, axis=0))
 
 
+def test_the_thumb_of_a_hand_on_a_thigh_lies_beside_the_fingers_and_is_not_turned_over():
+    """It looked for the cloth alone, and turned over at its root it found it straight below: a peg in the trousers. From there too it comes back."""
+    made("parleSitLook"); over = (-.9, -.3, -.5, .05, .4)
+    with T.OwnChair(B):
+        kept = dict(B.laps)
+        try:
+            for again in (False, True):
+                if again:
+                    for s in SIDES:
+                        place, turn, told = B.laps[s]; told = list(told); told[3] = told[3].copy(); told[3][12:17] = over; B.laps[s] = place, turn, tuple(told)
+                    assert min(T.out_of_joint(B, s, B.laps[s][2][3]) for s in SIDES) > 50 and max(T.out_of_joint(B, s, kept[s][2][3]) for s in SIDES) == 0, "more than any cloth that it misses costs it"
+                    T.straightened(B)
+                for s in SIDES:
+                    v = B.laps[s][2][3]; k = B.skins[s]; x = k.posed(v); mid = lambda word: x[k.of(word)].mean(0)
+                    way, index = T.unit(mid("Thumb3") - mid("Thumb1")), T.unit(mid("Index3") - mid("Index1")); assert T.thumb_turned(B, s, v) < 1.4, (s, again, T.thumb_turned(B, s, v)); assert way @ index > .5 and way[1] < .7, (s, again, way.round(2), index.round(2))
+        finally:
+            B.laps.update(kept)
+
+
 def test_hips_stay_on_the_seat_the_thighs_too_and_the_back_near_its_rest():
     for name in SEATED:
         c = made(name); P, W = c["all"]
