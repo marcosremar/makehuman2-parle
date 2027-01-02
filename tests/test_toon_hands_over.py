@@ -22,9 +22,9 @@ def made(name, b=Y.BODY):
 
 
 def seen(b, c, side):
-    """A hand as the other sees it, out of what is written in the movement, over time: the wrist from the eyes (metres: out to its own side, below them, ahead), how the palm faces (out, up, ahead), how far the wrist is bent and the four fingers are curled (degrees), how fast the wrist goes (m/s); `own`: the wrist from its shoulder as the chest has it."""
+    """A hand as the other sees it, out of what is written in the movement, over time: the wrist from the eyes (metres: out to its own side, below them, ahead), how the palm faces (out, up, ahead), how far the wrist is bent and the four fingers are curled (degrees), how fast the wrist goes (m/s); `own`: the wrist from its shoulder as the chest has it; `middle`: the middle of the hand as the wrist."""
     P, W = Y.M.walked(b, c); k = SIDES[side]; h, e = P[side + "Hand"], P[side + "ForeArm"]; F = W[side + "Hand"] @ (b.world[b.of[side + "Hand"]].T @ b.hand[side]); rel = lambda a, z: np.degrees((Rotation.from_matrix(W[a]).inv() * Rotation.from_matrix(W[z])).magnitude())
-    return dict(t=np.array(c["times"], float), at=(h - P["Head"] - [0, .08, .09]) * [k, -1, 1], palm=F[:, :, 1] * [k, 1, 1], bent=np.degrees(np.arccos(np.clip((unit(h - e) * F[:, :, 0]).sum(1), -1, 1))), fast=np.r_[0, np.linalg.norm(np.diff(h, axis=0), axis=1)] * 30,
+    return dict(t=np.array(c["times"], float), at=(h - P["Head"] - [0, .08, .09]) * [k, -1, 1], middle=(h + .09 * F[:, :, 0] - P["Head"] - [0, .08, .09]) * [k, -1, 1], palm=F[:, :, 1] * [k, 1, 1], bent=np.degrees(np.arccos(np.clip((unit(h - e) * F[:, :, 0]).sum(1), -1, 1))), fast=np.r_[0, np.linalg.norm(np.diff(h, axis=0), axis=1)] * 30,
                 own=np.einsum("tji,tj->ti", W["Spine2"] @ b.world[b.of["Spine2"]].T, h - P[side + "Arm"]), curl=np.mean([rel(side + "Hand", f"{side}Hand{f}1") + rel(f"{side}Hand{f}1", f"{side}Hand{f}2") + rel(f"{side}Hand{f}2", f"{side}Hand{f}3") for f in FINGERS], 0), trunk=rel_to_first(W["Spine2"]))
 
 
@@ -60,6 +60,11 @@ def the_rest_lives(b, c):
     r, q = seen(b, c, "Right"), seen(b, c, "Left"); went = lambda x: np.linalg.norm(x["own"] - x["own"][0], axis=1); first = lambda x: x["t"][(went(x) > .05).argmax()]; on = (r["t"] > GIVES[0]) & (r["t"] < GIVES[1]); far = went(q).max(); late = first(q) - first(r); low = (q["at"] - r["at"])[on, 1].mean(); return far > .10 and .08 <= late <= .5 and low > .02 and r["trunk"].max() > 3, (round(far, 2), round(late, 2), round(low, 3), round(r["trunk"].max(), 1))
 
 
+def stands_upright(b, c):
+    """Who gives a thing across a counter hardly leans: in films of people the line of the trunk stays within 2.5 degrees of the upright."""
+    P, W = Y.M.walked(b, c); u = unit((P["LeftArm"] + P["RightArm"]) / 2 - P["Hips"]); most = np.degrees(np.arccos(np.clip(u @ u[0], -1, 1))).max(); return most < 2.5, round(float(most), 1)
+
+
 def never_frozen(b, c):
     x = seen(b, c, "Right"); on = (x["t"] > GIVES[0] - .1) & (x["t"] < GIVES[1] + .1); long = stays(x["at"][on], .010); return long < .55, round(long, 2)
 
@@ -87,10 +92,15 @@ def stopping(b, c):
     P, W = Y.M.walked(b, c); R = np.stack([[0, 1.0, .1], [0, -.1, 1.0], np.cross([0, 1.0, .1], [0, -.1, 1.0])], -1); R = Rotation.from_matrix(R / np.linalg.norm(R, axis=0)).as_matrix() @ b.hand["Right"].T @ b.world[b.of["RightHand"]]; own = np.swapaxes(W["RightForeArm"], 1, 2) @ R; on = slice(18, 60); q = [list(x) for x in c["turns"]["RightHand"]]; q[on] = Rotation.from_matrix(own[on]).as_quat().tolist(); return {**c, "turns": {**c["turns"], "RightHand": q}}
 
 
+def leaning(b, c):
+    """The same arms, with the whole trunk over the counter and back."""
+    n = len(c["times"]); q = Rotation.from_rotvec(np.outer(.12 * np.sin(np.pi * np.arange(n) / (n - 1)), [1, 0, 0])) * Rotation.from_quat(c["turns"]["Hips"]); return {**c, "turns": {**c["turns"], "Hips": q.as_quat().tolist()}}
+
+
 def wrong(b, c):
     """What each ruler has to tell: {ruler: the same hand, doing that wrong}."""
     n = len(c["times"]); i = np.arange(n); hold = int(GIVES[0] * 30) - 3, int(GIVES[1] * 30) + 3; top = int(sum(GIVES) / 2 * 30)
-    return {palm_up: stopping(b, c), wrists_sound: stopping(b, c), soon_there: again(c, np.maximum(0, i - 12)), comes_closed_and_opens: again(c, 0 * i + 15, lambda bone: bone.startswith("RightHand") and bone != "RightHand"), the_rest_lives: again(c, 0 * i, lambda bone: bone.startswith("Left")), never_frozen: again(c, np.where(i < hold[0], i, np.where(i < hold[1], hold[0], i))),
+    return {palm_up: stopping(b, c), wrists_sound: stopping(b, c), soon_there: again(c, np.maximum(0, i - 12)), comes_closed_and_opens: again(c, 0 * i + 15, lambda bone: bone.startswith("RightHand") and bone != "RightHand"), the_rest_lives: again(c, 0 * i, lambda bone: bone.startswith("Left")), stands_upright: leaning(b, c), never_frozen: again(c, np.where(i < hold[0], i, np.where(i < hold[1], hold[0], i))),
             another_way_back: again(c, np.where(i < top, i, np.maximum(0, 2 * top - i))), unhurried: again(c, np.minimum(n - 1, 2 * i)), ends_as_it_began: again(c, i[:int(2.2 * 30)])}
 
 
@@ -118,6 +128,20 @@ def test_it_comes_up_closed_and_opens_to_the_other():
 
 def test_the_other_arm_and_the_trunk_answer():
     held_to(the_rest_lives)
+
+
+def test_who_gives_stays_upright():
+    held_to(stands_upright)
+
+
+def test_round_a_belly_the_hand_points_further_inwards_and_stays_in_the_picture():
+    """A belly holds the arm off the side: where the hand gives its middle is to be no more than 15 cm beside the face, or the picture ends before it."""
+    b = Y.somebody(.235, .20); keep = H.broad; far = lambda c: (lambda x: float(x["middle"][(x["t"] > GIVES[0]) & (x["t"] < GIVES[1]), 0].max()))(seen(b, c, "Right")); good = H.give(b); H.broad = lambda b: 0.0
+    try:
+        bad = H.give(b)
+    finally:
+        H.broad = keep
+    assert keep(b) > .9 and keep(Y.BODY) == 0 and far(good) < .15 < far(bad), (far(good), far(bad)); assert all(r(b, good)[0] for r in (palm_up, wrists_sound, unhurried, stands_upright))
 
 
 def test_a_hand_that_waits_is_not_frozen():
