@@ -255,7 +255,7 @@ def shaped(sex, head=True, variant=None):
         # Nose, lips and lids are laid on later by the place the head had when it was styled: they go down with it.
         down = to_blender(out - points)[GLOBES["Left"][0]:GLOBES["Right"][1]].mean(axis=0)
         toon_heads.LAID[sex, variant] = (laid[0], laid[1] + down, *laid[2:])
-    return out
+    return toon_figure.flat_behind(out, sex, variant)
 
 
 def joint(points, word):
@@ -286,13 +286,12 @@ def upright(joints, sex, variant=None):
     """The same joints as a body stands: the hips straight over the knees and the spine straight over the hips, in the middle of the body. MakeHuman has them where the backbone lies, up to 10 cm behind that, and as soon as a movement
     laid the thighs the way it wants them the whole trunk stood 3 cm ahead of the feet (2026-12-26). Not the middle of the trunk itself: a belly would take the joints with it. Only for the finished figure: what
     shapes it (`toon_figure`) goes by the joints as they were.
-    A trunk that leans back is set up by that plumb line: a movement lays its bones as they lean on whoever it was made for. One that stands already (MakeHuman's backbone goes straight up in it, as in our women; in our men it
-    lies back by a twelfth of its length) was tipped over by the same: waist and chest 15 degrees ahead over the seat, and she stood swaybacked in every movement. There the bones lean as a `BACKBONE` does.
+    But a movement lays each bone as it leans on whoever it was made for, 14 degrees ahead over the hips, and bones on a plumb line were tipped over by all of that: she stood swaybacked in every movement, and over a
+    man's belly the shirt climbed behind, the chest went on ahead of it, and the upper back was a hump under the nape (2027-01-01). So the bones lean as a `BACKBONE` does, and a movement turns them by what it means.
     (Of the people who are drawn, `variant`; the two plain ones, who have no figure of their own, stay on the plumb line.)"""
     over = (joints["LeftLeg"][2] + joints["RightLeg"][2]) / 2 - 0.008
     out = {name: np.array([at[0], at[1], over]) if name in ("Hips", "LeftUpLeg", "RightUpLeg", "Spine", "Spine1", "Spine2") else at for name, at in joints.items()}
-    long = joints["Neck"][1] - joints["LeftUpLeg"][1]
-    stands = float(variant in toon_figure.FIGURES and variant != sex) * toon_figure.smooth(-0.06, 0.01, (joints["Spine2"][2] - joints["Spine"][2]) / long)
+    stands = float(variant in toon_figure.FIGURES and variant != sex)
     line = {"Neck": out["Neck"][2]}
     for name, above, ahead in BACKBONE:
         line[name] = line[above] - (out[above][1] - out[name][1]) * np.tan(np.radians(ahead))

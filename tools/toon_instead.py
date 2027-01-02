@@ -101,7 +101,7 @@ def into_rest(worn, clip):
             was.T[:, row] = toon_rest.part_of(was.T[:, row], now.T[:, row], rests)
             was.changed.add(bone)
     was.placed()
-    return was.written()
+    return toon_answer.settles(worn, was.written(), rests)
 
 
 def main(argv):

@@ -147,6 +147,19 @@ def test_a_hand_that_points_closes_the_other_fingers():
     assert np.linalg.norm(at(new, "RightHand") - at(new, "RightArm"), axis=1)[middle] > .95 * sum(BODY.arm["Right"])
 
 
+def test_the_free_arm_answers_and_the_held_one_is_no_post():
+    out = (.9, -.05, .35), (.6, .6, .35), (.6, .7, .3), (0, .3, .9)
+    clip = moved(right=lambda t: between(DOWN, out, LOOP(t)))
+    new, told = A.repaired(WORN, clip)
+    assert told.get("alive") == ["Right"] and "Left" in told["at ease"], told
+    free = at(new, "LeftHand") - at(new, "LeftArm")
+    assert .02 < np.linalg.norm(np.ptp(free, axis=0)) < .20, np.ptp(free, axis=0)
+    hips = at(new, "Hips")
+    assert .004 < np.ptp(hips[:, 0]) < .06, np.ptp(hips[:, 0])
+    pull = np.linalg.norm(np.diff(free, 2, axis=0), axis=1)
+    assert pull.max() < .004, "calmly"
+
+
 def test_both_arms_held_far_ahead_come_to_the_waist_with_the_palms_to_each_other():
     out = (.1, -.25, 1), (.05, .05, 1), (.05, .05, 1), (-1, 0, 0)
     clip = moved(*[lambda t: between(DOWN, out, LOOP(t))] * 2)

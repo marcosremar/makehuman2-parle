@@ -28,7 +28,7 @@ import toon_things as things  # noqa: E402
 import toon_walk as walk  # noqa: E402
 from toon_moods import CLOSE, LOW, at_pictures, at_rest, by_ways, chosen, clock, finished, freed, gaze, given, held_at, holding, laid, on_seat, one, seated_on, spread, trunk, turned, typing  # noqa: E402,F401
 from toon_moves import CUP, FPS, LOWER, SHAPES, SIDES, UP, Hand, about, gripped, solve, track, unit, with_hand  # noqa: E402
-from toon_outing import PHONE, eyes_of, felt, off_body, phone, shown  # noqa: E402
+from toon_outing import PHONE, at_edge, eyes_of, felt, off_body, phone, phone_grip, shown  # noqa: E402
 from toon_talk import CHEST, EASY, HANGS, OPEN, SOFT, Arm, Lies, act, asker, feel, living, spot_on  # noqa: E402
 from toon_walk import breath, soft, waves  # noqa: E402
 
@@ -89,7 +89,10 @@ INDEX = ((-.18, -.26, -.14), (1.32, 1.58, .90), (1.36, 1.60, .92), (1.38, 1.58, 
 
 def there(b):
     """`toon_street.point_ahead` more to the side: who stands before them sees the whole finger by itself. The chest turns there as well, and not the neck alone, and the elbow is not locked. The eyes are on it till the arm comes down."""
-    return street.point(b, "Right", [-1.0, .08, .50], INDEX, (2.95, 3.45), (.988, .978), chest=(.55, -.06), over=.45)
+    return street.point(b, "Right", [-1.0, .08, .50], INDEX, (2.95, 3.45), (.988, .978), chest=(.72, -.24), over=.6, tips=.02)
+
+
+TYPED, PACE = ((.35, 6), (2.66, 2), (4.65, 5)), .37   # when each burst begins and how many letters it has; from letter to letter (s)
 
 
 def texting(b):
@@ -107,12 +110,13 @@ def texting(b):
         return {"Right": tuple(x[few] for x in holding(b, typing(b, what[4]), *way(*what[:4])))}
     best = chosen(b, base, few, ways, put, CLOSE, LOW); g = typing(b, best[0][4])
     place, lies = way(*best[0][:4]); yaw, down = gaze(b, base, place, .48); base.head[:, 0] += yaw * (1 - up) + .32 * up; base.head[:, 1] += down * (1 - up) - .06 * up; base.head[:, 2] += .05 * one(t, (0, .4), (1.8, 1), (3.4, -.6), (4.6, -.9), (6.2, .4), (end, .4)); tapped = []
-    for now, many in moods.TYPED:
+    hold = phone_grip(b, best[0][4]); at_edge(b, hold); skin, _, face, _, aside = hold.ways; out = moods.moved(skin, hold, hold.out, face - aside * (PHONE[0] / 2 + .03) + hold.turn[:, 1] * .005, .03)
+    for now, many in TYPED:   # (from the front the phone hides a thumb over its glass: between two letters it goes out beside the edge, and one sees it type)
         for i in range(many):
-            tapped.append((now, g.taps[(2 * i + i // 3) % 3])); now += moods.PACE * (1 + .22 * np.sin(2.7 * i))
+            tapped.append((now, (out, g.taps[(2 * i + i // 3) % 3][1]))); now += PACE * (1 + .16 * np.sin(2.7 * i))
     x, F = holding(b, g, place, lies); p = given(base, "Right", x, F, spread(best[1], LOW, CLOSE)); keys = [(0, g.taps[0][0])]
     for a, (off, on) in tapped:
-        keys += [(a - .09, off), (a - .012, on), (a + .035, on), (a + .11, off)]
+        keys += [(a - .13, off), (a - .012, on), (a + .045, on), (a + .17, off)]
     clean = []; [clean.append(k) for k in keys if not clean or k[0] > clean[-1][0] + .008]; loose = np.repeat(grip.flat(SHAPES["loose"])[None], len(t), 0); shape = {"Right": track(sorted([*clean, (3.25, g.rests), (4.40, g.rests), (end - .15, g.taps[0][0]), (end, g.taps[0][0])], key=lambda k: k[0]), t, .014), "Left": loose}
     p = freed(b, replace(p, shape=shape), ("Right",), wide=CLOSE); clip = finished(b, laid(b, p), loop=True, shape=shape); at, W = held_at(b, clip, "Right", g)
     clip.update(props={"phone": {"pieces": phone(), "track": things.rows(at, W), "flat": PHONE, "held": [[0, end, "right"]]}}, grips={"Right": g}, tapped={"Right": [a for a, _ in tapped]}, met={"way": best}, eyes=(at, 1 - up))
@@ -252,7 +256,7 @@ def set_off(b, manner, ends=False):
     along = p.hips[:-1, 2]; z_of = lambda i: along[i % N] + stride * i / N; k0 = (N // 2 + 3) if ends else int(round(.24 * N)); rate = (z_of(k0 + 1) - z_of(k0 - 1)) * FPS / 2; pull = (z_of(k0 + 1) - 2 * z_of(k0) + z_of(k0 - 1)) * FPS ** 2; when = zero + k0 / FPS
     path = np.array([z_of(i) for i in np.round((t - zero) * FPS).astype(int)]); here = (z_of(k0), rate, pull); go[:, 2] = np.where(t < when, path, quintic(t, when, AT_REST, here, (rest, 0, 0))) if ends else np.where(t > when, path, quintic(t, SETS_OFF, when, (rest, 0, 0), here))
     if ends:
-        go[:, 0] += .022 * one(t, (0, 0), (.55, 0), (.85, 1), (1.30, -.45), (1.75, 0), (STOPS, 0), even=.05); chest[:, 1] -= .05 * one(t, (0, 0), (.25, 0), (.70, 1), (1.15, -.50), (1.50, .18), (1.85, 0), (STOPS, 0), even=.06); head[:, 1] += .05 * one(t, (0, 0), (.4, 0), (.95, 1), (1.40, -.30), (1.80, 0), (STOPS, 0), even=.06)
+        go[:, 0] += .030 * one(t, (0, 0), (.55, 0), (.85, 1), (1.35, -.55), (1.85, 0), (STOPS, 0), even=.05); chest[:, 1] -= .075 * one(t, (0, 0), (.25, 0), (.70, 1), (1.15, -.50), (1.50, .18), (1.85, 0), (STOPS, 0), even=.06); head[:, 1] += .05 * one(t, (0, 0), (.4, 0), (.95, 1), (1.40, -.30), (1.80, 0), (STOPS, 0), even=.06)
     else:
         go[:, 0] += one(t, (0, 0), (.08, 0), (.20, .010), (.48, -.030), (.80, 0), (n / FPS, 0), even=.04); chest[:, 1] += .085 * one(t, (0, 0), (.04, 0), (.36, 1), (.60, .9), (1.05, 0), (n / FPS, 0), even=.05); pelvis[:, 1] += .035 * one(t, (0, 0), (.04, 0), (.36, 1), (.60, .8), (1.0, 0), (n / FPS, 0), even=.05)
     # No higher than the legs reach.

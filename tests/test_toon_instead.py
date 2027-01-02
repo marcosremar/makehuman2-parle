@@ -9,6 +9,7 @@ from scipy.spatial.transform import Rotation
 sys.path[:0] = [str(Path(__file__).resolve().parent), str(Path(__file__).resolve().parents[1] / "tools"), str(Path(__file__).resolve().parents[1])]
 import test_toon_walk as D  # noqa: E402
 import toon_clear as clear  # noqa: E402
+import toon_grip as grip  # noqa: E402
 import toon_instead as I  # noqa: E402
 import toon_moods as moods  # noqa: E402
 import toon_moves as M  # noqa: E402
@@ -190,6 +191,31 @@ def test_no_sheet_goes_through_another():
                 assert not len(up) or min(up.max(), -up.min()) < .0005, (up.min(), up.max())
 
 
+def test_sheets_are_shown_and_both_hands_stay_on_them():
+    clip = made(I.INSTEAD["officePapers"])
+    P, _ = clear.walk(D.B, *clear.laid_out(D.B, clip)[1:])
+    tracks = np.stack([np.asarray(clip["props"][f"sheet {j}"]["track"], float)[:, -7:] for j in (1, 2, 3)])
+    face = Rotation.from_quat(tracks[:, :, 3:].reshape(-1, 4)).as_matrix()[:, :, 1]
+    assert np.degrees(np.arccos(np.clip(face[:, 1], -1, 1))).min() > 25, "a sheet that lies flat is a line from before"
+    for side in M.SIDES:
+        far = np.linalg.norm(tracks[:, :, :3] - P[:, D.B.of[side + "Hand"]], axis=2).min(0)
+        assert far.max() < .25, (side, far.max())
+
+
+def test_who_holds_a_thing_with_both_hands_has_no_arm_that_hangs():
+    import toon_answer
+    count = len(made(I.INSTEAD["officePapers"])["times"])
+    still = {"times": (np.arange(count) / M.FPS).tolist(), "turns": {bone: [[0, 0, 0, 1.0]] * count for bone in made(I.INSTEAD["officePapers"])["turns"]}, "hips": [[0, 0, 0]] * count, "loop": True}
+    asked, was = [], toon_answer.rest.beside
+    toon_answer.rest.beside = lambda worn, clip, name="", only=(): (asked.append(set(only)), (clip, {}))[1]
+    try:
+        for hand, free in (("both", set()), ("left", {"Right"}), ("right", {"Left"})):
+            toon_answer.eased(D.WORN, {**still, "props": {"thing": {"track": [[0, 1, .3, 0, 0, 0, 1]] * count, "held": [[0, 1, hand]]}}})
+            assert asked.pop() == free, hand
+    finally:
+        toon_answer.rest.beside = was
+
+
 def test_what_is_held_comes_with_it():
     for name, thing in (("officePapers", None), ("textingStanding", "phone"), ("drinking", None), ("sitDrinking", "glass"), ("sitChairIdle", "seat"), ("sitLookAround", "seat")):
         props = made(I.INSTEAD[name]).get("props")
@@ -220,6 +246,38 @@ def test_the_chest_turns_to_where_one_points_and_not_the_neck_alone():
     shows = slice(int(1.5 * M.FPS), int(2.6 * M.FPS))
     to = P[:, D.B.of["RightHand"]] - P[:, D.B.of["RightArm"]]
     assert to[shows, 0].max() < 0 and (yaw[shows] - yaw[0]).max() < -5, yaw[shows].round(1)
+
+
+def test_a_hand_that_points_has_one_finger_out_and_the_others_folded():
+    clip = made(I.INSTEAD["pointing"])
+    P, _ = clear.walk(D.B, *clear.laid_out(D.B, clip)[1:])
+    at = lambda bone: P[int(2.2 * M.FPS), D.B.of["RightHand" + bone]]  # noqa: E731
+    bent = lambda finger: np.degrees(np.arccos(np.clip(M.unit(at(finger + "2") - at(finger + "1")) @ M.unit(at(finger + "1") - P[int(2.2 * M.FPS), D.B.of["RightHand"]]), -1, 1)))  # noqa: E731
+    assert bent("Index") < 30 and min(bent(finger) for finger in ("Middle", "Ring", "Pinky")) > bent("Index") + 30, [bent(finger).round() for finger in ("Index", "Middle", "Ring", "Pinky")]
+    chest = clear.walk(D.B, *clear.laid_out(D.B, clip)[1:])[1][:, D.B.of["Spine2"]] @ D.B.world[D.B.of["Spine2"]].T
+    yaw = np.degrees(np.arctan2(chest[:, 0, 2], chest[:, 2, 2]))
+    assert -30 < yaw[int(2.2 * M.FPS)] < -10, yaw[::12].round(1)
+
+
+def test_a_thumb_that_types_is_seen_beside_the_phone_between_two_letters():
+    D.B.__dict__.pop("hung", None)
+    clip = named.texting(D.B)
+    hand, skin = clip["grips"]["Right"], grip.skin(D.B, "Right")
+    tip = skin.of("Thumb3")
+    near = np.array([((skin.posed(shape)[tip] - hand.at) @ hand.turn)[:, 0].mean() for shape in clip["shape"]["Right"]])
+    half = named.PHONE[0] / 2
+    for a in clip["tapped"]["Right"]:
+        assert near[round(a * M.FPS)] < half, (a, "the letters are on the glass")
+    assert (np.diff((near > half + .005).astype(int)) == 1).sum() >= 8, near.round(3)
+
+
+def test_who_comes_to_rest_lets_the_arms_swing_out():
+    for name in ("maleStopWalk", "stopWalk"):
+        P, _ = clear.walk(D.B, *clear.laid_out(D.B, made(I.INSTEAD[name]))[1:])
+        late = slice(int(.58 * len(P)), int(.9 * len(P)))
+        for side in M.SIDES:
+            hand = (P[:, D.B.of[side + "Hand"]] - P[:, D.B.of[side + "Arm"]])[late, 2]
+            assert .015 < np.ptp(hand) < .15, (name, side, np.ptp(hand))
 
 
 def test_who_is_glad_pumps_the_fists_up_and_down_twice():
