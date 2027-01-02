@@ -1369,6 +1369,8 @@ def off_the_arms(look, made):
     # (Nor of what an apron is tied over: its sides, drawn in under the band, went up and in again, and the trousers came through.)
     if "strap" not in part.cloth.pieces and getattr(part.cloth, "evened", False) is not True and not hasattr(part.cloth, "apron"):
         evened_up(at, grids, belt, look.pit)
+        if below is not None and getattr(part.cut, "straight", 0):
+            toon_tops.over_what_is_worn(part.cloth, part.cut, below.cloth, look, follow, below.follow)
     # From the armpit down over a hand's breadth.
     much = np.zeros(len(follow))
     much[trunk] = eased((look.pit - 0.02 - part.cloth.at[trunk, 2]) / 0.07)
