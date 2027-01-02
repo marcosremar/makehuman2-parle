@@ -344,7 +344,7 @@ def faced(doc, times, face):
 
 # The clips that say what they say with the head or with both hands, and the word the game reads beside a clip for playing it whole: without it the game pulls the head back to who is spoken to and closes
 # the arms. Each of them begins with the head at rest, for the game measures the nod from there.
-WHOLE, WORD = ("parleYes", "parleNo", "parleClap", "parleThanks"), "inteiro"
+WHOLE, WORD = ("parleYes", "parleNo", "parleClap", "parleThanks", "parleAngry"), "inteiro"
 
 
 def whole(name):
