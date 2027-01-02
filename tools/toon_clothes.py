@@ -880,6 +880,9 @@ def inside_in_every_pose(look, top, step, ways, wide=0.10, under=0.0015, by=0.00
 def none_turned_over(look, top, step, reach=0.070, apart=0.010, rounds_=4):
     """The steps with none beside the neckline that turns a face of the skin over: a point that had gone 5 cm where those round it went 2 lay beyond them, and as the head nodded its two faces
     were a dark nick in the neck. The corner that goes most unlike the others of such a face, by more than `apart` metres, goes as those round it do."""
+    if getattr(top.cut, "neck", None) is None:
+        # (A dress on straps has no neckline.)
+        return step
     skin, place, step = look.skin, places_of(look.skin.points), step.copy()
     faces, line = skin.triangles, top.cloth.at[top.cut.neck]
     faces = faces[np.sqrt(((skin.points[faces].mean(axis=1)[:, None] - line[None]) ** 2).sum(axis=-1)).min(axis=1) < reach]

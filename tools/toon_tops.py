@@ -663,8 +663,10 @@ def to_the_figure(cloth, m, how, legs, look, own, theirs):
     cloth.at[some] = after
     no_sharp_bend(cloth, m)
     if soft_:
-        m.straight = straight
-        beside_the_trunk(cloth, m, how, legs, look, straight)
+        if "left" in cloth.pieces and not getattr(m, "skirt", None):
+            # (Not without sleeves, where no seam is to be seen under the arm, nor a dress, which is cut to a waist.)
+            m.straight = straight
+            beside_the_trunk(cloth, m, how, legs, look, straight)
         calmed(cloth, m, how, legs, look, own, theirs)
         # Behind, its edge goes in a little under the seat: led on straight down from there it stood off the thighs.
         behind = lambda turn: eased((-np.cos(turn) - 0.10) / 0.60)
@@ -696,7 +698,8 @@ def beside_the_trunk(cloth, m, how, legs, look, straight, times=30):
     """The sides of a thin top from under the arms down in one line: round whom there is more under the arm than below it, the cloth went in beneath the armhole and out again to the belly, and as the arm went up a corner
     of it stood out of the outline there, in the colour of a stripe. Each place goes to between those over and under it, the less the more of a waist there is (`straight`: 1 for none):
     that is to be seen. Never into the skin, nor into what is worn under it."""
-    ring = np.concatenate([m.front, m.back[:, 1:-1]], axis=1)
+    rows = min(len(m.front), len(m.back))
+    ring = np.concatenate([m.front[:rows], m.back[:rows, 1:-1]], axis=1)
     rows = int((ring >= 0).all(axis=1).argmin()) or len(ring)
     ring = ring[:rows]
     was = cloth.at.copy()
