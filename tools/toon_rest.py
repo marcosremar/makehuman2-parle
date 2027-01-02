@@ -184,6 +184,16 @@ def halved(plain, hand, line):
 
 # ---- an arm that hangs
 
+def mated(worn, side, shape):
+    """The turns of the fingers of a hand that hangs, of this side, for a shape drawn for the left one (`toon_grip.mated`)."""
+    return grip.mated(held.marks_of(worn)["hands"], side, grip.flat(shape), on=worn.body)
+
+
+def palm_in(worn, side):
+    """So much farther in (degrees) the thumb of this side goes for its palm to look at the thigh as the left one does (`toon_grip.rolled`)."""
+    return float(np.degrees(Rotation.from_matrix(grip.rolled(worn.body)).as_rotvec()[0])) if side == "Right" else 0.0
+
+
 def goes(arms, wholly, way):
     """How far (degrees) a hand that hangs goes to and fro. (Of who bows the arm goes to and fro on the ground, but not on the chest; of who leans back and forth with loose arms the other way about.)"""
     there = np.einsum("tji,tj->ti", arms.since("Spine2"), way)
@@ -218,7 +228,7 @@ def hang(arms, measure, told):
             continue
         usual = lambda row: float(np.median(row[wholly]))
         if arms.whole and all(name in arms.clip["turns"] for name in arms.fingers[side] if name[-1] != "4"):   # (of fingers nobody spoke of there is nothing to mend)
-            arms.bend(side, {name: turn[0] for name, turn in grip.digits(held.marks_of(arms.worn)["hands"], side, grip.flat(LOOSE)).items()}, much)
+            arms.bend(side, mated(arms.worn, side, LOOSE), much)
         ways = [unit(below - above) for above, below in ((shoulder, elbow), (elbow, wrist), (wrist, root))]
         low = lambda way: np.maximum(-way[:, 1], 0.25)
         angle = lambda way: (np.degrees(np.arctan2((way * arms.front).sum(axis=1), low(way))), np.degrees(np.arctan2(sign * (way * arms.left).sum(axis=1), low(way))))
@@ -234,7 +244,7 @@ def hang(arms, measure, told):
         turned = np.arctan2(-sign * (thumb * arms.left).sum(axis=1), (thumb * arms.front).sum(axis=1))
         # (By the sine: a hand that went once round in a gesture hangs after it as before.)
         middle = np.arctan2(np.sin(turned[wholly]).mean(), np.cos(turned[wholly]).mean())
-        turned = np.radians(THUMB + soft(np.degrees(np.sin(turned - middle)), TURNS))
+        turned = np.radians(THUMB + palm_in(arms.worn, side) + soft(np.degrees(np.sin(turned - middle)), TURNS))
         points = np.cos(turned)[:, None] * arms.front - (sign * np.sin(turned))[:, None] * arms.left
 
         def pose(much_ahead, much_out, below):
@@ -390,7 +400,7 @@ def beside(worn, clip, name="", only=("Left", "Right"), more=0.0):
         down = np.degrees(np.arccos(np.clip(-unit(arms.at(side + "Hand") - arms.at(side + "Arm"))[:, 1], -1, 1)))
         if (much > 0.9).mean() > MOSTLY and much.min() < 0.9 and down.max() < TWITCH and not holds[side].any():
             if arms.whole:
-                arms.bend(side, {name: turn[0] for name, turn in grip.digits(held.marks_of(worn)["hands"], side, grip.flat(LOOSE)).items()}, 1 - much)
+                arms.bend(side, mated(worn, side, LOOSE), 1 - much)
             arms.changed |= {side + "Hand"}
             much = np.ones(len(much))
         much = np.clip((much * (1 - levels) * (1 - holds[side]) - 0.08) / 0.88, 0, 1)
@@ -404,7 +414,7 @@ def beside(worn, clip, name="", only=("Left", "Right"), more=0.0):
         upper, bend = calm(ahead[0], -4.0, 9.0), np.clip(calm(ahead[1] - ahead[0], *ELBOW), 3.0, None)
         wrist = soft(ahead[2] - ahead[1], TURNS)
         upper = swings * upper + (1 - swings) * (at_seam(arms, side, wholly, bend, wrist) + soft(ahead[0] - usual(ahead[0]), LIVES))
-        inward = np.radians(INWARD + TURNS_IN * swings * rising(upper, 0.0, 22.0))[:, None]   # (a hand that swings ahead shows its back)
+        inward = np.radians(INWARD + palm_in(worn, side) + TURNS_IN * swings * rising(upper, 0.0, 22.0))[:, None]   # (a hand that swings ahead shows its back)
         points = np.cos(inward) * arms.front - sign * np.sin(inward) * arms.left
         aside = [soft(row - usual(row), STRAYS) for row in out]
 

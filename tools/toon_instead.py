@@ -45,6 +45,8 @@ BETTER = {
 MODULES, LED = ("toon_moves", "toon_daily", "toon_street", "toon_walk", "toon_talk", "toon_moods", "toon_named"), ("toon_moves", "toon_daily")
 # Who stands through these had legs like a post's: the weight goes over slowly.
 SHIFTS = ("acknowledging", "nodYesFirm", "shakeNo", "drinking", "textingStanding", "thankful", "pointing", "officePapers")
+# An arm that goes up or far out takes its shoulder along.
+SHOULDERED = ("pointing", "happyGesture")
 KEPT = ("times", "turns", "hips", "props", "partner", "moved", "speed", "went", "rests", "loop", "face", "marks")
 
 
@@ -80,6 +82,7 @@ def made(worn, name, drawing=None):
     if name not in INSTEAD:
         return None
     import toon_answer
+    import toon_collars
     import toon_faces
     import toon_weight
     clip, eyes = drawing or drawn(worn, name)
@@ -90,6 +93,8 @@ def made(worn, name, drawing=None):
     if eyes is not None and went is not None and len(went) == len(eyes[0]):   # (what they look at is in the hand, and goes with it)
         eyes = (eyes[0] + went, eyes[1])
     clip, told = toon_weight.carried(worn, clip, name)
+    if name in SHOULDERED:   # (drawn with the arm alone: the shoulder takes its part of it, and the hand stays where it was)
+        clip = toon_collars.repaired(worn, clip, name)[0]
     if eyes is not None and len(told.get("went", ())) == len(eyes[0]):
         eyes = (eyes[0] + told["went"], eyes[1])
     return toon_faces.given(worn.body, clip, name, on=eyes)

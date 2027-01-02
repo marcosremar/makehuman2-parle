@@ -297,10 +297,10 @@ def hangs_by(whole, side, much):
     out = SIDES[side] * whole.left
     way = lambda a, o: unit(np.broadcast_to(-UP + np.tan(np.radians(a)) * whole.front + np.tan(np.radians(o)) * out, whole.front.shape))
     (one, far), (two, near) = BY_SIDE
-    inward = np.radians(rest.INWARD)
+    inward = np.radians(rest.INWARD + rest.palm_in(whole.worn, side))
     new = rest.built(whole.body, side, way(one, far), way(two, near), way(two + 3, near - 3), np.cos(inward) * whole.front - np.sin(inward) * out)
     whole.put(side, *(part_of(whole.since(side + name), turns, much) for name, turns in zip(("Arm", "ForeArm", "Hand"), new)))
-    shaped(whole, side, HANGING[side], much)
+    whole.bend(side, rest.mated(whole.worn, side, HANGING[side]), much)
 
 
 def unhurried(worn, clip):
@@ -644,7 +644,7 @@ def at_ease(whole, told, much=1.0):
         two = one - np.radians(comes * much * more)
         by = lambda angle: Rotation.from_rotvec(whole.left * angle[:, None]).as_matrix()
         whole.put(side, by(one) @ whole.since(side + "Arm"), by(two) @ whole.since(side + "ForeArm"), by(two) @ whole.since(side + "Hand"))
-        shaped(whole, side, HANGING[side], comes * (0.85 + 0.15 * whole.wave(slow, turn + 0.2)))
+        whole.bend(side, rest.mated(whole.worn, side, HANGING[side]), comes * (0.85 + 0.15 * whole.wave(slow, turn + 0.2)))
         told.setdefault("at ease", []).append(side)
 
 
@@ -962,10 +962,10 @@ def swings(whole, told):
         aside, fore = (np.median(row[1]) + np.clip(whole.soft(row[1] - np.median(row[1]), 0.1), -4, 4) for row in (one, two))
         aside, fore = np.clip(aside, 6, 24), np.clip(fore, -6, 4)
         way = lambda a, o: unit(-UP + np.tan(np.radians(a))[:, None] * whole.front + np.tan(np.radians(o))[:, None] * out)
-        inward = np.radians(rest.THUMB + 30 * np.maximum(share, 0))[:, None]   # (a hand that comes ahead shows its back, and begs for nothing)
+        inward = np.radians(rest.THUMB + rest.palm_in(whole.worn, side) + 30 * np.maximum(share, 0))[:, None]   # (a hand that comes ahead shows its back, and begs for nothing)
         new = rest.built(body, side, way(ahead, aside), way(ahead + bent, fore), way(ahead + bent + 4, fore - 4), np.cos(inward) * whole.front - np.sin(inward) * out)
         whole.put(side, *new)
-        shaped(whole, side, rest.LOOSE, np.ones(len(share)))
+        whole.bend(side, rest.mated(whole.worn, side, rest.LOOSE), np.ones(len(share)))
         told.setdefault("swings", {})[side] = [round(float(low)), round(float(high)), round(float(hand.min())), round(float(hand.max()))]
 
 
