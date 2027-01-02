@@ -81,6 +81,21 @@ def test_what_an_apron_is_tied_over_stays_as_it_was_drawn_in():
     assert gone(apron=True) == 0, "but not of a shirt with an apron tied over it: the trousers came through"
 
 
+def test_no_face_of_the_skin_beside_the_neckline_is_turned_over():
+    """One point that went in far beyond those round it goes as they do; a dress on straps, without a neckline, is left as it is."""
+    wide = np.arange(7) * 0.01
+    points = np.array([(x, y, 0.0) for y in wide for x in wide])
+    corner = np.array([(row * 7 + k) for row in range(6) for k in range(6)])
+    faces = np.concatenate([np.stack([corner, corner + 1, corner + 8], axis=1), np.stack([corner, corner + 8, corner + 7], axis=1)])
+    look = SimpleNamespace(skin=SimpleNamespace(points=points, triangles=faces))
+    step = np.tile([0.0, 0.0, -0.01], (49, 1))
+    step[24] = 0.035, 0.0, -0.01
+    top = SimpleNamespace(cloth=SimpleNamespace(at=points), cut=SimpleNamespace(neck=np.arange(7)))
+    assert np.allclose(toon_clothes.none_turned_over(look, top, step), [0.0, 0.0, -0.01])
+    top.cut.neck = None
+    assert (toon_clothes.none_turned_over(look, top, step) == step).all()
+
+
 def test_a_mans_top_falls_straight_from_the_chest():
     look, made = dressed("male")
     top, cut, legs = made["top"].cloth, made["top"].cut, made["bottom"].cloth

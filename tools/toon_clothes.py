@@ -877,6 +877,34 @@ def inside_in_every_pose(look, top, step, ways, wide=0.10, under=0.0015, by=0.00
     return step
 
 
+def none_turned_over(look, top, step, reach=0.070, apart=0.010, rounds_=4):
+    """The steps with none beside the neckline that turns a face of the skin over: a point that had gone 5 cm where those round it went 2 lay beyond them, and as the head nodded its two faces
+    were a dark nick in the neck. The corner that goes most unlike the others of such a face, by more than `apart` metres, goes as those round it do."""
+    if getattr(top.cut, "neck", None) is None:
+        # (A dress on straps has no neckline.)
+        return step
+    skin, place, step = look.skin, places_of(look.skin.points), step.copy()
+    faces, line = skin.triangles, top.cloth.at[top.cut.neck]
+    faces = faces[np.sqrt(((skin.points[faces].mean(axis=1)[:, None] - line[None]) ** 2).sum(axis=-1)).min(axis=1) < reach]
+    sides = place[np.concatenate([faces[:, [0, 1]], faces[:, [1, 2]], faces[:, [2, 0]]])]
+    sides = np.unique(np.concatenate([sides, sides[:, ::-1]]), axis=0)
+    across = lambda at: np.cross(at[faces[:, 1]] - at[faces[:, 0]], at[faces[:, 2]] - at[faces[:, 0]])
+    for _ in range(rounds_):
+        over = faces[dot(across(skin.points), across(skin.points + step)) < 0]
+        unlike = np.linalg.norm(3 * step[over] - step[over].sum(axis=1, keepdims=True), axis=2) / 2
+        worst = np.unique(place[over[np.arange(len(over)), unlike.argmax(axis=1)]][unlike.max(axis=1, initial=0) > apart])
+        if not len(worst):
+            break
+        one = np.zeros((place.max() + 1, 3))
+        one[place] = step
+        some = sides[np.isin(sides[:, 0], worst) & ~np.isin(sides[:, 1], worst)]
+        many, total = np.bincount(some[:, 0], minlength=len(one)), np.zeros_like(one)
+        np.add.at(total, some[:, 0], one[some[:, 1]])
+        go = np.isin(place, worst) & (many[place] > 0)
+        step[go] = total[place[go]] / many[place[go], None]
+    return step
+
+
 def with_their_folds(skin, step, rounds=4):
     """The steps with the small folds of the skin that lie inside of what goes in: before the arm the skin turns in on itself, and what of it looks inwards does not look the way the cloth does and stayed. Its face was then
     in front of those round it, and stood out through the chest of a coat as two pale specks. Skin beside an open edge looks the same way as what goes in next to it, and stays."""
@@ -1344,6 +1372,8 @@ def off_the_arms(look, made):
     # (Nor of what an apron is tied over: its sides, drawn in under the band, went up and in again, and the trousers came through.)
     if "strap" not in part.cloth.pieces and getattr(part.cloth, "evened", False) is not True and not hasattr(part.cloth, "apron"):
         evened_up(at, grids, belt, look.pit)
+        if below is not None and getattr(part.cut, "straight", 0):
+            toon_tops.over_what_is_worn(part.cloth, part.cut, below.cloth, look, follow, below.follow)
     # From the armpit down over a hand's breadth.
     much = np.zeros(len(follow))
     much[trunk] = eased((look.pit - 0.02 - part.cloth.at[trunk, 2]) / 0.07)
@@ -1455,7 +1485,7 @@ def apply(scene):
     if ways is not None:
         step = to_the_joints(look, made, step, ways)
         if "top" in made:
-            step = inside_in_every_pose(look, made["top"], folded_in(look, made["top"], step, ways), ways)
+            step = none_turned_over(look, made["top"], inside_in_every_pose(look, made["top"], folded_in(look, made["top"], step, ways), ways))
     scene.move(scene.body, step + look.eased)
     if ways is not None:
         scene.hung = SimpleNamespace(bones=list(look.bones), weights=np.array(look.skin.weights, float), changed=hang(scene.body, look.bones, look.skin.weights, ways))

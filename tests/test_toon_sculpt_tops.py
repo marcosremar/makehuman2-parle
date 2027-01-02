@@ -1,4 +1,5 @@
 """Tees and shirts with folds in their mesh (`tools/toon_sculpt_tops.py`), on the made-up person of `toon_dressed.py`: run with `python tests/test_toon_sculpt_tops.py` (numpy only; about a minute)."""
+import copy
 import functools
 import sys
 from pathlib import Path
@@ -11,6 +12,7 @@ import toon_clothes  # noqa: E402
 import toon_outfits  # noqa: E402
 import toon_sculpt_tops as tops  # noqa: E402
 import toon_tailor  # noqa: E402
+import toon_tops  # noqa: E402
 from toon_dressed import person, run_all  # noqa: E402
 
 LEGS = dict(kind="trousers", pattern="plain", colours=dict(cloth=(190, 170, 130)))
@@ -18,14 +20,15 @@ KINDS = [("tee", "female"), ("tee", "male"), ("shirt", "male")]
 
 
 @functools.lru_cache(maxsize=None)
-def worn(kind, sex, much=None):
+def worn(kind, sex, much=None, stout=0.0):
     """Somebody whole in one of these over trousers: (the person, the top as `cut_and_painted` gives it, its mesh)."""
-    look = person(sex, whole=True)
+    look = person(sex, whole=True, stout=stout)
     look.collar, look.name = toon_clothes.collar_of(look) if getattr(toon_clothes.GARMENTS["top"][kind], "sewn", False) else toon_clothes.neckline_of(look), "nobody"
     cut = {**({"long": 0.26} if kind == "shirt" else {}), **({} if much is None else {"modelled": much})}
     toon_outfits.OUTFITS["nobody"] = {"top": dict(kind=kind, pattern="plain", colours=dict(cloth=(60, 120, 200), button=(20, 20, 20)), cut=cut), "bottom": LEGS}
     try:
-        top = toon_clothes.cut_and_painted(look, 256)["top"]
+        made = toon_clothes.cut_and_painted(look, 256)
+        top, look.below = made["top"], made["bottom"]
     finally:
         del toon_outfits.OUTFITS["nobody"]
     return look, top, toon_tailor.mesh_of(top.cloth, top.sheet, top.follow)
@@ -110,6 +113,30 @@ def test_the_hem_keeps_its_line():
             under = net.pieces[name].grid
             under = under[(under >= 0) & (net.at[under, 2] < net.at[roll[roll >= 0], 2].max())]
             assert len(under) and np.isinf(care[under]).all() and np.isinf(care[roll[roll >= 0]]).all(), (kind, sex, name)
+
+
+def test_no_waistband_comes_through_over_stout_hips():
+    """Up the sides the cloth is evened out last of all: pressed on the hips by that it goes off every point of the trousers again, by what they come nearer as one moves. The waistband stood out of it in two specks."""
+    for kind in ("tee", "shirt"):
+        look, top, _ = worn(kind, "male", 1.0, stout=0.06)
+        top, legs = copy.deepcopy(top), look.below
+        edge = top.cloth.at[top.cut.front[0], 2].max()
+        points = legs.cloth.at[legs.cloth.at[:, 2] > edge + 0.02]
+
+        def over():
+            faces = top.cloth.triangles("front", "back")
+            triangle, _, place = toon_tailor.near(points, SimpleNamespace(points=top.cloth.at, triangles=faces))
+            a, b, c = (top.cloth.at[faces[triangle][:, k]] for k in range(3))
+            return ((points - place) * toon_tailor.unit(np.cross(b - a, c - a))).sum(axis=1)
+
+        trunk = np.unique(np.concatenate([top.cut.front.ravel(), top.cut.back.ravel()]))
+        trunk = trunk[(trunk >= 0)]
+        trunk = trunk[(top.cloth.at[trunk, 2] > edge + 0.03) & (np.abs(top.cloth.at[trunk, 0]) > 0.08)]
+        top.cloth.at[trunk, 0] -= 0.012 * np.sign(top.cloth.at[trunk, 0])
+        assert len(points) > 50 and over().max() > 0, (kind, len(points), over().max())
+        top.cut.straight = 1.0
+        toon_tops.over_what_is_worn(top.cloth, top.cut, legs.cloth, look, top.follow, legs.follow)
+        assert over().max() < -0.0045, (kind, over().max())
 
 
 def test_a_square_is_cut_along_the_fold():
