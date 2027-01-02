@@ -172,6 +172,28 @@ def test_both_arms_held_far_ahead_come_to_the_waist_with_the_palms_to_each_other
     assert .03 < (at(new, "RightHand") - at(new, "LeftHand"))[middle, 1] < .15, "one hand leads, the other follows lower: level they hold a box"
 
 
+def test_a_hand_in_the_air_goes_on_where_its_forearm_goes():
+    """After the arms have gone round a belly or a breast: a wrist bent back, and one that hangs."""
+    low = ((.25, -1, .1), (.1, .1, 1))
+    for tilt in (.55, -.55):
+        bent = (*low, (.1, .1 + tilt, 1), (-1, .1, .2))
+        clip = moved(right=lambda t: between(DOWN, bent, LOOP(t)))
+        new, told = A.in_line(WORN, clip)
+        i = len(new["times"]) // 2
+        way = lambda c: unit((at(c, "RightHandMiddle1") - at(c, "RightHand"))[i])  # noqa: E731
+        fore = lambda c: unit((at(c, "RightHand") - at(c, "RightForeArm"))[i])  # noqa: E731
+        was, now = (np.degrees(np.arccos(way(c) @ fore(c))) for c in (clip, new))
+        assert was > 22 and now < 14, (was, now)
+        assert list(told) == ["Right"] and np.abs(at(new, "RightHand") - at(clip, "RightHand")).max() < .002
+    still = moved()
+    assert A.in_line(WORN, still)[0] is still, "an arm that hangs is left alone"
+
+
+def test_hands_that_talk_are_one_open_hand_with_the_fingers_together():
+    bends = np.array(A.OPEN[:4]).sum(1)
+    assert np.degrees(np.ptp(bends)) < 10 and A.OPEN[6] == 1.0, "a rake, or a claw"
+
+
 def test_arms_that_do_nothing_hang_each_in_its_own_way_and_drift():
     clip = moved()
     new, _ = A.eased(WORN, clip)

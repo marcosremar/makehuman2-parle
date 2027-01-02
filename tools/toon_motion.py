@@ -56,6 +56,7 @@ STEPS = (
     ("arms", ("toon_arms.repaired", "toon_free.freed")),                  # arms free of the body, for the whole movement
     ("windows", ("toon_windows.repaired", "toon_windows.solved")),        # and exactly, where a hand is still in something
     ("side", ("toon_rest.beside",)),                                      # an arm that hangs, hung at the side again: each of those before gave it more room than it needs
+    ("hands", ("toon_answer.in_line",)),                                   # a hand in the air goes on where its forearm went, which those before it turned
     ("limits", ("toon_limits.kept",)),                                    # once more: what the others did stays possible too
     ("smooth", ("toon_smooth.repaired",)),                                # what all of them left behind, evened. (It is the last: a range is soft at its edge, so the degree it may cost there is nothing to see, but a trembling is.)
 )

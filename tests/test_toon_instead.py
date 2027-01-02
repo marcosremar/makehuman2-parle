@@ -216,6 +216,56 @@ def test_who_holds_a_thing_with_both_hands_has_no_arm_that_hangs():
         toon_answer.rest.beside = was
 
 
+def test_the_thumb_types_while_the_fingers_stay_round_the_edge():
+    """At every moment of a sheet of pictures the thumb was beside the phone, and nobody saw it type."""
+    clip = made(I.INSTEAD["textingStanding"])
+    t, track = np.asarray(clip["times"]), np.asarray(clip["props"]["phone"]["track"], float)[:, -7:]
+    P, W = clear.walk(D.B, *clear.laid_out(D.B, clip)[1:])
+    turn = Rotation.from_quat(track[:, 3:]).as_matrix()
+    tip = np.einsum("tji,tj->ti", turn, P[:, D.B.of["RightHandThumb3"]] - track[:, :3])
+    over = np.abs(tip[:, 0]) < moods.PHONE[0] / 2 + .008
+    shares = [int(round(share * (len(t) - 1))) for share in (0, .13, .26, .39, .65, .78, .91)]
+    assert 3 <= over[shares].sum() < len(shares), over[shares]
+    seen = np.swapaxes(W[:, D.B.of["RightHand"]], 1, 2)
+    for finger in grip.FINGERS:
+        end = seen @ W[:, D.B.of[f"RightHand{finger}3"]]
+        assert np.abs(end - end[0]).max() < .02, finger
+
+
+def test_who_drinks_has_the_rim_on_the_lower_lip_and_the_lips_apart():
+    clip = made(I.INSTEAD["drinking"])
+    t, track = np.asarray(clip["times"]), np.asarray(clip["props"]["glass"]["track"], float)[:, -7:]
+    P, W = clear.walk(D.B, *clear.laid_out(D.B, clip)[1:])
+    head = W[:, D.B.of["Head"]] @ D.B.world[D.B.of["Head"]].T
+    lips = P[:, D.B.of["Head"]] + np.einsum("tij,j->ti", head, D.B.mouth + moods.SIPS - D.B.at("Head"))
+    up = Rotation.from_quat(track[:, 3:]).as_matrix()[:, :, 1]
+    toward = lips - track[:, :3]
+    flat = M.unit(toward - (toward * up).sum(1, keepdims=True) * up)
+    _, wide, high = moods.CUP
+    rim = track[:, :3] + up * high / 2 + flat * wide
+    sips = (t > 2.3) & (t < 3.1)   # (from the first swallow on)
+    assert np.linalg.norm(rim - lips, axis=1)[sips].max() < .008, np.linalg.norm(rim - lips, axis=1)[sips].max()
+    assert np.asarray(clip["face"]["jawOpen"])[sips].min() > .3, "it is poured on a shut mouth"
+
+
+def test_the_heel_behind_is_up_before_the_other_one_strikes_and_no_palm_is_shown_ahead():
+    hands = D.B.hand
+    for name in ("maleWalk", "walkFemale"):
+        clip = made(I.INSTEAD[name])
+        P, W = clear.walk(D.B, *clear.laid_out(D.B, clip)[1:])
+        since = lambda bone: W[:, D.B.of[bone]] @ D.B.world[D.B.of[bone]].T  # noqa: E731
+        for share, behind in ((.39, "Left"), (.91, "Left"), (.39, "Right"), (.91, "Right")):
+            i = int(round(share * (len(P) - 1)))
+            if P[i, D.B.of[behind + "Foot"], 2] < P[i, D.B.of["Hips"], 2] - .1:
+                pitch = np.degrees(np.arcsin(since(behind + "Foot")[i, 1, 2]))
+                assert pitch < -10, (name, share, behind, pitch)
+        for side in M.SIDES:
+            i = (P[:, D.B.of[side + "Hand"]] - P[:, D.B.of[side + "Arm"]])[:, 2].argmax()
+            along = since(side + "Hand")[i] @ hands[side][:, 0]
+            fore = M.unit(P[i, D.B.of[side + "Hand"]] - P[i, D.B.of[side + "ForeArm"]])
+            assert np.degrees(np.arccos(np.clip(along @ fore, -1, 1))) < 15, (name, side)
+
+
 def test_what_is_held_comes_with_it():
     for name, thing in (("officePapers", None), ("textingStanding", "phone"), ("drinking", None), ("sitDrinking", "glass"), ("sitChairIdle", "seat"), ("sitLookAround", "seat")):
         props = made(I.INSTEAD[name]).get("props")
