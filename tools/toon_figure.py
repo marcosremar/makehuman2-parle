@@ -554,6 +554,45 @@ def flat_behind(points, sex, name):
     return out
 
 
+# What an arm has beside its girth: (how far down from the elbow in shares of the forearm; degrees from straight behind, to the side of the thumb; how far along, how far round; how high, a share of the girth there):
+# the point of the elbow and the hollow on either side of it, and the muscle under the elbow on the side of the thumb and, lower, on that of the belly of the arm. Soft swellings, as on a leg (LEG_ROUNDS).
+ARM_ROUNDS = ((-0.01, 0, 0.115, 36, 0.34), (0.04, 72, 0.11, 30, -0.11), (0.04, -72, 0.11, 30, -0.085), (0.18, 105, 0.17, 48, 0.06), (0.27, -125, 0.20, 52, 0.045))
+# Towards the wrist a forearm grows flat as the hand is: how far down, by how much less deep (through the palm) it is.
+ARM_FLAT = ((0.35, 0.0), (0.62, 0.10), (0.88, 0.20), (1.02, 0.10), (1.10, 0.0))
+
+
+def arms_formed(points, sex, name):
+    """Arms with an elbow and a forearm in them. Drawn by their girth alone they were hoses: bent, there was nothing where the elbow is, and a forearm that points at somebody was a round stump."""
+    import toon_start as start
+
+    if sex not in NECK_LONG or name == sex:
+        return points
+    joints, out = start.joints_of(points), points.copy()
+    weights = start.weights_of(points, joints)
+    for side in SIDES:
+        root, elbow, hand = (joints[side + word] for word in ("Arm", "ForeArm", "Hand"))
+        long, unit = np.linalg.norm(hand - elbow), lambda way: way / np.linalg.norm(way)
+        upper, lower = unit(elbow - root), unit(hand - elbow)
+        share = smooth(0.5, 0.95, np.where(np.arange(len(points)) < SKIN, weights[:, [start.NUMBER[side + bone] for bone in ("Arm", "ForeArm", "Hand", "ElbowHelper", "WristHelper")]].sum(axis=1), 0))
+        away = points - elbow
+        # Over the bend the two lines go over into each other.
+        down = np.where(away @ unit(upper + lower) > 0, np.maximum(away @ lower, 0), np.minimum(away @ upper, 0))
+        off = away - down[:, None] * np.where(down > 0, 1, 0)[:, None] * lower - down[:, None] * np.where(down < 0, 1, 0)[:, None] * upper
+        down = down / long
+        behind = unit(upper - lower)
+        thumb = joints[side + "HandIndex1"] - joints[side + "HandPinky1"]
+        aside = unit(np.cross(lower, behind))
+        aside = aside * (1 if aside @ thumb > 0 else -1)
+        angle = np.degrees(np.arctan2(off @ aside, off @ behind))
+        form = np.zeros(len(points))
+        for where, turn, along, round_, high in ARM_ROUNDS:
+            form += high * np.exp(-0.9 * (((down - where) / along) ** 2 + (((angle - turn + 180) % 360 - 180) / round_) ** 2))
+        through = unit(np.cross(thumb - (thumb @ lower) * lower, lower))
+        flat = np.interp(down, *np.array(ARM_FLAT).T)
+        out += share[:, None] * (form[:, None] * off - (flat * (off @ through))[:, None] * through)
+    return out
+
+
 def rounded_off(skin, chest, hip, long, middle, wide):
     """How far ahead each point of the skin lies once the breasts are round forms and no cones: over the whole front it is what lies within `wide` (a share of the way from the hips to the neck) of it on the
     average, by place and not by the net, which is so dense at the tip that no evening from point to point ever moved it."""

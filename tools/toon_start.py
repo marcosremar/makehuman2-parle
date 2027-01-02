@@ -255,7 +255,7 @@ def shaped(sex, head=True, variant=None):
         # Nose, lips and lids are laid on later by the place the head had when it was styled: they go down with it.
         down = to_blender(out - points)[GLOBES["Left"][0]:GLOBES["Right"][1]].mean(axis=0)
         toon_heads.LAID[sex, variant] = (laid[0], laid[1] + down, *laid[2:])
-    return toon_figure.flat_behind(out, sex, variant)
+    return toon_figure.arms_formed(toon_figure.flat_behind(out, sex, variant), sex, variant)
 
 
 def joint(points, word):
