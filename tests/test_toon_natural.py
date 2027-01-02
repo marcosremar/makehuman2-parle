@@ -102,6 +102,17 @@ def test_a_brief_greeting_is_over_when_a_game_wants_the_hand():
     swing = (c["places"]["RightHand"] - c["places"]["RightForeArm"])[(t > .8) & (t < 1.9), 0]; assert Y.swings(swing, .03) >= 2  # and it has waved
 
 
+def swung(c):
+    """How wide each swing of the forearm to the side is (m), one after the other, while the hand is up."""
+    t = np.array(c["times"]); x = (c["places"]["RightHand"] - c["places"]["RightForeArm"])[(t > .95) & (t < 2.55), 0]; turns = np.flatnonzero(np.diff(np.sign(np.diff(x)))) + 1; return abs(np.diff(x[turns]))
+
+
+def test_the_last_swing_of_a_wave_is_still_a_wave():
+    """Blind judges saw the later swings almost stall: who waves lets go of it while it still swings."""
+    for b in (Y.BODY, Y.STOUT):
+        w = swung(Y.made("parleWave", b)); assert len(w) >= 4 and w[-1] < w[0] and w.min() > .7 * w.max(), (b is Y.STOUT, np.round(w, 3))
+
+
 def test_two_people_and_two_times_are_not_the_same():
     b = Y.BODY; first = Y.made("parleWave")["places"]["RightHand"]; again = T.wave(b)["places"]["RightHand"]; assert np.allclose(first, again)  # the same take is the same
     b.take = 1
