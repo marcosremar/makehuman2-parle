@@ -342,10 +342,20 @@ def faced(doc, times, face):
     return out
 
 
+# The clips that say what they say with the head or with both hands, and the word the game reads beside a clip for playing it whole: without it the game pulls the head back to who is spoken to and closes
+# the arms. Each of them begins with the head at rest, for the game measures the nod from there.
+WHOLE, WORD = ("parleYes", "parleNo", "parleClap", "parleThanks"), "inteiro"
+
+
+def whole(name):
+    """What a clip of this name says beside its channels."""
+    return {"extras": {WORD: True}} if name in WHOLE else {}
+
+
 def add_clips(doc, binary, clips):
     """Writes the clips into a file that has none: `clips` gives, by name and in order, the channels as (bone, path, times in seconds,
     values n x 3 or n x 4 with x, y, z, w turns, "LINEAR" or "STEP"); a face that moves has the path "weights", all shape keys of the mesh at each time (`faced`). Times and values that are the same twice are written once,
-    and each clip's lie in one stretch of the file. Blender's own exporter takes 95 of its 100 seconds on this (58 clips of 71
+    and each clip's lie in one stretch of the file. The clips of `WHOLE` are marked. Blender's own exporter takes 95 of its 100 seconds on this (58 clips of 71
     bones, 2026-12-22), and a loop that is judged by sight runs it hundreds of times."""
     nodes = {node.get("name"): index for index, node in enumerate(doc["nodes"])}
     doc["animations"] = []
@@ -367,7 +377,7 @@ def add_clips(doc, binary, clips):
     for name, channels in clips.items():
         binary.extend(b"\0" * (-len(binary) % 4))
         doc["bufferViews"].append({"buffer": 0, "byteOffset": len(binary), "byteLength": 0})
-        clip = {"name": name, "channels": [], "samplers": []}
+        clip = {"name": name, "channels": [], "samplers": [], **whole(name)}
         for bone, path, times, values, way in channels:
             clip["samplers"].append({"input": stored(times, "SCALAR", True), "interpolation": way, "output": stored(np.ravel(values), "SCALAR", False) if path == "weights" else stored(values, "VEC4" if path == "rotation" else "VEC3", False)})
             clip["channels"].append({"sampler": len(clip["samplers"]) - 1, "target": {"node": nodes[bone], "path": path}})
