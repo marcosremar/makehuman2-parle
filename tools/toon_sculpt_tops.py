@@ -170,6 +170,11 @@ def modelled(cloth, m, how, follow, look):
                                             calm=0.35 if how.get("closes") is not None or "collar_columns" in how else 1.0, stood=stood, rest=cloth.at.copy(), arms={}, look=look, seed=seed_of(look, how), into=INTO)
     told.trunk, folds = chosen(told.seed, float(how["modelled"]), long, bool(how.get("paunch")), look.sex == "female")
     told.held = stood[np.unique(np.concatenate([m.neck, m.left, m.right]))]
+    # Where the side seams run, seen from the middle (height, degrees): on who has a belly that lies far in front, and they well behind the side.
+    rows = m.front[(m.front[:, [0, -1]] >= 0).all(axis=1)][:, [0, -1]]
+    ends = stood[rows]
+    order = np.argsort(ends[..., 2].mean(axis=1))
+    told.seam = ends[..., 2].mean(axis=1)[order], np.degrees(np.arctan2(np.abs(ends[..., 0] - middle[0]), middle[1] - ends[..., 1])).mean(axis=1)[order]
     for name, side in (("left", "Left"), ("right", "Right")):
         if name not in cloth.pieces:
             continue
@@ -223,8 +228,8 @@ def on_the_trunk(at, told):
     up = at[..., 2]
     out = stands(told.trunk, turn, up, told.wide, told.heights)
     # None at the seam of a sleeve and at the neck, less down the middle of a shirt, where its buttons are.
-    # (And in the outline, at the side seams, all the breaks of the waist one over the other were a crumpled bag.)
-    out = out * (1 - 0.90 * eased((32 - np.abs(np.abs(turn) - 90)) / 18) * eased((told.pit - up) / 0.05)) * (told.calm + (1 - told.calm) * eased((np.abs(turn) - 5) / 14))
+    # (And in the outline, at the side seams, all the breaks of the waist one over the other were a crumpled bag. Right under the arm as well: with that up, the thick end of a fold to the shoulder blade was a horn there.)
+    out = out * (1 - 0.90 * eased((32 - np.abs(np.abs(turn) - np.interp(up, *told.seam))) / 18) * eased((told.pit + 0.010 - up) / 0.030)) * (told.calm + (1 - told.calm) * eased((np.abs(turn) - 5) / 14))
     free, waist = eased((away(at, told.held) - 0.004) / 0.030), told.heights[1][1]
     chest = eased((up - waist) / 0.10)
     out = held_in(out, told.into[1] + (told.into[0] - told.into[1]) * chest)
@@ -306,7 +311,7 @@ def with_care(net):
     if "placket" in parts:
         side, high = np.ptp(net.at[parts["placket"]], axis=0)[0] / 2 + 0.008, net.at[parts["placket"]]
         under = parts["front"][np.abs(net.at[parts["front"], 0] - high[:, 0].mean()) < side]
-        care[under] = care[parts["placket"]] = 3 * HEMS
+        care[under] = care[parts["placket"]] = 4 * HEMS
     for name, some in parts.items():
         if name.startswith("button") or name.endswith("hem roll"):
             care[some] = np.inf

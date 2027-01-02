@@ -663,6 +663,7 @@ def to_the_figure(cloth, m, how, legs, look, own, theirs):
     cloth.at[some] = after
     no_sharp_bend(cloth, m)
     if soft_:
+        beside_the_trunk(cloth, m, how, look)
         calmed(cloth, m, how, legs, look, own, theirs)
         # Behind, its edge goes in a little under the seat: led on straight down from there it stood off the thighs.
         behind = lambda turn: eased((-np.cos(turn) - 0.10) / 0.60)
@@ -684,6 +685,50 @@ def to_the_figure(cloth, m, how, legs, look, own, theirs):
         cloth.at[places[1:-1].ravel()] = off_skin(look.skin, cloth.at[places[1:-1].ravel()], 0.0060)
     if not (soft_ or how.get("ribbed")):
         cloth.at[some] += waved(cloth, m, some)
+
+
+# How far from the lower half of an armhole the cloth is evened out (metres).
+NOTCH = 0.07
+
+
+def beside_the_trunk(cloth, m, how, look, times=30):
+    """The sides of a thin top from under the arms down in one line: round whom there is more under the arm than below it, the cloth went in beneath the armhole and out again to the belly, and as the arm went up a corner
+    of it stood out of the outline there, in the colour of a stripe. Each place goes to between those over and under it; never into the skin."""
+    ring = np.concatenate([m.front, m.back[:, 1:-1]], axis=1)
+    rows = int((ring >= 0).all(axis=1).argmin()) or len(ring)
+    ring = ring[:rows]
+    was = cloth.at.copy()
+    tall = cloth.at[ring][..., 2]
+    much = eased((np.abs(np.sin(m.body.angle(cloth.at[ring]))) - 0.35) / 0.35) * eased((tall - m.hem - 0.06) / 0.08)
+    much[[0, -1]] = 0
+    skin = without_arms(look)
+    for number in range(times):
+        at = cloth.at[ring][..., :2]
+        up, down = np.linalg.norm(at[2:] - at[1:-1], axis=-1) + np.abs(tall[2:] - tall[1:-1]), np.linalg.norm(at[:-2] - at[1:-1], axis=-1) + np.abs(tall[:-2] - tall[1:-1])
+        share = (down / np.maximum(up + down, 1e-9))[..., None]
+        step = np.zeros_like(at)
+        step[1:-1] = (1 - share) * at[:-2] + share * at[2:] - at[1:-1]
+        step = 0.5 * step + 0.25 * (np.roll(step, 1, axis=1) + np.roll(step, -1, axis=1))
+        cloth.at[ring, :2] += 0.5 * much[..., None] * step
+        if number % 10 == 9:
+            some = ring[much > 0]
+            cloth.at[some] = off_skin(skin, cloth.at[some], how["thick"] + 0.0030)
+    # And round the lower half of an armhole the cloth of the chest goes over into that under the arm without a step: with the arms down that was a hard notch at the end of the seam.
+    hole = np.concatenate([m.left, m.right])
+    low = hole[cloth.at[hole, 2] < cloth.at[hole, 2].min() + 0.05]
+    inner = np.setdiff1d(panels_of(m), np.concatenate([hole, m.neck, m.front[0], m.back[0]]))
+    far = np.sqrt(((cloth.at[inner][:, None] - cloth.at[low][None]) ** 2).sum(axis=2)).min(axis=1)
+    inner, far = inner[far < NOTCH], far[far < NOTCH]
+    edges, soft = cloth.edges("front", "back"), (1 - eased(far / NOTCH))[:, None]
+    for _ in range(14):
+        cloth.at[inner] += 0.5 * soft * (cloth.mean(cloth.at, edges)[inner] - cloth.at[inner]) * (1, 1, 0.3)
+    off_arm(cloth, m, how)
+    taken_along(cloth, m, was, panels_of(m))
+
+
+def panels_of(m):
+    """The places of the trunk, front and back."""
+    return np.unique(np.concatenate([grid[grid >= 0] for grid in (m.front, m.back)]))
 
 
 def calmed(cloth, m, how, legs, look, own, theirs, high=0.11, times=14):
@@ -963,7 +1008,7 @@ def on_the_lap(cloth, m, how, follow, legs, theirs, look):
     rest[:, bones.index("Hips")] += 1 - now - rest.sum(axis=1)
     # Nor does a raised arm pull at the side of a shirt a hand under the armpit: what the joint of the shoulder had there goes to the back. It drew the cloth up in a corner, and a stripe with it.
     pulls = np.array(["ShoulderHelper" in bone or bone.endswith("Arm") for bone in bones])
-    gives = eased((look.pit + 0.012 - at[:, 2]) / 0.05) * rest[:, pulls].sum(axis=1)
+    gives = eased((look.pit - 0.004 - at[:, 2]) / 0.045) * rest[:, pulls].sum(axis=1)
     held = rest[:, backs].sum(axis=1)
     gives = np.where(held > 1e-6, gives, 0)
     rest[:, pulls] *= (1 - gives / np.maximum(rest[:, pulls].sum(axis=1), 1e-9))[:, None]
