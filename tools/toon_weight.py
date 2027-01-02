@@ -11,6 +11,7 @@ It comes after all that straightens knees and lays arms at the side, for that wo
     weight    the hips go over to one leg by a centimetre or two where they did not, the pelvis gives on the other side and the knee there bends; the leg that carries stays as straight as it was, the feet stay
     leads     the hips turn a little to what an arm does, and do so before the chest; a head that turns takes the chest along after it
     free      an arm that hangs while the rest does something gives in the elbow and sways after the hips
+    opens     of who talks with both hands, is glad or goes through papers the foot with nothing to carry turns out on its heel, the knee over it (the ankle stays where everybody has it)
     fingers   those of a hand that hangs or lies open and close a little, left and right each in its own time
 
 What is held, or lies on the body, keeps its place under the hand: then the chest goes along and is not turned. "went" in `told`: how far (m) the chest and both hands went, picture by picture.
@@ -38,6 +39,9 @@ from toon_rest import about, part_of, rising  # noqa: E402
 GOES, CARRIES = 0.024, (0.002, 0.011)
 # Who does it again and again goes over about so often (s).
 OFTEN = 3.6
+# Who is all in it stands so as well: they go over by so much (m), and both feet open to the side, the one that carries and the one that does not so far (degrees), the knees with them, and the pelvis may list more.
+ALIVE = ("talkConversation", "talkHandsForward", "talkArmSide", "happyGesture", "officePapers")
+GOES_ALIVE, OPEN_FEET, LISTS_ALIVE, STRAIGHT = 0.060, (7.0, 24.0), 8.5, 6.0
 # So far (degrees) the knee that has nothing to carry bends, and the pelvis lists no more than this for it.
 GIVES, LISTS = 25.0, 6.0
 # The hips turn so far (degrees) to what an arm does, so much sooner (s) than it is done; and this share of what a head turns, the chest that of it, so much later than the head (s) and no more than the last (degrees).
@@ -53,11 +57,11 @@ TAKES, ONE_BY_ONE, TAPS = {"Left": (3.4, .10), "Right": (2.5, .55)}, .07, 7.0
 SOFT = 0.35
 
 
-def goes_over(whole, acts, ends):
+def goes_over(whole, acts, ends, goes=GOES):
     """How far (m) to the left the hips should go beyond what they do, picture by picture."""
     feet = (whole.at("LeftFoot") + whole.at("RightFoot")) / 2
     there = ((whole.at("Hips") - feet) * whole.left).sum(1)
-    lacks = max(GOES - float(np.ptp(there)), 0.0)
+    lacks = max(goes - float(np.ptp(there)), 0.0)
     if lacks < 0.002:
         return np.zeros(len(there))
     both = whole.soft(acts["Left"] - acts["Right"], SOFT)
@@ -72,8 +76,8 @@ def goes_over(whole, acts, ends):
     return lacks * shape / max(float(np.ptp(shape)), 1e-6)
 
 
-def stands_on(whole, go, yaw, ends):
-    """The hips gone by `go` (m to the left) and turned by `yaw` (radians), and the leg that does not carry bent. All above the hips goes along without being turned."""
+def stands_on(whole, go, yaw, ends, opens=None):
+    """The hips gone by `go` (m to the left) and turned by `yaw` (radians), and the leg that does not carry bent. `opens`: how far (degrees) the foot that carries is turned out, and the other one. All above the hips goes along without being turned."""
     legs = {side: (whole.at(side + "UpLeg").copy(), whole.at(side + "Leg").copy(), whole.since(side + "UpLeg").copy(), whole.since(side + "Leg").copy(), whole.at(side + "Foot").copy()) for side in SIDES}
     long = {side: np.linalg.norm(legs[side][4] - legs[side][0], axis=1) for side in SIDES}
     feet = (legs["Left"][4] + legs["Right"][4]) / 2
@@ -82,12 +86,14 @@ def stands_on(whole, go, yaw, ends):
     middle = np.clip(middle, there.min() + 0.3 * np.ptp(there), there.max() - 0.3 * np.ptp(there))
     wide = np.linalg.norm(legs["Left"][0] - legs["Right"][0], axis=1)
     # (What a leg is shorter by when its knee bends so far, and how far the pelvis lists for that.)
-    roll = np.zeros(len(go))
+    roll, out, carries = np.zeros(len(go)), {}, {}
     for side, sign in SIDES.items():
         a, b = whole.legs[side]
         free_ = whole.soft(rising(-sign * (there - middle), *CARRIES) * ends, SOFT)
+        carries[OTHER[side]] = free_
+        out[side] = sign * np.radians(opens[0] + (opens[1] - opens[0]) * whole.soft(free_, 0.2)) * ends if opens else 0
         lacks = np.maximum(long[side] - np.sqrt(a * a + b * b + 2 * a * b * np.cos(np.radians(GIVES))), 0)
-        roll += sign * np.clip(free_ * np.degrees(lacks / wide), 0, LISTS)
+        roll += sign * np.clip(free_ * np.degrees(lacks / wide), 0, LISTS_ALIVE if opens else LISTS)
     # (The left side is the one that goes down when the pelvis turns to the left about the way ahead.)
     roll = -whole.soft(roll, 0.2) * ends
     keep = {name: whole.since(name).copy() for name in ("Spine", "Spine1", "Spine2", "Neck") if name in whole.body.of}
@@ -96,14 +102,31 @@ def stands_on(whole, go, yaw, ends):
     ups = []
     for side in SIDES:
         far = legs[side][4] - whole.at(side + "UpLeg")
-        ups.append(np.sqrt(np.maximum(long[side] ** 2 - (far[:, [0, 2]] ** 2).sum(1), 1e-6)) + far[:, 1])
+        high = long[side]
+        if opens:   # (and who is all in it stands straight on it, but for a knee that is bent on purpose)
+            a, b = whole.legs[side]
+            had = np.degrees(np.arccos(np.clip((high ** 2 - a * a - b * b) / (2 * a * b), -1, 1)))
+            straight = np.maximum(high, np.sqrt(a * a + b * b + 2 * a * b * np.cos(np.radians(STRAIGHT))))
+            high = high + (straight - high) * whole.soft(carries[side] * rising(-had, -40.0, -24.0), 0.2) * ends
+        ups.append(np.sqrt(np.maximum(high ** 2 - (far[:, [0, 2]] ** 2).sum(1), 1e-6)) + far[:, 1])
     whole.P += np.minimum(*ups)[:, None, None] * UP
     whole.changed.add("Hips")
     whole.placed()
     for side in SIDES:
         answer.legged(whole, side, *legs[side])
+        if opens:
+            opened(whole, side, legs[side][4], out[side])
     whole.placed()
     return float(np.abs(roll).max())
+
+
+def opened(whole, side, ankle, turn):
+    """A foot turned (radians) about the upright through its ankle, and the knee as far round the line from hip to ankle."""
+    spin = about_each(unit(ankle - whole.at(side + "UpLeg")), -turn)   # (that line points down)
+    for name, by in ((side + "UpLeg", spin), (side + "Leg", spin), (side + "Foot", about(UP, turn)), (side + "ToeBase", about(UP, turn))):
+        if name in whole.body.of:
+            whole.T[:, whole.body.of[name]] = by @ whole.since(name)
+            whole.changed.add(name)
 
 
 def turns_after(whole, yaw, hangs):
@@ -211,7 +234,8 @@ def carried(worn, clip, name=""):
         along = along * min(1.0, np.radians(AT_MOST) / max(float(np.abs(along).max()), 1e-6))
         turns_after(whole, along, hangs)
         told["takes along"] = round(float(np.degrees(np.ptp(along))), 1)
-    go = goes_over(whole, acts, ends)
+    alive = name in ALIVE
+    go = goes_over(whole, acts, ends, GOES_ALIVE if alive else GOES)
     feet = (whole.at("LeftFoot") + whole.at("RightFoot")) / 2
     sway = ((whole.at("Hips") - feet) * whole.left).sum(1) + go
     sway = np.clip((sway - sway[0]) / (GOES / 2), -1, 1)
@@ -219,7 +243,7 @@ def carried(worn, clip, name=""):
     yaw = np.radians(TURNS) * whole.soft(np.where(np.abs(to) > 1e-6, to, 0), SOFT) + HIPS_OF * looks
     yaw = yaw + np.radians(0.4 * TURNS) * whole.late(sway, 0.1) * (np.ptp(yaw) < np.radians(1.5))
     was = beside_it(whole)
-    told["lists"] = round(stands_on(whole, go, ends * whole.late(yaw - yaw[0], -SOONER), ends), 1)
+    told["lists"] = round(stands_on(whole, go, ends * whole.late(yaw - yaw[0], -SOONER), ends, OPEN_FEET if alive else None), 1)
     told["goes"] = round(1000 * float(np.ptp(go)))
     told["free"] = lets_go(whole, acts, sway * ends, hangs, still, was)
     told["fingers"] = plays(whole, hangs, still, {side: False for side in SIDES})

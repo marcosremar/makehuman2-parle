@@ -176,10 +176,10 @@ def risen(b, go, pelvis, feet, dip):
 def happy(b):
     """Good news: hears it, gathers in a small dip with the fists before the chest, and up it goes: the chest open, both fists up and clear of the face, the right one far over it and the left one half as high; then the left one wide and the right one pulled in to the ribs; bounces twice in the knees for joy, the fists going down and up with them, the soles on the floor, enjoys it with the head to one side (the knees bend as in sitting down, the seat back and the chest over the feet), and the arms come down by the flanks, the elbows first."""
     end = 3.55; t = clock(end); dip = one(t, (0, 0), (.18, 0), (.50, -.062), (.62, -.058), (.86, 0), (1.18, 0), (1.62, -.050), (1.80, 0), (1.90, 0), (2.08, -.044), (2.25, 0), (2.34, 0), (2.56, -.020), (2.85, 0), (end, 0), even=.035)
-    w = one(t, (0, 0), (.30, 0), (.90, .12), (1.57, -.30), (2.06, .30), (2.62, .62), (3.08, .50), (3.45, 0), (end, 0)); joy = one(t, (0, 0), (.60, 0), (.95, 1), (2.43, .8), (3.04, 0), (end, 0)); feet = stood(b, t)
+    w = one(t, (0, 0), (.30, 0), (.95, .75), (1.22, .60), (1.80, -.75), (2.00, -.65), (2.50, .62), (2.90, .45), (3.40, 0), (end, 0)); joy = one(t, (0, 0), (.60, 0), (.95, 1), (2.43, .8), (3.04, 0), (end, 0)); feet = stood(b, t)
     bend = one(t, (0, 0), (.15, -.01), (.50, .20), (.62, .19), (.92, -.07), (1.15, -.06), (1.54, .15), (1.78, -.03), (2.01, .13), (2.24, -.01), (2.50, .07), (2.89, .015), (3.21, 0), (end, 0), even=.05); twist = one(t, (0, 0), (.45, -.05), (.95, .10), (1.60, -.05), (2.06, .07), (2.80, .03), (3.25, 0), (end, 0))
-    pelvis = np.stack([.30 * twist, .35 * np.maximum(bend, 0) - .05 * joy, .080 * w], 1); chest = np.stack([twist, bend, -.045 * np.interp(t - .08, t, w) + .02 * joy], 1); yaw = one(t, (0, 0), (.2, .02), (.95, .10), (1.76, -.08), (2.25, .08), (3.04, .04), (3.38, 0), (end, 0)); down = one(t, (0, 0), (.18, -.05), (.52, .14), (.92, -.20), (1.23, -.17), (1.64, -.06), (1.86, -.16), (2.10, -.05), (2.43, -.05), (2.89, .06), (3.17, 0), (end, 0), even=.06)
-    lean = one(t, (0, 0), (.6, 0), (1.05, .10), (1.68, -.09), (2.16, .11), (2.89, .10), (3.29, 0), (end, 0)); go = np.stack([.034 * w, 0 * t, -.10 * np.maximum(bend, 0) + .8 * dip], 1); go[:, 1] = risen(b, go, pelvis, feet, dip); arms = {s: dict(lift=(.20 if s == "Right" else .15) * one(t, (0, 0), (.62, 0), (.95 + d, 1), (1.62 + d, .78), (1.86 + d, .95), (2.10 + d, .72), (2.34, .75), (2.92, 0), (end, 0), even=.05)) for s, d in (("Right", 0), ("Left", .05))}
+    pelvis = np.stack([.30 * twist, .35 * np.maximum(bend, 0) - .05 * joy, .025 * w], 1); chest = np.stack([twist, bend, -.045 * np.interp(t - .08, t, w) + .02 * joy], 1); yaw = one(t, (0, 0), (.2, .02), (.95, .10), (1.76, -.08), (2.25, .08), (3.04, .04), (3.38, 0), (end, 0)); down = one(t, (0, 0), (.18, -.05), (.52, .14), (.92, -.20), (1.23, -.17), (1.64, -.06), (1.86, -.16), (2.10, -.05), (2.43, -.05), (2.89, .06), (3.17, 0), (end, 0), even=.06)
+    lean = one(t, (0, 0), (.6, 0), (1.05, .10), (1.68, -.09), (2.16, .11), (2.89, .10), (3.29, 0), (end, 0)); go = np.stack([.050 * w, 0 * t, -.10 * np.maximum(bend, 0) + .8 * dip], 1); go[:, 1] = risen(b, go, pelvis, feet, dip); arms = {s: dict(lift=(.20 if s == "Right" else .15) * one(t, (0, 0), (.62, 0), (.95 + d, 1), (1.62 + d, .78), (1.86 + d, .95), (2.10 + d, .72), (2.34, .75), (2.92, 0), (end, 0), even=.05)) for s, d in (("Right", 0), ("Left", .05))}
     p = Pose(t, go, pelvis, chest, np.stack([yaw, down, lean], 1), feet, arms); keys = {}; shape = {}
     for s, d, high in (("Right", 0, 1.0), ("Left", .15, -1.0)):
         x = lambda v, d=d: v + d * float(np.interp(v, (1.6, 2.28), (1, .2))); belly = b.belly(); gather = ([.52, -.84, .06], unit([-.02 + .3 * belly, .66, .74]), [-.85, -.30, .30], (.10, 0))
@@ -267,19 +267,30 @@ PLY = .0017  # from one to the next
 
 def written(seed):
     """A sheet with something on it: a line on top, lines of words, a small table or a stamp."""
-    r = np.random.default_rng(seed); w, _, h = SHEET; ink, dark = "#8b8f98", ("#2f5d8a", "#a8462f", "#3c7a57")[seed % 3]; y = .0009; out = [things.box((w, .0015, h), (0, 0, 0), "#fbfaf6"), things.box((.070, .0002, .008), (-.030, y, -.092), dark)]
+    r = np.random.default_rng(seed); w, _, h = SHEET; ink, dark = "#8b8f98", ("#2f5d8a", "#a8462f", "#3c7a57")[seed % 3]; y = .0009; out = [*(things.box((w, .0015, h / 10), (0, 0, h * (i - 4.5) / 10), "#fbfaf6") for i in range(10)), things.box((.070, .0002, .008), (-.030, y, -.092), dark)]
     for i in range(9):
         long = r.uniform(.09, .135) if i % 4 != 3 else r.uniform(.04, .07); out.append(things.box((long, .0002, .0032), (long / 2 - .068, y, -.072 + .0125 * i), ink))
-    return out + [things.box((.050, .0002, .032), (.038, y, .078), dark) if seed % 2 else things.box((.125, .0002, .026), (0, y, .076), "#d5dbe4")]
+    return limp(out + [things.box((.050, .0002, .032), (.038, y, .078), dark) if seed % 2 else things.box((.125, .0002, .026), (0, y, .076), "#d5dbe4")])
 
 
+def limp(pieces):
+    """What is of paper, and no board: above the hands that hold it low the sheet leans back more and more, and what is on it with it."""
+    for q in pieces:
+        p = np.asarray(q["points"], float); p[:, 1] -= LIMP * np.clip((-p[:, 2] - .01) / (SHEET[2] / 2), 0, 1) ** 2; q["points"] = np.round(p, 5).tolist()
+    return pieces
+
+
+LIMP = .022  # how far (m) the upper edge of a sheet hangs back
 ROLLS = ((0, -.12), (.12, -.24), (.24, -.12))
+
+
+FANNED = .15  # how far the fingers behind a sheet lie together: side by side they were a fist on it
 
 
 def by_edge(b, size, spot, way, side):
     """A sheet well in the hand by its edge: the thumb on its face, the fingers side by side flat on its back, not one of them through it. (`toon_outing.edge_grip`, whose last fingers stay in it when they are to reach far.)"""
     def make():
-        g = edge_grip(b, size, spot, way, side); s = grip.skin(b, side); go = unit([way[0], 0, way[1]]); on = np.array([spot[0], 0, spot[1]]); e, held, first, best = g.turn @ go, g.at + g.turn @ on, grip.flat(g.shape), (9e9, None)
+        g = edge_grip(b, size, spot, way, side); s = grip.skin(b, side); go = unit([way[0], 0, way[1]]); on = np.array([spot[0], 0, spot[1]]); e, held, first, best = g.turn @ go, g.at + g.turn @ on, grip.flat(g.shape).copy(), (9e9, None); first[17] = FANNED
         for roll, pitch in ROLLS:  # over the fingers, and along them
             turn = Rotation.from_rotvec(s.sign * roll * e).as_matrix() @ Rotation.from_rotvec(pitch * unit(np.cross(e, g.turn[:, 1]))).as_matrix() @ g.turn; at = held - turn @ on; far = grip.leaf(s, size, at, turn); v = first.copy(); whole = 0
             for k, name in enumerate(grip.FINGERS):
@@ -311,7 +322,7 @@ def sort_papers(b):
 
     def goes(place, lies, x):
         return place + np.einsum("tij,tj->ti", lies, x[:, :3]), lies @ about(UP, x[:, 3]) @ about(FRONT, -x[:, 4])
-    few = [0, int(.88 * FPS), int(1.2 * FPS)]; hows = ((.65, .030, .100), (.88, .030, .100))
+    few = [0, int(.88 * FPS), int(1.2 * FPS)]; hows = ((.65, .045, .100), (.88, .045, .100), (.97, .045, .090))
     # a sheet that lies flatter than half way is a line to who stands before it: only where nothing else goes
     ways = [((y, z, back, x, inwards), 6 * (y - .38) ** 2 + 2.5 * (back + .75) ** 2 + 12 * max(0, back + .5) + 1.0 * (z - .62) ** 2 + 20 * x * x) for y in (.22, .28, .36, .44, .54) for z in (.62, .74, .86, .98) for back in (-.8, -.65, -.5, -.3) for x in (.0, .04, .08) for inwards in hows]
 

@@ -104,6 +104,22 @@ def test_the_free_arm_gives_and_no_finger_stays_as_it_was():
     assert np.abs(np.diff(left)).max() < 3, "and none of them in a hurry"
 
 
+def test_who_is_all_in_it_stands_straight_on_one_leg_and_opens_the_other_foot():
+    clip = gesture()
+    plain, new = W.carried(WORN, clip)[0], W.carried(WORN, clip, "talkConversation")[0]
+    assert np.ptp(at(new, "Hips")[:, 0]) > 1.5 * np.ptp(at(plain, "Hips")[:, 0])
+    knees, feet = bends(new), {side: yaw(new, side + "Foot") * sign for side, sign in (("Left", 1), ("Right", -1))}
+    free = max(SIDES, key=lambda side: feet[side].max())
+    other = "Left" if free == "Right" else "Right"
+    i = int(feet[free].argmax())
+    assert feet[free][i] > 18 and 3 < feet[other][i] < 12, (feet[free][i], feet[other][i])
+    assert knees[free][i] > knees[other][i] + 8, (knees[free][i], knees[other][i])
+    for side in SIDES:
+        assert np.abs(at(new, side + "Foot") - at(clip, side + "Foot")).max() < .002 and abs(feet[side][[0, -1]]).max() < 1.5, side
+        assert np.abs(since(new, side + "Foot")[:, 1, 1] - since(clip, side + "Foot")[:, 1, 1]).max() < 1e-3, "the sole stays flat"
+    assert np.abs(yaw(plain, "LeftFoot")).max() < .5, "only who is named turns a foot"
+
+
 def test_what_is_held_goes_along_and_who_walks_is_left_alone():
     clip = gesture()
     many = len(clip["times"])
